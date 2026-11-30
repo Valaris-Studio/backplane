@@ -6,6 +6,8 @@ package workloop
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"os"
 	"os/exec"
@@ -19,6 +21,7 @@ import (
 // tests fake it without standing up an HTTP server.
 type skillFetcher interface {
 	FetchSkillVersionFiles(ctx context.Context, workspaceSlug, skillSlug string, version int) (*valaris.SkillVersionFiles, error)
+	FetchSkillFileBytes(ctx context.Context, workspaceSlug, skillSlug string, version int, path string, size int64) ([]byte, error)
 }
 
 // skillsMaterializer copies board-bound skills into a coding agent's working
@@ -62,50 +65,84 @@ func newSkillsMaterializer(fetcher skillFetcher) *skillsMaterializer {
 // half-written skill.
 const cacheCompleteMarker = ".complete"
 
-// Materialize writes every skill in manifest into destRoot/skillsRelDir/<slug>/
-// and returns the repo-relative directories it created. An empty manifest is a
-// no-op that touches neither the network nor the filesystem.
+// skillsCacheNamespace versions the cache layout. Runners before v2 cached
+// every file 0644 directly under <cacheDir>/<hash>/<slug>; reading such an
+// entry would serve a script without its executable bit, so entries outside
+// the current namespace are never read.
+const skillsCacheNamespace = "v2"
+
+const (
+	skillFileMode           os.FileMode = 0o644
+	executableSkillFileMode os.FileMode = 0o755
+	ownerExecuteBit         os.FileMode = 0o100
+)
+
+func skillFileModeFor(executable bool) os.FileMode {
+	if executable {
+		return executableSkillFileMode
+	}
+	return skillFileMode
+}
+
+// Materialize writes every skill in manifest into destRoot/skillsRelDir/<slug>/,
+// records them in that root's marker, and returns the repo-relative directories
+// it created. On failure it stops at the first skill it cannot place and still
+// returns (and records) the directories already written, so the caller can
+// remove them. An empty manifest is a no-op that touches neither the network
+// nor the filesystem.
 func (m *skillsMaterializer) Materialize(
 	ctx context.Context, workspaceSlug string, manifest []valaris.AssignmentSkill,
 	destRoot, skillsRelDir string,
 ) ([]string, error) {
-	if len(manifest) == 0 {
-		return nil, nil
-	}
-
-	materialized := make([]string, 0, len(manifest))
+	var materialized []string
+	var failure error
 	for _, skill := range manifest {
-		if err := validateSkillSlug(skill.Slug); err != nil {
-			return nil, err
-		}
-		relDir := filepath.Join(skillsRelDir, skill.Slug)
-		destDir := filepath.Join(destRoot, relDir)
-
-		// Refuse before fetching: a repo that TRACKS this path (Backplane's own
-		// repo tracks .claude/) would have its project files overwritten, and
-		// .git/info/exclude never applies to tracked paths — the implementer's
-		// `git add -A` would then commit workspace skill content into the
-		// customer's PR. A card without its skills beats a corrupted PR.
-		tracked, err := hasTrackedFiles(destRoot, relDir)
+		relDir, err := m.materializeSkill(ctx, workspaceSlug, skill, destRoot, skillsRelDir)
 		if err != nil {
-			return nil, fmt.Errorf("checking whether %s is tracked: %w", relDir, err)
-		}
-		if tracked {
-			return nil, fmt.Errorf(
-				"skill %q would overwrite git-tracked files at %s — refusing to materialize",
-				skill.Slug, relDir)
-		}
-
-		cached, err := m.ensureCached(ctx, workspaceSlug, skill)
-		if err != nil {
-			return nil, fmt.Errorf("caching skill %q: %w", skill.Slug, err)
-		}
-		if err := copyTree(cached, destDir); err != nil {
-			return nil, fmt.Errorf("materializing skill %q: %w", skill.Slug, err)
+			failure = err
+			break
 		}
 		materialized = append(materialized, filepath.ToSlash(relDir))
 	}
-	return materialized, nil
+	recorded := manifest[:len(materialized)]
+	if err := recordManagedSkills(filepath.Join(destRoot, skillsRelDir), recorded); err != nil && failure == nil {
+		failure = fmt.Errorf("recording skills in the skills marker: %w", err)
+	}
+	return materialized, failure
+}
+
+func (m *skillsMaterializer) materializeSkill(
+	ctx context.Context, workspaceSlug string, skill valaris.AssignmentSkill,
+	destRoot, skillsRelDir string,
+) (string, error) {
+	if err := validateSkillSlug(skill.Slug); err != nil {
+		return "", err
+	}
+	relDir := filepath.Join(skillsRelDir, skill.Slug)
+
+	// Refuse before fetching: a repo that TRACKS this path (Backplane's own
+	// repo tracks .claude/) would have its project files overwritten, and
+	// .git/info/exclude never applies to tracked paths — the implementer's
+	// `git add -A` would then commit workspace skill content into the
+	// customer's PR. A card without its skills beats a corrupted PR.
+	tracked, err := hasTrackedFiles(destRoot, relDir)
+	if err != nil {
+		return "", fmt.Errorf("checking whether %s is tracked: %w", relDir, err)
+	}
+	if tracked {
+		return "", fmt.Errorf(
+			"skill %q would overwrite git-tracked files at %s — refusing to materialize",
+			skill.Slug, relDir)
+	}
+
+	cached, err := m.ensureCached(ctx, workspaceSlug, skill)
+	if err != nil {
+		return "", fmt.Errorf("caching skill %q: %w", skill.Slug, err)
+	}
+	if err := copyTree(cached, filepath.Join(destRoot, relDir)); err != nil {
+		return "", fmt.Errorf("materializing skill %q: %w", skill.Slug, err)
+	}
+	return relDir, nil
 }
 
 // validateSkillSlug refuses anything that is not a single safe path segment.
@@ -157,7 +194,7 @@ func (m *skillsMaterializer) ensureCached(
 		// without cross-card reuse.
 		key = fmt.Sprintf("%s-v%d", skill.Slug, skill.Version)
 	}
-	entry := filepath.Join(m.cacheDir, key, skill.Slug)
+	entry := filepath.Join(m.cacheDir, skillsCacheNamespace, key, skill.Slug)
 	if _, err := os.Stat(filepath.Join(entry, cacheCompleteMarker)); err == nil {
 		return entry, nil
 	}
@@ -192,14 +229,18 @@ func (m *skillsMaterializer) ensureCached(
 		if err != nil {
 			return "", err
 		}
+		content, err := m.verifiedFileBytes(ctx, workspaceSlug, skill, file)
+		if err != nil {
+			return "", err
+		}
 		if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 			return "", err
 		}
-		if err := os.WriteFile(target, []byte(file.Content), 0o644); err != nil {
+		if err := os.WriteFile(target, content, skillFileModeFor(file.Executable)); err != nil {
 			return "", err
 		}
 	}
-	if err := os.WriteFile(filepath.Join(staging, cacheCompleteMarker), []byte(key), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(staging, cacheCompleteMarker), []byte(key), skillFileMode); err != nil {
 		return "", err
 	}
 
@@ -212,6 +253,35 @@ func (m *skillsMaterializer) ensureCached(
 		return "", fmt.Errorf("publishing skill cache entry: %w", err)
 	}
 	return entry, nil
+}
+
+// verifiedFileBytes returns the exact bytes to write for one published file. A
+// binary file is downloaded and returned only once its bytes match the
+// published size and digest: an unverifiable file fails the whole skill while it
+// is still in staging, because a hollow font reported as success is worse than a
+// failed card.
+func (m *skillsMaterializer) verifiedFileBytes(
+	ctx context.Context, workspaceSlug string, skill valaris.AssignmentSkill, file valaris.SkillFile,
+) ([]byte, error) {
+	if !file.Binary {
+		return []byte(file.Content), nil
+	}
+	content, err := m.fetcher.FetchSkillFileBytes(ctx, workspaceSlug, skill.Slug, skill.Version, file.Path, file.Size)
+	if err != nil {
+		return nil, fmt.Errorf("fetching binary skill file %q: %w", file.Path, err)
+	}
+	if int64(len(content)) != file.Size {
+		return nil, fmt.Errorf(
+			"binary skill file %q size mismatch: published %d bytes, served %d",
+			file.Path, file.Size, len(content))
+	}
+	digest := sha256.Sum256(content)
+	if served := hex.EncodeToString(digest[:]); served != file.SHA256 {
+		return nil, fmt.Errorf(
+			"binary skill file %q sha256 mismatch: published %q, served bytes hash to %q",
+			file.Path, file.SHA256, served)
+	}
+	return content, nil
 }
 
 // safeJoin resolves rel under base and refuses anything that climbs out.
@@ -230,7 +300,8 @@ func safeJoin(base, rel string) (string, error) {
 
 // copyTree mirrors src into dst, replacing whatever was there. Replacing
 // rather than merging keeps a re-run from leaving files behind that the
-// current skill version no longer publishes.
+// current skill version no longer publishes. Only the executable bit carries
+// over from src; every file lands at one of the two skill file modes.
 func copyTree(src, dst string) error {
 	if err := os.RemoveAll(dst); err != nil {
 		return err
@@ -253,6 +324,11 @@ func copyTree(src, dst string) error {
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(filepath.Join(dst, rel), content, 0o644)
+		info, err := entry.Info()
+		if err != nil {
+			return err
+		}
+		mode := skillFileModeFor(info.Mode()&ownerExecuteBit != 0)
+		return os.WriteFile(filepath.Join(dst, rel), content, mode)
 	})
 }

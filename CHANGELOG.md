@@ -6,7 +6,7 @@ version lines:
 | Component | What it is | Current release | Get it |
 | --- | --- | --- | --- |
 | **Platform** | The web app, API and database you self-host | [0.1.4-preview.5](#platform-v0.1.4-preview.5) | [Source archive](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.5) |
-| **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.10](#v0.8.10) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.10) · `ghcr.io/valaris-studio/backplane-runner:0.8.10` |
+| **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
 | **MCP server** | Connects any MCP client to your boards | [0.9.5](#mcp-server-v0.9.5) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | [0.1.1-preview.3](companion/README.md#macos-desktop-preview) | [Signed macOS installer](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.3/Backplane-Companion-0.1.1-preview.3-universal.dmg) |
 
@@ -30,6 +30,43 @@ keeps its own detailed per-tool history in
 <a id="unreleased"></a>
 
 ## Unreleased
+
+#### Security
+
+- Upgrade i18next to 26.3.4 to prevent deep catalog merges from modifying shared built-in objects (GHSA-6jcc-5g8w-32mx).
+
+---
+
+<a id="v0.8.11"></a>
+
+## Runner 0.8.11 — 2026-11-30
+
+`runner` · [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11)
+
+#### Added
+
+- Download binary skill files under individual deadlines and verify their
+  declared size and SHA-256 before materializing them.
+- Preserve executable skill-file modes and support `.agents/skills` through
+  `llm.codex_skills_root`, with `.codex/skills` remaining the default.
+
+#### Fixed
+
+- Remove runner-managed skills after a board unbinds or disables them, and
+  reconcile skills when changing discovery roots. Preserve unmanaged and
+  git-tracked files; a failed fetch does not count as an empty skill list.
+- Clean up partial pipeline skill setup and use a new cache namespace for the
+  updated file metadata.
+
+#### Upgrade notes
+
+- Generated MCP configurations pin `backplane-mcp==0.10.1`. Existing custom
+  launch settings are preserved.
+- Binary skills require backend support for `binary=manifest` and per-file
+  downloads; executable files require the `executable` metadata flag. Upgrade
+  the backend before enabling these features. Platform 0.1.4-preview.5 lacks
+  the newer skills routes and is not a qualified pair for runner 0.8.11 and
+  MCP 0.10.1. See [runner compatibility](runner/README.md#release-compatibility).
 
 ---
 

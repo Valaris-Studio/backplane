@@ -56,7 +56,7 @@ def test_current_runner_release_has_a_dated_entry(release):
     # Runners publish to downloads before their public tag lands, so the entry
     # (not the tag) is what "current" requires.
     readme = (ROOT / "runner/README.md").read_text()
-    version = re.search(r"current release pair is \*\*runner ([^*]+)\*\*", readme).group(1)
+    version = re.search(r"current runner release is \*\*runner ([^*]+)\*\*", readme).group(1)
     release.check_changelog(ROOT, f"v{version}")
 
 

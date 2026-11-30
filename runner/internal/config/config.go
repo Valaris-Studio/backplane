@@ -12,6 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/Valaris-Studio/backplane/runner/internal/codexskills"
 	"gopkg.in/yaml.v3"
 )
 
@@ -134,6 +135,12 @@ type LLMConfig struct {
 	SessionPersistence         bool              `yaml:"session_persistence"`
 	ContextDirs                []string          `yaml:"context_dirs"`
 	AnthropicAPIKey            string            `yaml:"anthropic_api_key"`
+
+	// CodexSkillsRoot is where board skills are materialized for codex-cli,
+	// relative to the working dir: codexskills.DefaultRoot when unset, or
+	// codexskills.AgentsRoot. Never both — Codex lists a skill present under
+	// both roots twice.
+	CodexSkillsRoot string `yaml:"codex_skills_root"`
 
 	// ExtraProviders lists additional coding-agent providers (beyond Provider)
 	// the runner should build at startup, so a pipeline can mix agents per
@@ -459,6 +466,12 @@ func validate(cfg *Config, configDir string) error {
 	}
 	if cfg.LLM.MCPConfigPath == "" {
 		return fmt.Errorf("llm.mcp_config_path is required (path to MCP server config for claude -p)")
+	}
+	switch cfg.LLM.CodexSkillsRoot {
+	case "", codexskills.DefaultRoot, codexskills.AgentsRoot:
+	default:
+		return fmt.Errorf("llm.codex_skills_root must be %q or %q, got %q",
+			codexskills.DefaultRoot, codexskills.AgentsRoot, cfg.LLM.CodexSkillsRoot)
 	}
 	// Resolve relative paths to absolute so they work when WorkingDir changes.
 	// Both path fields anchor to the config file's directory: resolving siblings

@@ -40,13 +40,25 @@ thing that runs on your machines without the platform's copyleft following it.
 
 ## Release compatibility
 
-The current release pair is **runner 0.8.10** with **platform 0.1.4-preview.5**.
-Runner 0.8.10 generates MCP configs pinned to `backplane-mcp==0.9.5`, the
-corresponding published MCP package. Existing custom MCP launch settings are
-preserved; regenerate or update a generated configuration deliberately.
+The current runner release is **runner 0.8.11**. It generates MCP configs pinned
+to `backplane-mcp==0.10.1`. Existing custom MCP launch settings are preserved;
+regenerate or update a generated configuration deliberately.
+
+This release reconciles managed skills when a board unbinds or disables them,
+preserves executable file modes, and verifies binary skill files before writing
+them. Set `llm.codex_skills_root` to `.agents/skills` to use that Codex discovery
+root; the default remains `.codex/skills`.
+
+Binary skills require a backend that supports `binary=manifest` on published
+skill-version reads and the per-file download route. Executable files require
+the backend to return their `executable` flag. Upgrade that backend before using
+these features. Platform 0.1.4-preview.5 does not provide these newer skills
+routes, and has not been qualified with runner 0.8.11 and MCP 0.10.1. The last
+qualified public release pair remains runner 0.8.10 with platform
+0.1.4-preview.5 and MCP 0.9.5.
 
 The prepared-context protocol and context budgets require compatible platform
-and runner versions; this release pair supports them. Keep policies in legacy
+and runner versions. Keep policies in legacy
 mode with no budgets until all workers
 and runners, including the rollback runtime, support the enabled policies.
 Drain incompatible processes before opting in. Upgrade the backend before
@@ -194,7 +206,7 @@ switch to another project's configuration. Creating a config at an occupied
 path requires a different destination or explicitly selecting the existing
 file. The shipped example and an explicit Skip cannot launch a loop.
 
-Generated `uvx` configs pin `backplane-mcp==0.9.5`. For a board with an explicit
+Generated `uvx` configs pin `backplane-mcp==0.10.1`. For a board with an explicit
 completion policy, the loop checks the actual MCP launch environment, all five
 completion tools, and `get_board_loop` before dispatching work. Missing packages,
 tools, or incompatible policy responses stop setup before the next model call.

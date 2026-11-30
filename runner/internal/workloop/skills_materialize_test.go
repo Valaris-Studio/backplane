@@ -46,6 +46,12 @@ func (f *fakeSkillFetcher) FetchSkillVersionFiles(
 	return v, nil
 }
 
+func (f *fakeSkillFetcher) FetchSkillFileBytes(
+	context.Context, string, string, int, string, int64,
+) ([]byte, error) {
+	return nil, os.ErrNotExist
+}
+
 // fetchCount reports how many times slug was fetched, safely.
 func (f *fakeSkillFetcher) fetchCount(slug string) int {
 	f.mu.Lock()

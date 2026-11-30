@@ -325,12 +325,14 @@ func runPipelineMode(ctx context.Context, cfg *config.Config, client *valaris.Cl
 
 // providerByName constructs a single coding-agent provider by its config
 // string. Returns nil for an unknown name so the caller can fail loudly.
-func providerByName(name string) llm.Provider {
+func providerByName(name string, llmCfg *config.LLMConfig) llm.Provider {
 	switch name {
 	case "claude-cli":
 		return llm.NewClaudeCLI()
 	case "codex-cli":
-		return llm.NewCodexCLI()
+		codex := llm.NewCodexCLI()
+		codex.SkillsRoot = llmCfg.CodexSkillsRoot
+		return codex
 	default:
 		return nil
 	}
@@ -343,7 +345,7 @@ func providerByName(name string) llm.Provider {
 func buildProviders(cfg *config.Config) (map[string]llm.Provider, llm.Provider) {
 	registry := make(map[string]llm.Provider)
 	for _, name := range launchProviderSet(cfg) {
-		p := providerByName(name)
+		p := providerByName(name, &cfg.LLM)
 		if p == nil {
 			slog.Error("unknown LLM provider", "provider", name)
 			os.Exit(1)

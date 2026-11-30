@@ -52,6 +52,12 @@ change only its package argument to `backplane-mcp==0.9.5` in
 `mcpServers.valaris.args` in the MCP JSON selected by `llm.mcp_config_path`.
 Keep the existing command, environment, toolsets and allowlist settings.
 
+[Runner 0.8.11](CHANGELOG.md#v0.8.11) adds skill reconciliation and binary-file
+support, and generates MCP 0.10.1 configurations. Those skills features need
+newer backend routes; the preview.5 release pair above remains the qualified
+public combination. Read [runner compatibility](runner/README.md#release-compatibility)
+before upgrading the runner independently.
+
 Companion and rich capture are disabled by default on self-hosted instances.
 Device scope and capture level decide what is retained; sharing a selected
 excerpt does not share the raw session. Upgrade the platform before the runner,

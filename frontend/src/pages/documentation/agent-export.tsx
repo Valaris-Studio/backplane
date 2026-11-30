@@ -95,7 +95,7 @@ export async function exportDocumentation() {
   }>> = {};
   for (const locale of SUPPORTED_LANGUAGES) {
     const i18n = createInstance();
-    await i18n.init({ lng: locale, resources: {}, initImmediate: false });
+    await i18n.init({ lng: locale, resources: {}, initAsync: false });
     locales[locale] = getDocSections(locale).map(section => {
       const resolved = resolveDocumentationSection(locale, section.slug)!;
       const { Component, translations, status } = resolved;

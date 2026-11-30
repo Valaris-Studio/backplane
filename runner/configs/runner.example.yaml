@@ -95,6 +95,13 @@ llm:
   #   - "./prompts"          # Custom prompt/skill files
   #   - "./project-context"  # Project-specific CLAUDE.md
 
+  # Codex CLI only: where board skills are written inside the working dir.
+  # ".codex/skills" (default) or ".agents/skills", the root Codex documents.
+  # Pick one: Codex lists a skill found under both roots twice. On a change the
+  # runner removes what it materialized under the other root. Any other value
+  # is rejected at startup.
+  codex_skills_root: ".codex/skills"
+
   # Anthropic API key passed explicitly to the agent subprocess. Leave empty to
   # use OAuth/subscription auth (Claude Code Max) — the runner strips an inherited
   # ANTHROPIC_API_KEY from the subprocess env, so setting it HERE is the only way
