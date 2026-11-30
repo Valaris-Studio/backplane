@@ -31,6 +31,10 @@ keeps its own detailed per-tool history in
 
 ## Unreleased
 
+#### Security
+
+- Upgrade i18next to 26.3.4 to prevent deep catalog merges from modifying shared built-in objects (GHSA-6jcc-5g8w-32mx).
+
 ---
 
 <a id="v0.8.11"></a>
