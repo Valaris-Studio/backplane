@@ -45,7 +45,7 @@ func checkCompletionWorkflow(ctx context.Context, cfg *config.Config, creds Cred
 	}
 	providers := map[string]llm.Provider{}
 	for _, name := range launchProviderSet(cfg) {
-		provider := providerByName(name)
+		provider := providerByName(name, &cfg.LLM)
 		if provider == nil {
 			return fail(fmt.Sprintf("Unknown configured provider %q; correct the runner configuration.", name))
 		}

@@ -35,12 +35,18 @@ type Client struct {
 
 // NewClient creates a minimal Valaris API client for identity resolution.
 func NewClient(baseURL, apiKey string) *Client {
+	return NewClientWithHTTP(baseURL, apiKey, &http.Client{
+		Timeout: 15 * time.Second,
+	})
+}
+
+// NewClientWithHTTP is NewClient for a caller that brings its own HTTP client
+// (timeouts, transport, redirect policy).
+func NewClientWithHTTP(baseURL, apiKey string, httpClient *http.Client) *Client {
 	return &Client{
-		baseURL: baseURL,
-		apiKey:  apiKey,
-		httpClient: &http.Client{
-			Timeout: 15 * time.Second,
-		},
+		baseURL:    baseURL,
+		apiKey:     apiKey,
+		httpClient: httpClient,
 	}
 }
 

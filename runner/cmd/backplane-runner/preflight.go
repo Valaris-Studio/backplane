@@ -107,7 +107,7 @@ func preflight(cfg *config.Config) error {
 func preflightConfiguredRuntime(ctx context.Context, cfg *config.Config, lookPath func(string) (string, error)) ([]llm.RuntimeHealthReport, error) {
 	var reports []llm.RuntimeHealthReport
 	for _, name := range launchPreflightProviderSet(cfg) {
-		provider := providerByName(name)
+		provider := providerByName(name, &cfg.LLM)
 		if provider == nil {
 			return reports, fmt.Errorf("unknown configured provider %q; correct runner configuration", name)
 		}

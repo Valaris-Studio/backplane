@@ -1172,17 +1172,17 @@ func (m *LoopMode) persistDisabledState(
 // materializeBoardSkills copies the board's bound skills into the loop's
 // working dir at the provider's own discovery path, so a loop agent reaches
 // them exactly like a pipeline agent does. Best-effort by design: a skills
-// outage degrades the iteration to "no skills", it never ends the loop, whose
-// actual work has nothing to do with skills.
+// outage leaves the iteration with whatever is already on disk, it never ends
+// the loop, whose actual work has nothing to do with skills.
 //
-// Unlike the pipeline path there is no git hazard here — the loop working dir
-// is a plain directory, never a clone — so no exclude/cleanup wrapping.
+// The loop working dir is usually a plain directory, so there is no cleanup
+// wrapping; when it is a repository the skills root is excluded from git and a
+// managed skill someone has committed is never removed.
 //
-// v1 accepts one wart: a skill later UNBOUND from the board leaves its stale
-// directory behind, because materialization only ever adds. Harmless here (the
-// workdir is not a repo, so nothing can commit it) and the agent reads whatever
-// is present, so a stale skill is at worst ignored guidance. Reconciling the
-// dir against the manifest is the fix when that stops being acceptable.
+// This pass is also the board's off switch: a skill unbound or disabled since
+// the last iteration is removed before the next session starts, as is anything
+// this runner materialized under a skills root the provider no longer uses.
+// Only a successful fetch reconciles — an outage is not an empty effective set.
 func (m *LoopMode) materializeBoardSkills(ctx context.Context, provider llm.Provider, workDir string) {
 	locator, ok := provider.(llm.SkillsLocator)
 	if !ok {
@@ -1194,9 +1194,12 @@ func (m *LoopMode) materializeBoardSkills(ctx context.Context, provider llm.Prov
 			"board_id", m.boardID, "error", err)
 		return
 	}
+	clearRetiredSkillsRoots(provider, workDir)
+	removeManagedSkillsExcept(workDir, locator.SkillsRelDir(), skills)
 	if len(skills) == 0 {
 		return
 	}
+	excludeFromGit(workDir, locator.SkillsRelDir())
 	dirs, err := newSkillsMaterializer(m.client).Materialize(
 		ctx, m.workspaceSlug, skills, workDir, locator.SkillsRelDir())
 	if err != nil {

@@ -37,6 +37,9 @@ var (
 type CodexCLI struct {
 	// CodexBin is the path to the codex binary. Defaults to "codex".
 	CodexBin string
+	// SkillsRoot is llm.codex_skills_root: where skills are materialized
+	// inside the working dir. See SkillsRelDir for how it is resolved.
+	SkillsRoot string
 }
 
 // NewCodexCLI creates a provider that uses the codex CLI.

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -27,10 +28,12 @@ import (
 // empty manifest, a pre-registry backend, or a provider that declares no
 // discovery directory — none of which is a card failure.
 //
-// The materialized tree is BOTH excluded from git (so `git clean -fd`, which
-// every git_setup runs, leaves it alone) AND removed by the wrapped cleanup —
-// belt and braces, because a skill leaking into a commit would put workspace
-// content into a customer PR.
+// The materialized tree, skills marker included, is BOTH excluded from git (so
+// `git clean -fd`, which every git_setup runs, leaves it alone) AND removed by
+// the wrapped cleanup — belt and braces, because a skill leaking into a commit
+// would put workspace content into a customer PR. A step that fails midway
+// removes its partial work on the spot: the worktree is reused by the next
+// card, which may not bind those skills at all.
 func lifecycleSkillsSetup(ctx context.Context, ws *lifecycle.WalkState, step *valaris.LifecycleStep) (string, string, error) {
 	l := loopFromWalk(ws)
 	card, err := requireCard(ws, step.Name, step.Kind)
@@ -60,10 +63,12 @@ func lifecycleSkillsSetup(ctx context.Context, ws *lifecycle.WalkState, step *va
 	// there is no window where skills exist on disk but `git add -A` can still
 	// see them (a crash mid-materialization would otherwise leave them exposed).
 	excludeFromGit(ws.RepoDir, skillsRelDir)
+	clearRetiredSkillsRoots(locator, ws.RepoDir)
 
 	materializer := newSkillsMaterializer(l.client)
 	dirs, err := materializer.Materialize(ctx, l.cfg.Valaris.WorkspaceSlug, card.Skills, ws.RepoDir, skillsRelDir)
 	if err != nil {
+		removeMaterializedSkills(ws.RepoDir, skillsRelDir, dirs)
 		return "", "", fmt.Errorf("materializing skills: %w", err)
 	}
 
@@ -81,8 +86,13 @@ func lifecycleSkillsSetup(ctx context.Context, ws *lifecycle.WalkState, step *va
 //
 // Idempotent and best-effort, modelled on ensureGitignore — a repo we cannot
 // write the exclude for still gets its skills, and the cleanup wrapper is the
-// second line of defence.
+// second line of defence. A directory that is not a repository (loop mode's
+// usual working dir) is left alone: creating .git/info there would fabricate a
+// broken repo.
 func excludeFromGit(repoDir, relDir string) {
+	if _, err := os.Stat(filepath.Join(repoDir, ".git")); os.IsNotExist(err) {
+		return
+	}
 	entry := strings.TrimSuffix(filepath.ToSlash(relDir), "/") + "/"
 	excludePath := filepath.Join(repoDir, ".git", "info", "exclude")
 
@@ -112,36 +122,39 @@ func excludeFromGit(repoDir, relDir string) {
 }
 
 // wrapCleanupWithSkillsRemoval replaces the walk's git_cleanup closure with one
-// that deletes EXACTLY the dirs Materialize created, then runs whatever cleanup
-// git_setup stashed. Removing first means the original's `git clean`/reset sees
-// an already-clean tree. A walk with no stashed cleanup still gets the removal.
-//
-// Removing only what we created is the load-bearing part: a blanket RemoveAll
-// of the skills root would delete tracked project files the runner never wrote
-// (a repo may legitimately track .claude/skills/<other>), and a commit landing
-// between cleanup and the next reset would ship that deletion to the customer.
+// that removes what Materialize created, then runs whatever cleanup git_setup
+// stashed. Removing first means the original's clean/reset sees an
+// already-clean tree. A walk with no stashed cleanup still gets the removal.
 func wrapCleanupWithSkillsRemoval(ws *lifecycle.WalkState, repoDir, skillsRelDir string, createdDirs []string) {
 	var original func()
 	if prev, ok := ws.Get("git_cleanup"); ok {
 		original, _ = prev.(func())
 	}
-	skillsRoot := filepath.Join(repoDir, filepath.FromSlash(skillsRelDir))
-
 	ws.Set("git_cleanup", func() {
-		for _, rel := range createdDirs {
-			dir := filepath.Join(repoDir, filepath.FromSlash(rel))
-			if err := os.RemoveAll(dir); err != nil {
-				slog.Warn("skills_setup: failed to remove materialized skill", "dir", dir, "error", err)
-			}
-		}
-		// Prune the scaffolding we may have created, innermost first. Each
-		// Remove fails harmlessly (and stops the walk up) the moment a dir
-		// still holds something — i.e. anything the runner did not create.
-		pruneEmptyParents(skillsRoot, repoDir)
+		removeMaterializedSkills(repoDir, skillsRelDir, createdDirs)
 		if original != nil {
 			original()
 		}
 	})
+}
+
+// removeMaterializedSkills deletes EXACTLY the dirs Materialize created, with
+// their marker entries, and prunes the scaffolding left empty.
+//
+// Removing only what we created is the load-bearing part: a blanket RemoveAll
+// of the skills root would delete tracked project files the runner never wrote
+// (a repo may legitimately track .claude/skills/<other>), and a commit landing
+// between cleanup and the next reset would ship that deletion to the customer.
+func removeMaterializedSkills(repoDir, skillsRelDir string, createdDirs []string) {
+	slugs := make([]string, 0, len(createdDirs))
+	for _, rel := range createdDirs {
+		slugs = append(slugs, path.Base(rel))
+	}
+	removeManagedSkills(repoDir, skillsRelDir, slugs)
+	// Innermost first. Each Remove fails harmlessly (and stops the walk up)
+	// the moment a dir still holds something — i.e. anything the runner did
+	// not create.
+	pruneEmptyParents(filepath.Join(repoDir, filepath.FromSlash(skillsRelDir)), repoDir)
 }
 
 // pruneEmptyParents removes dir and its ancestors while they are empty,
