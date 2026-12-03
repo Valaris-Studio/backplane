@@ -43,8 +43,9 @@ SERVER_INFO_TOOLSET = "server-info"
 DEFAULT_TOOLSET_IDS: tuple[str, ...] = ("start-here", "work-management", "knowledge-content")
 
 # Excluded from the default hand: destroying/cascading verbs, workspace-admin
-# pairs, and the runner-only pickup path. Deprecated aliases need no entry —
-# they are outside every toolset already.
+# pairs, the runner-only pickup path, and the low-use tools that left to pay
+# for save_skill's bytes. Deprecated aliases need no entry — they are outside
+# every toolset already.
 DEFAULT_EXCLUSIONS: dict[str, str] = {
     "delete_workspace": "destroys the whole workspace",
     "delete_board": "destroys a board and every card on it",
@@ -55,14 +56,19 @@ DEFAULT_EXCLUSIONS: dict[str, str] = {
     "freeze_board": "workspace admin",
     "unfreeze_board": "workspace admin, pairs with freeze_board",
     "next_assignment": "runner-only pickup path; interactive sessions claim by move_card",
+    "get_card_verdict": "low use; left to make room for save_skill",
+    "get_upload_url": "low use; left to make room for save_skill",
+    "reorder_columns": "low use; left to make room for save_skill",
+    "create_workspace": "low use; left to make room for save_skill",
 }
 
-# Pulled into the default hand from outside its groups. Read-only or at worst
-# non-destructive only — a test pins that against the catalog annotations.
+# Pulled into the default hand from outside its groups. Non-destructive only,
+# and read-only except save_skill — tests pin both against the catalog annotations.
 DEFAULT_INCLUSIONS: dict[str, str] = {
     "list_git_repos": "read-only; boards are linked to repos",
     "list_skills": "the server instructions tell interactive agents to install the board's skills",
     "get_skill": "the server instructions tell interactive agents to install the board's skills",
+    "save_skill": "non-destructive write; interactive agents save skills from a conversation",
     "get_workspace_metrics": "read-only reporting used by the standup workflow",
 }
 

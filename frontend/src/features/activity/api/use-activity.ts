@@ -11,11 +11,23 @@ import type { Activity, ActivityFilters } from "@/types/activity";
 
 const PAGE_SIZE = 50;
 
-export function useActivity(slug: string, boardId?: string, filters?: ActivityFilters) {
+interface ActivityFeedOptions {
+  /** ISO instant the first page ends before, instead of starting at the newest event. */
+  initialBefore?: string;
+}
+
+export function useActivity(
+  slug: string,
+  boardId?: string,
+  filters?: ActivityFilters,
+  { initialBefore }: ActivityFeedOptions = {},
+) {
   const queryClient = useQueryClient();
+  // A feed that starts at another point in time is a different list.
+  const keyedFilters = initialBefore ? { ...filters, initialBefore } : filters;
   const queryKey = boardId
-    ? activityKeys.byBoard(slug, boardId, filters)
-    : activityKeys.byWorkspace(slug, filters);
+    ? activityKeys.byBoard(slug, boardId, keyedFilters)
+    : activityKeys.byWorkspace(slug, keyedFilters);
 
   // The activity feed is the union of every published activity.* event.
   // A WORKSPACE feed wants all of them, so it stays unfiltered. A BOARD feed
@@ -60,7 +72,7 @@ export function useActivity(slug: string, boardId?: string, filters?: ActivityFi
       });
       return data;
     },
-    initialPageParam: undefined as string | undefined,
+    initialPageParam: initialBefore,
     getNextPageParam: (lastPage) =>
       lastPage.length === PAGE_SIZE
         ? lastPage[lastPage.length - 1]?.created_at

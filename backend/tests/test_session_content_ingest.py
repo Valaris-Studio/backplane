@@ -44,6 +44,26 @@ pytestmark = pytest.mark.usefixtures("content_storage")
 MAX_SESSION_BODY_BYTES = 512 << 20
 
 
+async def test_inline_nul_uses_lossless_object_storage(
+    client, device_client, db_session, test_workspace, test_board
+):
+    enrolled = await rich(client, device_client, db_session, test_workspace, test_board)
+    body = b"before\x00after"
+    record = rich_record(enrolled["mapping_id"], [declaration(body)])
+    result = await ingest(device_client, enrolled, [record])
+    [ack] = result["contents"]
+    assert ack["outcome"] == "available"
+    [content] = await contents(db_session)
+    assert content.inline_text is None
+    assert content.storage_backend == "local"
+    response = await client.get(
+        f"{sessions_path(test_workspace, content.session_id)}/contents/{content.id}/body"
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["text"].encode() == body
+    assert await installation_bytes(db_session, enrolled) == len(body)
+
+
 async def rich(client, device_client, db_session, test_workspace, test_board, **kw):
     return await enroll_rich(
         client, device_client, db_session, test_workspace, test_board, **kw

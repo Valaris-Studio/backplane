@@ -184,6 +184,45 @@
   "activity.loop_template.restored": {
     "params": { "template_slug": "string", "template_version": "number" }
   },
+  "activity.skill.published": {
+    "params": {
+      "skill_slug": "string",
+      "skill_name": "string",
+      "skill_version": "number",
+      "credential_kind": "string",
+      "change_reason": "nullable_string",
+      "diff_from_version": "number",
+      "diff_to_version": "number"
+    }
+  },
+  "activity.skill.restored": {
+    "params": {
+      "skill_slug": "string",
+      "skill_name": "string",
+      "skill_version": "number",
+      "restored_from_version": "number",
+      "credential_kind": "string",
+      "change_reason": "nullable_string",
+      "diff_from_version": "number",
+      "diff_to_version": "number"
+    }
+  },
+  "activity.skill.imported": {
+    "params": {
+      "skill_slug": "string",
+      "skill_name": "string",
+      "skill_version": "number",
+      "credential_kind": "string"
+    }
+  },
+  "activity.skill.draft_discarded": {
+    "params": {
+      "skill_slug": "string",
+      "skill_name": "string",
+      "skill_version": "number",
+      "credential_kind": "string"
+    }
+  },
   "activity.agent.paused": {
     "params": { "agent_name": "string" }
   },

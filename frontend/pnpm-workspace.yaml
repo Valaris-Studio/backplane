@@ -30,7 +30,9 @@ overrides:
   source-map-js: 1.2.2
   # Bound globstar part amplification (GHSA-g3hv-75wg-m249). Patched only in 11.x; eslint 9 still
   # declares ^3 but only uses the Minimatch class, which 11 keeps (lint verified identical).
-  minimatch: 11.0.3
+  minimatch: 11.0.8
+  # Patch Windows batch spawning only for the affected 7.x dependency range.
+  "cross-spawn@>=7.0.0 <7.1.0": 7.1.0
   # Mammoth parses uploaded DOCX XML; older releases have CPU/memory DoS issues.
   "@xmldom/xmldom": 0.8.15
   "@tiptap/core": 3.30.5

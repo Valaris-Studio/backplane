@@ -19,6 +19,8 @@ export const PROMPT_NAMES = [
   "pickup",
   "implement",
   "ship",
+  "skill_from_thread",
+  "improve_skill",
 ] as const;
 
 export const PROMPT_DOCS: PromptDoc[] = [
@@ -243,6 +245,47 @@ export const PROMPT_DOCS: PromptDoc[] = [
     ],
     examplePrompt:
       "Use the ship prompt for card <card_id> on board <board_id> in <workspace>. Complete it, record the completion note, and tell me what it unblocked and what to pick up next.",
+  },
+  {
+    name: "skill_from_thread",
+    role: "coder",
+    description:
+      "Turn what a conversation worked out into a reusable skill: check the library first, improve an existing skill instead of adding a near-duplicate, write the procedure without this task's facts, save it with save_skill and report the returned status.",
+    params: [
+      {
+        name: "workspace_slug",
+        required: true,
+        description: "Slug of the workspace whose skill library receives the skill.",
+      },
+      {
+        name: "board_id",
+        required: false,
+        description:
+          "ID of the board the work happened on. Passed to save_skill, which a runner needs.",
+      },
+    ],
+    examplePrompt:
+      "Use the skill_from_thread prompt for <workspace>. Save what we just worked out as a skill and tell me whether it was published or waits for approval.",
+  },
+  {
+    name: "improve_skill",
+    role: "coder",
+    description:
+      "Improve an existing skill with what a conversation learned: read the current version, change only what the lesson requires, save it with save_skill on that base version and report the returned status.",
+    params: [
+      {
+        name: "workspace_slug",
+        required: true,
+        description: "Slug of the workspace that owns the skill.",
+      },
+      {
+        name: "slug",
+        required: true,
+        description: "Slug of the skill to improve.",
+      },
+    ],
+    examplePrompt:
+      "Use the improve_skill prompt for the pdf-tools skill in <workspace>. Add the lesson from this session and tell me the status the save returned.",
   },
 ];
 

@@ -16,7 +16,7 @@ from app.exceptions import (
     ValidationError,
 )
 from app.models.workspace import Workspace
-from app.models.workspace_config import WorkspaceConfig
+from app.models.workspace_config import SKILLS_POLICY_REVIEWED, WorkspaceConfig
 from app.repositories.agents.agent import AgentRepository
 from app.repositories.agents.sensor import SensorCatalogRepository
 from app.repositories.agents.team import TeamRepository
@@ -346,15 +346,16 @@ DEFAULT_PIPELINE_CONFIG = {
                     # chained under the board's acceptance card so unfinished
                     # wiring blocks final acceptance.
                     "mcp__valaris__add_card_dependency",
-                    # Skills self-improvement: read the catalog, then propose a
-                    # distilled methodology — a human decides via the risk-60
-                    # approval. NOTE: the skills_proposal_enabled strip applies
+                    # Skills self-improvement: read the catalog, then save a
+                    # distilled methodology — a workspace member with skill
+                    # rights decides via the risk-60 approval. NOTE: the skills_proposal_enabled strip applies
                     # only to the LOOP serve path (BoardService.get_loop_config)
                     # — pipeline configs are served unstripped, so this grant is
                     # unconditional here; the approval gate is the backstop.
                     "mcp__valaris__list_skills",
                     "mcp__valaris__get_skill",
                     "mcp__valaris__propose_skill",
+                    "mcp__valaris__save_skill",
                 ],
                 "inject_directives": True,
                 "approval_enabled": True,
@@ -447,6 +448,7 @@ DEFAULT_PIPELINE_CONFIG = {
                             "mcp__valaris__list_skills",
                             "mcp__valaris__get_skill",
                             "mcp__valaris__propose_skill",
+                            "mcp__valaris__save_skill",
                         ],
                         "inject_directives": True,
                         "approval_enabled": True,
@@ -1594,6 +1596,12 @@ DEFAULT_PIPELINE_CONFIG = {
     },
 }
 
+# The values `get_current_user` sets for a person's own login, as opposed to
+# `api_key`. Keep in step with the tiers in app/core/auth.py.
+SKILLS_POLICY_CHANGE_AUTHENTICATION_METHODS = frozenset(
+    {"session", "dev", "iap", "trusted_proxy"}
+)
+
 PLATFORM_DEFAULTS = {
     "max_rework_attempts": 3,
     "card_cooldown_hours": 1.0,
@@ -1605,6 +1613,7 @@ PLATFORM_DEFAULTS = {
     "role_labels": None,
     "conflict_consolidator": None,
     "enforce_done_merge_gate": True,
+    "skills_policy": SKILLS_POLICY_REVIEWED,
     # Bumped 0->1 when the default went 5-role -> 6-role (2026-06-08). Lets an
     # operator tell which cohort a workspace was seeded from.
     "version": 1,
@@ -1788,6 +1797,7 @@ class WorkspaceConfigService:
                 "role_labels": config.role_labels,
                 "conflict_consolidator": config.conflict_consolidator,
                 "enforce_done_merge_gate": config.enforce_done_merge_gate,
+                "skills_policy": config.skills_policy,
                 "completion_policy": config.completion_policy,
                 "version": config.version,
                 "context_source_warnings": warnings,
@@ -1858,8 +1868,32 @@ class WorkspaceConfigService:
         # smuggled in a mixed payload lands nothing. Lazy import as in
         # kanban/board.py: core.auth and the service layer load each other
         # lazily.
-        from app.core.auth import current_agent_id
+        from app.core.auth import current_agent_id, current_authentication_method
 
+        # An explicit null means "leave it", like an omitted field: the column
+        # is NOT NULL.
+        if "skills_policy" in update_dict and update_dict["skills_policy"] is None:
+            del update_dict["skills_policy"]
+        stored_skills_policy = (
+            config.skills_policy if config else SKILLS_POLICY_REVIEWED
+        )
+        # Re-sending the stored value is not a change, whoever sends it: it
+        # writes nothing and does not bump the version.
+        if update_dict.get("skills_policy") == stored_skills_policy:
+            del update_dict["skills_policy"]
+        # The policy decides who may publish what agents are steered by, so
+        # only a person's own login may move it. An allow-list: a credential
+        # kind nobody has vetted, or no credential at all, is refused. Checked
+        # before anything is applied so a mixed payload lands nothing.
+        if (
+            "skills_policy" in update_dict
+            and current_authentication_method.get()
+            not in SKILLS_POLICY_CHANGE_AUTHENTICATION_METHODS
+        ):
+            raise ForbiddenError(
+                "The skills policy can only be changed from a signed-in session",
+                error_code="session_required",
+            )
         if (
             "enforce_done_merge_gate" in update_dict
             and current_agent_id.get() is not None

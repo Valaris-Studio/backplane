@@ -330,6 +330,7 @@ async def test_get_board_titles_only_slims_cards(mock_client, ctx):
                         "description": "a" * 5000,
                         "participants": [{"user_id": "u1"}],
                         "agent_presence": "active",
+                        "active_execution_id": "exec-task-1",
                         "depends_on_count": 2,
                     },
                 ],
@@ -344,10 +345,12 @@ async def test_get_board_titles_only_slims_cards(mock_client, ctx):
     assert card["status"] == "open"
     assert card["priority"] == "high"
     assert card["labels"] == ["auth"]
+    # Kept too: the "being worked on" flag an agent needs when it scans the board.
+    assert card["agent_presence"] == "active"
+    assert card["active_execution_id"] == "exec-task-1"
     # Dropped: the heavy/derived fields.
     assert "description" not in card
     assert "participants" not in card
-    assert "agent_presence" not in card
     assert "depends_on_count" not in card
     # Count is still surfaced.
     assert result["columns"][0]["_card_count"] == 1

@@ -16,7 +16,7 @@ export const CREATE_CARD_HOTKEY = "n";
 // nested block element (a <p>), not at the editable root. (jsdom also leaves
 // `isContentEditable` undefined, so the attribute walk is the only form that
 // is both correct in a browser and observable in a test.)
-function isTypingTarget(target: EventTarget | null): boolean {
+export function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   if (target.closest('[contenteditable="true"], [contenteditable=""]')) return true;
   return ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
@@ -24,7 +24,7 @@ function isTypingTarget(target: EventTarget | null): boolean {
 
 // Any open modal owns the keyboard: stacking a create dialog behind a card
 // sheet or a confirm would leave two competing focus traps.
-function hasOpenModal(): boolean {
+export function hasOpenModal(): boolean {
   return document.querySelector('[role="dialog"][aria-modal="true"]') !== null;
 }
 

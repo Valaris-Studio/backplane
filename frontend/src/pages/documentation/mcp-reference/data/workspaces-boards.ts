@@ -274,7 +274,7 @@ export const WORKSPACES_BOARDS_TOOL_DOCS: ToolDoc[] = [
         name: "titles_only",
         required: false,
         description:
-          "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels for large boards.",
+          "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels plus the being-worked-on flag (agent_presence, active_execution_id) for large boards.",
       },
     ],
     gotchas: [

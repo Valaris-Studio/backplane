@@ -27,6 +27,7 @@ vi.mock("@/hooks/useWorkspaceAdmin", () => ({
 }));
 
 import { SkillsLibrary } from "@/features/skills/components/SkillsLibrary";
+import { versionHistoryHandler } from "./skill-version-history";
 
 const SLUG = "acme";
 const SKILLS_URL = "/api/workspaces/" + SLUG + "/skills";
@@ -55,7 +56,7 @@ const LIVE_SKILL: SkillFixture = {
   archived_at: null,
 };
 
-// Version 5 on purpose: unique among all fixtures, so "v5" appearing is an
+// Version 5 on purpose: unique among all fixtures, so "Version 5" appearing is an
 // unambiguous "the ARCHIVED skill's detail finished loading" signal even in
 // tests that select Deploy Runbook (v1–v3) first.
 const ARCHIVED_SKILL: SkillFixture = {
@@ -150,6 +151,7 @@ function stubArchiveEndpoints() {
         versions: VERSIONS_BY_SLUG[slug] ?? [],
       });
     }),
+    versionHistoryHandler(SKILLS_URL, (skillSlug) => VERSIONS_BY_SLUG[skillSlug]),
     http.get(SKILLS_URL + "/:skillSlug/versions/:n", ({ params }) => {
       const slug = params.skillSlug as string;
       const n = Number(params.n);
@@ -267,7 +269,7 @@ describe("SkillsLibrary — show archived toggle", () => {
     // Row badge, before anything is selected.
     expect(screen.getAllByText("Archived").length).toBeGreaterThanOrEqual(1);
 
-    await selectSkill(user, "Legacy Playbook", "v5");
+    await selectSkill(user, "Legacy Playbook", "Version 5");
     // Row badge + detail-pane badge.
     await waitFor(() => {
       expect(screen.getAllByText("Archived").length).toBeGreaterThanOrEqual(2);
@@ -281,7 +283,7 @@ describe("SkillsLibrary — archive / unarchive actions", () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await selectSkill(user, "Deploy Runbook", "v3");
+    await selectSkill(user, "Deploy Runbook", "Version 3");
     await user.click(screen.getByRole("button", { name: /^archive$/i }));
 
     await waitFor(() => {
@@ -300,7 +302,7 @@ describe("SkillsLibrary — archive / unarchive actions", () => {
     renderLibrary();
 
     await toggleShowArchived(user);
-    await selectSkill(user, "Legacy Playbook", "v5");
+    await selectSkill(user, "Legacy Playbook", "Version 5");
     await user.click(screen.getByRole("button", { name: /^unarchive$/i }));
 
     await waitFor(() => {
@@ -323,12 +325,12 @@ describe("SkillsLibrary — archive / unarchive actions", () => {
     // they just cannot change archive state.
     await toggleShowArchived(user);
 
-    await selectSkill(user, "Deploy Runbook", "v3");
+    await selectSkill(user, "Deploy Runbook", "Version 3");
     expect(
       screen.queryByRole("button", { name: /^archive$/i }),
     ).not.toBeInTheDocument();
 
-    await selectSkill(user, "Legacy Playbook", "v5");
+    await selectSkill(user, "Legacy Playbook", "Version 5");
     expect(
       screen.queryByRole("button", { name: /^unarchive$/i }),
     ).not.toBeInTheDocument();
@@ -343,7 +345,7 @@ describe("SkillsLibrary — archive / unarchive actions", () => {
     renderLibrary();
 
     await toggleShowArchived(user);
-    await selectSkill(user, "Deploy Runbook", "v3");
+    await selectSkill(user, "Deploy Runbook", "Version 3");
     // Toggle ON lists the already-archived Legacy Playbook, whose row badge is
     // the ONLY one — the still-live Deploy Runbook contributes none, row or
     // detail.
@@ -361,8 +363,8 @@ describe("SkillsLibrary — archive / unarchive actions", () => {
     });
     // ...and the full version history still reachable (archive is skill-level
     // only; versions are untouched).
-    expect(screen.getByText("v3")).toBeInTheDocument();
-    expect(screen.getByText("v2")).toBeInTheDocument();
-    expect(screen.getByText("v1")).toBeInTheDocument();
+    expect(screen.getByText("Version 3")).toBeInTheDocument();
+    expect(screen.getByText("Version 2")).toBeInTheDocument();
+    expect(screen.getByText("Version 1")).toBeInTheDocument();
   });
 });

@@ -250,7 +250,8 @@ _SLOTS = [
 
 TEMPLATE = SystemTemplate(
     slug="coding-loop-easy",
-    version=3,
+    # 3 -> 4: the distill stratum names `save_skill` and who approves a save.
+    version=4,
     name="Coding loop — Guided",
     profile={
         "emoji": "🌱",

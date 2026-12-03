@@ -84,7 +84,29 @@
     "relax_gate_requires_self_merge": "A trava de merge ao concluir só pode ser afrouxada com o pouso self_merge, não com “{{loop_landing}}”.",
     "owner_role_owner_only": "Apenas um proprietário pode gerenciar a função de proprietário.",
     "last_owner": "Um espaço de trabalho não pode perder seu último proprietário.",
-    "human_required": "Esta ação exige um operador humano — chaves de agente não podem alterar a função de proprietário."
+    "human_required": "Esta ação exige um operador humano — chaves de agente não podem alterar a função de proprietário.",
+    "invalid_import_source": "Isso não é um repositório do GitHub. Use proprietário/repo, proprietário/repo@ref ou um link do github.com.",
+    "unsupported_source_host": "Só é possível importar repositórios do github.com.",
+    "source_not_found_or_private": "Esse repositório não existe ou é privado. Só é possível importar repositórios públicos.",
+    "source_ref_not_found": "Esse repositório não tem nenhuma branch, tag ou commit com esse nome.",
+    "source_rate_limited": "O GitHub está limitando as solicitações deste servidor. Tente novamente em alguns minutos.",
+    "source_timeout": "O GitHub não respondeu a tempo. Tente novamente.",
+    "source_unavailable": "Não foi possível ler o GitHub agora. Tente novamente.",
+    "import_rate_limited": "Você atingiu o limite de importações. Tente novamente em um minuto.",
+    "skill_not_found_at_path": "Não há mais nenhuma habilidade nesse caminho.",
+    "skill_bundle_over_limit": "Esta habilidade contém mais do que uma habilidade comporta. Deixe alguns arquivos de fora para importar o restante.",
+    "unsupported_file_names": "Esta habilidade tem nomes de arquivo que não podem ser gravados em um runner Windows.",
+    "unsupported_tree_entries": "Esta habilidade contém links simbólicos, submódulos ou arquivos do Git LFS, que não podem ser importados.",
+    "file_path_too_long": "Esta habilidade tem caminhos de arquivo com mais de 1024 caracteres.",
+    "repository_too_large": "Esse repositório é grande demais para ser listado, então não é possível importar habilidades dele.",
+    "commit_not_on_default_branch": "Esse commit não está na branch padrão. Use a branch ou a tag que o contém.",
+    "skills_import_disabled": "A importação de habilidades está desativada neste servidor. Fale com quem administra esta instância do Backplane.",
+    "skill_archived": "Esta habilidade está arquivada. Desarquive-a antes de importá-la de novo.",
+    "slug_not_derivable": "Não conseguimos determinar um nome para esta habilidade. Escolha um slug para importá-la.",
+    "skill_version_not_draft": "Esta versão não é mais um rascunho, então não pode ser descartada.",
+    "upstream_check_superseded": "Esta habilidade mudou durante a verificação. Verifique de novo.",
+    "archived_skill_draft_kept": "Esta é a única versão de uma habilidade arquivada, então não pode ser descartada. Primeiro desarquive a habilidade.",
+    "import_draft_discarded": "O rascunho foi descartado enquanto esta importação estava em andamento. Importe a habilidade de novo."
   },
   "theme": {
     "system": "Sistema",
@@ -223,7 +245,8 @@
         "removed_member": "Membro removido",
         "dependency_added": "Dependência adicionada",
         "dependency_removed": "Dependência removida",
-        "dependencies_replaced": "Dependências substituídas"
+        "dependencies_replaced": "Dependências substituídas",
+        "task_run": "Execução de tarefa"
       }
     },
     "caption": {
@@ -631,17 +654,74 @@
       "title": "Tendência de atividade",
       "rangeLabel": "Período da tendência",
       "days_one": "{{count}} dia",
+      "days_many": "{{count}} dias",
       "days_other": "{{count}} dias",
       "today": "Hoje",
-      "empty": "Ainda não há atividade neste período.",
-      "chartLabel_one": "{{total}} atividade no último {{count}} dia",
-      "chartLabel_other": "{{total}} atividades nos últimos {{count}} dias",
-      "pointEvents_one": "{{count}} evento",
-      "pointEvents_other": "{{count}} eventos",
-      "pointAria": "{{date}}: {{events}}",
-      "days_many": "{{count}} dias",
-      "chartLabel_many": "{{total}} atividades nos últimos {{count}} dias",
-      "pointEvents_many": "{{count}} eventos"
+      "events_one": "evento",
+      "events_many": "eventos",
+      "events_other": "eventos",
+      "changeUp": "↑ {{percent}}% em relação aos {{count}} dias anteriores",
+      "changeDown": "↓ {{percent}}% em relação aos {{count}} dias anteriores",
+      "changeFlat": "Igual aos {{count}} dias anteriores",
+      "changeLarge": "↑ 10 vezes ou mais em relação aos {{count}} dias anteriores",
+      "changeNoPrevious": "Sem atividade nos {{count}} dias anteriores",
+      "busiestDay": "Dia mais ativo",
+      "busiestWeek": "Semana mais ativa",
+      "weekOf": "Semana de {{date}}",
+      "quietDays": "Dias sem atividade",
+      "quietWeeks": "Semanas sem atividade",
+      "peopleAndAgents": "Pessoas e agentes",
+      "peopleAgentsSplit": "{{people}}% pessoas · {{agents}}% agentes",
+      "colorBy": "Colorir por",
+      "colorByType": "Tipo",
+      "colorByPerson": "Pessoa",
+      "filterPeople": "Pessoas e agentes",
+      "filterPeopleAll": "Todos",
+      "filterPeopleSome_one": "{{count}} selecionado",
+      "filterPeopleSome_many": "{{count}} selecionados",
+      "filterPeopleSome_other": "{{count}} selecionados",
+      "filterTypes": "Tipos",
+      "filterTypesAll": "Todos os tipos",
+      "filterBoard": "Quadro",
+      "filterBoardAll": "Todos os quadros",
+      "reset": "Redefinir",
+      "resetFilters": "Redefinir filtros",
+      "family": {
+        "cards": "Cartões",
+        "moves": "Movimentações de cartões",
+        "notes": "Notas e documentos",
+        "runs": "Execuções de agentes",
+        "setup": "Configuração",
+        "people": "Pessoas e acesso",
+        "other": "Outros"
+      },
+      "others_one": "mais {{count}}",
+      "others_many": "mais {{count}}",
+      "others_other": "mais {{count}}",
+      "removedAgent": "Agente removido",
+      "agentBadge": "Agente",
+      "thisWeek": "Esta semana",
+      "dateRange": "{{start}} a {{end}}",
+      "viewInHistory": "Ver no histórico",
+      "legendLabel": "Séries. Selecione uma para mostrar só ela",
+      "plotLabel": "Atividade por {{unit}}, últimos {{count}} dias, {{events}}",
+      "unitDay": "dia",
+      "unitWeek": "semana",
+      "barSummary": "{{date}}: {{events}}. {{breakdown}}",
+      "barQuiet": "{{date}}: sem atividade",
+      "timezoneNote": "Os dias são contados no seu fuso horário ({{timezone}}).",
+      "timezoneFallbackNote": "Os dias são contados em {{timezone}} porque não foi possível usar o seu fuso horário.",
+      "partialNote": "O dia de hoje ainda está em andamento.",
+      "showTable": "Mostrar como tabela",
+      "hideTable": "Ocultar tabela",
+      "tableCaption": "Atividade por {{unit}} e por {{dimension}}",
+      "tableDate": "Data",
+      "tableTotal": "Total",
+      "emptyTitle": "Sem atividade nos últimos {{count}} dias.",
+      "emptyHint": "Crie um cartão ou uma nota e isso aparecerá aqui.",
+      "noMatch": "Nada corresponde a estes filtros.",
+      "error": "Não foi possível carregar a atividade.",
+      "retry": "Tentar novamente"
     },
     "activityFilter": {
       "label": "Filtrar atividade por tipo",
@@ -1404,6 +1484,8 @@
       "gapBaseline": "Houve alterações não registradas antes desta versão; esse intervalo é desconhecido.",
       "unknownActor": "Autor desconhecido",
       "revision": "Revisão {{revision}}",
+      "copyRevisionLink": "Copiar link para a revisão {{revision}}",
+      "revisionUnavailable": "Esta revisão salva não está disponível.",
       "group": "Mostrar {{count}} revisões",
       "empty": "Ainda não há histórico registrado. A próxima alteração salva preservará o estado anterior desta nota.",
       "select": "Selecione uma revisão para consultar suas alterações salvas.",
@@ -1799,6 +1881,10 @@
     "hoursAgo": "há {{count}} h",
     "daysAgo": "há {{count}} d",
     "workspaceHistory": "Histórico do espaço de trabalho",
+    "history": {
+      "upTo": "Até {{date}}",
+      "clearUpTo": "Ver os mais recentes"
+    },
     "loadMore": "Carregar mais",
     "noMore": "Não há mais atividades",
     "filterByType": "Filtrar por tipo",
@@ -1830,7 +1916,8 @@
       "removed_member": "Membro removido",
       "dependency_added": "Dependência adicionada",
       "dependency_removed": "Dependência removida",
-      "dependencies_replaced": "Dependências substituídas"
+      "dependencies_replaced": "Dependências substituídas",
+      "task_run": "Execução de tarefa"
     },
     "board": {
       "created": "criou o quadro '{{board_name}}'",
@@ -1932,6 +2019,12 @@
       "unarchived": "desarquivou o template de ciclo '{{template_slug}}' v{{template_version}}",
       "restored": "restaurou o template de ciclo '{{template_slug}}' v{{template_version}}"
     },
+    "skill": {
+      "published": "publicou a versão {{skill_version}} da habilidade '{{skill_name}}'",
+      "restored": "restaurou a habilidade '{{skill_name}}' para a versão {{restored_from_version}} como versão {{skill_version}}",
+      "imported": "importou a habilidade '{{skill_name}}' como versão {{skill_version}} em rascunho",
+      "draft_discarded": "descartou a versão {{skill_version}} em rascunho da habilidade '{{skill_name}}'"
+    },
     "definition": {
       "created": "criou a definição do quadro",
       "updated": "atualizou a definição do quadro"
@@ -2023,6 +2116,11 @@
       "reject": "Rejeitar",
       "decide": "Decidir",
       "view": "Ver"
+    },
+    "skillPublication": {
+      "needsRights": "Precisa de alguém que possa gerenciar habilidades",
+      "openSkill": "Abrir habilidade",
+      "noLongerAllowed": "Você não pode mais aprovar nem rejeitar publicações de habilidades neste espaço de trabalho."
     },
     "filter": {
       "searchPlaceholder": "Buscar aprovações…",
@@ -3019,6 +3117,9 @@
       "import_pipeline_bundle": {
         "summary": "Importar um pacote de pipeline."
       },
+      "import_skill": {
+        "summary": "Importar uma skill de um repositório público do GitHub como rascunho."
+      },
       "list_activity": {
         "summary": "Listar a atividade."
       },
@@ -3101,7 +3202,7 @@
         "summary": "Pausar um agente para impedir que seu Runner assuma novos cartões."
       },
       "propose_skill": {
-        "summary": "Propor uma skill pendente de aprovação humana."
+        "summary": "Propor uma skill pendente de aprovação."
       },
       "publish_loop_template": {
         "summary": "Publicar o rascunho de um template de ciclo como uma nova versão."
@@ -3133,6 +3234,9 @@
       "restore_loop_template_version": {
         "summary": "Preparar como rascunho uma versão publicada anterior."
       },
+      "restore_skill": {
+        "summary": "Publicar novamente uma versão anterior de uma skill."
+      },
       "resume_agent": {
         "summary": "Retomar a atribuição de cartões a um agente pausado."
       },
@@ -3141,6 +3245,9 @@
       },
       "rotate_agent_key": {
         "summary": "Trocar a chave de API de um agente e invalidar a chave anterior."
+      },
+      "save_skill": {
+        "summary": "Criar uma skill ou salvar uma nova versão."
       },
       "search_cards": {
         "summary": "Pesquisar cartões."
@@ -6001,7 +6108,7 @@
             ]
           },
           "skill_publication": {
-            "summary": "Um agente de loop propôs publicar uma nova versão de habilidade. Base 60: uma habilidade publicada muda o que toda sessão de agente futura deste espaço de trabalho aprende, então ela nunca pode ser aprovada automaticamente.",
+            "summary": "Um agente propôs uma nova versão de uma habilidade. Publicá-la muda o que os agentes aprendem, então uma pessoa sempre decide.",
             "rows": [
               {
                 "label": "Pontuação base",
@@ -8150,6 +8257,12 @@
       "setTempPassword": "Definir uma senha temporária para este membro",
       "changeRole": "Alterar a função do membro do espaço de trabalho"
     },
+    "skills": {
+      "searchResults": "Habilidades, entradas do catálogo e fontes",
+      "collapseGuide": "Recolher ou expandir o guia",
+      "dismissGuide": "Ocultar o guia",
+      "copyPrompt": "Copiar prompt: {{topic}}"
+    },
     "mcpOnboarding": {
       "steps": "Passos do assistente",
       "copyApiKey": "Copiar a chave de API",
@@ -9276,23 +9389,93 @@
   },
   "skills": {
     "title": "Habilidades",
-    "subtitle": "Pacotes versionados de conhecimento procedimental (métodos, listas de verificação, convenções) que os quadros deste espaço de trabalho ensinam aos seus agentes",
-    "searchPlaceholder": "Buscar habilidades",
-    "tabs": {
-      "workspace": "Espaço de trabalho",
-      "fromCatalog": "Do catálogo"
+    "subtitle": "Métodos reutilizáveis que seus agentes seguem. Vincule-os a quadros ou instale-os nas suas próprias sessões de agente.",
+    "searchPlaceholder": "Buscar habilidades, o catálogo e fontes",
+    "sections": {
+      "workspace": "Neste espaço de trabalho",
+      "catalog": "Catálogo integrado",
+      "sources": "Fontes sugeridas",
+      "importFromGithub": "Importar do GitHub",
+      "showAll": "Mostrar todas ({{total}})",
+      "lookIn": "Procurar habilidades em {{source}}",
+      "containsHighlight": "Contém: {{name}}",
+      "catalogLoadError": "Não foi possível carregar o catálogo.",
+      "tryAgain": "Tentar novamente"
+    },
+    "search": {
+      "noMatchTitle": "Nada corresponde a \"{{query}}\"",
+      "noMatchBody": "Confira a grafia ou cole um repositório do GitHub, como proprietário/repo, para procurar habilidades nele.",
+      "clear": "Limpar busca",
+      "shortcutHint": "Pressione / para buscar"
+    },
+    "list": {
+      "status": {
+        "newDraft": "Novo rascunho"
+      },
+      "backToSkills": "Voltar para habilidades",
+      "waitingForReview_one": "{{count}} aguardando revisão",
+      "waitingForReview_many": "{{count}} aguardando revisão",
+      "waitingForReview_other": "{{count}} aguardando revisão"
+    },
+    "statusHelp": {
+      "draft": "Salva, mas não publicada. Nenhum agente recebe um rascunho.",
+      "proposed": "Salva por um agente e aguardando a aprovação de uma pessoa. Ainda não foi publicada.",
+      "archived": "Oculta nas listas. Os quadros já vinculados a ela continuam a recebê-la. Ela não pode ser vinculada de novo até ser desarquivada.",
+      "newDraft": "Publicada, com um rascunho mais recente aguardando publicação."
     },
     "empty": {
       "title": "Ainda não há habilidades",
-      "description": "Ative uma habilidade do catálogo para começar. As habilidades trazem metodologia reutilizável, não atualizações de status nem contexto específico de um cartão, que pertencem ao quadro."
+      "description": "Uma habilidade é um método que seus agentes podem seguir, escrito uma vez e reutilizado. Comece pelo catálogo integrado, importe uma do GitHub ou escreva a sua.",
+      "descriptionImportOnly": "Uma habilidade é um método que seus agentes podem seguir, escrito uma vez e reutilizado. Comece pelo catálogo integrado ou importe uma do GitHub.",
+      "descriptionReader": "Ninguém adicionou uma habilidade a este espaço de trabalho ainda.",
+      "browseCatalog": "Explorar o catálogo",
+      "importFromGithub": "Importar do GitHub",
+      "needsPublisher": "Alguém que possa gerenciar habilidades precisa publicar o que você importar."
     },
-    "noMatches": "Nada corresponde à sua busca",
     "detail": {
-      "selectPrompt": "Selecione uma habilidade para ver suas versões e conteúdo",
+      "selectPrompt": "Selecione uma habilidade para lê-la, ver o histórico dela e saber como usá-la.",
+      "notPublished": "Esta habilidade ainda não foi publicada",
+      "showingVersion": "Exibindo a versão {{version}} ({{status}})",
       "provenanceCatalog": "Catálogo",
-      "versionHistory": "Histórico de versões",
       "versionLabel": "v{{version}}",
-      "lintWarnings": "O playbook menciona ferramentas fora dos seus toolsets: {{tools}}"
+      "lintWarnings": "Esta habilidade menciona ferramentas fora dos seus toolsets: {{tools}}"
+    },
+    "history": {
+      "title": "Histórico",
+      "versionLabel": "Versão {{version}}",
+      "empty": "Ainda não há versões.",
+      "loadError": "Não foi possível carregar o histórico. Tente novamente.",
+      "loadMore": "Carregar versões anteriores",
+      "unknownActor": "Autor desconhecido",
+      "method": {
+        "signedIn": "Com sessão iniciada",
+        "apiKey": "Chave de API"
+      },
+      "restoredFrom": "Restaurada a partir da versão {{version}}",
+      "viewChanges": "Ver alterações",
+      "diff": {
+        "title": "Alterações na versão {{version}}",
+        "comparedWith": "Em comparação com a versão {{version}}",
+        "firstVersion": "Esta é a primeira versão. Não há versão anterior com a qual compará-la.",
+        "noChanges": "Não há alterações de arquivos entre estas versões.",
+        "loadError": "Não foi possível carregar as alterações. Tente novamente.",
+        "added": "Adicionado",
+        "removed": "Removido",
+        "modified": "Modificado",
+        "madeExecutable": "Marcado como executável.",
+        "madeNotExecutable": "Não está mais marcado como executável.",
+        "binaryChanged": "Arquivo binário alterado ({{before}} para {{after}})",
+        "binaryAdded": "Arquivo binário adicionado ({{size}})",
+        "binaryRemoved": "Arquivo binário removido ({{size}})"
+      },
+      "restore": {
+        "action": "Restaurar",
+        "title": "Restaurar a versão {{version}}?",
+        "description": "O conteúdo da versão {{version}} é publicado como uma nova versão. Os quadros que seguem a versão mais recente vão recebê-la. Os quadros fixados em uma versão específica não mudam.",
+        "reasonLabel": "Motivo (opcional)",
+        "confirm": "Restaurar versão",
+        "alreadyCurrent": "A versão {{version}} já é a versão atual. Nada mudou."
+      }
     },
     "status": {
       "draft": "Rascunho",
@@ -9308,7 +9491,8 @@
       "archivedBadge": "Arquivada"
     },
     "proposal": {
-      "pendingBanner": "Um agente propôs a versão {{version}} desta habilidade; está pendente de revisão.",
+      "pendingBanner": "Um agente propôs a versão {{version}} desta habilidade. Ela não é publicada até que alguém a aprove.",
+      "pendingBannerNoRights": "Um agente propôs a versão {{version}} desta habilidade. Alguém que possa gerenciar habilidades precisa revisá-la.",
       "approve": "Aprovar",
       "reject": "Rejeitar"
     },
@@ -9317,7 +9501,7 @@
       "newVersion": "Nova versão",
       "publish": "Publicar",
       "createSkillTitle": "Nova habilidade",
-      "createSkillDescription": "Escreva a habilidade como um pacote SKILL.md; o frontmatter fornece o nome e a descrição. Reúna um método reutilizável que outro agente possa seguir em outro cartão; apenas arquivos de texto.",
+      "createSkillDescription": "Escreva a habilidade como um arquivo SKILL.md. O nome e a descrição vêm do bloco no início do arquivo. Você pode adicionar arquivos de texto ao lado dele. Arquivos binários só podem chegar por importação ou por um agente.",
       "createVersionTitle": "Nova versão",
       "createVersionDescription": "Comece pelos arquivos da versão mais recente e salve suas edições como um novo rascunho.",
       "slugLabel": "Slug",
@@ -9325,31 +9509,420 @@
       "skillMdLabel": "SKILL.md",
       "pathLabel": "Caminho",
       "pathPlaceholder": "references/checklist.md",
-      "pathHint": "Caminho relativo dentro do pacote da habilidade — referencie-o a partir do SKILL.md.",
+      "pathHint": "Caminho dentro da habilidade. Mencione-o no SKILL.md para que os agentes saibam que devem lê-lo.",
       "fileContentLabel": "Conteúdo",
       "addFile": "Adicionar arquivo",
       "removeFile": "Remover arquivo",
       "createSkill": "Criar habilidade",
-      "createVersion": "Criar versão",
+      "createVersion": "Salvar rascunho",
       "alreadyExists": "Já existe uma habilidade com este slug."
     },
     "catalog": {
       "activate": "Ativar",
-      "empty": "O catálogo não tem entradas",
-      "activated": "Ativada"
+      "empty": "O catálogo integrado está vazio.",
+      "activated": "Ativada",
+      "detailNote": "Ao ativar, esta habilidade é copiada para o espaço de trabalho e publicada. Depois você pode editá-la.",
+      "needsRights": "Somente quem pode gerenciar habilidades pode ativar habilidades do catálogo.",
+      "activateHelp": "Copia esta habilidade para o espaço de trabalho e a publica."
+    },
+    "import": {
+      "source": {
+        "browse": "Explorar",
+        "browseSkills": "Explorar habilidades",
+        "pinnedTo": "fixada em {{ref}}",
+        "includes": "Inclui: {{names}}",
+        "skillsCount_one": "{{count}} habilidade",
+        "skillsCount_many": "{{count}} habilidades",
+        "skillsCount_other": "{{count}} habilidades",
+        "label": "Repositório do GitHub",
+        "placeholder": "proprietário/repo, proprietário/repo@branch ou um link do github.com",
+        "helper": "Somente repositórios públicos.",
+        "findSkills": "Procurar habilidades",
+        "importThisSkill": "Importar esta habilidade",
+        "singleSkillNote": "Este link aponta para uma única habilidade. Ela será importada como rascunho.",
+        "suggested": "Fontes sugeridas",
+        "budgetHelp": "Cada listagem de um repositório e cada importação de uma habilidade contam para o limite de 10 solicitações por minuto e 60 por hora por pessoa.",
+        "reading": "Lendo {{source}} no GitHub",
+        "slowNote": "Repositórios grandes podem levar até um minuto.",
+        "invalidShape": "Use proprietário/repo, proprietário/repo@ref ou um link do github.com."
+      },
+      "action": "Importar",
+      "title": "Importar uma habilidade",
+      "intro": "Uma habilidade é importada como rascunho não publicado. Nada chega a um agente até que alguém a publique.",
+      "stepsLabel": "Etapas da importação",
+      "steps": {
+        "source": "Fonte",
+        "pick": "Escolha uma habilidade",
+        "review": "Revisão"
+      },
+      "pick": {
+        "header": "{{source}} em {{commit}}",
+        "viewCommit": "Ver este commit no GitHub",
+        "found_one": "{{count}} habilidade encontrada",
+        "found_many": "{{count}} habilidades encontradas",
+        "found_other": "{{count}} habilidades encontradas",
+        "filterPlaceholder": "Filtrar por nome, descrição ou pasta",
+        "noFilterMatch": "Nenhuma habilidade corresponde a este filtro.",
+        "files_one": "{{count}} arquivo",
+        "files_many": "{{count}} arquivos",
+        "files_other": "{{count}} arquivos",
+        "root": "Raiz do repositório",
+        "cannotRead": "Não é possível ler esta habilidade: {{reason}}",
+        "overFiles": "Mais de {{limit}} arquivos",
+        "overSize": "Mais de {{size}}",
+        "alreadyImported": "Já importada",
+        "moreHeading": "Mais habilidades (listadas por pasta)",
+        "moreNote": "Os nomes e as descrições são lidos apenas para as primeiras 30 habilidades.",
+        "descriptionNotRead": "Descrição não lida.",
+        "matchedByFolder_one": "Correspondência apenas pelo nome da pasta: {{count}}.",
+        "matchedByFolder_many": "Correspondências apenas pelo nome da pasta: {{count}}.",
+        "matchedByFolder_other": "Correspondências apenas pelo nome da pasta: {{count}}.",
+        "truncated": "Mostrando {{shown}} de {{total}} habilidades. Para importar uma que não está na lista, cole o link da pasta dela no GitHub.",
+        "none": "Nenhuma habilidade encontrada em {{source}}. Uma habilidade é uma pasta que contém um arquivo SKILL.md.",
+        "importAsDraft": "Importar como rascunho",
+        "back": "Voltar",
+        "needsPublisherNote": "Você pode importar um rascunho. Alguém que possa gerenciar habilidades precisa publicá-lo."
+      },
+      "review": {
+        "created": {
+          "title": "Importada como rascunho",
+          "body": "{{name}} foi importada de {{source}} em {{commit}}. Ela não está publicada e nenhum agente pode usá-la ainda."
+        },
+        "newVersion": {
+          "title": "Novo rascunho a partir da fonte",
+          "body": "A versão {{version}} de {{name}} contém a fonte como ela está em {{commit}}. A versão {{published}} continua publicada até você publicar esta.",
+          "bodyUnpublished": "A versão {{version}} de {{name}} contém a fonte como ela está em {{commit}}. Ainda não há nenhuma versão publicada desta habilidade."
+        },
+        "unchanged": {
+          "title": "Já está atualizada",
+          "body": "{{name}} já contém esta habilidade como ela está na fonte. Nada foi importado."
+        },
+        "openSkill": "Abrir habilidade",
+        "draftVersion": "Rascunho · versão {{version}}",
+        "licence": {
+          "label": "Licença"
+        },
+        "files": {
+          "label": "Arquivos",
+          "summary_one": "{{count}} arquivo, {{size}}",
+          "summary_many": "{{count}} arquivos, {{size}}",
+          "summary_other": "{{count}} arquivos, {{size}}",
+          "binary_one": ", {{count}} binário",
+          "binary_many": ", {{count}} binários",
+          "binary_other": ", {{count}} binários"
+        },
+        "leftOut": {
+          "label": "Deixados de fora",
+          "overFileLimit": "Maior que 512 KB",
+          "excludedByCaller": "Deixado de fora por você",
+          "icon": "Ícone",
+          "incomplete": "Este rascunho não tem alguns arquivos da habilidade original. Ele pode não funcionar como o autor pretendia."
+        },
+        "links": {
+          "label": "Links encontrados",
+          "intro": "Estes endereços aparecem no texto da habilidade. Nada foi aberto nem verificado.",
+          "more": "e mais {{count}}. Abra os arquivos para ver todos."
+        },
+        "commands": {
+          "label": "Comandos encontrados",
+          "intro": "Estes comandos de shell aparecem no texto da habilidade. Um agente que siga a habilidade pode executá-los. Nada foi executado.",
+          "more": "e mais {{count}}. Abra os arquivos para ver todos."
+        },
+        "notes": {
+          "label": "Observações",
+          "intro": "Esta habilidade traz campos fora do formato Agent Skills. Eles são mantidos como estão."
+        },
+        "changes": {
+          "label": "Alterações desde a versão {{version}}"
+        },
+        "publish": "Publicar",
+        "published": "Versão {{version}} de {{name}} publicada",
+        "keepDraft": "Manter como rascunho",
+        "kept": "Mantida como rascunho. Publique-a pelo histórico da habilidade quando estiver pronta.",
+        "keptNoRights": "Mantida como rascunho. Alguém que possa gerenciar habilidades precisa publicá-la.",
+        "discard": "Descartar rascunho",
+        "discardTitle": "Descartar este rascunho?",
+        "discardBodyFirst": "A habilidade importada é removida do espaço de trabalho. Você pode importá-la de novo depois.",
+        "discardBodyLater": "A versão {{version}} é removida. A versão publicada {{published}} não é afetada.",
+        "discardBodyLaterUnpublished": "A versão {{version}} é removida. As versões anteriores não são afetadas.",
+        "discarded": "Rascunho descartado.",
+        "needsPublisher": "Alguém que possa gerenciar habilidades precisa publicar este rascunho.",
+        "copyLink": "Copiar link",
+        "linkCopied": "Link copiado."
+      },
+      "errors": {
+        "invalidSource": "Isso não é um repositório do GitHub. Use proprietário/repo, proprietário/repo@ref ou um link do github.com.",
+        "unsupportedHost": "Só é possível importar repositórios do github.com.",
+        "notFoundOrPrivate": "{{source}} não existe ou é privado. Só é possível importar repositórios públicos.",
+        "refNotFound": "{{source}} não tem nenhuma branch, tag ou commit chamado {{ref}}.",
+        "refNotFoundUnnamed": "{{source}} não tem nenhuma branch, tag ou commit com esse nome.",
+        "commitNotOnDefaultBranch": "Esse commit não está na branch padrão de {{source}}. Use a branch ou a tag que o contém.",
+        "repositoryTooLarge": "{{source}} é grande demais para ser listado, então não é possível importar habilidades dele.",
+        "sourceRateLimitedAt": "O GitHub está limitando as solicitações deste servidor. Tente novamente a partir das {{time}}.",
+        "sourceRateLimited": "O GitHub está limitando as solicitações deste servidor. Tente novamente em alguns minutos.",
+        "importRateLimited": "Você fez muitas solicitações de importação. Tente novamente em {{duration}}.",
+        "importRateLimitedNoTime": "Você atingiu o limite de importações. Tente novamente em um minuto.",
+        "seconds_one": "{{count}} segundo",
+        "seconds_many": "{{count}} segundos",
+        "seconds_other": "{{count}} segundos",
+        "minutes_one": "{{count}} minuto",
+        "minutes_many": "{{count}} minutos",
+        "minutes_other": "{{count}} minutos",
+        "timeout": "O GitHub não respondeu a tempo. Tente novamente.",
+        "unavailable": "Não foi possível ler o GitHub agora. Tente novamente.",
+        "network": "Não foi possível contatar o servidor. Verifique sua conexão e tente novamente.",
+        "tryAgain": "Tentar novamente",
+        "tryAgainIn": "Tentar novamente em {{seconds}} s",
+        "notFoundAtPath": "Não há mais nenhuma habilidade em {{path}}.",
+        "didYouMean": "Você quis dizer uma destas?",
+        "listAgain": "Listar novamente",
+        "slugTaken": "O slug {{slug}} já é usado por outra habilidade neste espaço de trabalho. Escolha um slug diferente para a habilidade importada.",
+        "slugTakenUnnamed": "O slug desta habilidade já é usado por outra habilidade neste espaço de trabalho. Escolha um slug diferente para a habilidade importada.",
+        "slugNotDerivable": "Não conseguimos determinar um nome para esta habilidade. Escolha um slug para importá-la.",
+        "slugLabel": "Slug",
+        "slugHint": "Letras minúsculas e números, separados por hifens simples.",
+        "importAs": "Importar como {{slug}}",
+        "importWithSlug": "Importar com este slug",
+        "tooManyFiles": "Esta habilidade tem {{total}} arquivos. Uma habilidade comporta {{limit}}. Deixe alguns de fora para importar o restante.",
+        "tooLarge": "Esta habilidade tem {{size}}. Uma habilidade comporta {{limit}}. Deixe alguns arquivos de fora para importar o restante.",
+        "tooLargeUnsized": "Esta habilidade tem mais de {{limit}}, o máximo que uma habilidade comporta. Deixe alguns arquivos de fora para importar o restante.",
+        "folderTooLarge": "Esta pasta contém {{total}} arquivos, mais do que uma importação consegue examinar ({{limit}}).",
+        "manifestTooLarge": "O SKILL.md da habilidade tem mais de 512 KB e não pode ser importado.",
+        "unsupportedNames": "Estes nomes de arquivo não podem ser gravados em um runner Windows:",
+        "unsupportedNamesQuestion": "Importar a habilidade sem eles?",
+        "pathTooLong": "Estes caminhos de arquivo têm mais de 1024 caracteres:",
+        "importWithout": "Importar sem estes arquivos",
+        "tooManyToLeaveOut": "São arquivos demais para deixar de fora aqui.",
+        "unsupportedEntries": "Esta habilidade contém links simbólicos, submódulos ou arquivos do Git LFS, que não podem ser importados:",
+        "disabled": "A importação de habilidades está desativada neste servidor. Fale com quem administra esta instância do Backplane.",
+        "noRights": "Você pode ler as habilidades deste espaço de trabalho, mas não importá-las. Peça a função de membro a um administrador do espaço de trabalho.",
+        "archived": "{{name}} está arquivada. Desarquive-a antes de importá-la de novo.",
+        "leaveOutLegend": "Arquivos a deixar de fora",
+        "leaveOutCounterFiles": "{{kept}} de {{limit}} arquivos",
+        "leaveOutCounterSize": "{{kept}} de {{limit}}",
+        "leaveOutShowingLargest": "Mostrando os {{shown}} maiores de {{total}} arquivos.",
+        "leaveOutShowingSome": "Mostrando {{shown}} de {{total}} arquivos.",
+        "leaveOutMoreNeeded": "Mesmo sem todos os arquivos desta lista, a habilidade passa do limite. Deixe de fora o que puder, e depois vamos pedir que você deixe mais arquivos de fora.",
+        "importWithoutSelected": "Importar sem os arquivos selecionados",
+        "excludeGone": "Alguns arquivos deixados de fora na última importação não estão mais na habilidade:",
+        "continueImport": "Continuar a importação"
+      }
+    },
+    "policy": {
+      "title": "Quem pode gerenciar as habilidades",
+      "description": "Escolha quem pode criar, publicar, arquivar e vincular habilidades, e aprovar o que os agentes propõem.",
+      "options": {
+        "reviewed": "Somente administradores e proprietários",
+        "trusted_team": "Membros, administradores e proprietários"
+      },
+      "hints": {
+        "reviewed": "Administradores e proprietários gerenciam as habilidades. Os membros podem lê-las e importar rascunhos, que um administrador ou proprietário precisa publicar. Os visualizadores só podem ler.",
+        "trusted_team": "Os membros também criam, publicam, arquivam e vinculam habilidades, e aprovam o que os agentes propõem. Os visualizadores só podem ler."
+      },
+      "help": "Em nenhuma das duas configurações os agentes publicam por conta própria. O que um runner salva sempre aguarda uma pessoa que possa gerenciar habilidades.",
+      "adminOnly": "Somente administradores e proprietários podem alterar esta configuração.",
+      "saveError": "Não foi possível salvar esta configuração. Tente novamente."
+    },
+    "binary": {
+      "title": "Arquivos binários",
+      "download": "Baixar",
+      "downloadLabel": "Baixar {{path}}",
+      "remove": "Remover",
+      "removeLabel": "Remover {{path}}"
+    },
+    "export": {
+      "downloadZip": "Baixar .zip",
+      "downloadZipLabel": "Baixar .zip da versão {{version}}"
+    },
+    "origin": {
+      "title": "Origem",
+      "about": "Sobre a origem",
+      "github": "Do GitHub",
+      "githubHelp": "Importada de {{repository}}. As atualizações só chegam quando alguém verifica se há atualizações e publica o novo rascunho.",
+      "catalogHelp": "Copiada do catálogo integrado. As edições feitas aqui não alteram o catálogo.",
+      "importedLine": "A versão {{version}} foi importada em `{{commit}}` a partir de {{ref}}.",
+      "importedLineDefaultBranch": "A versão {{version}} foi importada em `{{commit}}` a partir da branch padrão.",
+      "importedLineFixedCommit": "A versão {{version}} foi importada em `{{commit}}`, fixada nesse commit."
+    },
+    "update": {
+      "check": "Verificar atualizações",
+      "checkAgain": "Verificar de novo",
+      "never": "As atualizações nunca foram verificadas.",
+      "checking": "Verificando {{source}} no GitHub",
+      "justNow": "agora mesmo",
+      "upToDate": "Atualizada com {{ref}}.",
+      "upToDateDefaultBranch": "Atualizada com a branch padrão.",
+      "checkedBy": "Verificado {{when}} por {{name}}.",
+      "checkedAt": "Verificado {{when}}.",
+      "available": "A fonte mudou desde esta importação ({{commit}}).",
+      "getAsDraft": "Trazer a atualização como rascunho",
+      "viewOnGithub": "Ver no GitHub",
+      "goneRepository": "{{source}} não existe mais ou agora é privado.",
+      "goneRef": "{{source}} não tem mais {{ref}}.",
+      "goneRefUnnamed": "{{source}} não tem mais a branch ou tag de onde esta habilidade foi importada.",
+      "gonePath": "A habilidade não está mais em `{{path}}` de {{source}}.",
+      "gonePathRoot": "A habilidade não está mais na raiz de {{source}}.",
+      "goneMoved": "Talvez tenha sido movida para `{{path}}`.",
+      "goneNote": "A habilidade deste espaço de trabalho continua funcionando. Ela não vai receber atualizações.",
+      "fixedCommit": "Foi importada de um commit fixo, então não há atualizações para verificar. Importe-a de novo a partir de uma branch ou tag para acompanhar a fonte.",
+      "archived": "Desarquive esta habilidade para verificar atualizações.",
+      "timeout": "O GitHub não respondeu a tempo.",
+      "unavailable": "Não foi possível ler o GitHub agora."
+    },
+    "use": {
+      "title": "Usar esta habilidade",
+      "agent": {
+        "title": "No seu próprio agente",
+        "ask": "Peça ao seu agente para instalá-la:",
+        "promptTopic": "Instalar esta habilidade",
+        "zip": "Ou descompacte o .zip na pasta de habilidades do seu agente, que é `.claude/skills/{{skill}}/` no Claude Code."
+      },
+      "runs": {
+        "title": "Em execuções automatizadas",
+        "howTo": "Vincule-a nas configurações de um quadro e os runners vão instalá-la antes de cada execução.",
+        "manage": "Gerenciar vinculações em um quadro"
+      },
+      "improve": {
+        "title": "Melhorá-la",
+        "ask": "Quando uma sessão ensinar ao seu agente algo que faltava nesta habilidade, peça:"
+      },
+      "notPublished": "Esta habilidade ainda não foi publicada, então os agentes não podem usá-la. Publique a versão {{version}} pelo histórico abaixo.",
+      "notPublishedNoRights": "Esta habilidade ainda não foi publicada, então os agentes não podem usá-la. Alguém que possa gerenciar habilidades precisa publicá-la.",
+      "archived": "Esta habilidade está arquivada. Os quadros já vinculados a ela continuam a recebê-la, mas ela não pode ser vinculada a outro quadro até ser desarquivada.",
+      "prompts": {
+        "install": "Busque a habilidade {{skill}} do espaço de trabalho {{workspace}} com get_skill. Para qualquer arquivo marcado como truncado ou binário, chame get_skill de novo com o file_path dele para obtê-lo completo. Grave cada arquivo sem alterações na sua pasta local de habilidades."
+      }
     },
     "boardSection": {
       "title": "Habilidades",
-      "hint": "Escolha quais habilidades do espaço de trabalho os agentes recebem neste quadro.",
+      "hint": "Habilidades que os agentes recebem quando trabalham neste quadro.",
+      "help": "Um runner copia estas habilidades para a árvore de trabalho antes de cada execução. Quem usa o próprio agente pode pedir a ele que instale o mesmo conjunto.",
       "remove": "Remover",
       "empty": "Este espaço de trabalho ainda não tem habilidades.",
+      "openSkills": "Abrir habilidades",
+      "noneBound": "Nenhuma habilidade vinculada. Os agentes deste quadro trabalham sem habilidades do espaço de trabalho.",
+      "readOnly": "Somente quem pode gerenciar habilidades pode alterá-las.",
       "stateBound": "Vinculada",
-      "stateBoundDisabled": "Vinculada · desabilitada",
+      "stateBoundHelp": "Os agentes deste quadro recebem esta habilidade.",
+      "stateBoundDisabled": "Vinculada, desativada",
+      "stateBoundDisabledHelp": "Continua no quadro, mas não é enviada aos agentes.",
       "pinLabel": "Versão fixada",
       "pinLatest": "Última publicada",
+      "pinHelp": "“Última publicada” acompanha as novas versões à medida que são publicadas. Uma versão fixada não muda até que você a altere aqui.",
       "resolvedVersion": "Resolve para v{{version}}",
-      "uncoveredBanner": "A concessão de ferramentas do loop deste quadro não cobre: {{toolsets}}",
-      "uncoveredHint": "Amplie tools na configuração do loop do quadro para cobri-los."
+      "pinnedUnpublished": "Fixada na v{{version}}, que não está publicada. Os agentes deste quadro não estão recebendo esta habilidade.",
+      "draftOnly": "Esta habilidade ainda não tem uma versão publicada, então os agentes deste quadro não a estão recebendo. Um rascunho nunca chega a uma execução.",
+      "uncoveredBanner": "O loop deste quadro não permite ferramentas que esta habilidade espera: {{toolsets}}",
+      "uncoveredHint": "Permita-as nas configurações do loop do quadro, ou os agentes não conseguirão seguir partes da habilidade."
+    },
+    "guide": {
+      "open": "Como as habilidades funcionam",
+      "title": "Como as habilidades funcionam",
+      "summary": "Vincule habilidades a quadros para as execuções automatizadas, ou instale-as nas suas próprias sessões com agentes.",
+      "intro": "Uma habilidade é uma pasta com um arquivo `SKILL.md`: um método que um agente pode seguir, por exemplo como fazer a triagem de um teste instável ou escrever notas de versão. As habilidades ficam neste espaço de trabalho, mantêm todas as versões e chegam aos agentes de duas maneiras.",
+      "collapse": "Recolher",
+      "expand": "Expandir",
+      "dismissHelp": "Oculte este guia. Traga-o de volta com “Como as habilidades funcionam”, no topo da página.",
+      "showPrompt": "Mostrar prompt",
+      "hidePrompt": "Ocultar prompt",
+      "promptCopied": "Prompt copiado.",
+      "tracks": {
+        "label": "Onde as habilidades são usadas",
+        "sessions": "Nas suas próprias sessões com agentes",
+        "runs": "Em execuções automatizadas"
+      },
+      "sessions": {
+        "lead": "Para Claude Code, Codex ou qualquer agente que você mesmo execute, conectado ao Backplane por MCP.",
+        "install": {
+          "title": "Instalar",
+          "body": "Seu agente lê as habilidades e as grava na própria pasta de habilidades. Peça a ele:",
+          "allLead": "Para todas as habilidades publicadas do espaço de trabalho, não só as de um quadro:"
+        },
+        "use": {
+          "title": "Usar",
+          "body": "O agente recorre a uma habilidade quando uma tarefa corresponde à descrição dela. Você também pode nomeá-la: \"Siga a habilidade {{skill}}.\""
+        },
+        "save": {
+          "title": "Salvar o que você descobriu",
+          "body": "Quando uma sessão produz um método que vale a pena guardar, transforme-o em uma habilidade. Execute o prompt de MCP `skill_from_thread`, ou peça:"
+        },
+        "improve": {
+          "title": "Melhorar uma habilidade",
+          "body": "Se uma habilidade estiver errada ou incompleta, corrija-a no espaço de trabalho. Execute o prompt de MCP `improve_skill`, ou peça:"
+        },
+        "onSave": {
+          "title": "O que acontece ao salvar",
+          "body": "Se você puder gerenciar habilidades, a nova versão é publicada na hora e a anterior fica no histórico. Se não puder, o salvamento é recusado; peça a alguém que possa gerenciar habilidades."
+        },
+        "import": {
+          "title": "Trazer uma habilidade do GitHub",
+          "body": "Use Importar nesta página, ou peça:",
+          "after": "Uma habilidade importada é um rascunho até que alguém a publique."
+        },
+        "restoreNote": "Restaurar uma versão anterior a partir de um agente exige o toolset skills: peça que ele chame `enable_toolsets` com skills primeiro.",
+        "diagram": {
+          "name": "Como uma habilidade chega às suas próprias sessões com agentes",
+          "description": "Quatro passos em linha: Habilidades do espaço de trabalho, Seu agente as instala, O agente segue a habilidade, Você salva o que ele aprendeu. Uma seta com o rótulo “nova versão” volta do último passo para o segundo. Abaixo do último passo: é publicada na hora se você puder gerenciar habilidades.",
+          "library": "Habilidades do espaço de trabalho",
+          "install": "Seu agente as instala",
+          "follow": "O agente segue a habilidade",
+          "save": "Você salva o que ele aprendeu",
+          "newVersion": "nova versão",
+          "publishTag": "é publicada na hora se você puder gerenciar habilidades"
+        }
+      },
+      "runs": {
+        "lead": "Para runners que trabalham nos cartões de um quadro, em modo pipeline ou loop.",
+        "bind": {
+          "title": "Vincular",
+          "body": "Abra as configurações de um quadro e escolha as habilidades dele. Uma vinculação segue a última versão publicada, ou fica fixada em uma versão.",
+          "action": "Abrir as configurações do quadro",
+          "boards": "Ir para Quadros"
+        },
+        "install": {
+          "title": "O runner as instala",
+          "body": "Antes de cada execução, o runner copia as habilidades do quadro para a árvore de trabalho: `.claude/skills/<slug>/` para Claude Code, `.codex/skills/<slug>/` para Codex. Nada a fazer manualmente. Só versões publicadas são copiadas; um rascunho nunca chega a uma execução."
+        },
+        "propose": {
+          "title": "Agentes propõem, pessoas decidem",
+          "body": "Quando uma execução chega a um método reutilizável, o agente o salva com `save_skill`. Um runner não pode publicar: o que ele salva vira uma versão proposta e aguarda em Aprovações."
+        },
+        "approve": {
+          "title": "Aprovar",
+          "body": "Alguém que possa gerenciar habilidades lê as mudanças e aprova ou rejeita, na habilidade ou em Aprovações. As versões aprovadas são publicadas, e os quadros que seguem a última versão as recebem na próxima execução. Quadros com versão fixada não mudam."
+        },
+        "loop": {
+          "title": "Quadros em loop",
+          "body": "Um agente de loop também pode propor, a menos que alguém tenha desativado Propostas de habilidades nas configurações de loop do quadro."
+        },
+        "cardInstructionLead": "Prompt opcional para quem conduz as execuções pelo texto do cartão:",
+        "diagram": {
+          "name": "Como uma habilidade circula nas execuções automatizadas",
+          "description": "Cinco passos em linha: Vincule habilidades a um quadro, O runner as copia para a árvore de trabalho, O agente trabalha no cartão com elas, O agente propõe uma melhoria, Uma pessoa aprova. Uma seta com o rótulo “próxima execução” volta do último passo para o segundo.",
+          "bind": "Vincule habilidades a um quadro",
+          "copy": "O runner as copia para a árvore de trabalho",
+          "work": "O agente trabalha no cartão com elas",
+          "propose": "O agente propõe uma melhoria",
+          "approve": "Uma pessoa aprova",
+          "nextRun": "próxima execução"
+        }
+      },
+      "prompts": {
+        "installBoard": "Liste as habilidades do quadro {{board}} no espaço de trabalho {{workspace}} com list_skills e busque cada uma com get_skill. Para qualquer arquivo marcado como truncado ou binário, chame get_skill de novo com o file_path dele para obtê-lo completo. Grave cada arquivo sem alterações na sua pasta local de habilidades.",
+        "installAll": "Liste as habilidades do espaço de trabalho {{workspace}} com list_skills e busque cada uma com get_skill. Para qualquer arquivo marcado como truncado ou binário, chame get_skill de novo com o file_path dele para obtê-lo completo. Grave cada arquivo sem alterações na sua pasta local de habilidades.",
+        "saveFromThread": "Transforme o que resolvemos nesta conversa em uma habilidade no espaço de trabalho {{workspace}}. Confira list_skills antes e melhore uma habilidade existente em vez de criar uma quase duplicada. Salve com save_skill e me diga o status retornado.",
+        "improve": "Melhore a habilidade {{skill}} no espaço de trabalho {{workspace}} com o que aprendemos aqui. Leia-a com get_skill, mude só o que a lição exige e salve com save_skill, passando a versão que você leu como base_version.",
+        "import": "Ative o toolset skills com enable_toolsets, depois use import_skill para listar as habilidades de <owner/repo> para o espaço de trabalho {{workspace}} e importe como rascunho a que eu escolher.",
+        "cardInstruction": "Se este cartão produzir um método reutilizável, salve-o como habilidade com save_skill e passe o id deste quadro como board_id. Não espere a aprovação."
+      },
+      "promptTopics": {
+        "installBoard": "As habilidades de um quadro",
+        "installAll": "Todas as habilidades publicadas",
+        "saveFromThread": "Salvar uma sessão como habilidade",
+        "improve": "Aplicar uma lição a uma habilidade",
+        "import": "Importar do GitHub",
+        "cardInstruction": "Texto de cartão para execuções"
+      }
     }
   },
   "completionPolicy": {

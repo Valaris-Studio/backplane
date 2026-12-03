@@ -22,3 +22,5 @@ argon2-cffi==25.1.0
 githubkit==0.15.4
 itsdangerous==2.2.0
 markdown-it-py==4.0.0
+PyYAML==6.0.3
+tzdata==2026.6  # IANA zone files for zoneinfo; the slim image is not guaranteed to carry system ones

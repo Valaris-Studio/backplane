@@ -84,6 +84,8 @@ function FilterOptionList({
             return (
               <DropdownMenuItem
                 key={opt.value}
+                role="menuitemcheckbox"
+                aria-checked={selected}
                 // Multi-select: toggling one entry must not dismiss the menu.
                 closeOnClick={false}
                 onClick={(e) => {
@@ -92,6 +94,7 @@ function FilterOptionList({
                 }}
               >
                 <span
+                  aria-hidden="true"
                   className={cn(
                     "flex h-4 w-4 items-center justify-center rounded-sm border border-border/70",
                     selected && "border-primary bg-primary text-primary-foreground",

@@ -252,6 +252,8 @@ class CardSummary(UTCModel):
     `position` is part of that decision, not ballast: the documented triage rule
     breaks priority ties by lowest position, and omitting it sent agents back to
     the unsummarised payload for ordering alone — defeating the projection.
+    `agent_presence` and `active_execution_id` stay for the same reason: a
+    caller picking work needs to know what is already being worked on.
     """
 
     id: uuid.UUID
@@ -264,6 +266,10 @@ class CardSummary(UTCModel):
     priority: Priority
     status: str | None = None
     card_type: CardType
+    # The "being worked on" flag, kept in the compact projection so an agent
+    # scanning a board knows what is under way without fetching full cards.
+    agent_presence: AgentPresence = "none"
+    active_execution_id: uuid.UUID | None = None
 
     model_config = {"from_attributes": True}
 

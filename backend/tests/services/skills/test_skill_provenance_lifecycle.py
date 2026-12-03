@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import pytest
 from sqlalchemy import select
 
+from app.exceptions import ConflictError
 from app.core.auth import (
     current_agent_id,
     current_api_key_id,
@@ -16,6 +17,7 @@ from app.core.auth import (
 )
 from app.models.approvals.approval import ApprovalRequest, ApprovalStatus
 from app.models.skills.skill import SkillAuditEvent
+from app.models.workspace import WorkspaceMember, WorkspaceRole
 from app.repositories.skills.skill import SkillAuditEventRepository
 from app.schemas.approvals.approval import ApprovalDecide
 from app.schemas.skills.skill import SkillProposalCreate
@@ -60,6 +62,20 @@ async def proposal(db_session, workspace, user, agent):
         )
     assert created
     return result, key, raw_key
+
+
+@pytest.fixture(autouse=True)
+async def second_user_is_workspace_admin(db_session, test_workspace, second_user):
+    # Deciding a skill publication needs the right to publish directly, which
+    # under the default `reviewed` policy is admin or owner.
+    db_session.add(
+        WorkspaceMember(
+            workspace_id=test_workspace.id,
+            user_id=second_user.id,
+            role=WorkspaceRole.admin,
+        )
+    )
+    await db_session.flush()
 
 
 async def audit_events(db_session, skill_id):
@@ -266,6 +282,37 @@ async def test_approval_after_direct_publication_keeps_decision_audit(
     assert approved.reason == "Approved after publication"
     assert approved.details["approval_id"] == str(result["approval_id"])
     assert approved.version == 1
+
+
+async def test_rejection_after_direct_publication_is_refused_and_keeps_version_published(
+    db_session,
+    test_workspace,
+    test_user,
+    second_user,
+    test_agent,
+):
+    result, _, _ = await proposal(db_session, test_workspace, test_user, test_agent)
+    service = SkillService(db_session)
+    with authenticated_actor():
+        await service.publish_version(
+            test_workspace.id, result["skill_slug"], 1, test_user.id
+        )
+        with pytest.raises(ConflictError):
+            await ApprovalService(db_session).decide(
+                result["approval_id"],
+                test_workspace.id,
+                second_user.id,
+                ApprovalDecide(
+                    decision=ApprovalStatus.rejected, reason="Too late to reject"
+                ),
+            )
+
+    approval = await db_session.get(ApprovalRequest, result["approval_id"])
+    assert approval.status == ApprovalStatus.pending
+    version = await service.get_version(test_workspace.id, result["skill_slug"], 1)
+    assert version.status == "published"
+    skill = await service.get_skill_detail(test_workspace.id, result["skill_slug"])
+    assert skill.latest_published_version == 1
 
 
 @pytest.mark.parametrize("decision", [ApprovalStatus.approved, ApprovalStatus.rejected])

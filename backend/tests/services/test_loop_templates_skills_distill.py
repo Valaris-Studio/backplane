@@ -3,7 +3,7 @@
 
 """Skills self-improvement enablement — the distill-and-propose stratum.
 
-The skills registry shipped with `propose_skill` behind a risk-60 human
+The skills registry shipped with `propose_skill` behind a risk-60
 approval, but no system loop template ever TOLD an agent the tool exists or
 granted it — the self-improvement chain's first link was missing. These tests
 pin that link into every maintained template that does real work and learns
@@ -47,19 +47,21 @@ def _by_slug(slug: str):
 def test_system_prompt_carries_the_distill_block(slug: str):
     """The block must say WHEN to distill (durable methodology, not project
     trivia), HOW (SKILL.md via propose_skill, versioning over duplicating),
-    and WHO decides (a human — the agent never assumes publication)."""
+    and WHO decides (a workspace member with skill rights — the agent never
+    assumes publication)."""
     prompt = _by_slug(slug).content.system_prompt
     assert DISTILL_HEADING in prompt, f"{slug}: distill section missing"
     for clause in (
         "durable, reusable methodology",
         "SKILL.md",
-        # Conditional, not imperative: opted-out boards get propose_skill
+        # Conditional, not imperative: opted-out boards get save_skill
         # STRIPPED from the served allowlist while the stored system prompt is
         # served verbatim — the prose must stay valid without the tool.
-        "If `propose_skill` is in\nyour tool set",
+        "If `save_skill` is in your\ntool set",
         "opted out of proposals",
         "`list_skills`/`get_skill`",
-        "a human reviews and decides",
+        # SKX-4: a runner's save waits for whoever may publish here.
+        "a workspace member\nwith skill rights approves it",
         "never assume it was accepted",
     ):
         assert clause in prompt, f"{slug}: distill block lost {clause!r}"
@@ -94,11 +96,12 @@ def test_templates_grant_the_skills_proposal_surface(slug: str):
 # 3→4 when the ladder landed) for signalling drift to bound boards.
 # coding-loop and coding-loop-standard bumped again when bundle E removed the
 # definition-write instruction (see test_loop_templates_no_definition_writes).
+# All four bumped once more when SKX-4 rewrote the stratum around save_skill.
 DISTILL_VERSIONS = {
-    "coding-loop": 8,
-    "coding-loop-easy": 3,
-    "coding-loop-standard": 4,
-    "revision-loop": 4,
+    "coding-loop": 9,
+    "coding-loop-easy": 4,
+    "coding-loop-standard": 5,
+    "revision-loop": 5,
 }
 
 

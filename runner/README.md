@@ -52,17 +52,16 @@ root; the default remains `.codex/skills`.
 Binary skills require a backend that supports `binary=manifest` on published
 skill-version reads and the per-file download route. Executable files require
 the backend to return their `executable` flag. Upgrade that backend before using
-these features. Platform 0.1.4-preview.5 does not provide these newer skills
-routes, and has not been qualified with runner 0.8.11 and MCP 0.10.1. The last
-qualified public release pair remains runner 0.8.10 with platform
-0.1.4-preview.5 and MCP 0.9.5.
+these features. Platform 0.1.4-preview.6 provides these routes and metadata.
+For installations staying on platform 0.1.4-preview.5, the previously
+qualified versions are runner 0.8.10 and MCP 0.9.5.
 
 The prepared-context protocol and context budgets require compatible platform
 and runner versions. Keep policies in legacy
 mode with no budgets until all workers
 and runners, including the rollback runtime, support the enabled policies.
 Drain incompatible processes before opting in. Upgrade the backend before
-upgrading the runner. See the [upgrade notes](../CHANGELOG.md#platform-v0.1.4-preview.5).
+upgrading the runner. See the [upgrade notes](../CHANGELOG.md#platform-v0.1.4-preview.6).
 
 ## Prerequisites
 

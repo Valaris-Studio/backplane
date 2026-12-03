@@ -238,9 +238,10 @@ async def test_propose_skill_human_caller_forbidden(
 
     response = await _propose(client, make_files(), slug="human-authored")
     assert response.status_code == 403, response.text
-    # Humans are redirected to their own path — direct authoring via
-    # draft + publish on the registry.
-    assert "draft" in str(response.json()["detail"]).lower()
+    # People are pointed at their own path: save_skill, which publishes for
+    # whoever has skill rights.
+    assert response.json()["error_code"] == "use_save_skill"
+    assert "save_skill" in response.json()["detail"]
 
 
 # --- W1 validation rails reused ----------------------------------------------
@@ -260,7 +261,7 @@ async def test_propose_skill_oversize_file_413(
     agent_client: AsyncClient, test_workspace: Workspace, make_files
 ):
     files = make_files(
-        extra_files=[{"path": "huge.md", "content": "x" * (64 * 1024 + 1)}]
+        extra_files=[{"path": "huge.md", "content": "x" * (512 * 1024 + 1)}]
     )
     response = await _propose(agent_client, files)
     assert response.status_code == 413, response.text

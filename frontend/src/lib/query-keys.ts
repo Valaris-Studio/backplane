@@ -208,9 +208,23 @@ export const skillKeys = {
     ["skills", slug, skillSlug] as const,
   version: (slug: string, skillSlug: string, version: number) =>
     ["skills", slug, skillSlug, "versions", version] as const,
+  // Both nest under `detail`, so every write that already invalidates a
+  // skill's detail refreshes an open History panel too. Their own segments
+  // keep them from prefix-matching `version` (or each other).
+  versionHistory: (slug: string, skillSlug: string) =>
+    ["skills", slug, skillSlug, "version-history"] as const,
+  diff: (
+    slug: string,
+    skillSlug: string,
+    fromVersion: number,
+    toVersion: number,
+  ) => ["skills", slug, skillSlug, "diff", fromVersion, toVersion] as const,
   // Top-level sibling of `all`: the catalog listing only changes on
   // activation, so library invalidations must not churn it.
   catalog: (slug: string) => ["skill-catalog", slug] as const,
+  // Top-level sibling: the suggested sources are instance configuration and
+  // no library write changes them.
+  sources: (slug: string) => ["skill-sources", slug] as const,
   // Top-level sibling: board bindings change on bind/unbind, not on library
   // edits, so library invalidation must not refetch every open board dialog.
   byBoard: (slug: string, boardId: string) =>
@@ -219,6 +233,12 @@ export const skillKeys = {
   // needs disabled and unresolvable bindings that the effective set drops.
   bindingsByBoard: (slug: string, boardId: string) =>
     ["board-skill-bindings", slug, boardId] as const,
+  // Prefixes of the two above for every board of the workspace: a write that
+  // drops bindings on any board (a discard that empties a skill) refreshes
+  // them all.
+  everyBoard: (slug: string) => ["board-skills", slug] as const,
+  bindingsOfEveryBoard: (slug: string) =>
+    ["board-skill-bindings", slug] as const,
 };
 
 export const gitConnectionKeys = {
@@ -242,6 +262,10 @@ export const memberKeys = {
 
 export const dashboardKeys = {
   summary: (slug: string) => ["dashboard", slug, "summary"] as const,
+  activityTrendAll: (slug: string) =>
+    ["dashboard", slug, "activity-trend"] as const,
+  activityTrend: (slug: string, days: number, boardId: string | null) =>
+    ["dashboard", slug, "activity-trend", { days, boardId }] as const,
 };
 
 export const approvalKeys = {

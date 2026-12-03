@@ -30,7 +30,7 @@ from app.schemas.kanban.loop import LoopConfigPut, LoopStatePatch
 from app.services.activity import ActivityService
 from app.services.loop_config_validation import (
     LOOP_CONFIG_DEFAULTS,
-    SKILLS_PROPOSAL_TOOL,
+    SKILLS_PROPOSAL_TOOLS,
     canonicalize_loop_config,
     validate_loop_config,
 )
@@ -401,7 +401,7 @@ class BoardService:
             config["completion_context_size"] = report
             config["completion_context"] = context if report["within_limit"] else ""
         # Serve-side strip: with proposals off, the config the runner reads
-        # must not hand the session the propose tool at all. Only the SERVED
+        # must not hand the session a proposing tool at all. Only the SERVED
         # copy narrows — the stored allowlist keeps the tool for when the flag
         # flips back. An empty allowlist grants the full platform surface, so
         # there is nothing to strip from and no narrower list is fabricated.
@@ -410,7 +410,9 @@ class BoardService:
             LOOP_CONFIG_DEFAULTS["skills_proposal_enabled"],
         )
         if not proposals_enabled and config.get("tools"):
-            config["tools"] = [t for t in config["tools"] if t != SKILLS_PROPOSAL_TOOL]
+            config["tools"] = [
+                t for t in config["tools"] if t not in SKILLS_PROPOSAL_TOOLS
+            ]
         return config
 
     async def _with_template_ref(self, board_id: uuid.UUID, config: dict) -> dict:

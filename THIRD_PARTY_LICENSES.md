@@ -64,11 +64,11 @@ notices. Backplane is a project-management platform, not such a tool.
 
 ### Building without GSAP
 
-GSAP is not funnelled through one module. 14 non-test files import from `gsap`
-directly: `frontend/src/lib/animations.ts` holds the shared presets, and 13
+GSAP is not funnelled through one module. 15 non-test files import from `gsap`
+directly: `frontend/src/lib/animations.ts` holds the shared presets, and 14
 components and pages call GSAP themselves (Dashboard, BoardView, KanbanCard,
 KanbanColumn, dialog, sheet, EmptyState, count-up, OnboardingRail,
-ConnectAgentCallout, NoteList, NotificationBell, DwellBars).
+ConnectAgentCallout, NoteList, NotificationBell, DwellBars, SkillsGuidePanel).
 
 Removing GSAP is therefore a migration across all of those files to the
 MIT-licensed [`motion`](https://motion.dev) package (already a dependency),

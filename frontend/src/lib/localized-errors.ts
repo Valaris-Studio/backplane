@@ -12,6 +12,19 @@ interface ApiErrorMessageOptions {
    * every failure mode shares error_code "validation_error"), wrong for
    * surfaces that want the localized catalog string. */
   preferDetail?: boolean;
+  /** When the catalog has no copy for the code, render the server's `detail`
+   * (a non-empty string) before falling back. For refusals the backend
+   * words for people, where the generic line ("Please try again") would
+   * send them into a retry that cannot work. */
+  detailWhenUncatalogued?: boolean;
+}
+
+function readableDetail(error: unknown): string | null {
+  return isApiError(error) &&
+    typeof error.detail === "string" &&
+    error.detail.trim() !== ""
+    ? error.detail
+    : null;
 }
 
 interface LocalizableValidationFinding {
@@ -33,14 +46,8 @@ export function resolveApiErrorMessage(
 ) {
   const fallbackKey = options.fallbackKey ?? "errors.unknown";
 
-  if (
-    options.preferDetail &&
-    isApiError(error) &&
-    typeof error.detail === "string" &&
-    error.detail.trim() !== ""
-  ) {
-    return error.detail;
-  }
+  const detail = readableDetail(error);
+  if (options.preferDetail && detail !== null) return detail;
 
   if (isApiError(error) && hasStableCode(error.errorCode)) {
     const translationKey = `errors.${error.errorCode}`;
@@ -49,6 +56,7 @@ export function resolveApiErrorMessage(
     }
   }
 
+  if (options.detailWhenUncatalogued && detail !== null) return detail;
   return t(fallbackKey);
 }
 

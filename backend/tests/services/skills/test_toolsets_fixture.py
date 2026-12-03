@@ -136,38 +136,35 @@ def test_tools_for_unknown_id_raises_value_error_naming_it():
     assert "bogus" in str(excinfo.value)
 
 
-def test_validate_toolset_ids_dedupes_preserving_order():
-    from app.services.skills.toolsets import validate_toolset_ids
+def test_known_toolset_ids_dedupes_preserving_order():
+    from app.services.skills.toolsets import known_toolset_ids
 
-    assert validate_toolset_ids(["cards", "cards", "notes"]) == ["cards", "notes"]
-    assert validate_toolset_ids(["notes", "cards", "notes"]) == ["notes", "cards"]
-    assert validate_toolset_ids([]) == []
-
-
-def test_validate_toolset_ids_unknown_raises_422_naming_id_and_valid_ids():
-    # Same exception class validate_files raises for a 422 (app.exceptions).
-    from app.exceptions import ValidationError
-    from app.services.skills.toolsets import TOOLSET_IDS, validate_toolset_ids
-
-    with pytest.raises(ValidationError) as excinfo:
-        validate_toolset_ids(["nope"])
-    message = str(excinfo.value.detail)
-    assert "nope" in message
-    assert "valid" in message
-    # The valid list rides in the message so a 422 is self-explanatory.
-    for toolset_id in TOOLSET_IDS:
-        assert toolset_id in message, toolset_id
+    assert known_toolset_ids(["cards", "cards", "notes"]) == ["cards", "notes"]
+    assert known_toolset_ids(["notes", "cards", "notes"]) == ["notes", "cards"]
+    assert known_toolset_ids([]) == []
 
 
-def test_validate_toolset_ids_reports_every_unknown_id():
-    from app.exceptions import ValidationError
-    from app.services.skills.toolsets import validate_toolset_ids
+def test_known_toolset_ids_drops_every_unknown_id():
+    from app.services.skills.toolsets import known_toolset_ids
 
-    with pytest.raises(ValidationError) as excinfo:
-        validate_toolset_ids(["cards", "nope", "also-nope"])
-    message = str(excinfo.value.detail)
+    assert known_toolset_ids(["nope"]) == []
+    assert known_toolset_ids(["cards", "nope", "also-nope"]) == ["cards"]
+
+
+def test_unknown_toolset_warning_names_every_unknown_id_and_the_valid_ids():
+    # The valid list rides in the warning so it is self-explanatory on the wire.
+    from app.services.skills.manifest import parse_manifest
+    from app.services.skills.toolsets import TOOLSET_IDS
+
+    (message,) = parse_manifest(
+        "---\nname: Probe\ndescription: Probes.\n"
+        "toolsets: [cards, nope, also-nope]\n---\n"
+    ).warnings
     assert "nope" in message
     assert "also-nope" in message
+    assert "valid" in message
+    for toolset_id in TOOLSET_IDS:
+        assert toolset_id in message, toolset_id
 
 
 def test_toolsets_of_tool_lists_category_and_its_group():

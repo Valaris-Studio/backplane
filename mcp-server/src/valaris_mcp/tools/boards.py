@@ -30,11 +30,15 @@ async def list_boards(workspace_slug: str, ctx: Context) -> str:
     return json.dumps(result, indent=2, default=str)
 
 
-# The identity + triage fields a runner scans a board by. titles_only keeps
-# only these per card and drops the heavy CardRead tail (description,
-# participants, derived agent_presence / dependency counts) so a large board
-# fits under the MCP token cap.
-_CARD_TITLE_FIELDS = ("id", "column_id", "title", "status", "priority", "card_type", "labels")
+# The identity + triage fields a runner scans a board by, plus the "being
+# worked on" flag (agent_presence / active_execution_id) so a scan shows what
+# is under way. titles_only keeps only these per card and drops the heavy
+# CardRead tail (description, participants, dependency counts) so a large
+# board fits under the MCP token cap.
+_CARD_TITLE_FIELDS = (
+    "id", "column_id", "title", "status", "priority", "card_type", "labels",
+    "agent_presence", "active_execution_id",
+)
 
 
 @mcp.tool()
@@ -51,7 +55,7 @@ async def get_board(
     Args:
         board_id: Board UUID.
         summary_only: Per-column counts and breakdowns only.
-        titles_only: Slim cards to id/title/status/priority/labels.
+        titles_only: Slim cards to id/column_id/title/status/priority/card_type/labels plus agent_presence/active_execution_id.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client

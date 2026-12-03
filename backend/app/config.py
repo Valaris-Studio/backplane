@@ -166,6 +166,15 @@ class Settings(BaseSettings):
     WS_PONG_TIMEOUT: int = 10
     GITHUB_TOKEN: str = ""
     GITHUB_API_URL: str = "https://api.github.com"
+    # Importing a skill from a public GitHub repository. Turn it off for an
+    # install that must not reach the internet. The token is optional: it only
+    # lifts GitHub's anonymous limit of 60 metadata calls an hour per IP, and
+    # it is sent to api.github.com alone.
+    SKILLS_IMPORT_ENABLED: bool = True
+    SKILLS_IMPORT_GITHUB_TOKEN: str = ""
+    # A JSON file, `{"sources": [...]}`, that replaces the suggested import
+    # sources shipped in code. Empty keeps the shipped list.
+    SKILLS_IMPORT_SOURCES_FILE: str = ""
     # Per-provider clone/fetch/push tokens, the LAST step of
     # CredentialResolver's chain (a workspace's own git_connection wins first).
     # There is deliberately no cross-provider fallback: a non-github repo with

@@ -88,8 +88,8 @@ CATEGORIES: tuple[Category, ...] = (
 
 # Retired and renamed tools stay registered as deprecated aliases until this
 # version, always the minor after the current release: the release that reaches
-# it deletes them, or postpones it one minor (0.9.0 did).
-DEPRECATION_REMOVAL_VERSION = "0.10.0"
+# it deletes them, or postpones it one minor (0.9.0 and 0.10.0 did).
+DEPRECATION_REMOVAL_VERSION = "0.11.0"
 
 
 @dataclass(frozen=True)
@@ -229,6 +229,8 @@ TOOL_META: dict[str, ToolMeta] = {
     "import_pipeline_bundle": ToolMeta(
         "workspace-config", "composite", destructive=True, idempotent=True
     ),
+    # A repeat import of a moving branch can create a new draft.
+    "import_skill": ToolMeta("skills", "write"),
     "lint_loop_template": ToolMeta(
         "loop-templates", "read", deprecated_for="get_loop_template(view='lint')"
     ),
@@ -286,9 +288,11 @@ TOOL_META: dict[str, ToolMeta] = {
     "request_approval": ToolMeta("approvals", "write"),
     "restart_agent": ToolMeta("agents-executions", "write"),
     "restore_loop_template_version": ToolMeta("loop-templates", "write"),
+    "restore_skill": ToolMeta("skills", "write", idempotent=True),
     "resume_agent": ToolMeta("agents-executions", "write", idempotent=True),
     "resume_cost_breaker": ToolMeta("workspace-config", "write"),
     "rotate_agent_key": ToolMeta("agents-executions", "write"),
+    "save_skill": ToolMeta("skills", "write", idempotent=True),
     "search_cards": ToolMeta("search", "read"),
     "set_board_loop": ToolMeta("boards", "write", idempotent=True),
     "set_skill_binding": ToolMeta("skills", "write", idempotent=True),

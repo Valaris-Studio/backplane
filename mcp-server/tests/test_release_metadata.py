@@ -44,9 +44,15 @@ INVOCATION_RECORDING_RELEASE_DATE = "2026-10-04"
 WP1_RELEASE = "0.9.1"
 # Wire-budget headroom: usage guidance moved off tools/list into the docs.
 WIRE_GUIDANCE_RELEASE = "0.9.2"
-# Interactive context snapshots and human-controlled note promotion.
-CURRENT_RELEASE = "0.9.5"
-CURRENT_RELEASE_DATE = "2026-11-03"
+# 0.9.0 postponed the alias removal to this version; 0.10.0 postponed it again.
+FIRST_POSTPONED_REMOVAL = "0.10.0"
+# Skill authoring through MCP: save_skill, restore_skill, history and diff.
+SKILL_AUTHORING_RELEASE = "0.10.0"
+SKILL_AUTHORING_RELEASE_DATE = "2026-11-30"
+# A person's propose_skill is saved through save_skill instead of refused.
+CURRENT_RELEASE = "0.10.1"
+RELEASE_BEFORE_CURRENT = SKILL_AUTHORING_RELEASE
+CURRENT_RELEASE_DATE = "2026-11-30"
 # One line that restores the pre-0.6.0 full surface for an unchanged config.
 FULL_SURFACE_ONE_LINER = '"VALARIS_MCP_TOOLSETS": "all"'
 
@@ -442,9 +448,7 @@ def test_invocation_recording_release_queues_invocation_records_with_native_cont
     assert "migration" not in section.lower()
     heading_line = text[start : text.index("\n", start)]
     assert INVOCATION_RECORDING_RELEASE_DATE in heading_line, heading_line
-    from valaris_mcp.catalog import DEPRECATION_REMOVAL_VERSION
-
-    assert f"postponed to {DEPRECATION_REMOVAL_VERSION}" in section
+    assert f"postponed to {FIRST_POSTPONED_REMOVAL}" in section
     # Only what 0.8.1 users actually had: the capture bridge never shipped.
     assert "BACKPLANE_CAPTURE_" not in section
     # Released means released: nothing waits unreleased above it, and what
@@ -457,7 +461,24 @@ def test_readme_upgrade_section_covers_the_invocation_recording_switch():
     section = _readme_section(f"### Upgrading from {DEFAULT_BOARD_RELEASE.rsplit('.', 1)[0]}.x")
     for term in ("mcp_session", "/api/me/mcp-invocations", "provides this endpoint", "404", "invocation_tracking"):
         assert term in section
+    assert f"postponed to {FIRST_POSTPONED_REMOVAL}" in section
+    assert "BACKPLANE_CAPTURE_" not in section
+
+
+def test_current_release_postpones_the_alias_removal_in_changelog_and_readme():
     from valaris_mcp.catalog import DEPRECATION_REMOVAL_VERSION
 
-    assert f"postponed to {DEPRECATION_REMOVAL_VERSION}" in section
-    assert "BACKPLANE_CAPTURE_" not in section
+    entry = _changelog_text().split(f"## [{CURRENT_RELEASE}]", 1)[1].split("\n## [", 1)[0]
+    upgrade = _readme_section(f"### Upgrading from {RELEASE_BEFORE_CURRENT}")
+    assert f"postponed to {DEPRECATION_REMOVAL_VERSION}" in entry
+    assert f"postponed to {DEPRECATION_REMOVAL_VERSION}" in upgrade
+
+
+def test_skill_authoring_release_keeps_its_date_and_its_postponed_removal():
+    text = _changelog_text()
+    heading = _release_heading_re(SKILL_AUTHORING_RELEASE).search(text)
+    heading_line = text[heading.start() : text.index("\n", heading.start())]
+    assert SKILL_AUTHORING_RELEASE_DATE in heading_line, heading_line
+    entry = text.split(f"## [{SKILL_AUTHORING_RELEASE}]", 1)[1].split("\n## [", 1)[0]
+    assert "postponed to 0.11.0" in entry
+    assert "postponed to 0.11.0" in _readme_section("### Upgrading from 0.9.5")

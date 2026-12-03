@@ -50,11 +50,13 @@ SLOT_PATTERN = re.compile(r"<<[A-Z][A-Z0-9_]*>>")
 # then the only way the run ever ends.
 OFF_SWITCH_TOOL = "mcp__valaris__set_board_loop"
 
-# The MCP tool an agent session uses to propose a skill. When a board's
-# `skills_proposal_enabled` is False the served config strips it from a
+# The MCP tools an agent session uses to propose a skill. When a board's
+# `skills_proposal_enabled` is False the served config strips them from a
 # non-empty tools allowlist — an empty allowlist grants the full surface and
 # stays empty; the proposals ENDPOINT gate is the enforcement there.
-SKILLS_PROPOSAL_TOOL = "mcp__valaris__propose_skill"
+SKILLS_PROPOSAL_TOOLS = frozenset(
+    {"mcp__valaris__propose_skill", "mcp__valaris__save_skill"}
+)
 
 # The runner ships both prompts over the wire on every iteration and feeds them
 # to the agent session verbatim. The cap is a sanity bound against a paste

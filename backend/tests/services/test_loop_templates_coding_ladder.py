@@ -128,21 +128,23 @@ def _assert_no_prose_seams(rendered: str, field: str) -> None:
 # --- identity ----------------------------------------------------------------
 
 
-def test_easy_is_the_guided_rung_at_version_three():
+def test_easy_is_the_guided_rung_at_version_four():
     # v2: the skills distill-and-propose stratum landed.
+    # v4: SKX-4 rewrote the stratum around save_skill.
     assert EASY.slug == "coding-loop-easy"
     assert EASY.name == "Coding loop — Guided"
-    assert EASY.version == 3
+    assert EASY.version == 4
     assert EASY.listed is True
     assert EASY.profile["emoji"] == "🌱"
 
 
-def test_standard_is_the_default_rung_at_version_four():
+def test_standard_is_the_default_rung_at_version_five():
     # v2: the skills distill-and-propose stratum landed.
     # v3: bundle E — run history moved from the definition to notes.
+    # v5: SKX-4 rewrote the stratum around save_skill.
     assert STANDARD.slug == "coding-loop-standard"
     assert STANDARD.name == "Coding loop — Standard"
-    assert STANDARD.version == 4
+    assert STANDARD.version == 5
     assert STANDARD.listed is True
     assert STANDARD.profile["emoji"] == "🔁"
 
@@ -404,12 +406,12 @@ def test_profile_prose_carries_no_house_words(slug: str):
 # --- tools -------------------------------------------------------------------
 
 
-def test_easy_grants_exactly_the_nineteen_tool_allowlist():
+def test_easy_grants_exactly_the_twenty_tool_allowlist():
     """R-TOOL-4: the smallest grant that can complete the method, plus the
-    skills-distill trio. The guided tier never creates cards or wires
+    four skills-distill tools. The guided tier never creates cards or wires
     dependencies — it works the list it was given."""
     tools = EASY.content.tools
-    assert len(tools) == 19, f"expected 19, got {len(tools)}"
+    assert len(tools) == 20, f"expected 20, got {len(tools)}"
     assert len(set(tools)) == len(tools), "duplicate tool in the grant"
     bare = _bare_tools(EASY)
     assert bare - {
@@ -433,15 +435,16 @@ def test_easy_grants_exactly_the_nineteen_tool_allowlist():
         "list_skills",
         "get_skill",
         "propose_skill",
+        "save_skill",
     }
     assert "enqueue_pr_for_merge" not in bare
 
 
-def test_standard_grants_exactly_the_twenty_three_tool_base_allowlist():
-    """The base grant is 23; variant C takes it to 24 — which is easy to
+def test_standard_grants_exactly_the_twenty_four_tool_base_allowlist():
+    """The base grant is 24; variant C takes it to 25 — which is easy to
     confuse in review with the ADVANCED tier's pinned base of 24."""
     tools = STANDARD.content.tools
-    assert len(tools) == 23, f"expected 23, got {len(tools)}"
+    assert len(tools) == 24, f"expected 24, got {len(tools)}"
     assert len(set(tools)) == len(tools), "duplicate tool in the grant"
     bare = _bare_tools(STANDARD)
     assert bare - {
@@ -469,6 +472,7 @@ def test_standard_grants_exactly_the_twenty_three_tool_base_allowlist():
         "list_skills",
         "get_skill",
         "propose_skill",
+        "save_skill",
     }
     assert "enqueue_pr_for_merge" not in bare
     # The advanced tier's definition write is deliberately dropped: this tier
@@ -939,8 +943,8 @@ def test_standard_loop_landing_variant_swaps_every_landing_clause():
 
     assert "mcp__valaris__enqueue_pr_for_merge" in queued.tools
     assert "mcp__valaris__enqueue_pr_for_merge" not in self_merge.tools
-    # The 23-tool base grant plus variant C's merge-queue tool.
-    assert len(queued.tools) == 24
+    # The 24-tool base grant plus variant C's merge-queue tool.
+    assert len(queued.tools) == 25
 
 
 def test_human_landing_stops_at_the_pull_request():

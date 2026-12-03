@@ -1,0 +1,5 @@
+{
+  "version": "1.0.0",
+  "kind": "test fixture",
+  "summary": "Invented skill used to test frontmatter whose description starts on the line after the key."
+}

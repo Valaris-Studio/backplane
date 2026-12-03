@@ -3,7 +3,14 @@
 
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useFocusTrap } from "../use-focus-trap";
 
 afterEach(cleanup);
@@ -479,5 +486,34 @@ describe("useFocusTrap — inactive idle cost", () => {
     ).length;
     expect(keydownRegistrations).toBe(0);
     addSpy.mockRestore();
+  });
+});
+
+describe("useFocusTrap — a menu inside the trap", () => {
+  it("leaves a Tab the menu already handled alone: Shift+Tab out of the menu lands on its trigger", async () => {
+    // The card sheet's menu trigger is its first stop and Close its last;
+    // wrapping on top of the menu's own move sent focus to Close.
+    const user = userEvent.setup();
+    render(
+      <Trap active>
+        <DropdownMenu>
+          <DropdownMenuTrigger>Actions</DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem>Rename</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <button data-testid="close">Close</button>
+      </Trap>,
+    );
+    const trigger = screen.getByRole("button", { name: "Actions" });
+    expect(trigger).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitem", { name: "Rename" })).toHaveFocus();
+
+    await user.tab({ shift: true });
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
   });
 });

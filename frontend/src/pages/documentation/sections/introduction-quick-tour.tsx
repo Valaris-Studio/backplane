@@ -78,10 +78,10 @@ export function IntroductionQuickTour() {
         description, prior review findings, platform-spliced post-process
         imperatives — and invokes the configured Claude Code or Codex CLI
         provider. If the board binds{" "}
-        <a href="../documentation/skills">skills</a> — versioned procedural
-        playbooks from the workspace library — the runner materializes them
-        into the working tree first, so the agent discovers them like project
-        files. Every tool call the LLM makes
+        <a href="../documentation/skills">skills</a>, reusable methods from
+        the workspace library, the runner materializes them into the working
+        tree first, so the agent discovers them like project files. Every tool
+        call the LLM makes
         goes through the Backplane MCP server, which routes it back to the
         backend. Every mutation publishes an <code>activity.*</code> event on
         the WebSocket bus. Observers see the work happen live: cards move,

@@ -201,8 +201,8 @@ describe("MCP reference signature parity", () => {
       promptContracts().map(({ name, params }) => [name, params]),
     );
 
-    expect(signatures.size).toBe(10);
-    expect(PROMPT_DOCS).toHaveLength(10);
+    expect(signatures.size).toBe(12);
+    expect(PROMPT_DOCS).toHaveLength(12);
     for (const prompt of PROMPT_DOCS) {
       expect(signatures.get(prompt.name), prompt.name).toEqual(
         documentedParameters(prompt.params),

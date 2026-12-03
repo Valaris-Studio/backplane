@@ -331,6 +331,7 @@ def create_app() -> FastAPI:
     application.include_router(workspace_resources.router)
     application.include_router(workspace_skills_router.router)
     application.include_router(workspace_skills_router.catalog_router)
+    application.include_router(workspace_skills_router.sources_router)
     application.include_router(board_skills_router.router)
     application.include_router(media.router)
     application.include_router(definitions.router)

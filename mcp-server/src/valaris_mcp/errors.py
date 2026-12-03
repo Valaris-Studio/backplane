@@ -9,24 +9,32 @@ import json
 import httpx
 
 
+def api_error_payload(error: httpx.HTTPStatusError) -> dict:
+    detail = error.response.text
+    error_code = None
+    context = None
+    try:
+        body = error.response.json()
+        detail = body.get("detail", detail)
+        error_code = body.get("error_code")
+        context = body.get("context")
+    except Exception:
+        pass
+    payload = {"error": True, "status": error.response.status_code, "message": detail}
+    if error_code is not None:
+        payload["error_code"] = error_code
+    if context:
+        payload["context"] = context
+    return payload
+
+
 def handle_api_errors(fn):
     @functools.wraps(fn)
     async def wrapper(*args, **kwargs):
         try:
             return await fn(*args, **kwargs)
         except httpx.HTTPStatusError as e:
-            detail = e.response.text
-            error_code = None
-            try:
-                body = e.response.json()
-                detail = body.get("detail", detail)
-                error_code = body.get("error_code")
-            except Exception:
-                pass
-            payload = {"error": True, "status": e.response.status_code, "message": detail}
-            if error_code is not None:
-                payload["error_code"] = error_code
-            return json.dumps(payload, indent=2)
+            return json.dumps(api_error_payload(e), indent=2)
         except httpx.ConnectError:
             return json.dumps(
                 {"error": True, "message": "Cannot reach the Valaris API. Is the server running?"},

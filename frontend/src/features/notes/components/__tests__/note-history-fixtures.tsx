@@ -80,7 +80,7 @@ export function clearHistoryFixtures() {
   clients.splice(0).forEach((client) => client.clear());
 }
 
-function connection() {
+function connection(boardId: string | null) {
   const subscriptions = new Set<{ pattern: string; handler: (event: WebSocketEvent) => void }>();
   return {
     status: "connected" as const,
@@ -90,10 +90,11 @@ function connection() {
       return () => { subscriptions.delete(subscription); };
     },
     emit(event: string, entityId = "history-note") {
+      const entityType = event.split(".")[1];
       const payload = { event, event_id: `fixture-${event}`, timestamp: "2026-10-23T12:00:00Z",
-        payload: { entity_id: entityId, entity_type: event.startsWith("activity.member") ? "member" : "note",
-          action: event.split(".").at(-1), board_id: event.startsWith("activity.member") ? null : BOARD,
-          changes: { affected_user_id: entityId } } };
+        payload: { entity_id: entityId, entity_type: entityType,
+          action: event.split(".").at(-1), board_id: entityType === "board" ? entityId : entityType === "member" ? null : boardId,
+          changes: event.startsWith("activity.member") ? { affected_user_id: entityId } : {} } };
       subscriptions.forEach(({ pattern, handler }) => {
         if (pattern === event || (pattern.endsWith(".*") && event.startsWith(pattern.slice(0, -1)))) handler(payload);
       });
@@ -101,24 +102,47 @@ function connection() {
   };
 }
 
-export function mountHistory(options: { note?: HistoryNote; revisions?: Revision[]; listStatus?: number } = {}) {
+interface HistoryOptions { note?: HistoryNote; revisions?: Revision[]; listStatus?: number; boardSlug?: string; meStatus?: number; validateNoteId?: boolean }
+
+export function prepareHistoryFixture(options: HistoryOptions = {}) {
   const note = options.note ?? makeNote();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity, refetchOnWindowFocus: false } } });
   clients.push(client);
-  client.setQueryData(meKeys.me(), OWNER);
+  if (options.meStatus === undefined) client.setQueryData(meKeys.me(), OWNER);
   const state = {
     revisions: options.revisions ?? [revision(3), revision(2), revision(1)],
     savedNote: note, listStatus: options.listStatus ?? 200, detailStatus: 200, compareStatus: 200, currentStatus: 200,
     membersStatus: 200, historyRequests: [] as URL[], routineRequests: [] as string[], writes: [] as string[],
-    currentRequests: [] as URL[],
+    currentRequests: [] as URL[], meStatus: options.meStatus ?? 200, currentGate: null as ReturnType<typeof deferred> | null,
     unexpected: [] as string[], listGate: null as ReturnType<typeof deferred> | null,
     detailGate: null as ReturnType<typeof deferred> | null,
   };
   const noteBase = `/api/workspaces/${SLUG}${note.board_id ? `/boards/${note.board_id}` : ""}/notes/${note.id}`;
   const historyBase = `${noteBase}/revisions`;
+  const boardBase = `/api/workspaces/${SLUG}/boards/${note.board_id}`;
+  const slugBase = options.boardSlug ? `/api/workspaces/${SLUG}/boards/${options.boardSlug}` : null;
+  const workspaceNote = `/api/workspaces/${SLUG}/notes/${note.id}`;
   server.use(http.all("/api/*", async ({ request }) => {
     const url = new URL(request.url);
-    const path = url.pathname;
+    let path = url.pathname;
+    if (options.validateNoteId) {
+      const notePath = path.match(/^(.*\/notes\/)([^/]+)(.*)$/);
+      if (notePath) {
+        const [, prefix, requested, suffix] = notePath;
+        const id = requested!.toLowerCase();
+        if (id !== note.id && id !== note.id.replaceAll("-", "")) {
+          return HttpResponse.json({ detail: "Invalid note UUID" }, { status: 422 });
+        }
+        path = prefix + note.id + suffix;
+      }
+    }
+    if (slugBase && (path === slugBase || path.startsWith(`${slugBase}/`))) {
+      path = boardBase + path.slice(slugBase.length);
+    }
+    // The workspace note endpoint also serves authorized notes owned by a board.
+    if (note.board_id && (path === workspaceNote || path.startsWith(`${workspaceNote}/`))) {
+      path = noteBase + path.slice(workspaceNote.length);
+    }
     if (request.method !== "GET") {
       state.writes.push(`${request.method} ${path}`);
       return HttpResponse.json({ detail: "History inspection must not write" }, { status: 400 });
@@ -156,23 +180,36 @@ export function mountHistory(options: { note?: HistoryNote; revisions?: Revision
       return HttpResponse.json(status === 200 ? response : { detail: "Synthetic history unavailable" }, { status });
     }
     state.routineRequests.push(path);
+    if (path === noteBase.slice(0, noteBase.lastIndexOf("/"))) {
+      return HttpResponse.json([], { headers: { "X-Total-Count": "0" } });
+    }
     if (path === noteBase || path === `/api/workspaces/${SLUG}/notes/${note.id}`) {
       state.currentRequests.push(url);
-      return HttpResponse.json(state.currentStatus === 200 ? state.savedNote : { detail: "Synthetic current-note denial" }, { status: state.currentStatus });
+      const status = state.currentStatus;
+      const gate = state.currentGate;
+      state.currentGate = null;
+      await gate?.ready;
+      return HttpResponse.json(status === 200 ? state.savedNote : { detail: "Synthetic current-note denial" }, { status });
     }
-    if (path === "/api/me") return HttpResponse.json(OWNER);
+    if (path === "/api/me") return HttpResponse.json(state.meStatus === 200 ? OWNER : { detail: "Synthetic viewer failure" }, { status: state.meStatus });
     if (path === "/api/auth/modes") return HttpResponse.json({ companion_enabled: false, password_enabled: false, dev_mode: false });
     if (path.endsWith("/members")) return HttpResponse.json(state.membersStatus === 200
       ? [{ user_id: OWNER.id, name: OWNER.name, email: OWNER.email, role: "member" }]
       : { detail: "Synthetic membership denied" }, { status: state.membersStatus });
-    if (path.endsWith(`/boards/${BOARD}`)) return HttpResponse.json({ id: BOARD, name: "History board", columns: [] });
+    if (note.board_id && path === boardBase) {
+      return HttpResponse.json({ id: note.board_id, slug: options.boardSlug, name: "History board", columns: [] });
+    }
     if (path.endsWith("/publication-revision/presence")) return HttpResponse.json({ has_record: false, recorded_at: null });
     if (path.endsWith("/config/completion-context-impact")) return HttpResponse.json({ attempts: [] });
     if (path.endsWith("/sessions")) return HttpResponse.json({ items: [], has_more: false, next_cursor: null });
     state.unexpected.push(path);
     return HttpResponse.json({ detail: "Unexpected fixture request" }, { status: 400 });
   }));
-  const socket = connection();
+  return { note, client, state, historyBase, socket: connection(note.board_id) };
+}
+
+export function mountHistory(options: HistoryOptions = {}) {
+  const { note, client, state, historyBase, socket } = prepareHistoryFixture(options);
   const onOpenChange = vi.fn();
   const view = (next = note) => <WebSocketContext.Provider value={socket}>
     <NoteEditor note={next} slug={SLUG} boardId={next.board_id ?? undefined} open onOpenChange={onOpenChange} />

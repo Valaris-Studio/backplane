@@ -125,6 +125,34 @@ describe("resolveActivityMessage", () => {
   });
 
   it.each([
+    ["en", "discarded draft version 3 of skill 'Release notes'"],
+    ["es", "descartó la versión 3 en borrador de la habilidad 'Release notes'"],
+    ["pt-BR", "descartou a versão 3 em rascunho da habilidade 'Release notes'"],
+  ] as const)(
+    "localizes a discarded skill draft in %s",
+    async (locale, expected) => {
+      await i18n.changeLanguage(locale);
+
+      expect(
+        resolveActivityMessage(
+          activity({
+            action: "updated",
+            summary: "skill release-notes version 3 discarded",
+            message_key: "activity.skill.draft_discarded",
+            message_params: {
+              skill_slug: "release-notes",
+              skill_name: "Release notes",
+              skill_version: 3,
+              credential_kind: "session",
+            },
+          }),
+          i18n.t.bind(i18n),
+        ),
+      ).toBe(expected);
+    },
+  );
+
+  it.each([
     ["en", "permanently deleted runner 'Seba'"],
     ["es", "eliminó permanentemente el runner 'Seba'"],
     ["pt-BR", "excluiu permanentemente o runner 'Seba'"],

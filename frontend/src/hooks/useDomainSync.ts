@@ -17,6 +17,11 @@ const DEFAULT_DEBOUNCE_MS = 250;
 export interface DomainSyncOptions {
   debounceMs?: number;
   /**
+   * Longest a burst may hold the refresh back: without it, events arriving
+   * faster than `debounceMs` postpone the refresh for as long as they last.
+   */
+  maxWaitMs?: number;
+  /**
    * Optional predicate: return false to ignore the event entirely (no refetch,
    * no debounce timer kept). Use this to scope by `payload.board_id` etc.
    * Receiving a stream of events for other boards must not trigger refetches
@@ -46,6 +51,14 @@ export interface DomainSyncOptions {
   event?: string;
 }
 
+type TimerRef = { current: ReturnType<typeof setTimeout> | null };
+
+function clearTimer(timer: TimerRef) {
+  if (timer.current == null) return;
+  clearTimeout(timer.current);
+  timer.current = null;
+}
+
 /**
  * Centralised "invalidate this query when events from this domain arrive on
  * the bus." Replaces the per-hook `useWebSocketEvent("X.*", () => invalidate)`
@@ -70,6 +83,7 @@ export function useDomainSync(
 ) {
   const queryClient = useQueryClient();
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const maxWaitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Back-compat: third arg used to be a bare number.
   const options: DomainSyncOptions =
@@ -77,6 +91,7 @@ export function useDomainSync(
       ? { debounceMs: optionsOrDebounceMs }
       : optionsOrDebounceMs;
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS;
+  const { maxWaitMs } = options;
 
   // Stash callbacks in refs so we can read the latest versions inside the
   // long-lived subscriber without re-subscribing on every render.
@@ -95,24 +110,26 @@ export function useDomainSync(
       if (handled) return;
     }
 
-    if (timerRef.current != null) {
-      clearTimeout(timerRef.current);
-    }
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
+    const invalidate = () => {
+      clearTimer(timerRef);
+      clearTimer(maxWaitTimerRef);
       const predicate = predicateRef.current;
       queryClient.invalidateQueries(predicate ? { queryKey, predicate } : { queryKey });
-    }, debounceMs);
+    };
+    clearTimer(timerRef);
+    timerRef.current = setTimeout(invalidate, debounceMs);
+    // Armed by the first event of a burst and never pushed back.
+    if (maxWaitMs !== undefined && maxWaitTimerRef.current == null) {
+      maxWaitTimerRef.current = setTimeout(invalidate, maxWaitMs);
+    }
   });
 
   // Clear the pending invalidation on unmount so we don't fire against a
   // query that may have been garbage-collected.
   useEffect(() => {
     return () => {
-      if (timerRef.current != null) {
-        clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
+      clearTimer(timerRef);
+      clearTimer(maxWaitTimerRef);
     };
   }, []);
 }

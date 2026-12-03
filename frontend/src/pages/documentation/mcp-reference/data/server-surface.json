@@ -2,12 +2,16 @@
   "default_toolset": {
     "exclusions": {
       "add_workspace_member": "workspace admin, pairs with remove_workspace_member",
+      "create_workspace": "low use; left to make room for save_skill",
       "delete_board": "destroys a board and every card on it",
       "delete_column": "cascade-deletes every card in the column",
       "delete_workspace": "destroys the whole workspace",
       "freeze_board": "workspace admin",
+      "get_card_verdict": "low use; left to make room for save_skill",
+      "get_upload_url": "low use; left to make room for save_skill",
       "next_assignment": "runner-only pickup path; interactive sessions claim by move_card",
       "remove_workspace_member": "workspace admin",
+      "reorder_columns": "low use; left to make room for save_skill",
       "unfreeze_board": "workspace admin, pairs with freeze_board",
       "update_workspace_member": "workspace admin, pairs with remove_workspace_member"
     },
@@ -20,7 +24,8 @@
       "get_skill": "the server instructions tell interactive agents to install the board's skills",
       "get_workspace_metrics": "read-only reporting used by the standup workflow",
       "list_git_repos": "read-only; boards are linked to repos",
-      "list_skills": "the server instructions tell interactive agents to install the board's skills"
+      "list_skills": "the server instructions tell interactive agents to install the board's skills",
+      "save_skill": "non-destructive write; interactive agents save skills from a conversation"
     },
     "tools": [
       "add_card_dependency",
@@ -32,7 +37,6 @@
       "create_column",
       "create_note",
       "create_resource",
-      "create_workspace",
       "delete_card",
       "delete_note",
       "delete_resource",
@@ -42,7 +46,6 @@
       "get_board_loop",
       "get_card",
       "get_card_dependency_status",
-      "get_card_verdict",
       "get_definition",
       "get_download_url",
       "get_note",
@@ -50,7 +53,6 @@
       "get_resource",
       "get_server_info",
       "get_skill",
-      "get_upload_url",
       "get_workspace",
       "get_workspace_metrics",
       "get_workspace_summary",
@@ -69,7 +71,7 @@
       "read_documentation",
       "remove_card_dependency",
       "remove_card_participant",
-      "reorder_columns",
+      "save_skill",
       "search_cards",
       "set_board_loop",
       "update_board",
@@ -85,64 +87,64 @@
   },
   "deprecated": {
     "append_note": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "update_note(mode='append')"
     },
     "check_loop_template_fit": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_loop_template(view='fit', board_id=...)"
     },
     "claim_card": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "next_assignment (runners) or move_card + add_card_participant (interactive)"
     },
     "delete_webhook": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "update_webhook(delete=True)"
     },
     "get_board_loop_binding": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_board_loop_binding_raw"
     },
     "get_loop_template_profile": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_loop_template(view='profile')"
     },
     "get_workspace_cost": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_workspace_metrics(view='cost')"
     },
     "get_workspace_velocity": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_workspace_metrics(view='velocity')"
     },
     "hard_delete_agent": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "update_agent(hard_delete=True)"
     },
     "lint_loop_template": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_loop_template(view='lint')"
     },
     "list_skill_bindings": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "list_skill_bindings_raw"
     },
     "preview_loop_template": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "get_loop_template(view='preview')"
     },
     "remove_card_participants_by_role": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "remove_card_participant(pipeline_role=...)"
     },
     "replace_note_section": {
-      "removed_in": "0.10.0",
+      "removed_in": "0.11.0",
       "replacement": "update_note(mode='section')"
     }
   },
-  "listing_bytes": 96912,
-  "tool_count": 143,
+  "listing_bytes": 99980,
+  "tool_count": 146,
   "tools": {
     "activate_catalog_skill": {
       "annotations": {
@@ -939,7 +941,7 @@
       "params": {
         "board_id": "Board UUID.",
         "summary_only": "Per-column counts and breakdowns only.",
-        "titles_only": "Slim cards to id/title/status/priority/labels.",
+        "titles_only": "Slim cards to id/column_id/title/status/priority/card_type/labels plus agent_presence/active_execution_id.",
         "workspace_slug": null
       },
       "title": "Get board"
@@ -1235,10 +1237,13 @@
         "readOnlyHint": true
       },
       "category": "skills",
-      "description": "Fetch a skill version's files verbatim and its declared toolsets; file_path returns one long file whole. See docs.",
+      "description": "Fetch a skill version's files verbatim and its declared toolsets, or its history or a diff; file_path returns one long file whole. See docs.",
       "kind": "read",
       "params": {
+        "before_version": "Next history page.",
+        "diff_from": "Diff this version to `version`.",
         "file_path": "Return this one file in full.",
+        "history": "List versions, newest first.",
         "slug": "Skill slug.",
         "version": "Omit for the latest published; pass explicitly for a draft.",
         "workspace_slug": null
@@ -1380,6 +1385,25 @@
         "workspace_slug": "Target workspace slug."
       },
       "title": "Import pipeline bundle"
+    },
+    "import_skill": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "readOnlyHint": false
+      },
+      "category": "skills",
+      "description": "Import a skill from a public GitHub repo as an unpublished draft. Without path it only lists candidates.",
+      "kind": "write",
+      "params": {
+        "exclude": "Paths to skip.",
+        "path": "Skill directory; \".\" is the repo root.",
+        "ref": "Branch, tag or commit.",
+        "slug": "Target slug.",
+        "source": "owner/repo or GitHub URL.",
+        "workspace_slug": null
+      },
+      "title": "Import skill"
     },
     "list_activity": {
       "annotations": {
@@ -1680,7 +1704,7 @@
       "description": "List workspace skills, or a board's effective set (board_id): metadata and declared toolsets, no files. See docs.",
       "kind": "read",
       "params": {
-        "board_id": "Board UUID or slug: return its effective set.",
+        "board_id": "Board UUID or slug.",
         "include_archived": "Include archived skills (workspace listing only).",
         "workspace_slug": null
       },
@@ -1849,13 +1873,13 @@
         "readOnlyHint": false
       },
       "category": "skills",
-      "description": "Propose a skill or version as a draft pending human approval; nothing is served until approved. Idempotent. See docs.",
+      "description": "Propose a skill or version as a draft pending approval; nothing is served until approved. Idempotent. See docs.",
       "kind": "write",
       "params": {
+        "base_version": "Version this change was made on.",
         "board_id": "Originating board.",
-        "description": "Omit to use SKILL.md frontmatter.",
         "files": "[{\"path\", \"content\"}], SKILL.md plus support files, verbatim.",
-        "name": "Omit to use SKILL.md frontmatter.",
+        "reason": "Why the skill changed.",
         "slug": "Skill slug to create or version.",
         "workspace_slug": null
       },
@@ -1938,7 +1962,7 @@
         "readOnlyHint": false
       },
       "category": "skills",
-      "description": "Delete a board's skill binding row, pin included; idempotent. Disable via set_skill_binding to keep it. See docs.",
+      "description": "Delete a board's skill binding row, pin included; idempotent. Agent-linked keys are refused. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID or slug.",
@@ -2059,6 +2083,23 @@
       },
       "title": "Restore loop template version"
     },
+    "restore_skill": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "skills",
+      "description": "Republish an earlier published version's files as a new version; nothing is written when they are already the latest. Agent-linked keys are refused. See docs.",
+      "kind": "write",
+      "params": {
+        "reason": "Why; shown in the skill's history.",
+        "slug": "Skill slug.",
+        "version": "Published version whose files to bring back.",
+        "workspace_slug": null
+      },
+      "title": "Restore skill"
+    },
     "resume_agent": {
       "annotations": {
         "destructiveHint": false,
@@ -2117,6 +2158,26 @@
       },
       "title": "Rotate agent key"
     },
+    "save_skill": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "skills",
+      "description": "Create a skill or save a new version of one. With skill rights it publishes directly; a runner's save waits for approval. See docs.",
+      "kind": "write",
+      "params": {
+        "base_version": "Version this change was made on, from get_skill; omit for a new skill.",
+        "board_id": "Board UUID; a runner must pass it.",
+        "delete_paths": "Paths to drop from base_version.",
+        "files": "[{\"path\", \"content\" or \"content_base64\", \"executable\"?}] to add or replace, verbatim.",
+        "reason": "Why the skill changed; shown in its history.",
+        "slug": "Skill slug to create or version.",
+        "workspace_slug": null
+      },
+      "title": "Save skill"
+    },
     "search_cards": {
       "annotations": {
         "destructiveHint": false,
@@ -2141,7 +2202,7 @@
         "priority": "none|low|medium|high|urgent.",
         "q": "Text to match in titles and descriptions.",
         "status": "Status string.",
-        "summary_only": "Drop description/participants/derived fields; column_name/column_type stay.",
+        "summary_only": "Drop description/participants/dependency counts; column_name/column_type, agent_presence and active_execution_id stay.",
         "workspace_slug": null
       },
       "title": "Search cards"
@@ -2193,7 +2254,7 @@
         "readOnlyHint": false
       },
       "category": "skills",
-      "description": "Upsert a board's skill binding: enable/disable, optionally pin a version; omitted fields are unchanged. See docs.",
+      "description": "Upsert a board's skill binding: enable/disable, optionally pin a version; omitted fields are unchanged. Agent-linked keys are refused. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID or slug.",
@@ -2764,6 +2825,7 @@
         "get_workspace_metrics",
         "import_loop_template",
         "import_pipeline_bundle",
+        "import_skill",
         "list_agents",
         "list_approvals",
         "list_executions",
@@ -2784,10 +2846,12 @@
         "request_landing",
         "restart_agent",
         "restore_loop_template_version",
+        "restore_skill",
         "resume_agent",
         "resume_cost_breaker",
         "retry_completion",
         "rotate_agent_key",
+        "save_skill",
         "set_skill_binding",
         "submit_completion_candidate",
         "update_agent",
@@ -3139,11 +3203,14 @@
       "tools": [
         "activate_catalog_skill",
         "get_skill",
+        "import_skill",
         "list_skill_bindings_raw",
         "list_skill_catalog",
         "list_skills",
         "propose_skill",
         "remove_skill_binding",
+        "restore_skill",
+        "save_skill",
         "set_skill_binding"
       ]
     }

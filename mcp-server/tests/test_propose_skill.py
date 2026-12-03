@@ -39,8 +39,7 @@ async def test_propose_skill_success(mock_client, ctx):
 
 @pytest.mark.anyio
 async def test_propose_skill_optional_fields_omitted_stay_out_of_body(mock_client, ctx):
-    """Frontmatter is authoritative on the backend — name/description/board_id
-    must not appear in the POST body unless explicitly provided."""
+    """Optional fields must not appear in the POST body unless explicitly provided."""
     from valaris_mcp.tools.skills import propose_skill
 
     mock_client.post.return_value = PROPOSAL_RESPONSE
@@ -52,8 +51,8 @@ async def test_propose_skill_optional_fields_omitted_stay_out_of_body(mock_clien
     )
     body = mock_client.post.call_args[0][1]
     assert "board_id" not in body
-    assert "name" not in body
-    assert "description" not in body
+    assert "reason" not in body
+    assert "base_version" not in body
 
 
 @pytest.mark.anyio
@@ -64,16 +63,16 @@ async def test_propose_skill_optional_fields_passed_through(mock_client, ctx):
     await propose_skill(
         workspace_slug="test",
         slug="pdf-tools",
-        name="PDF Tools",
-        description="Extract and merge PDFs",
+        reason="Step 4 was missing",
+        base_version=3,
         files=[{"path": "SKILL.md", "content": "# PDF Tools"}],
         board_id="b1",
         ctx=ctx,
     )
     body = mock_client.post.call_args[0][1]
     assert body["board_id"] == "b1"
-    assert body["name"] == "PDF Tools"
-    assert body["description"] == "Extract and merge PDFs"
+    assert body["reason"] == "Step 4 was missing"
+    assert body["base_version"] == 3
 
 
 @pytest.mark.anyio
@@ -91,9 +90,9 @@ async def test_propose_skill_hint_pending_approval_no_waiting(
             ctx=ctx,
         )
     )
-    assert "pending human approval" in result["_hint"]
+    assert "a workspace member with skill rights must approve" in result["_hint"]
     # The hint must NOT tell the agent to wait or poll — loop templates
-    # forbid blocking on human decisions, and get_approval_status is not
+    # forbid blocking on approval decisions, and get_approval_status is not
     # granted to the templates that carry propose_skill.
     assert "Do NOT wait" in result["_hint"]
     assert "get_approval_status" not in result["_hint"]
@@ -118,9 +117,9 @@ async def test_propose_skill_idempotent_retry_returns_existing_proposal(
     )
     assert result["approval_id"] == "ap-77"
     assert "error" not in result
-    assert "pending human approval" in result["_hint"]
+    assert "a workspace member with skill rights must approve" in result["_hint"]
     # The hint must NOT tell the agent to wait or poll — loop templates
-    # forbid blocking on human decisions, and get_approval_status is not
+    # forbid blocking on approval decisions, and get_approval_status is not
     # granted to the templates that carry propose_skill.
     assert "Do NOT wait" in result["_hint"]
     assert "get_approval_status" not in result["_hint"]

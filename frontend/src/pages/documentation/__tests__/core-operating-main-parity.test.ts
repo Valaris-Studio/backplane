@@ -105,7 +105,7 @@ describe("core and operating documentation parity with main", () => {
     }
 
     expect(source).toMatch(/never auto-approve/i);
-    expect(source).toMatch(/32[\s\S]*64[\s\S]*512/);
+    expect(source).toMatch(/128 files[\s\S]*512 KiB[\s\S]*8 MiB/);
     expect(source).not.toMatch(/agents publish/i);
   });
 

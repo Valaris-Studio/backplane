@@ -2,12 +2,16 @@
   "default": {
     "exclusions": {
       "add_workspace_member": "workspace admin, pairs with remove_workspace_member",
+      "create_workspace": "low use; left to make room for save_skill",
       "delete_board": "destroys a board and every card on it",
       "delete_column": "cascade-deletes every card in the column",
       "delete_workspace": "destroys the whole workspace",
       "freeze_board": "workspace admin",
+      "get_card_verdict": "low use; left to make room for save_skill",
+      "get_upload_url": "low use; left to make room for save_skill",
       "next_assignment": "runner-only pickup path; interactive sessions claim by move_card",
       "remove_workspace_member": "workspace admin",
+      "reorder_columns": "low use; left to make room for save_skill",
       "unfreeze_board": "workspace admin, pairs with freeze_board",
       "update_workspace_member": "workspace admin, pairs with remove_workspace_member"
     },
@@ -20,7 +24,8 @@
       "get_skill": "the server instructions tell interactive agents to install the board's skills",
       "get_workspace_metrics": "read-only reporting used by the standup workflow",
       "list_git_repos": "read-only; boards are linked to repos",
-      "list_skills": "the server instructions tell interactive agents to install the board's skills"
+      "list_skills": "the server instructions tell interactive agents to install the board's skills",
+      "save_skill": "non-destructive write; interactive agents save skills from a conversation"
     },
     "tools": [
       "add_card_dependency",
@@ -32,7 +37,6 @@
       "create_column",
       "create_note",
       "create_resource",
-      "create_workspace",
       "delete_card",
       "delete_note",
       "delete_resource",
@@ -42,7 +46,6 @@
       "get_board_loop",
       "get_card",
       "get_card_dependency_status",
-      "get_card_verdict",
       "get_definition",
       "get_download_url",
       "get_note",
@@ -50,7 +53,6 @@
       "get_resource",
       "get_server_info",
       "get_skill",
-      "get_upload_url",
       "get_workspace",
       "get_workspace_metrics",
       "get_workspace_summary",
@@ -69,7 +71,7 @@
       "read_documentation",
       "remove_card_dependency",
       "remove_card_participant",
-      "reorder_columns",
+      "save_skill",
       "search_cards",
       "set_board_loop",
       "update_board",
@@ -83,7 +85,7 @@
       "whoami"
     ]
   },
-  "tool_count": 143,
+  "tool_count": 146,
   "toolsets": [
     {
       "group": "Start here",
@@ -236,6 +238,7 @@
         "get_workspace_metrics",
         "import_loop_template",
         "import_pipeline_bundle",
+        "import_skill",
         "list_agents",
         "list_approvals",
         "list_executions",
@@ -256,10 +259,12 @@
         "request_landing",
         "restart_agent",
         "restore_loop_template_version",
+        "restore_skill",
         "resume_agent",
         "resume_cost_breaker",
         "retry_completion",
         "rotate_agent_key",
+        "save_skill",
         "set_skill_binding",
         "submit_completion_candidate",
         "update_agent",
@@ -611,11 +616,14 @@
       "tools": [
         "activate_catalog_skill",
         "get_skill",
+        "import_skill",
         "list_skill_bindings_raw",
         "list_skill_catalog",
         "list_skills",
         "propose_skill",
         "remove_skill_binding",
+        "restore_skill",
+        "save_skill",
         "set_skill_binding"
       ]
     }

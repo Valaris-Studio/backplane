@@ -14,6 +14,10 @@ from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 from tests.routers.skills.conftest import make_member
 from tests.routers.skills.test_workspace_skills import canonical_hash
 
+
+def _path_and_content(read_files: list[dict]) -> list[dict]:
+    return [{"path": f["path"], "content": f["content"]} for f in read_files]
+
 SKILLS_URL = "/api/workspaces/default/skills"
 SKILL_URL = f"{SKILLS_URL}/review-history"
 AUDIT_FIELDS = {
@@ -113,18 +117,29 @@ async def test_diff_returns_full_changed_files_in_path_order_and_supports_revers
         "from_version": 1,
         "to_version": 2,
         "files": [
-            {"path": "a-added.md", "change": "added", "before": None, "after": ""},
+            {
+                "path": "a-added.md",
+                "change": "added",
+                "before": None,
+                "after": "",
+                "before_executable": None,
+                "after_executable": False,
+            },
             {
                 "path": "m-modified.md",
                 "change": "modified",
                 "before": "Before\n",
                 "after": "After\n",
+                "before_executable": False,
+                "after_executable": False,
             },
             {
                 "path": "z-deleted.md",
                 "change": "deleted",
                 "before": "Removed\n",
                 "after": None,
+                "before_executable": False,
+                "after_executable": None,
             },
         ],
     }
@@ -136,18 +151,29 @@ async def test_diff_returns_full_changed_files_in_path_order_and_supports_revers
         "from_version": 2,
         "to_version": 1,
         "files": [
-            {"path": "a-added.md", "change": "deleted", "before": "", "after": None},
+            {
+                "path": "a-added.md",
+                "change": "deleted",
+                "before": "",
+                "after": None,
+                "before_executable": False,
+                "after_executable": None,
+            },
             {
                 "path": "m-modified.md",
                 "change": "modified",
                 "before": "After\n",
                 "after": "Before\n",
+                "before_executable": False,
+                "after_executable": False,
             },
             {
                 "path": "z-deleted.md",
                 "change": "added",
                 "before": None,
                 "after": "Removed\n",
+                "before_executable": None,
+                "after_executable": False,
             },
         ],
     }
@@ -160,7 +186,7 @@ async def test_diff_returns_full_changed_files_in_path_order_and_supports_revers
     for number, files in ((1, original), (2, revised)):
         exact = await client.get(f"{SKILL_URL}/versions/{number}")
         assert exact.status_code == 200, exact.text
-        assert exact.json()["files"] == files
+        assert _path_and_content(exact.json()["files"]) == files
         assert exact.json()["content_hash"] == canonical_hash(files)
 
 
@@ -322,7 +348,7 @@ async def test_legacy_revision_returns_unknown_provenance_without_inventing_auth
         assert metadata[field] is None
     exact = await client.get(f"{SKILL_URL}/versions/1")
     assert exact.status_code == 200, exact.text
-    assert exact.json()["files"] == files
+    assert _path_and_content(exact.json()["files"]) == files
 
 
 async def test_revision_reason_and_base_snapshot_survive_later_versions_and_actor_rename(

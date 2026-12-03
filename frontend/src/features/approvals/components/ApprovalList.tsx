@@ -1,11 +1,13 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { Search, ShieldCheck, X } from "lucide-react";
 import { useApprovals } from "../hooks/useApprovals";
 import { ApprovalDecideDialog } from "./ApprovalDecideDialog";
+import { useCanWriteSkills } from "@/features/skills/hooks/use-can-write-skills";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { FilterMultiSelect } from "@/components/collection";
@@ -84,6 +86,69 @@ function RiskIndicator({ score }: { score: number }) {
   );
 }
 
+// `save_skill` writes the proposed skill's slug into the approval payload.
+function proposedSkillSlug(approval: Approval): string | null {
+  if (approval.category !== "skill_publication") return null;
+  const { slug } = approval.action_payload;
+  return typeof slug === "string" && slug ? slug : null;
+}
+
+interface ApprovalRowActionsProps {
+  slug: string;
+  approval: Approval;
+  skillRights: ReturnType<typeof useCanWriteSkills>;
+  onOpen: (approval: Approval) => void;
+}
+
+// Deciding a skill publication publishes the skill, so the backend asks for
+// the right to publish skills; every other category stays decidable by any
+// member.
+function ApprovalRowActions({
+  slug,
+  approval,
+  skillRights,
+  onOpen,
+}: ApprovalRowActionsProps) {
+  const { t } = useTranslation();
+  const skillSlug = proposedSkillSlug(approval);
+  const decisionNeedsSkillRights =
+    approval.category === "skill_publication" && approval.status === "pending";
+
+  let decisionControl: ReactNode;
+  if (decisionNeedsSkillRights && skillRights.isLoading) {
+    // Neither control until rights resolve: no Decide that then disappears.
+    decisionControl = null;
+  } else if (decisionNeedsSkillRights && !skillRights.canWriteSkills) {
+    decisionControl = (
+      <span className="text-xs leading-snug text-muted-foreground">
+        {t("approvals.skillPublication.needsRights")}
+      </span>
+    );
+  } else {
+    decisionControl = (
+      <Button size="sm" variant="outline" onClick={() => onOpen(approval)}>
+        {approval.status === "pending"
+          ? t("approvals.actions.decide")
+          : t("approvals.actions.view")}
+      </Button>
+    );
+  }
+
+  return (
+    <div className="flex min-w-[9rem] max-w-[15rem] flex-wrap items-center gap-x-3 gap-y-1">
+      {decisionControl}
+      {skillSlug && (
+        <Link
+          to={`/${slug}/skills?skill=${encodeURIComponent(skillSlug)}`}
+          className="whitespace-nowrap rounded-[var(--radius-cap)] text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("approvals.skillPublication.openSkill")}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 interface ApprovalListProps {
   slug: string;
 }
@@ -91,6 +156,7 @@ interface ApprovalListProps {
 export function ApprovalList({ slug }: ApprovalListProps) {
   const { t } = useTranslation();
   const { data: approvals, isLoading } = useApprovals(slug);
+  const skillRights = useCanWriteSkills(slug);
   const [selectedApproval, setSelectedApproval] = useState<Approval | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -264,15 +330,12 @@ export function ApprovalList({ slug }: ApprovalListProps) {
                           </RichTooltip>
                         </td>
                         <td className="px-4 py-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => openApproval(approval)}
-                          >
-                            {approval.status === "pending"
-                              ? t("approvals.actions.decide")
-                              : t("approvals.actions.view")}
-                          </Button>
+                          <ApprovalRowActions
+                            slug={slug}
+                            approval={approval}
+                            skillRights={skillRights}
+                            onOpen={openApproval}
+                          />
                         </td>
                       </tr>
                     ))}

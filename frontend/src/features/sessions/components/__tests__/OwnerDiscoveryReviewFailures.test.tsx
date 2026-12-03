@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, type TestContext } from "vitest";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { emptyResponse } from "@/features/dashboard/__tests__/activity-trend-fixtures";
 import { useCurrentUserIdentity, type CurrentUser } from "@/features/notifications/api/use-current-user";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -143,6 +144,7 @@ function mount(context: TestContext, surface: Surface, initial?: string) {
         distribution: { backlog: 1, active: 0, review: 0, done: 0, blocked: 0, untyped: 0 } }],
     })),
     http.get(`/api/workspaces/${workspace.slug}/boards`, ({ request }) => json(request, [board])),
+    http.get(`/api/workspaces/${workspace.slug}/activity-trend`, ({ request }) => json(request, emptyResponse(30))),
     http.get(`/api/workspaces/${workspace.slug}/members`, ({ request }) => json(request, [{
       id: "review-membership", user_id: profile.id, email: profile.email, role: "owner", created_at: stamp,
     }])),

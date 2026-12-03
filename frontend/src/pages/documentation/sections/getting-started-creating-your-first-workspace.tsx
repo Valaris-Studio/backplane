@@ -53,13 +53,17 @@ export function GettingStartedCreatingYourFirstWorkspace() {
         from the start.
       </p>
       <p>
-        Once activity exists, the dashboard shows an activity trend panel with
-        a 7-day and a 30-day view. The payload always carries the full 30
-        days, so switching ranges never costs a request. Hover the sparkline
-        to read a per-day breakout — date plus event count — with a marker on
-        the plotted point; the same readout is keyboard-reachable (focus the
-        chart, then arrow keys, Home, End; Escape dismisses) and announced to
-        screen readers. On touch screens the chart stays a plain trend line.
+        Once activity exists, the dashboard shows an activity trend panel:
+        stacked bars per day for the last 7 or 30 days, or per week for the
+        last 90, drawn from zero and counted in your own time zone. Color the
+        bars by type of activity or by person, with agents shown apart from
+        people, and narrow them with the people, type, and board filters or by
+        selecting a series in the legend. Hover or tap a bar for its breakdown
+        and a link to History up to the end of that day (the board's own
+        History when a board filter is set); the same readout is
+        keyboard-reachable (focus the chart, then arrow keys, Home, End; Enter
+        pins it, Escape dismisses) and announced to screen readers. Show as
+        table lists the same numbers as a table.
       </p>
     </SectionPage>
   );

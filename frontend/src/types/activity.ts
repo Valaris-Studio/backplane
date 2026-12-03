@@ -12,7 +12,8 @@ export type ActivityAction =
   | "removed_member"
   | "dependency_added"
   | "dependency_removed"
-  | "dependencies_replaced";
+  | "dependencies_replaced"
+  | "task_run";
 
 export type ActivityEntityType = "board" | "column" | "card" | "note" | "resource" | "definition" | "channel" | "git_repo" | "workspace" | "member" | "agent";
 

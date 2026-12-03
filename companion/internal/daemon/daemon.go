@@ -35,6 +35,13 @@ const (
 	PolicyInterval      = 5 * time.Minute
 	policyRetryInterval = time.Minute
 	PollInterval        = time.Second
+	// Transcript discovery and historical reads need not run for every
+	// hook/upload wake. Live hooks, telemetry and privacy gates keep their
+	// one-second cadence; polled-only sessions arrive within five seconds.
+	transcriptPollInterval = 5 * time.Second
+	// During a local pause only old admitted history needs draining. Keep
+	// that bounded work moving without repeatedly scanning new excluded data.
+	pausedTranscriptPollInterval = 30 * time.Second
 	// ReconcileInterval re-checks owned agent integrations, e.g. after an
 	// agent update rewrote its settings.
 	ReconcileInterval = 30 * time.Minute
@@ -134,6 +141,8 @@ type Daemon struct {
 	// sourceFacts are each session file as last read to its end, in memory
 	// only: unchanged since, it costs a stat.
 	sourceFacts map[string]os.FileInfo
+	scopeCache  scopeInputCache
+	threadCache threadTableCache // guarded by resolveMu
 }
 
 type contentPassCounts struct {
@@ -169,8 +178,22 @@ func (d *Daemon) RunLocked(ctx context.Context) error {
 	defer d.config.Flush.Attach()()
 	ticker := time.NewTicker(PollInterval)
 	defer ticker.Stop()
+	var nextTranscriptPoll time.Time
+	wasPaused := false
 	for {
-		err := d.Tick(ctx)
+		now := d.config.Now()
+		input, inputErr := d.scopeInput()
+		paused := inputErr == nil && input.LocalPaused
+		readTranscripts := !now.Before(nextTranscriptPoll) || wasPaused && !paused
+		if readTranscripts {
+			interval := transcriptPollInterval
+			if paused {
+				interval = pausedTranscriptPollInterval
+			}
+			nextTranscriptPoll = now.Add(interval)
+		}
+		wasPaused = paused
+		err := d.runTick(ctx, readTranscripts)
 		if errors.Is(err, ErrRevoked) {
 			return err
 		}
@@ -187,15 +210,20 @@ func (d *Daemon) RunLocked(ctx context.Context) error {
 }
 
 func (d *Daemon) Tick(ctx context.Context) error {
-	err := d.tick(ctx)
+	return d.runTick(ctx, true)
+}
+
+func (d *Daemon) runTick(ctx context.Context, readTranscripts bool) error {
+	err := d.tick(ctx, readTranscripts)
 	if d.revoked.Load() {
 		return ErrRevoked
 	}
 	return err
 }
 
-func (d *Daemon) tick(ctx context.Context) error {
+func (d *Daemon) tick(ctx context.Context, readTranscripts bool) error {
 	defer d.publishSessions()
+	d.scopeCache.reset()
 	d.discovered = nil
 	if !d.config.Now().Before(d.nextPolicyRefresh) {
 		d.refreshPolicy(ctx)
@@ -218,12 +246,16 @@ func (d *Daemon) tick(ctx context.Context) error {
 		}
 	}
 	// After the telemetry, so a trace already delivered claims its session.
-	if err := d.pollTranscripts(ctx); err != nil {
-		return err
+	if readTranscripts {
+		if err := d.pollTranscripts(ctx); err != nil {
+			return err
+		}
 	}
 	d.sweepSpool()
-	if err := d.pollContent(ctx); err != nil {
-		return err
+	if readTranscripts {
+		if err := d.pollContent(ctx); err != nil {
+			return err
+		}
 	}
 	if err := d.upload(ctx); err != nil {
 		return err
@@ -345,7 +377,7 @@ func (d *Daemon) recordDaemonError(err error) {
 }
 
 func (d *Daemon) scopeInput() (scope.Input, error) {
-	return ScopeInput(d.config.Layout, d.config.InstallationID, d.config.Home, d.config.TempDirs, d.config.Now())
+	return d.scopeCache.load(d.config)
 }
 
 // ScopeInput is what capture decides a directory's scope against: the cached

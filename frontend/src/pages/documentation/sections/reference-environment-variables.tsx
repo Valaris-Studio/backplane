@@ -402,6 +402,36 @@ export function ReferenceEnvironmentVariables() {
               </td>
             </tr>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>SKILLS_IMPORT_ENABLED</code></td>
+              <td className="py-3 pr-4"><code>true</code></td>
+              <td className="py-3 pr-4">
+                Allows importing a skill from a public GitHub repository as a
+                draft. Disable it for an install that must not reach the
+                internet.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>SKILLS_IMPORT_GITHUB_TOKEN</code></td>
+              <td className="py-3 pr-4"><code>""</code></td>
+              <td className="py-3 pr-4">
+                Optional token for skill import. Its only purpose is to lift
+                GitHub's anonymous limit of 60 metadata requests an hour per
+                IP. Give it no scopes: import reads public repositories only.
+                It is sent to api.github.com only.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>SKILLS_IMPORT_SOURCES_FILE</code></td>
+              <td className="py-3 pr-4"><code>""</code></td>
+              <td className="py-3 pr-4">
+                Path to a JSON file that replaces the suggested skill import
+                sources shipped with the app. An empty list in the file hides
+                the suggestions. Leave the setting empty to keep the shipped
+                list. A file that is missing or malformed fails the request
+                instead of falling back to the shipped list.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4"><code>ALLOW_GLOBAL_TOKEN_FALLBACK</code></td>
               <td className="py-3 pr-4"><code>true</code></td>
               <td className="py-3 pr-4">

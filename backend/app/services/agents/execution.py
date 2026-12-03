@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import events
 from app.core.auth import current_agent_id
 from app.core.event_bus import event_bus
+from app.core.time import as_naive_utc_filter
 from app.core.workspace import enforce_agent_scope
 from app.exceptions import ConflictError, ResourceNotFoundError, ValidationError
 from app.models.agents.agent import Agent
@@ -729,6 +730,8 @@ class ExecutionService:
         must remain a plain array for the frontend's `Execution[]` typing and
         the six backward-compat tests in test_workspace_executions_filters.py.
         """
+        since = as_naive_utc_filter(since, "since")
+        until = as_naive_utc_filter(until, "until")
         rows = await self.list_workspace_executions(
             workspace_id,
             limit,
@@ -796,6 +799,8 @@ class ExecutionService:
         offset: int = 0,
         with_tool_invocations: bool = True,
     ):
+        since = as_naive_utc_filter(since, "since")
+        until = as_naive_utc_filter(until, "until")
         # The two scope branches below bypass list_by_workspace's SQL filters,
         # so the remaining filters must be applied as post-filters over the
         # (small, scope-bounded) fetched rows — otherwise agent_id/role/status

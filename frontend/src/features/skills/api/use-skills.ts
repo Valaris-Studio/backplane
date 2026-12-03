@@ -1,7 +1,12 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { skillKeys } from "@/lib/query-keys";
 import type {
@@ -12,14 +17,63 @@ import type {
   SkillBindingUpdate,
   SkillCatalogResponse,
   SkillDetail,
-  SkillFile,
+  SkillDiff,
+  SkillBinaryFile,
+  SkillFileInput,
   SkillListResponse,
   SkillVersionDetail,
+  SkillVersionHistoryEntry,
   SkillVersionMeta,
+  SkillVersionPage,
 } from "@/types/skill";
 
 function getBasePath(slug: string) {
   return `/workspaces/${slug}/skills`;
+}
+
+function getVersionPath(slug: string, skillSlug: string, version: number) {
+  return `${getBasePath(slug)}/${skillSlug}/versions/${version}`;
+}
+
+// Download hrefs are followed by the browser, not by axios, so they carry the
+// API base themselves.
+function toDownloadUrl(apiPath: string) {
+  return `${api.defaults.baseURL ?? ""}${apiPath}`;
+}
+
+export function skillVersionExportUrl(
+  slug: string,
+  skillSlug: string,
+  version: number,
+) {
+  return toDownloadUrl(`${getVersionPath(slug, skillSlug, version)}/export`);
+}
+
+export function skillVersionFileUrl(
+  slug: string,
+  skillSlug: string,
+  version: number,
+  filePath: string,
+) {
+  // Segment by segment: the slashes are the route, while a "#" or "?" left
+  // raw inside a file name would cut the URL short.
+  const encodedFilePath = filePath.split("/").map(encodeURIComponent).join("/");
+  return toDownloadUrl(
+    `${getVersionPath(slug, skillSlug, version)}/files/${encodedFilePath}`,
+  );
+}
+
+/** The entry to send for a file held in the editor. A binary file goes back
+ * as a reference to its digest: the browser never held its bytes, and the
+ * backend rejects an entry that carries more than one of content and sha256. */
+export function toSentFile(
+  file: SkillBinaryFile | SkillFileInput,
+): SkillFileInput {
+  const executable = file.executable ? { executable: true } : {};
+  if ("sha256" in file) {
+    return { path: file.path, sha256: file.sha256, binary: true, ...executable };
+  }
+  return { path: file.path, content: file.content, ...executable };
 }
 
 export function useSkills(
@@ -106,6 +160,8 @@ export function useSkillVersion(
     queryFn: async () => {
       const { data } = await api.get<SkillVersionDetail>(
         `${getBasePath(slug)}/${skillSlug}/versions/${version}`,
+        // Without it the backend answers 409 for a version with binary files.
+        { params: { binary: "manifest" } },
       );
       return data;
     },
@@ -144,7 +200,10 @@ export function useActivateCatalogSkill(slug: string) {
 export function useCreateSkill(slug: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (payload: { slug: string; files: SkillFile[] }) => {
+    mutationFn: async (payload: {
+      slug: string;
+      files: SkillFileInput[];
+    }) => {
       const response = await api.post<Skill>(getBasePath(slug), payload);
       // Idempotent-on-slug endpoint: 201 created a skill, 200 returned the
       // one that already owned the slug — callers must not report success.
@@ -164,7 +223,7 @@ export function useCreateSkillVersion(slug: string) {
       files,
     }: {
       skillSlug: string;
-      files: SkillFile[];
+      files: SkillFileInput[];
     }) => {
       const { data } = await api.post<SkillVersionMeta>(
         `${getBasePath(slug)}/${skillSlug}/versions`,
@@ -196,6 +255,74 @@ export function usePublishSkillVersion(slug: string) {
       );
       return data;
     },
+    onSuccess: (_data, { skillSlug }) => {
+      queryClient.invalidateQueries({ queryKey: skillKeys.all(slug) });
+      queryClient.invalidateQueries({
+        queryKey: skillKeys.detail(slug, skillSlug),
+      });
+    },
+  });
+}
+
+/** Every version of a skill, newest first, one page at a time. Consumers
+ * flatten the pages and call `fetchNextPage` for older versions. */
+export function useSkillVersionHistory(slug: string, skillSlug: string) {
+  return useInfiniteQuery({
+    queryKey: skillKeys.versionHistory(slug, skillSlug),
+    queryFn: async ({ pageParam }) => {
+      const { data } = await api.get<SkillVersionPage>(
+        `${getBasePath(slug)}/${skillSlug}/versions`,
+        { params: pageParam ? { before_version: pageParam } : undefined },
+      );
+      return data;
+    },
+    initialPageParam: null as number | null,
+    getNextPageParam: (lastPage) => lastPage.next_before_version,
+  });
+}
+
+export function useSkillVersionDiff(
+  slug: string,
+  skillSlug: string,
+  fromVersion: number,
+  toVersion: number,
+) {
+  return useQuery({
+    queryKey: skillKeys.diff(slug, skillSlug, fromVersion, toVersion),
+    // Versions start at 1 and the endpoint rejects anything lower, so the
+    // first version has no predecessor to ask about.
+    enabled: fromVersion >= 1,
+    queryFn: async () => {
+      const { data } = await api.get<SkillDiff>(
+        `${getBasePath(slug)}/${skillSlug}/diff`,
+        { params: { from_version: fromVersion, to_version: toVersion } },
+      );
+      return data;
+    },
+  });
+}
+
+export function useRestoreSkillVersion(slug: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({
+      skillSlug,
+      version,
+      reason,
+    }: {
+      skillSlug: string;
+      version: number;
+      reason?: string;
+    }) => {
+      const response = await api.post<SkillVersionHistoryEntry>(
+        `${getBasePath(slug)}/${skillSlug}/versions/${version}/restore`,
+        reason ? { reason } : undefined,
+      );
+      // Idempotent endpoint: 201 published a new version, 200 returned the
+      // latest published one because it already carries the same content.
+      return { version: response.data, restored: response.status === 201 };
+    },
+    // The detail invalidation covers the version history nested under it.
     onSuccess: (_data, { skillSlug }) => {
       queryClient.invalidateQueries({ queryKey: skillKeys.all(slug) });
       queryClient.invalidateQueries({

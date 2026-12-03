@@ -15,8 +15,18 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
-import type { SkillFile } from "@/types/skill";
-import { useCreateSkill, useCreateSkillVersion } from "../api/use-skills";
+import {
+  isBinarySkillFile,
+  type SkillBinaryFile,
+  type SkillFile,
+  type SkillTextFileInput,
+} from "@/types/skill";
+import {
+  toSentFile,
+  useCreateSkill,
+  useCreateSkillVersion,
+} from "../api/use-skills";
+import { SkillBinaryFileList } from "./SkillBinaryFileList";
 
 const SKILL_MD = "SKILL.md";
 
@@ -32,7 +42,8 @@ interface SkillEditorDialogProps {
 
 /**
  * The whole authoring surface is "edit text, submit a bundle": one SKILL.md
- * body plus optional additional files with relative paths. Name/description
+ * body plus optional additional files with relative paths. Binary files a
+ * version already has are carried over as they are, or removed. Name/description
  * never appear here — frontmatter is authoritative server-side. Mounted fresh
  * per open, so state initializers double as the pre-fill.
  */
@@ -45,11 +56,22 @@ export function SkillEditorDialog({
 }: SkillEditorDialogProps) {
   const { t, i18n } = useTranslation();
   const [newSlug, setNewSlug] = useState("");
+  const initialSkillMd = initialFiles?.find((f) => f.path === SKILL_MD);
   const [skillMdContent, setSkillMdContent] = useState(
-    () => initialFiles?.find((f) => f.path === SKILL_MD)?.content ?? "",
+    () => initialSkillMd?.content ?? "",
   );
-  const [extraFiles, setExtraFiles] = useState<SkillFile[]>(
-    () => initialFiles?.filter((f) => f.path !== SKILL_MD) ?? [],
+  const [extraFiles, setExtraFiles] = useState<SkillTextFileInput[]>(
+    () =>
+      initialFiles
+        ?.filter((f) => !isBinarySkillFile(f) && f.path !== SKILL_MD)
+        .map((f) => ({
+          path: f.path,
+          content: f.content ?? "",
+          executable: f.executable,
+        })) ?? [],
+  );
+  const [binaryFiles, setBinaryFiles] = useState<SkillBinaryFile[]>(
+    () => initialFiles?.filter(isBinarySkillFile) ?? [],
   );
   const [alreadyExists, setAlreadyExists] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -66,7 +88,10 @@ export function SkillEditorDialog({
   const isPending = createSkill.isPending || createVersion.isPending;
   const isCreateMode = mode === "create-skill";
 
-  function updateExtraFile(index: number, patch: Partial<SkillFile>) {
+  function updateExtraFile(
+    index: number,
+    patch: Partial<SkillTextFileInput>,
+  ) {
     setExtraFiles((prev) =>
       prev.map((file, i) => (i === index ? { ...file, ...patch } : file)),
     );
@@ -76,10 +101,15 @@ export function SkillEditorDialog({
     e.preventDefault();
     setError(null);
     setAlreadyExists(false);
-    const files: SkillFile[] = [
-      { path: SKILL_MD, content: skillMdContent },
+    const files = [
+      {
+        path: SKILL_MD,
+        content: skillMdContent,
+        executable: initialSkillMd?.executable,
+      },
       ...extraFiles,
-    ];
+      ...binaryFiles,
+    ].map(toSentFile);
     if (isCreateMode) {
       createSkill.mutate(
         { slug: newSlug.trim(), files },
@@ -204,6 +234,14 @@ export function SkillEditorDialog({
           >
             {t("skills.authoring.addFile")}
           </Button>
+          <SkillBinaryFileList
+            files={binaryFiles}
+            onRemove={(removed) =>
+              setBinaryFiles((prev) =>
+                prev.filter((file) => file.path !== removed.path),
+              )
+            }
+          />
           {alreadyExists && (
             <p className="text-sm text-amber-600 dark:text-amber-400">
               {t("skills.authoring.alreadyExists")}

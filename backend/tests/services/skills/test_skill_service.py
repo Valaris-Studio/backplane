@@ -80,7 +80,7 @@ async def test_create_skill_mirrors_frontmatter_to_row(
     from app.services.skills.skill_service import SkillService
 
     service = SkillService(db_session)
-    skill = await service.create_skill(
+    skill, _, _ = await service.get_or_create_skill(
         test_workspace.id,
         SkillCreate(slug="standup-notes", files=_files("Standup Notes", "How to run standup.")),
         test_user.id,

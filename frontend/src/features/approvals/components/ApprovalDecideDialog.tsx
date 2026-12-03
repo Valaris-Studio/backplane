@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import {
   Dialog,
   DialogContent,
@@ -15,6 +17,8 @@ import { RichTooltip } from "@/components/ui/rich-tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextRenderer } from "@/components/shared/RichTextRenderer";
 import { formatDateTime } from "@/lib/format";
+import { isApiError } from "@/lib/api-error";
+import { memberKeys, workspaceConfigKeys } from "@/lib/query-keys";
 import { useDecideApproval } from "../hooks/useApprovals";
 import type { Approval } from "@/types/approval";
 
@@ -33,6 +37,7 @@ export function ApprovalDecideDialog({
 }: ApprovalDecideDialogProps) {
   const { t } = useTranslation();
   const [reason, setReason] = useState("");
+  const queryClient = useQueryClient();
   const decide = useDecideApproval(slug);
 
   const rawDetails = approval?.action_payload?.details;
@@ -50,6 +55,22 @@ export function ApprovalDecideDialog({
         onSuccess: () => {
           setReason("");
           onOpenChange(false);
+        },
+        onError: (error) => {
+          // The skills policy or the caller's role changed while the inbox
+          // was open; refetching both lets the row explain who can decide.
+          if (
+            approval.category === "skill_publication" &&
+            isApiError(error) &&
+            error.status === 403
+          ) {
+            toast.error(t("approvals.skillPublication.noLongerAllowed"));
+            queryClient.invalidateQueries({
+              queryKey: workspaceConfigKeys.byWorkspace(slug),
+            });
+            queryClient.invalidateQueries({ queryKey: memberKeys.list(slug) });
+            onOpenChange(false);
+          }
         },
       },
     );

@@ -77,8 +77,9 @@ AUTO_APPROVE_THRESHOLD = 30`}
       <h2 id="the-queue-and-the-decision">The queue and the decision</h2>
       <p>
         The current API route checks workspace membership but no minimum role:
-        an owner, admin, member, or viewer can approve or reject. The backend
-        publishes{" "}
+        an owner, admin, member, or viewer can approve or reject. The one
+        exception is <code>skill_publication</code>, which only someone who
+        can manage skills in the workspace can decide. The backend publishes{" "}
         <code>approval.updated</code>; the subscribed runner wakes the same
         tick and re-enters the stage via{" "}
         <code>implement_after_approval</code>. No HTTP polling, no retry

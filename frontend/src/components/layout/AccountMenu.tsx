@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Key, KeyRound, LogOut, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -41,6 +41,7 @@ export function AccountMenu() {
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [apiKeysOpen, setApiKeysOpen] = useState(false);
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
+  const identityId = useId();
 
   const canChangePassword = Boolean(modes?.password_enabled);
   // Behind IAP or an authenticating proxy (both tiers off) there is nothing
@@ -67,7 +68,7 @@ export function AccountMenu() {
           </Avatar>
         </DropdownMenuTrigger>
         <DropdownMenuContent className="min-w-[16rem]">
-          <DropdownMenuLabel className="normal-case tracking-normal">
+          <DropdownMenuLabel id={identityId} className="normal-case tracking-normal">
             <p className="truncate text-sm font-semibold text-foreground">
               {user?.name || user?.email}
             </p>
@@ -76,37 +77,43 @@ export function AccountMenu() {
             </p>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {canChangePassword && (
-            <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
-              <KeyRound className="h-4 w-4 text-muted-foreground" />
-              {t("auth.changePassword")}
+          {/* The identity is no item, so the actions carry it as their group's name. */}
+          <div role="group" aria-labelledby={identityId}>
+            {canChangePassword && (
+              <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
+                <KeyRound className="h-4 w-4 text-muted-foreground" />
+                {t("auth.changePassword")}
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuItem onClick={() => setApiKeysOpen(true)}>
+              <Key className="h-4 w-4 text-muted-foreground" />
+              {t("settings.apiKeysTitle")}
             </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onClick={() => setApiKeysOpen(true)}>
-            <Key className="h-4 w-4 text-muted-foreground" />
-            {t("settings.apiKeysTitle")}
-          </DropdownMenuItem>
-          {canSignOut && (
-            <>
-              <DropdownMenuSeparator />
-              {modes?.oidc_enabled ? (
-                // When both tiers are on, the OIDC leg wins: it clears the
-                // same session cookie AND ends the IdP session.
-                <a
-                  href={modes.logout_path}
-                  className="relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color] duration-150 hover:bg-accent hover:text-accent-foreground"
-                >
-                  <LogOut className="h-4 w-4 text-muted-foreground" />
-                  {t("auth.signOut")}
-                </a>
-              ) : (
-                <DropdownMenuItem onClick={performLocalLogout}>
-                  <LogOut className="h-4 w-4 text-muted-foreground" />
-                  {t("auth.signOut")}
-                </DropdownMenuItem>
-              )}
-            </>
-          )}
+            {canSignOut && (
+              <>
+                <DropdownMenuSeparator />
+                {modes?.oidc_enabled ? (
+                  // When both tiers are on, the OIDC leg wins: it clears the
+                  // same session cookie AND ends the IdP session. A full-page
+                  // navigation, so it stays a real link, reached as a menu item.
+                  <a
+                    href={modes.logout_path}
+                    role="menuitem"
+                    tabIndex={-1}
+                    className="relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color] duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
+                  >
+                    <LogOut className="h-4 w-4 text-muted-foreground" />
+                    {t("auth.signOut")}
+                  </a>
+                ) : (
+                  <DropdownMenuItem onClick={performLocalLogout}>
+                    <LogOut className="h-4 w-4 text-muted-foreground" />
+                    {t("auth.signOut")}
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
+          </div>
         </DropdownMenuContent>
       </DropdownMenu>
 

@@ -3,16 +3,20 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronDown, History } from "lucide-react";
+import { ChevronDown, History, Link2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useCurrentUser, useCurrentUserIdentity } from "@/features/notifications/api/use-current-user";
+import { isApiError } from "@/lib/api-error";
+import { copyTextToClipboard } from "@/lib/clipboard";
 import { formatAbsolute } from "@/lib/date-format";
 import { cn } from "@/lib/utils";
 import type { Note } from "@/types/note";
 import { useNoteHistory } from "../api/use-note-history";
 import type { NoteRevisionSummary } from "../api/note-history-types";
 import { groupNoteRevisions } from "../utils/note-history-groups";
+import { buildNoteLink } from "../utils/note-link";
 import { NoteComparison } from "./NoteComparison";
 
 function RevisionFacts({ revision }: { revision: NoteRevisionSummary }) {
@@ -51,32 +55,56 @@ function RevisionRow({ revision, selected, onSelect }: {
   </div>;
 }
 
-function HistoryReader({ note, slug, viewerId }: { note: Note; slug: string; viewerId: string }) {
+function HistoryLoadError({ retry }: { retry: () => void }) {
   const { t } = useTranslation();
-  const history = useNoteHistory(slug, note.board_id, note.id, viewerId);
+  return <div className="space-y-2">
+    <p role="alert" className="text-sm">{t("notes.history.loadError")}</p>
+    <Button variant="outline" size="sm" onClick={retry}>{t("notes.history.retry")}</Button>
+  </div>;
+}
+
+function HistoryReader({ note, slug, viewerId, linkedRevision }: {
+  note: Pick<Note, "id" | "board_id">; slug: string; viewerId: string; linkedRevision?: number;
+}) {
+  const { t } = useTranslation();
+  const history = useNoteHistory(slug, note.board_id, note.id, viewerId, linkedRevision);
   const groups = useMemo(() => groupNoteRevisions(history.revisions), [history.revisions]);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
   const comparisonId = useId();
   const snapshot = !history.snapshot.isError ? history.snapshot.data : undefined;
 
-  if (history.accessLost) return <p role="alert" className="py-4 text-sm">{t("notes.history.accessLost")}</p>;
+  const ownerBoard = linkedRevision === undefined ? note.board_id : history.current.data?.board_id;
+  const comparingCurrent = history.selection?.mode === "current"
+    && (linkedRevision === undefined || history.selection.to === history.currentRevision);
+
+  async function copyRevision(revision: number) {
+    const path = buildNoteLink({ slug, boardId: ownerBoard ?? undefined, noteId: note.id, revision });
+    if (await copyTextToClipboard(new URL(path, window.location.origin).href)) toast.success(t("notes.actions.linkCopied"));
+  }
+
+  if (history.accessLost) return <p role="alert" className="py-4 text-sm">
+    {t(linkedRevision === undefined ? "notes.history.accessLost" : "notes.history.revisionUnavailable")}
+  </p>;
+
+  if (ownerBoard === undefined) {
+    return history.current.isError
+      ? <HistoryLoadError retry={() => void history.current.refetch()} />
+      : <p role="status" className="py-4 text-sm text-muted-foreground">{t("notes.history.loading")}</p>;
+  }
 
   return <div className="min-w-0 space-y-4">
     <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-3">
-      <p className="text-xs text-muted-foreground">{t("notes.comparison.savedOnly")}</p>
+      <p className="text-xs text-muted-foreground">{t(linkedRevision === undefined ? "notes.comparison.savedOnly" : "notes.history.retention")}</p>
       <Button variant="ghost" size="sm" className="min-h-11" disabled={history.list.isFetching || history.current.isFetching} onClick={() => void history.refresh()}>
         {t("notes.history.refresh")}
       </Button>
     </div>
     {history.hasChanges && <p role="status" className="text-sm">{t("notes.history.newChanges")}</p>}
-    {history.list.isPending ? <p role="status" className="py-4 text-sm text-muted-foreground">{t("notes.history.loading")}</p>
-      : history.list.isError ? <div className="space-y-2">
-        <p role="alert" className="text-sm">{t("notes.history.loadError")}</p>
-        <Button variant="outline" size="sm" onClick={() => void history.list.refetch()}>{t("notes.history.retry")}</Button>
-      </div>
-      : !history.revisions.length ? <p className="py-4 text-sm text-muted-foreground">{t("notes.history.empty")}</p>
-      : <div className="grid min-w-0 gap-5 md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)]">
-        <div className="max-h-72 min-w-0 overflow-y-auto overscroll-contain md:max-h-[65dvh] md:border-r md:border-border/70 md:pr-4">
+    {linkedRevision === undefined && history.list.isPending ? <p role="status" className="py-4 text-sm text-muted-foreground">{t("notes.history.loading")}</p>
+      : linkedRevision === undefined && history.list.isError ? <HistoryLoadError retry={() => void history.list.refetch()} />
+      : linkedRevision === undefined && !history.revisions.length ? <p className="py-4 text-sm text-muted-foreground">{t("notes.history.empty")}</p>
+      : <div className={cn("grid min-w-0 gap-5", linkedRevision === undefined && "md:grid-cols-[minmax(13rem,17rem)_minmax(0,1fr)]")}>
+        {linkedRevision === undefined && <div className="max-h-72 min-w-0 overflow-y-auto overscroll-contain md:max-h-[65dvh] md:border-r md:border-border/70 md:pr-4">
           <div className="space-y-2">{groups.map((group) => group.length === 1
             ? <RevisionRow key={group[0].revision} revision={group[0]} selected={history.selection?.selected === group[0].revision} onSelect={history.selectRevision} />
             : <div key={group[0].revision} className="space-y-1">
@@ -96,29 +124,52 @@ function HistoryReader({ note, slug, viewerId }: { note: Note; slug: string; vie
             </div>)}</div>
           {history.list.hasNextPage && <Button variant="outline" size="sm" className="my-3 min-h-11 w-full whitespace-normal"
             disabled={history.list.isFetchingNextPage} onClick={() => void history.list.fetchNextPage()}>{t("notes.history.loadMore")}</Button>}
-        </div>
+        </div>}
         <section id={comparisonId} className="min-w-0 space-y-4">
           {!history.selection ? <p className="py-5 text-sm text-muted-foreground">{t("notes.history.select")}</p> : <>
             <div className="flex flex-wrap gap-2">
-              <Button variant={history.selection.mode === "previous" ? "secondary" : "ghost"} size="sm" className="min-h-11"
-                aria-pressed={history.selection.mode === "previous"} onClick={history.compareWithPrevious}>{t("notes.comparison.previous")}</Button>
-              <Button variant={history.selection.mode === "current" ? "secondary" : "ghost"} size="sm" className="min-h-11"
-                aria-pressed={history.selection.mode === "current"} disabled={!history.currentVerified} onClick={history.compareWithCurrent}>
+              <Button variant={history.selection.mode !== "current" ? "secondary" : "ghost"} size="sm" className="min-h-11"
+                aria-pressed={history.selection.mode !== "current"} onClick={linkedRevision === undefined ? history.compareWithPrevious : history.showLinkedRevision}>
+                {linkedRevision === undefined ? t("notes.comparison.previous") : t("notes.history.revision", { revision: linkedRevision })}
+              </Button>
+              <Button variant={comparingCurrent ? "secondary" : "ghost"} size="sm" className="min-h-11"
+                aria-pressed={comparingCurrent} disabled={!history.currentVerified} onClick={history.compareWithCurrent}>
                 {t("notes.comparison.current")}{history.currentRevision !== null && ` · ${t("notes.history.revision", { revision: history.currentRevision })}`}
               </Button>
+              {snapshot && <Button type="button" variant="ghost" size="sm" className="min-h-11 gap-1.5"
+                onClick={() => void copyRevision(history.selection!.selected)}>
+                <Link2 aria-hidden="true" className="size-3.5" />{t("notes.history.copyRevisionLink", { revision: history.selection.selected })}
+              </Button>}
             </div>
             {!history.currentVerified && <p className="text-xs text-muted-foreground">{t(history.current.isError ? "notes.history.currentError" : "notes.comparison.currentUnrecorded")}</p>}
             {history.snapshot.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("notes.history.loading")}</p>
-              : history.snapshot.isError ? <div className="space-y-2">
-                <p role="alert" className="text-sm">{t("notes.history.loadError")}</p>
-                <Button variant="outline" size="sm" onClick={() => void history.snapshot.refetch()}>{t("notes.history.retry")}</Button>
-              </div>
+              : history.snapshot.isError ? <HistoryLoadError retry={() => void history.snapshot.refetch()} />
               : snapshot && <NoteComparison before={"before" in snapshot ? snapshot.before : undefined}
                 after={"after" in snapshot ? snapshot.after : snapshot} identity={`${viewerId}/${slug}/${note.board_id ?? "workspace"}/${note.id}`} />}
           </>}
         </section>
       </div>}
   </div>;
+}
+
+export function LinkedNoteRevision({ slug, boardId, noteId, revision, onClose }: {
+  slug: string; boardId?: string; noteId: string | null; revision: number | null; onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const currentUser = useCurrentUser();
+  const viewerId = useCurrentUserIdentity();
+  const identityDenied = isApiError(currentUser.error) && [401, 403, 404].includes(currentUser.error.status);
+  return <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <DialogContent className="max-w-6xl gap-4 p-4 sm:p-6">
+      <DialogHeader><DialogTitle>{t("notes.history.action")}</DialogTitle></DialogHeader>
+      {!noteId || revision === null || identityDenied
+        ? <p role="alert" className="py-4 text-sm">{t("notes.history.revisionUnavailable")}</p>
+        : !viewerId && currentUser.isError ? <HistoryLoadError retry={() => void currentUser.refetch()} />
+        : !viewerId ? <p role="status">{t("notes.history.loading")}</p>
+        : <HistoryReader key={JSON.stringify([viewerId, slug, boardId, noteId, revision])} slug={slug}
+          note={{ id: noteId, board_id: boardId ?? null }} viewerId={viewerId} linkedRevision={revision} />}
+    </DialogContent>
+  </Dialog>;
 }
 
 function HistoryDisclosure({ note, slug, viewerId }: { note: Note; slug: string; viewerId: string }) {

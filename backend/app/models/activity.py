@@ -64,6 +64,9 @@ class ActivityAction(str, enum.Enum):
     # matching Postgres enum values.
     published = "published"
     unarchived = "unarchived"
+    # A task run began, needs attention, was asked to
+    # stop, or finished on a card. Migration 134 adds the Postgres enum value.
+    task_run = "task_run"
 
 
 class ActivityEntityType(str, enum.Enum):

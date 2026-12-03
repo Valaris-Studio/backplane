@@ -5,8 +5,9 @@ from app.models.skills.skill import (
     BoardSkill,
     Skill,
     SkillAuditEvent,
+    SkillBlob,
     SkillVersion,
     SkillVersionStatus,
 )
 
-__all__ = ["BoardSkill", "Skill", "SkillAuditEvent", "SkillVersion", "SkillVersionStatus"]
+__all__ = ["BoardSkill", "Skill", "SkillAuditEvent", "SkillBlob", "SkillVersion", "SkillVersionStatus"]

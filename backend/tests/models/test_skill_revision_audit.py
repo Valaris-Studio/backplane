@@ -9,6 +9,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import delete, select
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app import models
 from app.models.skills.skill import Skill
@@ -94,6 +95,49 @@ async def test_revision_cannot_be_deleted(db_session, test_workspace, operation)
         else:
             await db_session.delete(revision)
             await db_session.flush()
+
+
+@pytest.mark.parametrize("status", ["published", "proposed", "rejected"])
+async def test_discard_draft_refuses_a_revision_that_is_not_a_draft(
+    db_session, test_workspace, status
+):
+    repository = SkillVersionRepository(db_session)
+    skill = await _skill(db_session, test_workspace)
+    revision = await repository.update(await _version(db_session, skill), status=status)
+
+    assert await repository.discard_draft(revision) is False
+
+    kept = await repository.get_by_number(skill.id, 1)
+    assert kept is revision
+    assert kept.status == status
+
+
+async def test_discard_draft_trusts_the_stored_status_over_the_loaded_one(
+    db_session, test_workspace
+):
+    repository = SkillVersionRepository(db_session)
+    skill = await _skill(db_session, test_workspace)
+    revision = await repository.update(await _version(db_session, skill), status="published")
+    # What a caller holding a stale row would pass: the row says draft, the
+    # database says published.
+    set_committed_value(revision, "status", "draft")
+
+    assert await repository.discard_draft(revision) is False
+
+    await db_session.refresh(revision)
+    assert revision.status == "published"
+
+
+async def test_discard_draft_removes_a_draft_and_nothing_else(db_session, test_workspace):
+    repository = SkillVersionRepository(db_session)
+    skill = await _skill(db_session, test_workspace)
+    kept = await _version(db_session, skill, 1)
+    draft = await _version(db_session, skill, 2)
+
+    assert await repository.discard_draft(draft) is True
+
+    assert await repository.list_history(skill.id) == [kept]
+    assert await repository.discard_draft(draft) is False
 
 
 async def test_skill_delete_with_loaded_versions_keeps_tenant_cascade(db_session, test_workspace):

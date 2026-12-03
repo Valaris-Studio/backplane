@@ -100,8 +100,8 @@ For an autonomous runner, or whenever you want the full surface, add
 ```
 
 The default hand covers project context, search, boards, cards, notes and
-the other knowledge tools, plus a few read-only helpers (linked git repos,
-the board's skills, velocity and cost), leaving workspace-admin and
+the other knowledge tools, plus a few helpers from other groups (linked git
+repos, the board's skills and `save_skill`, velocity and cost), leaving workspace-admin and
 destructive verbs, the collaboration setup tools and the rest of the
 autonomous-operations tools opt-in. The env var picks the initial hand only.
 Every hand, including the default one, also carries the `server-info` category:
@@ -212,6 +212,48 @@ intersection; `enabled_tools` is the hand after it.
 > `valaris-mcp` console script remains as an alias of `backplane-mcp`.
 
 ## Upgrading
+
+### Upgrading from 0.10.0
+
+0.10.1 changes what `propose_skill` does in a person's session. Proposals are
+for runners, and the platform refuses one from a person's key with
+`use_save_skill`. The server now sends the same files through `save_skill`
+instead of failing, and the result's `_hint` says so. With `base_version`,
+files the call does not send are kept, as in `save_skill`. Any other refusal
+passes through unchanged. The server instructions and the `implement`, `ship`
+and `improve_skill` prompts say that people's sessions use `save_skill` and
+`propose_skill` is for runners.
+
+Saving a person's proposal needs a platform release that refuses it with
+`use_save_skill`; on an older platform the old refusal passes through
+unchanged. Install `backplane-mcp==0.10.1`, then restart the MCP
+server/connection so the client reloads its instructions and prompts. No tool
+or parameter changes. Preserve credentials, toolsets and allowlists. Removal
+of the deprecated aliases remains postponed to 0.11.0.
+
+### Upgrading from 0.9.5
+
+0.10.0 lets agents author skills. `save_skill` creates a skill or saves a new
+version of one: a person or interactive agent with skill rights publishes
+directly, and a runner's save waits for approval by a workspace member with
+skill rights. `restore_skill` republishes an earlier version. `get_skill` adds
+`history` and `diff_from`, and the `skill_from_thread` and `improve_skill`
+prompts walk an agent through writing one. `import_skill` brings a skill in
+from a public GitHub repository as an unpublished draft; without `path` it
+only lists the skills found there.
+
+`save_skill` is in the default hand. `restore_skill` and `import_skill` sit in
+the `skills` toolset, outside it: call `enable_toolsets(toolset_ids=["skills"])`
+or start the server with `VALARIS_MCP_TOOLSETS=default,skills`. To make room,
+`get_card_verdict`, `get_upload_url`, `reorder_columns` and `create_workspace`
+left the default hand: call `enable_toolsets` with `card-dependencies`,
+`resources`, `columns` or `workspaces` to use them. `propose_skill` now takes
+`reason` and `base_version` and no longer takes `name` and `description`.
+
+Upgrade the backend first: `save_skill` needs its `/skills/{slug}/save` route.
+Install `backplane-mcp==0.10.0`, then restart the MCP server/connection so the
+client reloads its tool schema and instructions. Preserve credentials, toolsets
+and allowlists. Removal of the deprecated aliases is postponed to 0.11.0.
 
 ### Upgrading from 0.9.4
 

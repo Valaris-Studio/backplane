@@ -28,6 +28,7 @@ vi.mock("@/hooks/useWorkspaceAdmin", () => ({
 }));
 
 import { SkillsLibrary } from "@/features/skills/components/SkillsLibrary";
+import { versionHistoryHandler } from "./skill-version-history";
 
 const SLUG = "acme";
 const SKILLS_URL = "/api/workspaces/" + SLUG + "/skills";
@@ -154,6 +155,7 @@ function stubAuthoringEndpoints({
     http.get(SKILLS_URL + "/deploy-runbook", () =>
       HttpResponse.json({ ...DEPLOY_RUNBOOK, versions: [...liveVersions] }),
     ),
+    versionHistoryHandler(SKILLS_URL, () => liveVersions),
     http.get(SKILLS_URL + "/deploy-runbook/versions/:n", ({ params }) => {
       const n = Number(params.n);
       return HttpResponse.json({
@@ -231,7 +233,7 @@ async function selectDeployRunbook(
 ) {
   await user.click(await screen.findByText("Deploy Runbook"));
   // Version history rendered ⇒ detail loaded.
-  await screen.findByText("v3");
+  await screen.findByText("Version 3");
 }
 
 beforeEach(() => {
@@ -454,7 +456,7 @@ describe("SkillsLibrary — new version dialog", () => {
       /Draft body v3 of the runbook/,
     );
     await user.type(contentArea, " plus the rollback step");
-    await user.click(getDialog().getByRole("button", { name: /create/i }));
+    await user.click(getDialog().getByRole("button", { name: /save draft/i }));
 
     await waitFor(() => {
       expect(observed.versionPosts).toHaveLength(1);
@@ -475,7 +477,7 @@ describe("SkillsLibrary — new version dialog", () => {
 
     // Invalidation refetches the detail — the new draft v4 appears in the
     // version history.
-    expect(await screen.findByText("v4")).toBeInTheDocument();
+    expect(await screen.findByText("Version 4")).toBeInTheDocument();
   });
 
   it("surfaces a 413 bundle-too-large error readably and keeps the dialog open", async () => {
@@ -494,7 +496,7 @@ describe("SkillsLibrary — new version dialog", () => {
       screen.getByRole("button", { name: /new version/i }),
     );
     await screen.findByDisplayValue(/Draft body v3 of the runbook/);
-    await user.click(getDialog().getByRole("button", { name: /create/i }));
+    await user.click(getDialog().getByRole("button", { name: /save draft/i }));
 
     // Card 958fe45b: the server detail (with the concrete byte limit) must
     // render verbatim, not the generic payload_too_large catalog string.
@@ -509,10 +511,8 @@ describe("SkillsLibrary — new version dialog", () => {
 });
 
 describe("SkillsLibrary — publish from the version history", () => {
-  function versionRow(label: string) {
-    const row = screen.getByText(label).closest("li");
-    if (!row) throw new Error('version row not found for "' + label + '"');
-    return within(row);
+  function versionRow(version: number) {
+    return within(screen.getByTestId("skill-version-row-" + version));
   }
 
   it("offers Publish only on draft versions and publishes via POST .../versions/{n}/publish", async () => {
@@ -528,17 +528,17 @@ describe("SkillsLibrary — publish from the version history", () => {
       screen.getAllByRole("button", { name: /^publish$/i }),
     ).toHaveLength(1);
     expect(
-      versionRow("v3").getByRole("button", { name: /^publish$/i }),
+      versionRow(3).getByRole("button", { name: /^publish$/i }),
     ).toBeInTheDocument();
     expect(
-      versionRow("v2").queryByRole("button", { name: /^publish$/i }),
+      versionRow(2).queryByRole("button", { name: /^publish$/i }),
     ).not.toBeInTheDocument();
     expect(
-      versionRow("v1").queryByRole("button", { name: /^publish$/i }),
+      versionRow(1).queryByRole("button", { name: /^publish$/i }),
     ).not.toBeInTheDocument();
 
     await user.click(
-      versionRow("v3").getByRole("button", { name: /^publish$/i }),
+      versionRow(3).getByRole("button", { name: /^publish$/i }),
     );
 
     await waitFor(() => {
@@ -548,7 +548,7 @@ describe("SkillsLibrary — publish from the version history", () => {
     // draft → Published inline.
     await waitFor(() => {
       expect(
-        versionRow("v3").getByText(/^published$/i),
+        versionRow(3).getByText(/^published$/i),
       ).toBeInTheDocument();
     });
   });
@@ -562,7 +562,7 @@ describe("SkillsLibrary — publish from the version history", () => {
 
     // Immutability rail: a published version row exposes no edit affordance
     // and no editable field — new content only ever arrives as a NEW draft.
-    const publishedRow = versionRow("v2");
+    const publishedRow = versionRow(2);
     expect(
       publishedRow.queryByRole("button", { name: /edit/i }),
     ).not.toBeInTheDocument();
@@ -693,7 +693,7 @@ describe("SkillsLibrary — authoring review-round guards", () => {
       dialog.queryByDisplayValue("references/checklist.md"),
     ).not.toBeInTheDocument();
 
-    await user.click(dialog.getByRole("button", { name: /create/i }));
+    await user.click(dialog.getByRole("button", { name: /save draft/i }));
     await waitFor(() => expect(observed.versionPosts).toHaveLength(1));
     expect(observed.versionPosts[0]).toEqual({
       files: [{ path: "SKILL.md", content: "Draft body v3 of the runbook" }],
@@ -745,10 +745,10 @@ describe("SkillsLibrary — authoring field guidance", () => {
     await user.click(dialog.getByRole("button", { name: /add file/i }));
 
     expect(
-      dialog.getByText(/relative path inside the skill bundle/i),
+      dialog.getByText(/path inside the skill\./i),
     ).toBeInTheDocument();
     expect(
-      dialog.getByText(/reference it from SKILL\.md/i),
+      dialog.getByText(/mention it in SKILL\.md/i),
     ).toBeInTheDocument();
   });
 });

@@ -119,7 +119,9 @@ export function useFocusTrap(
         escapeHandler.current();
         return;
       }
-      if (event.key !== "Tab") return;
+      // A Tab something inside already handled (a menu handing focus back to
+      // its trigger) must not be wrapped on top of that move.
+      if (event.key !== "Tab" || event.defaultPrevented) return;
 
       const focusable = focusableWithin(trapped);
       const first = focusable[0];

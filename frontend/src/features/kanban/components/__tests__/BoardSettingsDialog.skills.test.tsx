@@ -341,6 +341,8 @@ describe("BoardSettingsDialog — skills section", () => {
   });
 });
 describe("BoardSettingsDialog — binding state captions", () => {
+  // The disabled caption reads "Bound, turned off" (skills.boardSection
+  // .stateBoundDisabled, spec 7.2); it used to be "Bound · disabled".
   // Tri-state legibility: unbound / bound-disabled / bound-enabled must be
   // three DISTINGUISHABLE renderings, without changing the semantics (the
   // checkbox still disables, Remove still unbinds).
@@ -354,7 +356,7 @@ describe("BoardSettingsDialog — binding state captions", () => {
       expect(screen.getAllByText(/^bound$/i)).toHaveLength(1);
     });
     expect(
-      screen.queryByText(/bound\s*·\s*disabled/i),
+      screen.queryByText(/^bound, turned off$/i),
     ).not.toBeInTheDocument();
   });
 
@@ -368,7 +370,7 @@ describe("BoardSettingsDialog — binding state captions", () => {
 
     expect(await findToggle(RELEASE_TOGGLE)).not.toBeChecked();
     expect(
-      await screen.findByText(/bound\s*·\s*disabled/i),
+      await screen.findByText(/^bound, turned off$/i),
     ).toBeInTheDocument();
     // One state, one label: the plain "bound" caption must not also render.
     expect(screen.queryByText(/^bound$/i)).not.toBeInTheDocument();
@@ -411,8 +413,8 @@ describe("BoardSettingsDialog — binding state captions", () => {
 
     await findToggle(RELEASE_TOGGLE);
     expect(await screen.findByText(/^bound$/i)).toBeInTheDocument();
-    expect(screen.getByText(/bound\s*·\s*disabled/i)).toBeInTheDocument();
+    expect(screen.getByText(/^bound, turned off$/i)).toBeInTheDocument();
     expect(screen.getAllByText(/^bound$/i)).toHaveLength(1);
-    expect(screen.getAllByText(/bound\s*·\s*disabled/i)).toHaveLength(1);
+    expect(screen.getAllByText(/^bound, turned off$/i)).toHaveLength(1);
   });
 });

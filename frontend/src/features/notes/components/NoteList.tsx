@@ -37,7 +37,8 @@ import { scaleIn, staggerChildren } from "@/lib/animations";
 import { newIdsSince } from "@/features/kanban/utils/new-ids";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { NOTE_SEARCH_PARAM } from "../utils/note-link";
+import { NOTE_SEARCH_PARAM, REVISION_SEARCH_PARAM, readRevisionNoteId, readRevisionParam } from "../utils/note-link";
+import { LinkedNoteRevision } from "./NoteHistory";
 import { isApiError } from "@/lib/api-error";
 import type { Note, NoteSummary } from "@/types/note";
 
@@ -85,7 +86,23 @@ function summaryToShell(summary: NoteSummary): Omit<Note, "content"> {
   };
 }
 
-export function NoteList({ slug, boardId, isFrozen = false }: NoteListProps) {
+export function NoteList(props: NoteListProps) {
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  if (params.has(REVISION_SEARCH_PARAM)) {
+    const close = () => setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.delete(NOTE_SEARCH_PARAM);
+      next.delete(REVISION_SEARCH_PARAM);
+      return next;
+    }, { replace: true, state: location.state });
+    return <LinkedNoteRevision slug={props.slug} boardId={props.boardId} noteId={readRevisionNoteId(params)}
+      revision={readRevisionParam(params)} onClose={close} />;
+  }
+  return <NotesCollection {...props} />;
+}
+
+function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
   const { t } = useTranslation();
   const { data: members } = useMembers(slug);
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(null);

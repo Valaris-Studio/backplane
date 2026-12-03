@@ -244,7 +244,7 @@ describe("ApprovalList", () => {
     // Open the Status filter pill and select "Approved" (exact, so it doesn't
     // also match "Auto-approved").
     await user.click(screen.getByRole("button", { name: /^Status/ }));
-    await user.click(screen.getByRole("menuitem", { name: "Approved" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: "Approved" }));
 
     expect(screen.queryByText("Delete 15 stale cards from backlog")).toBeNull();
     expect(screen.getByText("Update priority on 10 cards")).toBeInTheDocument();

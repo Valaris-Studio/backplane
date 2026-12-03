@@ -9,13 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import events
 from app.core.event_bus import event_bus
-from app.exceptions import ConflictError, ResourceNotFoundError
+from app.exceptions import ConflictError, ForbiddenError, ResourceNotFoundError
 from app.models.approvals.approval import ApprovalCategory, ApprovalStatus
+from app.models.skills.skill import SkillVersionStatus
 from app.repositories.approvals.approval import ApprovalRepository
+from app.repositories.workspace import WorkspaceMemberRepository
 from app.schemas.approvals.approval import ApprovalCreate, ApprovalDecide
 from app.services.approvals.risk import AUTO_APPROVE_THRESHOLD, compute_risk_score
 from app.services.approvals.rich_text import sanitise_action_payload, sanitise_rich_text
 from app.services.media.canonicalize import MediaLinkCanonicalizer
+from app.services.skills_policy import role_may_write_skills
 from app.utils import utcnow
 
 logger = logging.getLogger(__name__)
@@ -120,6 +123,9 @@ class ApprovalService:
         if not approval or approval.workspace_id != workspace_id:
             raise ResourceNotFoundError("Approval not found")
 
+        if approval.category == ApprovalCategory.skill_publication:
+            await self._require_skill_publication_decider(workspace_id, user_id)
+
         if approval.status != ApprovalStatus.pending:
             raise ConflictError(f"Approval already {approval.status.value}")
 
@@ -181,6 +187,23 @@ class ApprovalService:
             decision_reason=data.reason,
         )
 
+    async def _require_skill_publication_decider(
+        self, workspace_id: uuid.UUID, user_id: uuid.UUID
+    ) -> None:
+        # Approving publishes, so it takes the same right as publishing
+        # directly. The role is read here, not passed in, so no caller can
+        # skip the gate; every other category stays membership-only.
+        membership = await WorkspaceMemberRepository(self.db).get_membership(
+            workspace_id, user_id
+        )
+        if membership is None or not await role_may_write_skills(
+            self.db, workspace_id, membership.role
+        ):
+            raise ForbiddenError(
+                "Deciding a skill publication requires the right to publish "
+                "skills in this workspace"
+            )
+
     async def _decide_skill_publication(
         self, approval, user_id: uuid.UUID, data: ApprovalDecide
     ) -> None:
@@ -192,7 +215,10 @@ class ApprovalService:
         """
         # Lazy import: SkillService imports the approvals create path for
         # proposals, so a module-level import here would be circular.
-        from app.services.skills.skill_service import SkillService
+        from app.services.skills.skill_service import (
+            SkillService,
+            ensure_publication_is_current,
+        )
 
         skill_service = SkillService(self.db)
         # action_payload is agent-supplied (request_approval takes an arbitrary
@@ -205,12 +231,35 @@ class ApprovalService:
         except (TypeError, ValueError):
             raise ResourceNotFoundError("Proposed skill no longer exists")
 
-        skill = await skill_service.repo.get_by_id(skill_id)
+        skill = await skill_service.repo.get_for_update(skill_id)
         if skill is None or skill.workspace_id != approval.workspace_id:
             raise ResourceNotFoundError("Proposed skill no longer exists")
         version = await skill_service.versions.get_by_number(skill.id, version_number)
         if version is None:
             raise ResourceNotFoundError("Proposed skill version no longer exists")
+        # POST /approvals accepts this category with any payload from any
+        # caller, so the row alone proves nothing: only the proposals path
+        # links a version back to its own approval.
+        is_own_proposal = version.approval_id == approval.id
+        awaiting_decision = version.status == SkillVersionStatus.proposed.value
+        # An admin may publish a proposed version directly; approving its
+        # approval afterwards only records the decision, while rejecting it
+        # would take a live version away from every board.
+        acknowledges_direct_publication = (
+            version.status == SkillVersionStatus.published.value
+            and data.decision == ApprovalStatus.approved
+        )
+        if not is_own_proposal or not (
+            awaiting_decision or acknowledges_direct_publication
+        ):
+            raise ConflictError(
+                "This approval is not the pending proposal for that skill version"
+            )
+
+        if awaiting_decision and data.decision == ApprovalStatus.approved:
+            # Approving publishes: one click must not overwrite an edit the
+            # proposal never saw, and the refusal must leave it pending.
+            ensure_publication_is_current(skill, version)
 
         # Resolve-then-mutate: only now that the referent is known to exist
         # may the status flip — a failed hook leaves the approval pending.

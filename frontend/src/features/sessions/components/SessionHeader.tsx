@@ -143,7 +143,6 @@ function SessionActions({ slug, session }: SessionHeaderProps) {
         </DropdownMenuTrigger>
         <DropdownMenuContent>
           <DropdownMenuItem
-            tabIndex={0}
             onClick={() => setConfirming(true)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {

@@ -4,7 +4,7 @@
 """Skills declare their toolsets — wire contract (MCP #3, card 3c690fb6).
 
 RED phase. A skill's SKILL.md may declare `toolsets:`; the platform validates
-the ids (422 naming the valid list), surfaces `toolsets` everywhere a skill is
+the ids (an unknown id is ignored with a warning naming the valid list), surfaces `toolsets` everywhere a skill is
 read (detail, listing, version detail, catalog, board effective set, raw
 bindings), reports `lint_warnings` on the skill detail when the playbook
 prose names tools outside its hand, and flags `uncovered_toolsets` on a
@@ -127,7 +127,7 @@ async def test_create_skill_dedupes_declared_toolsets(
     assert data["toolsets"] == ["notes", "cards"]
 
 
-async def test_create_skill_unknown_toolset_is_422_naming_id_and_valid_ids(
+async def test_create_skill_unknown_toolset_warns_naming_id_and_valid_ids(
     client: AsyncClient, test_workspace: Workspace
 ):
     from app.services.skills.toolsets import TOOLSET_IDS
@@ -135,15 +135,16 @@ async def test_create_skill_unknown_toolset_is_422_naming_id_and_valid_ids(
     response = await client.post(
         SKILLS_URL, json={"slug": "bad-hand", "files": _files("[cards, not-a-toolset]")}
     )
-    assert response.status_code == 422, response.text
-    detail = json.dumps(response.json()["detail"])
-    assert "not-a-toolset" in detail
-    assert "valid" in detail
+    assert response.status_code == 201, response.text
+    assert response.json()["toolsets"] == ["cards"]
+    (warning,) = response.json()["warnings"]
+    assert "not-a-toolset" in warning
+    assert "valid" in warning
     for toolset_id in TOOLSET_IDS:
-        assert toolset_id in detail, toolset_id
-    # The rejected create left nothing behind.
+        assert toolset_id in warning, toolset_id
+    # The unknown id is ignored on every later read too.
     listing = await client.get(SKILLS_URL)
-    assert listing.json()["count"] == 0
+    assert listing.json()["skills"][0]["toolsets"] == ["cards"]
 
 
 async def test_get_skill_detail_carries_toolsets(
@@ -214,17 +215,18 @@ async def test_get_skill_version_carries_its_own_toolsets(
     assert two.json()["toolsets"] == ["notes"]
 
 
-async def test_create_skill_version_unknown_toolset_is_422(
+async def test_create_skill_version_unknown_toolset_warns_and_is_ignored(
     client: AsyncClient, test_workspace: Workspace
 ):
     await _create(client, "versioned", _files("[cards]"))
     response = await client.post(
         f"{SKILLS_URL}/versioned/versions", json={"files": _files("[nope]")}
     )
-    assert response.status_code == 422, response.text
-    assert "nope" in json.dumps(response.json()["detail"])
-    # No version was stacked by the rejected request.
-    assert (await client.get(f"{SKILLS_URL}/versioned/versions/2")).status_code == 404
+    assert response.status_code == 201, response.text
+    assert "nope" in json.dumps(response.json()["warnings"])
+    # The version is drafted with the unknown id declaring nothing.
+    two = await client.get(f"{SKILLS_URL}/versioned/versions/2")
+    assert two.json()["toolsets"] == []
 
 
 # --- lint warnings -----------------------------------------------------------

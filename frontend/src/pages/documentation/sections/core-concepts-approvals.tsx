@@ -38,7 +38,10 @@ export function CoreConceptsApprovals() {
         <code>skill_publication</code> starts at a base score of 60, so an
         agent-proposed <a href="../documentation/skills">skill</a> can never
         auto-approve. Publishing what future agent sessions are taught is
-        always a human decision.
+        always a human decision, made by someone who can manage skills under
+        the workspace&apos;s setting. Approvals offers Decide on these requests
+        only to them; everyone else sees that the request needs someone who
+        can manage skills.
       </p>
 
       <h2 id="park-and-resume">Park, continue, and resume</h2>

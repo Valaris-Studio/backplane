@@ -13,6 +13,7 @@ import {
 import { server, http, HttpResponse } from "@/test/msw-server";
 import i18n from "@/i18n/config";
 import { SkillsLibrary } from "@/features/skills/components/SkillsLibrary";
+import { versionHistoryHandler } from "./skill-version-history";
 
 // MCP #3 — skills declare their toolsets. The library shows the declared hand
 // as one chip per toolset id (raw id text, e.g. "cards") on every list item
@@ -113,6 +114,10 @@ function stubSkillEndpoints({
         ...(warnings === undefined ? {} : { lint_warnings: warnings }),
       });
     }),
+    versionHistoryHandler(
+      SKILLS_URL,
+      (skillSlug) => VERSIONS[skillSlug as keyof typeof VERSIONS],
+    ),
     http.get(SKILLS_URL + "/:skillSlug/versions/:n", ({ params }) =>
       HttpResponse.json({
         files: [{ path: "SKILL.md", content: "Body of " + params.skillSlug }],
@@ -135,11 +140,15 @@ function renderLibrary() {
   );
 }
 
-// The list row is the <li> around the skill's name button; the detail header
-// is everything NOT inside a list row (the h2 + its badges). Chips are told
-// apart by that containment so the test does not pin the header's markup.
+// The list row is the <li> around the skill's option in the "In this
+// workspace" section; the detail header is everything NOT inside a list row
+// (the h2 + its badges). Chips are told apart by that containment so the test
+// does not pin the header's markup.
 function listRow(name: string) {
-  const row = screen.getByText(name, { selector: "button *" }).closest("li");
+  const workspace = screen.getByRole("group", { name: /^In this workspace/ });
+  const row = within(workspace)
+    .getByRole("option", { name: new RegExp(name) })
+    .closest("li");
   expect(row, `no list row for ${name}`).not.toBeNull();
   return row as HTMLElement;
 }
@@ -247,26 +256,30 @@ describe("SkillsLibrary — guidance-vs-hand lint note", () => {
 });
 
 describe("SkillsLibrary — toolset chips on catalog entries", () => {
-  async function openCatalogTab() {
-    const user = userEvent.setup();
+  // The catalog is a section of the one list, named by its heading.
+  async function renderWithCatalogSection() {
     renderLibrary();
     await screen.findByText("Release Checklist");
-    const tabLabel = i18n.t("skills.tabs.fromCatalog");
-    expect(tabLabel, "skills.tabs.fromCatalog is missing from en.json").not.toBe(
-      "skills.tabs.fromCatalog",
+    const sectionTitle = i18n.t("skills.sections.catalog");
+    expect(sectionTitle, "skills.sections.catalog is missing from en.json").toBe(
+      "Built-in catalog",
     );
-    await user.click(screen.getByRole("button", { name: tabLabel }));
   }
 
   async function catalogRow(name: string) {
-    const row = (await screen.findByText(name)).closest("li");
+    const catalog = await screen.findByRole("group", {
+      name: /^Built-in catalog/,
+    });
+    const row = (
+      await within(catalog).findByRole("option", { name: new RegExp(name) })
+    ).closest("li");
     expect(row, `no catalog row for ${name}`).not.toBeNull();
     return row as HTMLElement;
   }
 
   it("renders one chip per declared toolset id under the entry", async () => {
     stubSkillEndpoints({ catalogEntries: [CATALOG_RELEASE_NOTES] });
-    await openCatalogTab();
+    await renderWithCatalogSection();
 
     expect(chipTexts(await catalogRow("Release Notes"))).toEqual(["cards", "notes"]);
   });
@@ -275,7 +288,7 @@ describe("SkillsLibrary — toolset chips on catalog entries", () => {
     stubSkillEndpoints({
       catalogEntries: [CATALOG_RELEASE_NOTES, CATALOG_UNDECLARED],
     });
-    await openCatalogTab();
+    await renderWithCatalogSection();
 
     expect(chipTexts(await catalogRow("Undeclared Legacy"))).toEqual([]);
     expect(chipTexts(await catalogRow("Release Notes"))).toEqual(["cards", "notes"]);

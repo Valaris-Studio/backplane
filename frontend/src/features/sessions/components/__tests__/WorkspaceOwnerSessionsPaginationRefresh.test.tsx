@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider, type InfiniteData, type QueryKey } fr
 import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { emptyResponse } from "@/features/dashboard/__tests__/activity-trend-fixtures";
 import { ownerSessionKeys } from "@/lib/query-keys";
 import type { WebSocketEvent } from "@/lib/websocket";
 import { Dashboard } from "@/pages/Dashboard";
@@ -97,6 +98,7 @@ function mount(): Fixture {
     json("/api/workspaces/acme", workspace),
     json("/api/workspaces/acme/summary", summary),
     json("/api/workspaces/acme/boards", [board]),
+    json("/api/workspaces/acme/activity-trend", emptyResponse(30)),
     json("/api/workspaces/acme/members", [{ id: "refresh-member", user_id: owner.id, email: owner.email,
       role: "owner", created_at: workspace.created_at }]),
     json("/api/workspaces/acme/resources", []),

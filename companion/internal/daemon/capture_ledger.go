@@ -17,7 +17,6 @@ import (
 	"github.com/Valaris-Studio/backplane/companion/internal/policy"
 	"github.com/Valaris-Studio/backplane/companion/internal/privacy"
 	"github.com/Valaris-Studio/backplane/companion/internal/scope"
-	"github.com/Valaris-Studio/backplane/companion/internal/state"
 	"github.com/Valaris-Studio/backplane/companion/internal/store"
 )
 
@@ -33,6 +32,10 @@ const (
 	windowPersistInterval = time.Minute
 	windowRetention       = usageCursorRetention
 	maxWindowsPerKey      = 256
+	// A window snapshots all mappings. Even modest installations exceed
+	// state's generic 1 MiB limit; retain the history across restarts while
+	// keeping its read bounded independently of the small state files.
+	maxCaptureWindowBytes = 16 << 20
 )
 
 type captureWindow struct {
@@ -296,7 +299,8 @@ func nilIfEmpty(values []string) []string {
 // loadCaptureWindows closes every window a previous run left open: nothing
 // observed the pause state while the daemon was down.
 func (d *Daemon) loadCaptureWindows() *captureWindows {
-	loaded, err := state.Load[captureWindows](d.config.Layout.CaptureWindows())
+	var loaded captureWindows
+	err := store.ReadJSON(d.config.Layout.CaptureWindows(), maxCaptureWindowBytes, &loaded)
 	if err != nil || loaded.Windows == nil {
 		loaded = captureWindows{Windows: map[string][]captureWindow{}}
 	}

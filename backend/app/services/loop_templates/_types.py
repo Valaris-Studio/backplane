@@ -40,35 +40,44 @@ def mcp_tools(*extra: str) -> list[str]:
     return [f"{MCP_PREFIX}{name}" for name in (*COMMON_TOOLS, *extra)]
 
 
-# The three grants that travel with SKILLS_DISTILL_SECTION below. One constant
-# instead of hand-typed trios: a template appending the section unpacks this
+# The grants that travel with SKILLS_DISTILL_SECTION below. One constant
+# instead of hand-typed lists: a template appending the section unpacks this
 # into its mcp_tools(...) call, so prose and grant cannot drift per-template.
-SKILLS_TOOLS = ("list_skills", "get_skill", "propose_skill")
+# `propose_skill` stays granted beside `save_skill`: boards and runners pinned
+# to an MCP release without `save_skill` still reach the proposal path.
+SKILLS_TOOLS = ("list_skills", "get_skill", "propose_skill", "save_skill")
 
 # Appended verbatim to the system prompt of every template that does real work
 # and learns from it (the coding ladder, the revision sweep). One shared
 # constant rather than four copies: the block is a single stratum a reviewer
 # reads once, and byte-identity across carriers is test-pinned. Grants travel
 # with it — a template carrying this text must also unpack SKILLS_TOOLS into
-# its grants. The prose is CONDITIONAL on tool availability because boards
-# that opt out (`skills_proposal_enabled=false`) get `propose_skill` stripped
-# from the served allowlist while the stored system prompt is served verbatim
-# — unconditional prose would instruct a call the allowlist refuses.
+# its grants. The prose is CONDITIONAL on tool availability, in three cases:
+# `save_skill` served; only `propose_skill` served (a runner pinned to an MCP
+# release without `save_skill`); neither served, because boards that opt out
+# (`skills_proposal_enabled=false`) get both stripped from the served
+# allowlist while the stored system prompt is served verbatim, so
+# unconditional prose would instruct a call the allowlist refuses. It states the RUNNER's half of the rule only: a person
+# with skill rights publishes directly, but nobody reading this block is one.
 SKILLS_DISTILL_SECTION = """
 ## Distill reusable methodology into skills
 
-When an iteration surfaces a durable, reusable methodology — a debugging
+When an iteration surfaces a durable, reusable methodology (a debugging
 recipe, a verification workflow, a method that would hold on OTHER boards and
-OTHER repositories — distill it into a SKILL.md. If `propose_skill` is in
-your tool set, submit it with `propose_skill`; if it is not, this board has
-opted out of proposals — record the distilled method in your log note
-instead and move on. Project trivia (this repository's paths, this board's
-labels, a one-off fix) belongs in your log note, never in a skill. Check
-`list_skills`/`get_skill` first and propose a new version of an existing
-skill rather than a near-duplicate. A proposal is a REQUEST, nothing more:
-a human reviews and decides, and publication may never happen. Record the
-proposal in your log note and move on: never wait on the decision, and
-never assume it was accepted.
+OTHER repositories), distill it into a SKILL.md. If `save_skill` is in your
+tool set, submit it with `save_skill`, passing this board's id as `board_id`.
+If it is not but `propose_skill` is, submit it with `propose_skill` instead,
+sending the whole bundle rather than only the files you changed. If neither
+tool is in your tool set, this board has opted out of proposals: record the
+distilled method in your log note instead and move on. Project trivia (this
+repository's paths, this board's labels, a one-off fix) belongs in your log
+note, never in a skill. Check `list_skills`/`get_skill` first and improve an
+existing skill rather than save a near-duplicate: pass the version you read
+as `base_version` and send only the files you changed. Your save is a
+REQUEST, nothing more: it waits as `pending_review` until a workspace member
+with skill rights approves it, and publication may never happen. Record the
+returned status in your log note and move on: never wait on the decision,
+and never assume it was accepted.
 """
 
 

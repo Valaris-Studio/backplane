@@ -10,6 +10,10 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, TimestampMixin, UUIDMixin
 
 
+SKILLS_POLICY_REVIEWED = "reviewed"
+SKILLS_POLICY_TRUSTED_TEAM = "trusted_team"
+
+
 class WorkspaceConfig(Base, UUIDMixin, TimestampMixin):
     __tablename__ = "workspace_configs"
 
@@ -47,4 +51,12 @@ class WorkspaceConfig(Base, UUIDMixin, TimestampMixin):
         Boolean, nullable=False, default=True, server_default="true"
     )
     completion_policy: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    # Who may author, publish and bind skills. `reviewed`: admins only.
+    # `trusted_team`: members too. Agent-linked keys never, at either level.
+    skills_policy: Mapped[str] = mapped_column(
+        String(32),
+        nullable=False,
+        default=SKILLS_POLICY_REVIEWED,
+        server_default=SKILLS_POLICY_REVIEWED,
+    )
     version: Mapped[int] = mapped_column(Integer, default=1)

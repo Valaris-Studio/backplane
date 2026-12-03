@@ -140,6 +140,7 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "v{{version}} · {{count}} roles",
   "Sensor",
   "Terminal",
+  "Total",
   // Abbreviations that read the same in both languages.
   "Docs", // Documentación / Documentation
   "Deps", // Dependencias / Dependencies

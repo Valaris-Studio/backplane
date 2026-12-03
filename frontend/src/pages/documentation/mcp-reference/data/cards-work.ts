@@ -470,7 +470,7 @@ export const CARDS_WORK_TOOL_DOCS: ToolDoc[] = [
         name: "summary_only",
         required: false,
         description:
-          "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type only. Recommended for browse and triage queries; full responses carry every description and participant list.",
+          "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type, plus agent_presence and active_execution_id. Description, participants and dependency counts are dropped. Recommended for browse and triage queries; full responses carry every description and participant list.",
       },
       {
         name: "limit",
