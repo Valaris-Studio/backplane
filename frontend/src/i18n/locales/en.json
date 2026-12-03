@@ -84,7 +84,29 @@
     "relax_gate_requires_self_merge": "The done-merge gate can only be relaxed under the self_merge landing, not “{{loop_landing}}”.",
     "owner_role_owner_only": "Only an owner may manage the owner role.",
     "last_owner": "A workspace cannot lose its last owner.",
-    "human_required": "This action requires a human operator — agent keys cannot change owner roles."
+    "human_required": "This action requires a human operator — agent keys cannot change owner roles.",
+    "invalid_import_source": "That is not a GitHub repository. Use owner/repo, owner/repo@ref or a github.com link.",
+    "unsupported_source_host": "Only repositories on github.com can be imported.",
+    "source_not_found_or_private": "That repository does not exist or is private. Only public repositories can be imported.",
+    "source_ref_not_found": "That repository has no branch, tag or commit with that name.",
+    "source_rate_limited": "GitHub is limiting requests from this server. Try again in a few minutes.",
+    "source_timeout": "GitHub did not answer in time. Try again.",
+    "source_unavailable": "GitHub could not be read just now. Try again.",
+    "import_rate_limited": "You have reached the import limit. Try again in a minute.",
+    "skill_not_found_at_path": "There is no skill at that path any more.",
+    "skill_bundle_over_limit": "This skill holds more than a skill can hold. Leave some files out to import the rest.",
+    "unsupported_file_names": "This skill has file names that cannot be written on a Windows runner.",
+    "unsupported_tree_entries": "This skill holds symbolic links, submodules or Git LFS files, which cannot be imported.",
+    "file_path_too_long": "This skill has file paths longer than 1024 characters.",
+    "repository_too_large": "That repository is too large to list, so skills cannot be imported from it.",
+    "commit_not_on_default_branch": "That commit is not on the default branch. Use the branch or tag that holds it instead.",
+    "skills_import_disabled": "Importing skills is turned off on this server. Ask whoever runs this Backplane instance.",
+    "skill_archived": "This skill is archived. Unarchive it before importing it again.",
+    "slug_not_derivable": "We could not work out a name for this skill. Choose a slug to import it.",
+    "skill_version_not_draft": "This version is no longer a draft, so it cannot be discarded.",
+    "upstream_check_superseded": "This skill changed while the check was running. Check again.",
+    "archived_skill_draft_kept": "This is the only version of an archived skill, so it cannot be discarded. Unarchive the skill first.",
+    "import_draft_discarded": "The draft was discarded while this import was running. Import it again."
   },
   "theme": {
     "system": "System",
@@ -222,7 +244,8 @@
         "removed_member": "Member removed",
         "dependency_added": "Dependency added",
         "dependency_removed": "Dependency removed",
-        "dependencies_replaced": "Dependencies replaced"
+        "dependencies_replaced": "Dependencies replaced",
+        "task_run": "Task run"
       }
     },
     "caption": {
@@ -617,17 +640,73 @@
       "pillLabel_other": "{{name}}, {{count}} cards"
     },
     "activityTrend": {
-      "title": "Activity Trend",
+      "title": "Activity trend",
       "rangeLabel": "Trend range",
       "days_one": "{{count}} day",
       "days_other": "{{count}} days",
       "today": "Today",
-      "empty": "No activity in this range yet.",
-      "chartLabel_one": "{{total}} activity over the last {{count}} day",
-      "chartLabel_other": "{{total}} activities over the last {{count}} days",
-      "pointEvents_one": "{{count}} event",
-      "pointEvents_other": "{{count}} events",
-      "pointAria": "{{date}}: {{events}}"
+      "events_one": "event",
+      "events_other": "events",
+      "changeUp": "↑ {{percent}}% vs previous {{count}} days",
+      "changeDown": "↓ {{percent}}% vs previous {{count}} days",
+      "changeFlat": "Same as the previous {{count}} days",
+      "changeLarge": "↑ 10x or more vs previous {{count}} days",
+      "changeNoPrevious": "No activity in the previous {{count}} days",
+      "busiestDay": "Busiest day",
+      "busiestWeek": "Busiest week",
+      "weekOf": "Week of {{date}}",
+      "quietDays": "Quiet days",
+      "quietWeeks": "Quiet weeks",
+      "peopleAndAgents": "People and agents",
+      "peopleAgentsSplit": "{{people}}% people · {{agents}}% agents",
+      "colorBy": "Color by",
+      "colorByType": "Type",
+      "colorByPerson": "Person",
+      "filterPeople": "People and agents",
+      "filterPeopleAll": "Everyone",
+      "filterPeopleSome_one": "{{count}} selected",
+      "filterPeopleSome_other": "{{count}} selected",
+      "filterTypes": "Types",
+      "filterTypesAll": "All types",
+      "filterBoard": "Board",
+      "filterBoardAll": "All boards",
+      "reset": "Reset",
+      "resetFilters": "Reset filters",
+      "family": {
+        "cards": "Cards",
+        "moves": "Card moves",
+        "notes": "Notes and docs",
+        "runs": "Agent runs",
+        "setup": "Setup",
+        "people": "People and access",
+        "other": "Other"
+      },
+      "others_one": "{{count}} other",
+      "others_other": "{{count}} others",
+      "removedAgent": "Removed agent",
+      "agentBadge": "Agent",
+      "thisWeek": "This week",
+      "dateRange": "{{start}} to {{end}}",
+      "viewInHistory": "View in history",
+      "legendLabel": "Series. Select one to show only it",
+      "plotLabel": "Activity per {{unit}}, last {{count}} days, {{events}}",
+      "unitDay": "day",
+      "unitWeek": "week",
+      "barSummary": "{{date}}: {{events}}. {{breakdown}}",
+      "barQuiet": "{{date}}: no activity",
+      "timezoneNote": "Days follow your time zone ({{timezone}}).",
+      "timezoneFallbackNote": "Days follow {{timezone}} because your time zone could not be used.",
+      "partialNote": "Today is still in progress.",
+      "showTable": "Show as table",
+      "hideTable": "Hide table",
+      "tableCaption": "Activity per {{unit}} by {{dimension}}",
+      "tableDate": "Date",
+      "tableTotal": "Total",
+      "emptyTitle": "No activity in the last {{count}} days.",
+      "emptyHint": "Create a card or a note and it will show up here.",
+      "noMatch": "Nothing matches these filters.",
+      "error": "Could not load activity.",
+      "retry": "Try again"
     },
     "activityFilter": {
       "label": "Filter activity by type",
@@ -1379,6 +1458,8 @@
       "gapBaseline": "Unrecorded changes occurred before this snapshot; that interval is unknown.",
       "unknownActor": "Unknown author",
       "revision": "Revision {{revision}}",
+      "copyRevisionLink": "Copy link to revision {{revision}}",
+      "revisionUnavailable": "This saved revision is unavailable.",
       "group": "Show {{count}} revisions",
       "empty": "No recorded history yet. The next saved change will preserve this note’s prior state.",
       "select": "Select a revision to inspect its saved changes.",
@@ -1773,6 +1854,10 @@
     "hoursAgo": "{{count}}h ago",
     "daysAgo": "{{count}}d ago",
     "workspaceHistory": "Workspace History",
+    "history": {
+      "upTo": "Up to {{date}}",
+      "clearUpTo": "Show latest"
+    },
     "loadMore": "Load more",
     "noMore": "No more activity",
     "filterByType": "Filter by type",
@@ -1804,7 +1889,8 @@
       "removed_member": "Removed Member",
       "dependency_added": "Dependency Added",
       "dependency_removed": "Dependency Removed",
-      "dependencies_replaced": "Dependencies Replaced"
+      "dependencies_replaced": "Dependencies Replaced",
+      "task_run": "Task Run"
     },
     "board": {
       "created": "created board '{{board_name}}'",
@@ -1902,6 +1988,12 @@
       "unarchived": "unarchived loop template '{{template_slug}}' v{{template_version}}",
       "restored": "restored loop template '{{template_slug}}' v{{template_version}}"
     },
+    "skill": {
+      "published": "published version {{skill_version}} of skill '{{skill_name}}'",
+      "restored": "restored skill '{{skill_name}}' to version {{restored_from_version}} as version {{skill_version}}",
+      "imported": "imported skill '{{skill_name}}' as draft version {{skill_version}}",
+      "draft_discarded": "discarded draft version {{skill_version}} of skill '{{skill_name}}'"
+    },
     "definition": {
       "created": "created the board definition",
       "updated": "updated the board definition"
@@ -1985,7 +2077,7 @@
       "schema_change": "Schema Change",
       "deployment": "Deployment",
       "external_action": "External Action",
-      "skill_publication": "Skill Publication",
+      "skill_publication": "Skill publication",
       "other": "Other"
     },
     "actions": {
@@ -1993,6 +2085,11 @@
       "reject": "Reject",
       "decide": "Decide",
       "view": "View"
+    },
+    "skillPublication": {
+      "needsRights": "Needs someone who can manage skills",
+      "openSkill": "Open skill",
+      "noLongerAllowed": "You can no longer decide skill publications in this workspace."
     },
     "filter": {
       "searchPlaceholder": "Search approvals…",
@@ -2980,6 +3077,9 @@
       "import_pipeline_bundle": {
         "summary": "Import a pipeline bundle."
       },
+      "import_skill": {
+        "summary": "Import a skill from a public GitHub repository as a draft."
+      },
       "list_activity": {
         "summary": "List activity."
       },
@@ -3062,7 +3162,7 @@
         "summary": "Pause an agent so its Runner stops claiming new cards."
       },
       "propose_skill": {
-        "summary": "Propose a skill for human approval."
+        "summary": "Propose a skill for approval."
       },
       "publish_loop_template": {
         "summary": "Publish a loop template draft as a new version."
@@ -3094,6 +3194,9 @@
       "restore_loop_template_version": {
         "summary": "Stage an older published version as the draft."
       },
+      "restore_skill": {
+        "summary": "Republish an earlier version of a skill."
+      },
       "resume_agent": {
         "summary": "Resume card pickup for a paused agent."
       },
@@ -3102,6 +3205,9 @@
       },
       "rotate_agent_key": {
         "summary": "Rotate an agent API key and invalidate the previous key."
+      },
+      "save_skill": {
+        "summary": "Create a skill or save a new version."
       },
       "search_cards": {
         "summary": "Search cards."
@@ -5962,7 +6068,7 @@
             ]
           },
           "skill_publication": {
-            "summary": "A loop agent proposed publishing a new skill version. Base 60 — a published skill changes what every future agent session on this workspace is taught, so it can never auto-approve.",
+            "summary": "An agent proposed a new version of a skill. Publishing changes what agents are taught, so a person always decides.",
             "rows": [
               {
                 "label": "Base score",
@@ -8109,6 +8215,12 @@
       "setTempPassword": "Set a temporary password for this member",
       "changeRole": "Change workspace member role"
     },
+    "skills": {
+      "searchResults": "Skills, catalog entries and sources",
+      "collapseGuide": "Collapse or expand the guide",
+      "dismissGuide": "Hide the guide",
+      "copyPrompt": "Copy prompt: {{topic}}"
+    },
     "mcpOnboarding": {
       "steps": "Wizard steps",
       "copyApiKey": "Copy the API key",
@@ -9218,23 +9330,92 @@
   },
   "skills": {
     "title": "Skills",
-    "subtitle": "Versioned bundles of procedural knowledge — methods, checklists, conventions — that this workspace's boards teach to their agents",
-    "searchPlaceholder": "Search skills",
-    "tabs": {
-      "workspace": "Workspace",
-      "fromCatalog": "From catalog"
+    "subtitle": "Reusable methods your agents follow. Bind them to boards, or install them in your own agent sessions.",
+    "searchPlaceholder": "Search skills, the catalog and sources",
+    "sections": {
+      "workspace": "In this workspace",
+      "catalog": "Built-in catalog",
+      "sources": "Suggested sources",
+      "importFromGithub": "Import from GitHub",
+      "showAll": "Show all {{total}}",
+      "lookIn": "Look for skills in {{source}}",
+      "containsHighlight": "Contains: {{name}}",
+      "catalogLoadError": "The catalog could not be loaded.",
+      "tryAgain": "Try again"
+    },
+    "search": {
+      "noMatchTitle": "Nothing matches \"{{query}}\"",
+      "noMatchBody": "Check the spelling, or paste a GitHub repository such as owner/repo to look for skills in it.",
+      "clear": "Clear search",
+      "shortcutHint": "Press / to search"
+    },
+    "list": {
+      "status": {
+        "newDraft": "New draft"
+      },
+      "backToSkills": "Back to skills",
+      "waitingForReview_one": "{{count}} waiting for review",
+      "waitingForReview_other": "{{count}} waiting for review"
+    },
+    "statusHelp": {
+      "draft": "Saved but not published. No agent receives a draft.",
+      "proposed": "Saved by an agent and waiting for a person to approve it. Not published yet.",
+      "archived": "Hidden from lists. Boards already bound to it keep receiving it. It cannot be bound again until it is unarchived.",
+      "newDraft": "Published, with a newer draft waiting to be published."
     },
     "empty": {
       "title": "No skills yet",
-      "description": "Activate a skill from the catalog to get started. Skills carry reusable methodology — not status updates or card-specific context, which belong on the board."
+      "description": "A skill is a method your agents can follow, written once and reused. Start from the built-in catalog, import one from GitHub, or write your own.",
+      "descriptionImportOnly": "A skill is a method your agents can follow, written once and reused. Start from the built-in catalog or import one from GitHub.",
+      "descriptionReader": "No one has added a skill to this workspace yet.",
+      "browseCatalog": "Browse the catalog",
+      "importFromGithub": "Import from GitHub",
+      "needsPublisher": "Someone who can manage skills has to publish what you import."
     },
-    "noMatches": "Nothing matches your search",
     "detail": {
-      "selectPrompt": "Select a skill to see its versions and content",
+      "selectPrompt": "Select a skill to read it, see its history and find out how to use it.",
+      "notPublished": "This skill is not published yet",
+      "showingVersion": "Showing version {{version}} ({{status}})",
       "provenanceCatalog": "Catalog",
-      "versionHistory": "Version history",
       "versionLabel": "v{{version}}",
-      "lintWarnings": "Playbook names tools outside its toolsets: {{tools}}"
+      "lintWarnings": "This skill names tools outside its toolsets: {{tools}}"
+    },
+    "history": {
+      "title": "History",
+      "versionLabel": "Version {{version}}",
+      "empty": "No versions yet.",
+      "loadError": "History could not be loaded. Try again.",
+      "loadMore": "Load older versions",
+      "unknownActor": "Unknown author",
+      "method": {
+        "signedIn": "Signed in",
+        "apiKey": "API key"
+      },
+      "restoredFrom": "Restored from version {{version}}",
+      "viewChanges": "View changes",
+      "diff": {
+        "title": "Changes in version {{version}}",
+        "comparedWith": "Compared with version {{version}}",
+        "firstVersion": "This is the first version. There is no earlier version to compare it with.",
+        "noChanges": "No file changes between these versions.",
+        "loadError": "Changes could not be loaded. Try again.",
+        "added": "Added",
+        "removed": "Removed",
+        "modified": "Modified",
+        "madeExecutable": "Marked as executable.",
+        "madeNotExecutable": "No longer marked as executable.",
+        "binaryChanged": "Binary file changed ({{before}} to {{after}})",
+        "binaryAdded": "Binary file added ({{size}})",
+        "binaryRemoved": "Binary file removed ({{size}})"
+      },
+      "restore": {
+        "action": "Restore",
+        "title": "Restore version {{version}}?",
+        "description": "The content of version {{version}} becomes a new published version. Boards that follow the latest version will get it. Boards pinned to a specific version do not change.",
+        "reasonLabel": "Reason (optional)",
+        "confirm": "Restore version",
+        "alreadyCurrent": "Version {{version}} is already the current version. Nothing changed."
+      }
     },
     "status": {
       "draft": "Draft",
@@ -9250,7 +9431,8 @@
       "archivedBadge": "Archived"
     },
     "proposal": {
-      "pendingBanner": "An agent proposed version {{version}} of this skill — pending review.",
+      "pendingBanner": "An agent proposed version {{version}} of this skill. It is not published until someone approves it.",
+      "pendingBannerNoRights": "An agent proposed version {{version}} of this skill. Someone who can manage skills has to review it.",
       "approve": "Approve",
       "reject": "Reject"
     },
@@ -9259,7 +9441,7 @@
       "newVersion": "New version",
       "publish": "Publish",
       "createSkillTitle": "New skill",
-      "createSkillDescription": "Author the skill as a SKILL.md bundle — its frontmatter provides the name and description. Bundle a reusable method another agent could follow on a different card; text files only.",
+      "createSkillDescription": "Write the skill as a SKILL.md file. Its name and description come from the block at the top of the file. You can add text files beside it. Binary files can only arrive through import or an agent.",
       "createVersionTitle": "New version",
       "createVersionDescription": "Start from the latest version's files and save your edits as a new draft.",
       "slugLabel": "Slug",
@@ -9267,31 +9449,412 @@
       "skillMdLabel": "SKILL.md",
       "pathLabel": "Path",
       "pathPlaceholder": "references/checklist.md",
-      "pathHint": "Relative path inside the skill bundle — reference it from SKILL.md.",
+      "pathHint": "Path inside the skill. Mention it in SKILL.md so agents know to read it.",
       "fileContentLabel": "Content",
       "addFile": "Add file",
       "removeFile": "Remove file",
       "createSkill": "Create skill",
-      "createVersion": "Create version",
+      "createVersion": "Save draft",
       "alreadyExists": "A skill with this slug already exists."
     },
     "catalog": {
       "activate": "Activate",
-      "empty": "The catalog has no entries",
-      "activated": "Activated"
+      "empty": "The built-in catalog is empty.",
+      "activated": "Activated",
+      "detailNote": "Activating copies this skill into the workspace and publishes it. You can edit it afterwards.",
+      "needsRights": "Only people who can manage skills can activate catalog skills.",
+      "activateHelp": "Copy this skill into the workspace and publish it."
+    },
+    "import": {
+      "source": {
+        "browse": "Browse",
+        "browseSkills": "Browse skills",
+        "pinnedTo": "pinned to {{ref}}",
+        "includes": "Includes: {{names}}",
+        "skillsCount_one": "{{count}} skill",
+        "skillsCount_other": "{{count}} skills",
+        "label": "GitHub repository",
+        "placeholder": "owner/repo, owner/repo@branch or a github.com link",
+        "helper": "Public repositories only.",
+        "findSkills": "Find skills",
+        "importThisSkill": "Import this skill",
+        "singleSkillNote": "This link points at one skill. It will be imported as a draft.",
+        "suggested": "Suggested sources",
+        "budgetHelp": "Listing a repository and importing a skill each count toward a limit of 10 requests a minute and 60 an hour per person.",
+        "reading": "Reading {{source}} on GitHub",
+        "slowNote": "Large repositories can take up to a minute.",
+        "invalidShape": "Use owner/repo, owner/repo@ref or a github.com link."
+      },
+      "action": "Import",
+      "title": "Import a skill",
+      "intro": "A skill is imported as an unpublished draft. Nothing reaches an agent until someone publishes it.",
+      "stepsLabel": "Import steps",
+      "steps": {
+        "source": "Source",
+        "pick": "Pick a skill",
+        "review": "Review"
+      },
+      "pick": {
+        "header": "{{source}} at {{commit}}",
+        "viewCommit": "View this commit on GitHub",
+        "found_one": "{{count}} skill found",
+        "found_other": "{{count}} skills found",
+        "filterPlaceholder": "Filter by name, description or folder",
+        "noFilterMatch": "No skill matches this filter.",
+        "files_one": "{{count}} file",
+        "files_other": "{{count}} files",
+        "root": "Repository root",
+        "cannotRead": "This skill cannot be read: {{reason}}",
+        "overFiles": "Over {{limit}} files",
+        "overSize": "Over {{size}}",
+        "alreadyImported": "Already imported",
+        "moreHeading": "More skills (listed by folder)",
+        "moreNote": "Names and descriptions are read for the first 30 skills only.",
+        "descriptionNotRead": "Description not read.",
+        "matchedByFolder_one": "{{count}} of these is matched by folder name only.",
+        "matchedByFolder_other": "{{count}} of these are matched by folder name only.",
+        "truncated": "Showing {{shown}} of {{total}} skills. To import one that is not listed, paste the link to its folder on GitHub.",
+        "none": "No skills found in {{source}}. A skill is a folder that contains a SKILL.md file.",
+        "importAsDraft": "Import as draft",
+        "back": "Back",
+        "needsPublisherNote": "You can import a draft. Someone who can manage skills has to publish it."
+      },
+      "review": {
+        "created": {
+          "title": "Imported as a draft",
+          "body": "{{name}} was imported from {{source}} at {{commit}}. It is not published and no agent can use it yet."
+        },
+        "newVersion": {
+          "title": "New draft from the source",
+          "body": "Version {{version}} of {{name}} holds the source as it is at {{commit}}. Version {{published}} stays published until you publish this one.",
+          "bodyUnpublished": "Version {{version}} of {{name}} holds the source as it is at {{commit}}. No version of this skill is published yet."
+        },
+        "unchanged": {
+          "title": "Already up to date",
+          "body": "{{name}} already holds this skill as it is at the source. Nothing was imported."
+        },
+        "openSkill": "Open skill",
+        "draftVersion": "Draft · version {{version}}",
+        "licence": {
+          "label": "Licence"
+        },
+        "files": {
+          "label": "Files",
+          "summary_one": "{{count}} file, {{size}}",
+          "summary_other": "{{count}} files, {{size}}",
+          "binary_one": ", {{count}} binary",
+          "binary_other": ", {{count}} binary"
+        },
+        "leftOut": {
+          "label": "Left out",
+          "overFileLimit": "Larger than 512 KB",
+          "excludedByCaller": "Left out by you",
+          "icon": "Icon",
+          "incomplete": "This draft is missing files that the original skill has. It may not work as its author intended."
+        },
+        "links": {
+          "label": "Links found",
+          "intro": "These addresses appear in the skill's text. Nothing was opened or checked.",
+          "more": "and {{count}} more. Open the files to see all of them."
+        },
+        "commands": {
+          "label": "Commands found",
+          "intro": "These shell commands appear in the skill's text. An agent that follows the skill may run them. Nothing was run.",
+          "more": "and {{count}} more. Open the files to see all of them."
+        },
+        "notes": {
+          "label": "Notes",
+          "intro": "This skill carries fields outside the Agent Skills format. They are kept as they are."
+        },
+        "changes": {
+          "label": "Changes since version {{version}}"
+        },
+        "publish": "Publish",
+        "published": "Published version {{version}} of {{name}}",
+        "keepDraft": "Keep as draft",
+        "kept": "Kept as a draft. Publish it from the skill's history when it is ready.",
+        "keptNoRights": "Kept as a draft. Someone who can manage skills has to publish it.",
+        "discard": "Discard draft",
+        "discardTitle": "Discard this draft?",
+        "discardBodyFirst": "The imported skill is removed from the workspace. You can import it again later.",
+        "discardBodyLater": "Version {{version}} is removed. Published version {{published}} is not affected.",
+        "discardBodyLaterUnpublished": "Version {{version}} is removed. Earlier versions are not affected.",
+        "discarded": "Draft discarded.",
+        "needsPublisher": "Someone who can manage skills has to publish this draft.",
+        "copyLink": "Copy link",
+        "linkCopied": "Link copied."
+      },
+      "errors": {
+        "invalidSource": "That is not a GitHub repository. Use owner/repo, owner/repo@ref or a github.com link.",
+        "unsupportedHost": "Only repositories on github.com can be imported.",
+        "notFoundOrPrivate": "{{source}} does not exist or is private. Only public repositories can be imported.",
+        "refNotFound": "{{source}} has no branch, tag or commit named {{ref}}.",
+        "refNotFoundUnnamed": "{{source}} has no branch, tag or commit with that name.",
+        "commitNotOnDefaultBranch": "That commit is not on the default branch of {{source}}. Use the branch or tag that holds it instead.",
+        "repositoryTooLarge": "{{source}} is too large to list, so skills cannot be imported from it.",
+        "sourceRateLimitedAt": "GitHub is limiting requests from this server. Try again after {{time}}.",
+        "sourceRateLimited": "GitHub is limiting requests from this server. Try again in a few minutes.",
+        "importRateLimited": "You have made too many import requests. Try again in {{duration}}.",
+        "importRateLimitedNoTime": "You have reached the import limit. Try again in a minute.",
+        "seconds_one": "{{count}} second",
+        "seconds_other": "{{count}} seconds",
+        "minutes_one": "{{count}} minute",
+        "minutes_other": "{{count}} minutes",
+        "timeout": "GitHub did not answer in time. Try again.",
+        "unavailable": "GitHub could not be read just now. Try again.",
+        "network": "The server could not be reached. Check your connection and try again.",
+        "tryAgain": "Try again",
+        "tryAgainIn": "Try again in {{seconds}} s",
+        "notFoundAtPath": "There is no skill at {{path}} any more.",
+        "didYouMean": "Did you mean one of these?",
+        "listAgain": "List again",
+        "slugTaken": "The slug {{slug}} is already used by another skill in this workspace. Choose a different slug for the imported skill.",
+        "slugTakenUnnamed": "This skill's slug is already used by another skill in this workspace. Choose a different slug for the imported skill.",
+        "slugNotDerivable": "We could not work out a name for this skill. Choose a slug to import it.",
+        "slugLabel": "Slug",
+        "slugHint": "Lowercase letters and numbers, with single hyphens between them.",
+        "importAs": "Import as {{slug}}",
+        "importWithSlug": "Import with this slug",
+        "tooManyFiles": "This skill has {{total}} files. A skill can hold {{limit}}. Leave some out to import the rest.",
+        "tooLarge": "This skill is {{size}}. A skill can hold {{limit}}. Leave some files out to import the rest.",
+        "tooLargeUnsized": "This skill is larger than {{limit}}, the most a skill can hold. Leave some files out to import the rest.",
+        "folderTooLarge": "This folder holds {{total}} files, more than an import can look at ({{limit}}).",
+        "manifestTooLarge": "The skill's SKILL.md is larger than 512 KB and cannot be imported.",
+        "unsupportedNames": "These file names cannot be written on a Windows runner:",
+        "unsupportedNamesQuestion": "Import the skill without them?",
+        "pathTooLong": "These file paths are longer than 1024 characters:",
+        "importWithout": "Import without these files",
+        "tooManyToLeaveOut": "Too many to leave out here.",
+        "unsupportedEntries": "This skill holds symbolic links, submodules or Git LFS files, which cannot be imported:",
+        "disabled": "Importing skills is turned off on this server. Ask whoever runs this Backplane instance.",
+        "noRights": "You can read skills in this workspace but not import them. Ask a workspace admin for the member role.",
+        "archived": "{{name}} is archived. Unarchive it before importing it again.",
+        "leaveOutLegend": "Files to leave out",
+        "leaveOutCounterFiles": "{{kept}} of {{limit}} files",
+        "leaveOutCounterSize": "{{kept}} of {{limit}}",
+        "leaveOutShowingLargest": "Showing the {{shown}} largest of {{total}} files.",
+        "leaveOutShowingSome": "Showing {{shown}} of {{total}} files.",
+        "leaveOutMoreNeeded": "Even without every file listed here, this skill is over the limit. Leave out what you can, and you will be asked to leave out more.",
+        "importWithoutSelected": "Import without the selected files",
+        "excludeGone": "Some files left out of the last import are no longer in the skill:",
+        "continueImport": "Continue the import"
+      }
+    },
+    "policy": {
+      "title": "Who can manage skills",
+      "description": "Choose who can create, publish, archive and bind skills, and approve what agents propose.",
+      "options": {
+        "reviewed": "Admins and owners only",
+        "trusted_team": "Members, admins and owners"
+      },
+      "hints": {
+        "reviewed": "Admins and owners manage skills. Members can read skills and import drafts, which an admin or owner has to publish. Viewers can only read.",
+        "trusted_team": "Members also create, publish, archive and bind skills, and approve what agents propose. Viewers can only read."
+      },
+      "help": "Agents never publish on their own under either setting. What a runner saves always waits for a person who can manage skills.",
+      "adminOnly": "Only admins and owners can change this setting.",
+      "saveError": "Could not save this setting. Try again."
+    },
+    "binary": {
+      "title": "Binary files",
+      "download": "Download",
+      "downloadLabel": "Download {{path}}",
+      "remove": "Remove",
+      "removeLabel": "Remove {{path}}"
+    },
+    "export": {
+      "downloadZip": "Download .zip",
+      "downloadZipLabel": "Download .zip of version {{version}}"
+    },
+    "origin": {
+      "title": "Origin",
+      "about": "About origin",
+      "github": "From GitHub",
+      "githubHelp": "Imported from {{repository}}. Updates arrive only when someone checks for them and publishes the new draft.",
+      "catalogHelp": "Copied from the built-in catalog. Edits here do not change the catalog.",
+      "importedLine": "Version {{version}} was imported at `{{commit}}` from {{ref}}.",
+      "importedLineDefaultBranch": "Version {{version}} was imported at `{{commit}}` from the default branch.",
+      "importedLineFixedCommit": "Version {{version}} was imported at `{{commit}}`, pinned to that commit."
+    },
+    "update": {
+      "check": "Check for updates",
+      "checkAgain": "Check again",
+      "never": "Never checked for updates.",
+      "checking": "Checking {{source}} on GitHub",
+      "justNow": "just now",
+      "upToDate": "Up to date with {{ref}}.",
+      "upToDateDefaultBranch": "Up to date with the default branch.",
+      "checkedBy": "Checked {{when}} by {{name}}.",
+      "checkedAt": "Checked {{when}}.",
+      "available": "The source has changed since this import ({{commit}}).",
+      "getAsDraft": "Get update as draft",
+      "viewOnGithub": "View on GitHub",
+      "goneRepository": "{{source}} no longer exists or is now private.",
+      "goneRef": "{{source}} no longer has {{ref}}.",
+      "goneRefUnnamed": "{{source}} no longer has the branch or tag this skill was imported from.",
+      "gonePath": "The skill is no longer at `{{path}}` in {{source}}.",
+      "gonePathRoot": "The skill is no longer at the top of {{source}}.",
+      "goneMoved": "It may have moved to `{{path}}`.",
+      "goneNote": "The skill in this workspace still works. It will not receive updates.",
+      "fixedCommit": "Imported from a fixed commit, so it has no updates to check. Import it again from a branch or tag to follow the source.",
+      "archived": "Unarchive this skill to check for updates.",
+      "timeout": "GitHub did not answer in time.",
+      "unavailable": "GitHub could not be read just now."
+    },
+    "use": {
+      "title": "Use this skill",
+      "agent": {
+        "title": "In your own agent",
+        "ask": "Ask your agent to install it:",
+        "promptTopic": "Install this skill",
+        "zip": "Or unpack the .zip into your agent's skills folder, which is `.claude/skills/{{skill}}/` for Claude Code."
+      },
+      "runs": {
+        "title": "In automated runs",
+        "howTo": "Bind it in a board's settings and runners will install it before each run.",
+        "manage": "Manage bindings on a board"
+      },
+      "improve": {
+        "title": "Improve it",
+        "ask": "When a session teaches your agent something this skill missed, ask it:"
+      },
+      "notPublished": "This skill is not published yet, so agents cannot use it. Publish version {{version}} from the history below.",
+      "notPublishedNoRights": "This skill is not published yet, so agents cannot use it. Someone who can manage skills has to publish it.",
+      "archived": "This skill is archived. Boards already bound to it keep receiving it, but it cannot be bound to another board until it is unarchived.",
+      "prompts": {
+        "install": "Fetch the skill {{skill}} from workspace {{workspace}} with get_skill. For any file marked truncated or binary, call get_skill again with its file_path to get it whole. Write every file into your local skills folder unchanged."
+      }
     },
     "boardSection": {
       "title": "Skills",
-      "hint": "Choose which workspace skills agents receive on this board.",
+      "hint": "Skills that agents receive when they work on this board.",
+      "help": "A runner copies these skills into the working tree before each run. People using their own agents can ask it to install the same set.",
       "remove": "Remove",
       "empty": "This workspace has no skills yet.",
+      "openSkills": "Open skills",
+      "noneBound": "No skills bound. Agents on this board work without workspace skills.",
+      "readOnly": "Only people who can manage skills can change these.",
       "stateBound": "Bound",
-      "stateBoundDisabled": "Bound · disabled",
+      "stateBoundHelp": "Agents on this board receive this skill.",
+      "stateBoundDisabled": "Bound, turned off",
+      "stateBoundDisabledHelp": "Kept on the board but not sent to agents.",
       "pinLabel": "Pinned version",
       "pinLatest": "Latest published",
+      "pinHelp": "\"Latest published\" follows new versions as they are published. A pinned version does not change until you change it here.",
       "resolvedVersion": "Resolves to v{{version}}",
-      "uncoveredBanner": "This board's loop grant does not cover: {{toolsets}}",
-      "uncoveredHint": "Widen tools in the board's loop config to cover them."
+      "pinnedUnpublished": "Pinned to v{{version}}, which is not published. Agents on this board are not receiving this skill.",
+      "draftOnly": "This skill has no published version yet, so agents on this board are not receiving it. A draft never reaches a run.",
+      "uncoveredBanner": "This board's loop does not allow tools this skill expects: {{toolsets}}",
+      "uncoveredHint": "Allow them in the board's loop settings, or agents will not be able to follow parts of the skill."
+    },
+    "guide": {
+      "open": "How skills work",
+      "title": "How skills work",
+      "summary": "Bind skills to boards for automated runs, or install them in your own agent sessions.",
+      "intro": "A skill is a folder with a `SKILL.md` file: a method an agent can follow, such as how to triage a flaky test or write release notes. Skills live in this workspace, keep every version, and reach agents in two ways.",
+      "collapse": "Collapse",
+      "expand": "Expand",
+      "dismissHelp": "Hide this guide. Bring it back with \"How skills work\" at the top of the page.",
+      "showPrompt": "Show prompt",
+      "hidePrompt": "Hide prompt",
+      "promptCopied": "Prompt copied.",
+      "tracks": {
+        "label": "Where skills are used",
+        "sessions": "In your own agent sessions",
+        "runs": "In automated runs"
+      },
+      "sessions": {
+        "lead": "For Claude Code, Codex or any agent you run yourself, connected to Backplane over MCP.",
+        "install": {
+          "title": "Install",
+          "body": "Your agent reads the skills and writes them into its own skills folder. Ask it:",
+          "allLead": "For every published skill in the workspace, not just one board's:"
+        },
+        "use": {
+          "title": "Use",
+          "body": "The agent picks a skill up when a task matches its description. You can also name it: \"Follow the {{skill}} skill.\""
+        },
+        "save": {
+          "title": "Save what you worked out",
+          "body": "When a session produces a method worth keeping, turn it into a skill. Run the MCP prompt `skill_from_thread`, or ask:"
+        },
+        "improve": {
+          "title": "Improve a skill",
+          "body": "When a skill was wrong or incomplete, fix it where it lives. Run the MCP prompt `improve_skill`, or ask:"
+        },
+        "onSave": {
+          "title": "What happens on save",
+          "body": "If you can manage skills, the new version is published at once and the earlier one stays in the history. If you cannot, the save is refused; ask someone who can manage skills."
+        },
+        "import": {
+          "title": "Bring in a skill from GitHub",
+          "body": "Use Import on this page, or ask:",
+          "after": "An imported skill is a draft until someone publishes it."
+        },
+        "restoreNote": "Restoring an earlier version from an agent needs the skills toolset: ask it to call `enable_toolsets` with skills first.",
+        "diagram": {
+          "name": "How a skill reaches your own agent sessions",
+          "description": "Four steps in a row: Workspace skills, Your agent installs them, Agent follows the skill, You save what it learned. An arrow marked new version goes from the last step back to the second. Under the last step: publishes at once if you can manage skills.",
+          "library": "Workspace skills",
+          "install": "Your agent installs them",
+          "follow": "Agent follows the skill",
+          "save": "You save what it learned",
+          "newVersion": "new version",
+          "publishTag": "publishes at once if you can manage skills"
+        }
+      },
+      "runs": {
+        "lead": "For runners working cards on a board, in pipeline or loop mode.",
+        "bind": {
+          "title": "Bind",
+          "body": "Open a board's settings and choose its skills. A binding follows the latest published version, or is pinned to one version.",
+          "action": "Open board settings",
+          "boards": "Go to Boards"
+        },
+        "install": {
+          "title": "The runner installs them",
+          "body": "Before each run the runner copies the board's skills into the working tree: `.claude/skills/<slug>/` for Claude Code, `.codex/skills/<slug>/` for Codex. Nothing to do by hand. Only published versions are copied; a draft never reaches a run."
+        },
+        "propose": {
+          "title": "Agents propose, people decide",
+          "body": "When a run works out a reusable method, the agent saves it with `save_skill`. A runner cannot publish: its save becomes a proposed version and waits in Approvals."
+        },
+        "approve": {
+          "title": "Approve",
+          "body": "Someone who can manage skills reads the changes and approves or rejects, on the skill or in Approvals. Approved versions are published, and boards that follow the latest version get them on the next run. Pinned boards do not change."
+        },
+        "loop": {
+          "title": "Loop boards",
+          "body": "A loop agent can propose as well, unless someone turned off Skill proposals in the board's loop settings."
+        },
+        "cardInstructionLead": "Optional prompt for people who steer runs by card text:",
+        "diagram": {
+          "name": "How a skill moves through automated runs",
+          "description": "Five steps in a row: Bind skills to a board, Runner copies them into the working tree, Agent works the card with them, Agent proposes an improvement, A person approves. An arrow marked next run goes from the last step back to the second.",
+          "bind": "Bind skills to a board",
+          "copy": "Runner copies them into the working tree",
+          "work": "Agent works the card with them",
+          "propose": "Agent proposes an improvement",
+          "approve": "A person approves",
+          "nextRun": "next run"
+        }
+      },
+      "prompts": {
+        "installBoard": "List the skills of board {{board}} in workspace {{workspace}} with list_skills and fetch each one with get_skill. For any file marked truncated or binary, call get_skill again with its file_path to get it whole. Write every file into your local skills folder unchanged.",
+        "installAll": "List the skills in workspace {{workspace}} with list_skills and fetch each one with get_skill. For any file marked truncated or binary, call get_skill again with its file_path to get it whole. Write every file into your local skills folder unchanged.",
+        "saveFromThread": "Turn what we worked out in this conversation into a skill in workspace {{workspace}}. Check list_skills first and improve an existing skill instead of creating a near duplicate. Save it with save_skill and tell me the status it returns.",
+        "improve": "Improve the skill {{skill}} in workspace {{workspace}} with what we learned here. Read it with get_skill, change only what the lesson requires, and save it with save_skill, passing the version you read as base_version.",
+        "import": "Enable the skills toolset with enable_toolsets, then use import_skill to list the skills in <owner/repo> for workspace {{workspace}} and import the one I pick as a draft.",
+        "cardInstruction": "If this card produces a reusable method, save it as a skill with save_skill and pass this board's id as board_id. Do not wait for the approval."
+      },
+      "promptTopics": {
+        "installBoard": "One board's skills",
+        "installAll": "Every published skill",
+        "saveFromThread": "Save a session as a skill",
+        "improve": "Apply a lesson to a skill",
+        "import": "Import from GitHub",
+        "cardInstruction": "Card text for runs"
+      }
     }
   },
   "completionPolicy": {

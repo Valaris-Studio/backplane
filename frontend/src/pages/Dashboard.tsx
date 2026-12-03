@@ -90,6 +90,7 @@ const actionIcons: Record<ActivityAction, typeof Plus> = {
   dependency_added: Link2,
   dependency_removed: Unlink,
   dependencies_replaced: RefreshCw,
+  task_run: RefreshCw,
 };
 
 // Each stat card carries its accent only on the icon chip + left rail, NOT as a
@@ -416,7 +417,7 @@ export function Dashboard() {
 
               <BoardStatsPanel slug={slug!} boardStats={summary?.board_stats} />
 
-              <ActivityTrendPanel trend={summary?.activity_trend} />
+              <ActivityTrendPanel slug={slug!} />
 
               <div className="space-y-4">
                 <h2 className="text-lg font-semibold text-foreground">

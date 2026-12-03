@@ -84,7 +84,14 @@ DENY_ALL_SENTINEL = "__none__"
 SERVER_INFO_TOOLSET = "server-info"
 MCP_SERVER_DIR = Path(__file__).resolve().parents[1]
 # Kept out of the default hand: destroying/cascading verbs, workspace-admin
-# pairs, and the runner-only and legacy claim paths.
+# pairs, the runner-only and legacy claim paths, and the low-use tools that
+# left to pay for save_skill's bytes.
+LOW_USE_EXCLUSION_PINS = (
+    "get_card_verdict",
+    "get_upload_url",
+    "reorder_columns",
+    "create_workspace",
+)
 DEFAULT_EXCLUSION_PINS = (
     "delete_workspace",
     "delete_board",
@@ -95,14 +102,18 @@ DEFAULT_EXCLUSION_PINS = (
     "freeze_board",
     "unfreeze_board",
     "next_assignment",
+    *LOW_USE_EXCLUSION_PINS,
 )
 # Pulled into the default hand from outside the default groups.
 DEFAULT_INCLUSION_PINS = (
     "list_git_repos",
     "list_skills",
     "get_skill",
+    "save_skill",
     "get_workspace_metrics",
 )
+# The only inclusions allowed to write; every other one must be read-only.
+WRITING_INCLUSION_PINS = ("save_skill",)
 
 _SLUG_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 
@@ -323,7 +334,27 @@ def test_default_exclusions_pin_the_admin_and_claim_verbs(name: str):
     assert name not in default_hand()
 
 
-def test_default_inclusions_are_exactly_the_pinned_read_only_helpers():
+def test_default_exclusions_are_exactly_the_pinned_tools():
+    assert set(DEFAULT_EXCLUSIONS) == set(DEFAULT_EXCLUSION_PINS)
+
+
+@pytest.mark.parametrize("name", LOW_USE_EXCLUSION_PINS)
+def test_low_use_exclusion_stays_reachable_through_its_toolsets(name: str):
+    category_id = TOOL_META[name].category
+    group_id = slugify(_group_of_category()[category_id])
+    assert name not in resolve_hand([DEFAULT])
+    assert name in resolve_hand([DEFAULT, category_id])
+    assert name in resolve_hand([DEFAULT, group_id])
+
+
+@pytest.mark.parametrize("name", LOW_USE_EXCLUSION_PINS)
+def test_low_use_exclusion_is_never_destructive(name: str):
+    # These left for byte budget, not for safety: a destructive verb belongs
+    # with the destroying/admin pins instead.
+    assert tool_annotations(name, TOOL_META[name]).destructiveHint is False
+
+
+def test_default_inclusions_are_exactly_the_pinned_non_destructive_helpers():
     assert set(DEFAULT_INCLUSIONS) == set(DEFAULT_INCLUSION_PINS)
     assert all(isinstance(reason, str) and reason for reason in DEFAULT_INCLUSIONS.values())
 
@@ -341,12 +372,30 @@ def test_default_inclusions_name_registered_tools_outside_the_default_groups():
     assert not set(DEFAULT_INCLUSIONS) & set(DEFAULT_EXCLUSIONS)
 
 
-@pytest.mark.parametrize("name", sorted(DEFAULT_INCLUSIONS))
+@pytest.mark.parametrize("name", sorted({*DEFAULT_INCLUSIONS, *DEFAULT_INCLUSION_PINS}))
 def test_default_inclusions_are_never_destructive(name: str):
     # The default hand pulls tools in from outside its groups only when they
     # cannot destroy anything: read-only or, at worst, non-destructive.
     annotations = tool_annotations(name, TOOL_META[name])
     assert annotations.destructiveHint is False
+
+
+def test_default_inclusions_that_write_are_exactly_the_pinned_ones():
+    writing = sorted(
+        name
+        for name in DEFAULT_INCLUSIONS
+        if tool_annotations(name, TOOL_META[name]).readOnlyHint is not True
+    )
+    assert writing == sorted(WRITING_INCLUSION_PINS)
+
+
+def test_save_skill_inclusion_is_an_idempotent_non_destructive_write():
+    assert "save_skill" in DEFAULT_INCLUSIONS
+    annotations = tool_annotations("save_skill", TOOL_META["save_skill"])
+    assert TOOL_META["save_skill"].kind == "write"
+    assert annotations.readOnlyHint is False
+    assert annotations.destructiveHint is False
+    assert annotations.idempotentHint is True
 
 
 @pytest.mark.parametrize("name", DEFAULT_INCLUSION_PINS)

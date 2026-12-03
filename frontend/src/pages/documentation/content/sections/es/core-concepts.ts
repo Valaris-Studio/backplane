@@ -329,8 +329,8 @@ export const ES_CORE_CONCEPTS = {
       " parte de una puntuación base de 60, de modo que una ",
     "skill":
       "habilidad",
-    " can never auto-approve. Publishing what future agent sessions are taught is always a human decision.":
-      " propuesta por un agente nunca puede aprobarse automáticamente. Publicar lo que se enseña a las sesiones de agente futuras es siempre una decisión humana.",
+    " can never auto-approve. Publishing what future agent sessions are taught is always a human decision, made by someone who can manage skills under the workspace's setting. Approvals offers Decide on these requests only to them; everyone else sees that the request needs someone who can manage skills.":
+      " propuesta por un agente nunca puede aprobarse automáticamente. Publicar lo que se enseña a las sesiones de agente futuras es siempre una decisión humana, que toma alguien que puede gestionar habilidades según el ajuste del espacio de trabajo. Aprobaciones ofrece Decidir en estas solicitudes solo a esas personas; los demás ven que la solicitud necesita a alguien que pueda gestionar habilidades.",
     "An ": "Una ",
     approval: "aprobación",
     " gates a destructive or high-risk operation. An agent describes the intended action and payload, the backend records a scored request, and either policy or a human decides whether execution may continue. The durable approval record is part of the audit trail.":
@@ -398,14 +398,16 @@ export const ES_CORE_CONCEPTS = {
       "Una sesión del bucle recibe las",
     "skills":
       "habilidades",
-    " without any pipeline step: the runner re-fetches the board's effective skill set at the top of every iteration and materializes it into the working tree before the session starts. Bind, pin, or publish mid-run and the next iteration picks up the change — the same live-instrument property as the prompt. Unbinding stops updates but does not yet remove the already-materialized files from the loop working directory: materialization only ever adds, so a removed skill's directory lingers until that cleanup ships.":
-      " vinculadas del tablero sin ningún paso de pipeline: el runner vuelve a consultar el conjunto efectivo de habilidades del tablero al comienzo de cada iteración y lo materializa en el árbol de trabajo antes de que empiece la sesión. Vincula, fija o publica en plena ejecución y la siguiente iteración recoge el cambio: la misma propiedad de instrumento en vivo que el prompt. Desvincular detiene las actualizaciones pero todavía no elimina los archivos ya materializados del directorio de trabajo del loop: la materialización solo añade, así que el directorio de una habilidad eliminada persiste hasta que se implemente esa limpieza.",
+    " without any pipeline step: the runner re-fetches the board's effective skill set at the top of every iteration and materializes it into the working tree before the session starts. Bind, pin, or publish mid-run and the next iteration picks up the change, the same live-instrument property as the prompt. Unbind a skill or turn it off and the runner removes its files from the loop working directory before the next session starts.":
+      " vinculadas del tablero sin ningún paso de pipeline: el runner vuelve a consultar el conjunto efectivo de habilidades del tablero al comienzo de cada iteración y lo materializa en el árbol de trabajo antes de que empiece la sesión. Vincula, fija o publica en plena ejecución y la siguiente iteración recoge el cambio, la misma propiedad de instrumento en vivo que el prompt. Desvincula una habilidad o desactívala y el runner elimina sus archivos del directorio de trabajo del loop antes de que empiece la siguiente sesión.",
+    ", on by default in the loop config, a session that proved out a durable method can distill it into a proposed skill via ":
+      " (activado de manera predeterminada en la configuración del bucle), una sesión que haya validado un método duradero puede destilarlo en una habilidad propuesta mediante ",
+    " or the older":
+      " o la llamada anterior",
+    ". Nothing publishes on its own: the proposal waits in the approvals queue for someone with skill rights, and only approval makes it part of what future iterations are taught.":
+      ". Nada se publica por sí solo: la propuesta espera en la cola de aprobaciones a alguien con derechos sobre habilidades, y solo la aprobación la convierte en parte de lo que se enseña a las iteraciones futuras.",
     "The traffic also flows the other way. With":
       "El tráfico también fluye en sentido contrario. Con",
-    " — on by default in the loop config — a session that proved out a durable method can distill it into a proposed skill via ":
-      " (activado de manera predeterminada en la configuración del bucle), una sesión que haya validado un método duradero puede destilarlo en una habilidad propuesta mediante ",
-    ". Nothing publishes on its own: the proposal waits in the approvals queue for a human, and only approval makes it part of what future iterations are taught.":
-      ". Nada se publica por sí solo: la propuesta espera en la cola de aprobaciones a una persona, y solo la aprobación la convierte en parte de lo que se enseña a las iteraciones futuras.",
     "Loop mode": "Modo bucle",
     " points a single agent session at a board and lets it work the backlog unattended, one card per iteration. Where a pipeline run is a runner playing configured roles against cards the scheduler hands it, a loop is one prompt executed over and over — each iteration a fresh session with no memory of the last one, re-reading the board to decide what to do next.":
       " dirige una única sesión de agente a un tablero y le permite trabajar en el backlog sin supervisión, una tarjeta por iteración. Mientras una ejecución de pipeline consiste en un runner que desempeña roles configurados sobre las tarjetas que le entrega el scheduler, un bucle ejecuta el mismo prompt una y otra vez. Cada iteración es una sesión nueva, sin memoria de la anterior, que vuelve a leer el tablero para decidir qué hacer.",
@@ -606,69 +608,133 @@ export const ES_CORE_CONCEPTS = {
       " dentro del repositorio de Backplane, y el contrato de referencia está en ",
   },
   skills: {
-    "propose_skill requires a runner-bound key. An interactive AI using a human key receives 403; prepare its bundle for an authorized human workspace admin to create a draft and publish in the workspace Skills Library. There is no MCP draft-authoring tool. Runner proposals still require human approval before publication.": "propose_skill requiere una clave vinculada a un runner. Una IA interactiva con clave humana recibe 403; prepara su paquete para que un administrador humano autorizado del espacio de trabajo cree un borrador y lo publique en la biblioteca de Skills del espacio de trabajo. No hay una herramienta MCP para crear borradores. Las propuestas de runners siguen requiriendo aprobación humana antes de publicarse.",
-
     "A ":
       "Una ",
     "skill":
       "habilidad",
-    " is a versioned bundle of procedural knowledge — a method, a checklist, a set of conventions — that boards teach to the agents working on them. Each bundle is a ":
-      " es un paquete versionado de conocimiento procedimental (un método, una lista de verificación, un conjunto de convenciones) que los tableros enseñan a los agentes que trabajan en ellos. Cada paquete consta de un manifiesto ",
-    "manifest plus optional text support files. The manifest opens with YAML frontmatter whose ":
-      "más archivos de apoyo de texto opcionales. El manifiesto comienza con un frontmatter YAML cuyos campos ",
+    " is a method your agents can follow, written once and reused: a debugging routine, a release checklist, a set of conventions. Each skill is a folder with a ":
+      " es un método que tus agentes pueden seguir, escrito una vez y reutilizado: una rutina de depuración, una lista de verificación para publicar una versión, un conjunto de convenciones. Cada habilidad es una carpeta con un archivo ",
+    " file and optional support files. The file opens with YAML frontmatter:":
+      " y archivos de apoyo opcionales. El archivo comienza con un frontmatter YAML:",
     " and ":
       " y ",
+    " give the skill its identity, and ":
+      " dan a la habilidad su identidad, y ",
+    " names the toolset ids its guidance assumes are loaded. The body is plain markdown, the same open convention coding agents already discover in project directories. The platform stores every file verbatim and never parses, rewrites or summarizes a skill body.":
+      " nombra los ids de toolsets que su guía asume cargados. El cuerpo es markdown plano, la misma convención abierta que los agentes de código ya descubren en los directorios de proyecto. La plataforma almacena cada archivo textualmente y nunca analiza, reescribe ni resume el cuerpo de una habilidad.",
     "A minimal SKILL.md":
       "Un SKILL.md mínimo",
-    "Library and catalog":
-      "Biblioteca y catálogo",
-    "Skills live in the ":
-      "Las habilidades viven en la ",
-    "workspace library":
-      "biblioteca del espacio de trabajo",
-    ". They get there three ways: a human authors one on the Skills page, a human activates one from the built-in ":
-      ". Llegan allí de tres maneras: una persona redacta una en la página de Habilidades, una persona activa una desde el ",
-    "catalog":
-      "catálogo",
-    " of platform-curated skills, or an agent proposes one and a human approves it. Activation copies the catalog entry into the library as an independent published v1 — from that moment it is workspace content, versioned like any other skill, with no link back to the catalog entry it came from.":
-      " integrado de habilidades curadas por la plataforma, o un agente propone una y una persona la aprueba. La activación copia la entrada del catálogo a la biblioteca como una v1 publicada e independiente: desde ese momento es contenido del espacio de trabajo, versionado como cualquier otra habilidad y sin vínculo con la entrada del catálogo de la que proviene.",
+    "The Skills page":
+      "La página Habilidades",
+    "The Skills page lists everything in one place, under three headings:":
+      "La página Habilidades reúne todo en un solo lugar, bajo tres encabezados:",
+    "In this workspace":
+      "En este espacio de trabajo",
+    "Built-in catalog":
+      "Catálogo integrado",
+    "and ":
+      "y ",
+    "Suggested sources":
+      "Fuentes sugeridas",
+    ". One search box, focused with":
+      ". Un único cuadro de búsqueda, que se enfoca con",
+    ", filters all three by name, slug, description and declared toolsets; a suggested source also matches through the skills it contains. Paste a GitHub repository, such as":
+      ", filtra los tres por nombre, slug, descripción y toolsets declarados; una fuente sugerida también aparece a través de las habilidades que contiene. Pega un repositorio de GitHub, como",
+    ", and the list offers to look for skills in it. The selected skill, catalog entry or source is part of the page address, so a link opens the same one for someone else.":
+      ", y la lista ofrece buscar habilidades en él. La habilidad, la entrada del catálogo o la fuente seleccionada forma parte de la dirección de la página, así que un enlace abre la misma para otra persona.",
+    "A chip on a workspace skill shows where it stands:":
+      "Una etiqueta de estado en cada habilidad del espacio de trabajo indica en qué punto está:",
+    "Draft":
+      "Borrador",
+    ": saved but not published. No agent receives a draft.":
+      ": guardada, pero sin publicar. Ningún agente recibe un borrador.",
+    "New draft":
+      "Borrador nuevo",
+    ": published, with a newer draft waiting to be published.":
+      ": publicada, con un borrador más reciente pendiente de publicar.",
+    "Proposed":
+      "Propuesta",
+    ": saved by an agent and waiting for a person to approve it.":
+      ": guardada por un agente y a la espera de que una persona la apruebe.",
+    "Archived":
+      "Archivada",
+    ": hidden from the list unless you turn on Show archived.":
+      ": oculta en la lista, salvo que actives Mostrar archivadas.",
+    "A skill imported from GitHub carries a GitHub mark, and its":
+      "Una habilidad importada desde GitHub lleva una marca de GitHub, y su apartado",
+    "Origin":
+      "Origen",
+    " names the repository and, for each import, the commit and the branch or tag it came from. Activating a catalog entry copies it into the workspace and publishes it. From then on it is workspace content, versioned like any other skill, and editing it does not change the catalog.":
+      " indica el repositorio y, para cada importación, el commit y la rama o etiqueta de la que proviene. Activar una entrada del catálogo la copia al espacio de trabajo y la publica. Desde entonces es contenido del espacio de trabajo, versionado como cualquier otra habilidad, y editarla no modifica el catálogo.",
+    "How skills work":
+      "Cómo funcionan las habilidades",
+    ", at the top of the page, opens a short guide with two tracks: in your own agent sessions and in automated runs. Each step comes with a prompt you can copy into your agent. The guide opens by itself while the workspace has no skills, and you can collapse it or hide it.":
+      ", en la parte superior de la página, abre una guía breve con dos recorridos: en tus propias sesiones con agentes y en ejecuciones automatizadas. Cada paso trae un prompt que puedes copiar en tu agente. La guía se abre sola mientras el espacio de trabajo no tiene habilidades, y puedes contraerla u ocultarla.",
+    "Each skill has a ":
+      "Cada habilidad tiene un panel ",
+    "Use this skill":
+      "Usar esta habilidad",
+    " panel with the same choices for that one skill: a prompt that asks your agent to install it, the .zip to unpack into your agent's skills folder, a link to bind it on a board, and a prompt that improves it with what a session taught your agent. A skill with no published version says so instead, because agents cannot use it yet.":
+      " con las mismas opciones para esa habilidad: un prompt que le pide a tu agente que la instale, el .zip para descomprimir en la carpeta de habilidades de tu agente, un enlace para vincularla en un tablero y un prompt que la mejora con lo que una sesión le enseñó a tu agente. Una habilidad sin ninguna versión publicada lo indica en su lugar, porque los agentes todavía no pueden usarla.",
+    "Who can manage skills":
+      "Quién puede gestionar las habilidades",
+    "The workspace setting ":
+      "El ajuste del espacio de trabajo ",
+    " decides who can create, edit, publish, restore, archive and bind skills, and approve what agents propose. With":
+      " decide quién puede crear, editar, publicar, restaurar, archivar y vincular habilidades, y aprobar lo que proponen los agentes. Con",
+    "Admins and owners only":
+      "Solo admins y propietarios",
+    ", the default, members can read skills and import drafts, which an admin or owner has to publish. With":
+      ", el valor predeterminado, los miembros pueden leer habilidades e importar borradores, que un admin o propietario tiene que publicar. Con",
+    "Members, admins and owners":
+      "Miembros, admins y propietarios",
+    ", members can do all of it. Viewers can only read. Under either setting, agents never publish on their own. An admin or owner changes the setting in workspace settings, from a signed-in browser session; an API key cannot change it.":
+      ", los miembros pueden hacer todo eso. Los lectores solo pueden leer. Con cualquiera de los dos ajustes, los agentes nunca publican por su cuenta. Un admin o propietario cambia el ajuste en la configuración del espacio de trabajo, desde una sesión iniciada en el navegador; una clave de API no puede cambiarlo.",
     "Retiring a skill is a ":
       "Retirar una habilidad es un ",
     "soft archive":
       "archivado suave",
-    ", never a delete. An archived skill keeps serving the boards already bound to it — a working pipeline does not change behavior because someone tidied the library — but it blocks new bindings and new proposals until unarchived.":
-      ", nunca una eliminación. Una habilidad archivada sigue sirviéndose a los tableros que ya estaban vinculados a ella (un pipeline en funcionamiento no cambia de comportamiento porque alguien ordenó la biblioteca), pero bloquea nuevas vinculaciones y nuevas propuestas hasta que se desarchiva.",
+    ", never a delete. An archived skill keeps serving the boards already bound to it, so a working pipeline does not change because someone tidied the library. Until it is unarchived it cannot be bound to another board, take new proposals or be checked for updates.":
+      ", nunca una eliminación. Una habilidad archivada sigue sirviéndose a los tableros que ya estaban vinculados a ella, así que un pipeline en funcionamiento no cambia porque alguien ordenó la biblioteca. Hasta que se desarchive, no se puede vincular a otro tablero, no admite propuestas nuevas y no se pueden buscar sus actualizaciones.",
     "Versions and bindings":
       "Versiones y vinculaciones",
     "Versions are integers, each carrying a content hash over the bundle's files. A published version is immutable: fixing a typo means publishing the next version, and the hash is what lets you prove byte-for-byte which method an agent was given. Drafts and pending proposals exist alongside published versions but are never served.":
       "Las versiones son números enteros y cada una lleva un hash del contenido de los archivos del paquete. Una versión publicada es inmutable: corregir una errata significa publicar la versión siguiente, y el hash es lo que permite demostrar byte a byte qué método recibió un agente. Los borradores y las propuestas pendientes existen junto a las versiones publicadas, pero nunca se sirven.",
-    "A board's relationship to a skill is deliberately tri-state:":
-      "La relación de un tablero con una habilidad tiene deliberadamente tres estados:",
-    "unbound":
-      "sin vincular",
-    " — the default, the skill does not reach the board; ":
-      " (el valor predeterminado: la habilidad no llega al tablero); ",
-    "bound but disabled":
-      "vinculada pero deshabilitada",
-    " — the binding and its configuration are kept, nothing is served; and":
-      " (la vinculación y su configuración se conservan, pero no se sirve nada); y",
-    "bound and enabled":
-      "vinculada y habilitada",
-    ". An enabled binding may pin a specific version; an unpinned binding tracks the latest published version automatically.":
-      ". Una vinculación habilitada puede fijar una versión específica; una vinculación sin fijar sigue automáticamente la última versión publicada.",
+    "Every skill keeps its history: who saved each version, with which kind of credential and why, and a per-file diff between two versions. Restoring an earlier published version publishes its files as a new version, so history only grows. A change names the version it was made on. If a newer version has been published since, the change is refused with a 409 and nothing is overwritten. Any version can be downloaded as a zip of exactly the stored files.":
+      "Cada habilidad conserva su historial: quién guardó cada versión, con qué tipo de credencial y por qué, y un diff por archivo entre dos versiones. Restaurar una versión publicada anterior publica sus archivos como una versión nueva, así que el historial solo crece. Un cambio indica la versión sobre la que se hizo. Si desde entonces se publicó una versión más reciente, el cambio se rechaza con un 409 y no se sobrescribe nada. Cualquier versión se puede descargar como un zip con exactamente los archivos almacenados.",
+    "A board's relationship to a skill has three states, set in the board's settings:":
+      "La relación de un tablero con una habilidad tiene tres estados, que se definen en la configuración del tablero:",
+    "Unbound":
+      "Sin vincular",
+    ", the default: the skill does not reach the board.":
+      ", el valor predeterminado: la habilidad no llega al tablero.",
+    "Bound":
+      "Vinculada",
+    ": agents on this board receive the skill.":
+      ": los agentes de este tablero reciben la habilidad.",
+    "Bound, turned off":
+      "Vinculada, desactivada",
+    ": the binding and its pin stay on the board, but nothing is sent to agents.":
+      ": la vinculación y su fijación siguen en el tablero, pero no se envía nada a los agentes.",
+    "A binding either follows ":
+      "Una vinculación sigue ",
+    "Latest published":
+      "Última publicada",
+    ", which moves to each new version as it is published, or is pinned to one version, which does not change until someone changes it in the board settings.":
+      ", que pasa a cada versión nueva a medida que se publica, o queda fijada a una versión, que no cambia hasta que alguien la cambie en la configuración del tablero.",
     "The board's ":
       "El ",
     "effective set":
       "conjunto efectivo",
-    " — what agents actually receive — resolves from three rules: enabled bindings only; the pinned version when pinned, otherwise the latest published version; and a binding whose skill has nothing published yet (draft-only) simply drops out.":
-      " del tablero, es decir, lo que los agentes reciben realmente, se resuelve con tres reglas: solo vinculaciones habilitadas; la versión fijada cuando existe una fijación y, si no, la última versión publicada; y una vinculación cuya habilidad todavía no tiene nada publicado (solo borradores) simplemente queda fuera.",
+    ", what agents actually receive, follows from three rules: only bindings that are turned on count; the pinned version is used when there is a pin, otherwise the latest published version; and a binding that resolves to no published version drops out. A skill that only has drafts, or a pin at a version that is not published, reaches no run.":
+      " del tablero, es decir, lo que los agentes reciben realmente, sale de tres reglas: solo cuentan las vinculaciones activadas; se usa la versión fijada cuando hay una fijación y, si no, la última versión publicada; y una vinculación que no resuelve a ninguna versión publicada queda fuera. Una habilidad que solo tiene borradores, o una fijación en una versión que no está publicada, no llega a ninguna ejecución.",
     "How skills reach agents":
       "Cómo llegan las habilidades a los agentes",
     "The runner ":
       "El runner ",
     "pre-materializes":
       "pre-materializa",
-    " the board's effective set into the working tree before the LLM launches, at each coding agent's own discovery path —":
+    " the board's effective set into the working tree before the LLM launches, at each coding agent's own discovery path:":
       " el conjunto efectivo del tablero en el árbol de trabajo antes de que se inicie el LLM, en la ruta de descubrimiento propia de cada agente de código:",
     " for Claude Code,":
       " para Claude Code y",
@@ -676,102 +742,196 @@ export const ES_CORE_CONCEPTS = {
       " para Codex. Los archivos se escriben textualmente; el agente los encuentra igual que encuentra cualquier habilidad local del proyecto. Nada se inserta en un prompt, y el runner no tiene opinión sobre lo que dice una habilidad.",
     "In a pipeline, that copy happens in the ":
       "En un pipeline, esa copia ocurre en el paso de ciclo de vida ",
-    "lifecycle step — after ":
-      ", después de ",
+    "lifecycle step: after ":
+      "que va después de ",
     ", because it needs the clone, and before the ":
       ", porque necesita el clon, y antes del paso ",
     " step, because the agent must see the files at launch. In":
       ", porque el agente debe ver los archivos al iniciarse. En el",
     "loop mode":
       "modo bucle",
-    " no step is needed: the effective set is re-fetched at the top of every iteration, so a newly bound skill or version change is live on the next iteration with no restart. One asymmetry to know: unbinding a skill mid-run stops its updates but leaves the already-materialized files in the loop working directory — materialization only ever adds today.":
-      " no se necesita ningún paso: el conjunto efectivo se vuelve a consultar al comienzo de cada iteración, así que una habilidad recién vinculada o un cambio de versión queda activo en la siguiente iteración sin reiniciar nada. Una asimetría que conviene conocer: desvincular una habilidad en plena ejecución detiene sus actualizaciones pero deja los archivos ya materializados en el directorio de trabajo del loop — hoy la materialización solo añade.",
+    " no step is needed: the effective set is fetched again at the top of every iteration, so a newly bound skill or a version change is live on the next iteration with no restart, and a skill that was unbound or turned off is removed from the loop working directory before the next session starts.":
+      " no se necesita ningún paso: el conjunto efectivo se vuelve a consultar al comienzo de cada iteración, así que una habilidad recién vinculada o un cambio de versión queda activo en la siguiente iteración sin reiniciar nada, y una habilidad desvinculada o desactivada se elimina del directorio de trabajo del bucle antes de que empiece la siguiente sesión.",
     "Stored pipelines predating skills need the step added":
       "Los pipelines guardados antes de las habilidades necesitan que se agregue el paso",
     "A pipeline config saved before the skills registry existed has no":
       "Una configuración de pipeline guardada antes de que existiera el registro de habilidades no tiene ningún paso",
-    " step, and the platform does not inject one. Bind all the skills you want — nothing materializes until you add the step to each role's lifecycle in the":
+    " step, and the platform does not inject one. Bind all the skills you want: nothing materializes until you add the step to each role's lifecycle in the":
       " y la plataforma no inyecta uno. Vincula todas las habilidades que quieras: nada se materializa hasta que agregues el paso al ciclo de vida de cada rol en el",
     "pipeline builder":
       "constructor de pipelines",
     "Materialized skills never land in diffs or PRs. The runner appends the skills directory to ":
       "Las habilidades materializadas nunca terminan en diffs ni en PRs. El runner agrega el directorio de habilidades a ",
-    " before writing the first file, refuses to overwrite any path the repository already tracks, and removes exactly the directories it wrote during cleanup — a skill leaking into a commit would put workspace content into a customer PR.":
-      " antes de escribir el primer archivo, se niega a sobrescribir cualquier ruta que el repositorio ya rastree y elimina exactamente los directorios que escribió durante la limpieza: una habilidad que se filtrara en un commit pondría contenido del espacio de trabajo en el PR de un cliente.",
-    "Interactive and MCP-connected agents skip materialization entirely:":
-      "Los agentes interactivos y conectados por MCP se saltan la materialización por completo:",
-    " returns the workspace library — or, with a board id, that board's effective set — and ":
-      " devuelve la biblioteca del espacio de trabajo (o, con un id de tablero, el conjunto efectivo de ese tablero) y ",
-    "returns full file contents.":
-      "devuelve el contenido completo de los archivos.",
-    " are authoritative for the skill's identity, and whose":
-      " son la fuente autoritativa de la identidad de la habilidad, y cuyo",
-    " names the hand the skill plays in — the toolset ids its guidance assumes are loaded; the body is plain markdown, the same open convention coding agents already discover in project directories. The platform stores every file verbatim — it never parses, rewrites, or summarizes a skill body.":
-      " nombra la mano en la que juega la habilidad: los ids de toolsets que su guía asume cargados; el cuerpo es markdown plano, la misma convención abierta que los agentes de código ya descubren en los directorios de proyecto. La plataforma almacena cada archivo textualmente: nunca analiza, reescribe ni resume el cuerpo de una habilidad.",
+    " before writing the first file, refuses to overwrite any path the repository already tracks, and removes exactly the directories it wrote during cleanup. A skill leaking into a commit would put workspace content into a customer PR.":
+      " antes de escribir el primer archivo, se niega a sobrescribir cualquier ruta que el repositorio ya rastree y elimina exactamente los directorios que escribió durante la limpieza. Una habilidad que se filtrara en un commit pondría contenido del espacio de trabajo en el PR de un cliente.",
+    "Your own agent sessions skip materialization: ":
+      "Tus propias sesiones con agentes se saltan la materialización: ",
+    "returns the workspace library, or with a board id that board's effective set, and ":
+      "devuelve la biblioteca del espacio de trabajo, o con un id de tablero el conjunto efectivo de ese tablero, y ",
+    " returns each file, with long text files truncated and binary files listed without their content; called again with a file's ":
+      " devuelve cada archivo, con los archivos de texto largos truncados y los binarios listados sin su contenido; si se lo vuelve a llamar con el ",
+    ", it returns that file whole. Your agent installs a skill by fetching every file whole and writing it into its own skills folder unchanged; the guide and Use this skill give you the prompt that asks it to.":
+      " de un archivo, devuelve ese archivo completo. Tu agente instala una habilidad obteniendo cada archivo completo y escribiéndolo sin cambios en su propia carpeta de habilidades; la guía y Usar esta habilidad te dan el prompt que se lo pide.",
     "Toolsets enforce, skills guide":
       "Los toolsets aplican, las habilidades guían",
     "No client can scope an MCP listing from a skill. A skill's":
       "Ningún cliente puede acotar un listado MCP a partir de una habilidad. El",
     " is a pre-approval hint some agents honour; it never removes a tool from what the server lists. The toolset is what the server lists and allows: ":
       " de una habilidad es una pista de preaprobación que algunos agentes respetan; nunca quita una herramienta de lo que el servidor lista. El toolset es lo que el servidor lista y permite: ",
-    "decides the hand, and a tool outside it cannot be listed or called — see the ":
-      "decide la mano, y una herramienta fuera de ella no puede listarse ni llamarse; consulta la referencia de ",
+    "decides the hand, and a tool outside it cannot be listed or called. See the ":
+      "decide la mano, y una herramienta fuera de ella no puede listarse ni llamarse. Consulta la referencia de ",
     "MCP Toolsets":
       "Toolsets MCP",
     "reference.":
-      ".",
+      "para más detalles.",
     "A skill declares the hand it plays in. ":
       "Una habilidad declara la mano en la que juega. ",
-    " in the frontmatter names the toolset ids the playbook was written for, so a reader — and the platform — can tell whether the guidance and the session's hand agree. The platform warns in two places: the library flags a playbook that names tools outside its declared toolsets, and the board settings flag a bound skill whose toolsets the board's loop grant does not cover. Neither warning changes what is served.":
-      " en el frontmatter nombra los ids de toolsets para los que se escribió el playbook, de modo que un lector, y la plataforma, pueden saber si la guía y la mano de la sesión coinciden. La plataforma avisa en dos lugares: la biblioteca marca un playbook que nombra herramientas fuera de sus toolsets declarados, y los ajustes del tablero marcan una habilidad vinculada cuyos toolsets la concesión del bucle del tablero no cubre. Ningún aviso cambia lo que se sirve.",
+    " in the frontmatter names the toolset ids the skill was written for, so a reader, and the platform, can tell whether the guidance and the session's hand agree. The platform warns in two places: the Skills page flags a skill whose text names tools outside its declared toolsets, and board settings flag a bound skill that expects tools the board's loop does not allow. Neither warning changes what is served.":
+      " en el frontmatter nombra los ids de toolsets para los que se escribió la habilidad, de modo que un lector, y la plataforma, pueden saber si la guía y la mano de la sesión coinciden. La plataforma avisa en dos lugares: la página Habilidades marca una habilidad cuyo texto nombra herramientas fuera de sus toolsets declarados, y la configuración del tablero marca una habilidad vinculada que espera herramientas que el bucle del tablero no permite. Ningún aviso cambia lo que se sirve.",
     "The runner never parses ":
       "El runner nunca analiza ",
     ". It materializes the files verbatim; the declaration is validated when a version is stored and read from SKILL.md whenever the skill is served, shown to people, never enforced on an agent.":
       ". Materializa los archivos textualmente; la declaración se valida al guardar una versión y se lee de SKILL.md cada vez que se sirve la habilidad, se muestra a las personas y nunca se impone a un agente.",
+    "Writing and saving skills":
+      "Escribir y guardar habilidades",
+    "On the Skills page, ":
+      "En la página Habilidades, ",
+    "New skill":
+      "Nueva habilidad",
+    " opens the editor: write SKILL.md, add text files beside it if the method needs them, and create the skill. ":
+      " abre el editor: escribe SKILL.md, agrega archivos de texto a su lado si el método los necesita y crea la habilidad. ",
+    "New version":
+      "Nueva versión",
+    " starts from the latest version's files, and ":
+      " parte de los archivos de la última versión, y ",
+    "Save draft":
+      "Guardar borrador",
+    " keeps your edits as a new draft. Either way the result is a draft: publish it from the skill's history when it is ready. Both need someone who can manage skills.":
+      " guarda tus cambios como un borrador nuevo. En ambos casos el resultado es un borrador: publícalo desde el historial de la habilidad cuando esté listo. Las dos acciones requieren poder gestionar habilidades.",
+    "Over MCP, ":
+      "Por MCP, ",
+    " creates a skill or saves a new version in one call. For a new skill, send the whole bundle. For an existing one, send the ":
+      " crea una habilidad o guarda una versión nueva en una sola llamada. Para una habilidad nueva, envía el paquete completo. Para una existente, envía el ",
+    " you read, the files to add or replace, and ":
+      " que leíste, los archivos que se agregan o reemplazan, y ",
+    " for the files to drop. What happens next depends on the key. A person who can manage skills publishes at once, and a person who cannot is refused; a runner's key never publishes, and its save becomes a proposal.":
+      " para los archivos que se eliminan. Lo que ocurre después depende de la clave. Una persona que puede gestionar habilidades publica de inmediato, y una que no puede recibe un rechazo; la clave de un runner nunca publica, y su guardado se convierte en una propuesta.",
+    " republishes an earlier version,":
+      " vuelve a publicar una versión anterior,",
+    " returns history and diffs, and":
+      " devuelve el historial y los diffs, e",
+    " brings in a skill from GitHub. The prompts":
+      " trae una habilidad desde GitHub. Los prompts",
+    " take an agent from a conversation to a saved skill. Reading and":
+      " llevan a un agente desde una conversación hasta una habilidad guardada. La lectura y",
+    " are in the default hand. The other skill tools sit in the ":
+      " están en la mano predeterminada. Las demás herramientas de habilidades están en el toolset ",
+    " toolset, so enable it first; among them are ":
+      ", así que habilítalo primero; entre ellas están ",
+    " and the binding tools.":
+      " y las herramientas de vinculación.",
+    "Import from GitHub":
+      "Importar desde GitHub",
+    "Import":
+      "Importar",
+    ", on the Skills page, copies a skill from a public GitHub repository into an unpublished draft. Paste":
+      ", en la página Habilidades, copia una habilidad desde un repositorio público de GitHub a un borrador sin publicar. Pega",
+    " or a github.com link to a repository, a folder or a ":
+      " o un enlace de github.com a un repositorio, una carpeta o un ",
+    ", or pick one of the suggested sources. The dialog reads the repository at one commit and lists the skills it finds; choose one and import it as a draft. Nothing is cloned and nothing is run. Members can import under either setting, because a draft reaches no agent until someone who can manage skills publishes it.":
+      ", o elige una de las fuentes sugeridas. El diálogo lee el repositorio en un único commit y lista las habilidades que encuentra; elige una e impórtala como borrador. No se clona ni se ejecuta nada. Los miembros pueden importar con cualquiera de los dos ajustes, porque un borrador no llega a ningún agente hasta que alguien que puede gestionar habilidades lo publica.",
+    "The draft has already landed when the review opens. The review shows the files that were kept and those left out, with the reason; the license, when the source states one; the links and shell commands found in the skill's text, which nothing has opened or run; and any frontmatter fields outside the Agent Skills format, which are kept as they are. From there, ":
+      "Cuando se abre la revisión, el borrador ya está creado. La revisión muestra los archivos que se conservaron y los que quedaron fuera, con el motivo; la licencia, cuando la fuente declara una; los enlaces y comandos de shell encontrados en el texto de la habilidad, que nadie ha abierto ni ejecutado; y los campos del frontmatter fuera del formato Agent Skills, que se conservan tal como están. Desde ahí: ",
+    "Publish":
+      "Publicar",
+    " (offered only to people who can manage skills), ":
+      " (solo para quienes pueden gestionar habilidades), ",
+    "Keep as draft":
+      "Conservar como borrador",
+    " and publish it later from the skill's history, or":
+      " para publicarlo más tarde desde el historial de la habilidad, o",
+    "Discard draft":
+      "Descartar borrador",
+    "Discarding removes the unpublished draft, and its version number is never issued again. When the draft was the skill's first import, the skill goes with it and its name is free to import again; a later draft leaves the earlier versions as they are. You can discard a draft you imported yourself even if you cannot manage skills. The last version of an archived skill cannot be discarded.":
+      "Descartar elimina el borrador sin publicar, y su número de versión no se vuelve a emitir nunca. Cuando el borrador era la primera importación de la habilidad, la habilidad desaparece con él y su nombre queda libre para volver a importarla; un borrador posterior deja las versiones anteriores tal como están. Puedes descartar un borrador que importaste tú aunque no puedas gestionar habilidades. La última versión de una habilidad archivada no se puede descartar.",
+    "A skill over the bundle limits below is not refused outright: the dialog lets you leave files out and import the rest. Files over the per-file limit are left out and listed, and the draft says it is missing files the original has. A ":
+      "Una habilidad que supera los límites de paquete descritos más abajo no se rechaza sin más: el diálogo te deja omitir archivos e importar el resto. Los archivos que superan el límite por archivo quedan fuera y se enumeran, y el borrador indica que le faltan archivos que el original sí tiene. Un ",
+    " over that limit is refused, and so are file names a Windows runner cannot write until you leave them out. Private repositories, symbolic links, submodules and Git LFS files are refused. Listing a repository, importing a skill and checking for updates each count toward a limit of 10 requests a minute and 60 an hour per person, and a large repository can take up to a minute to read.":
+      " que supera ese límite se rechaza, igual que los nombres de archivo que un runner de Windows no puede escribir, hasta que los omitas. Se rechazan los repositorios privados, los enlaces simbólicos, los submódulos y los archivos de Git LFS. Listar un repositorio, importar una habilidad y buscar actualizaciones cuentan, cada uno, para un límite de 10 solicitudes por minuto y 60 por hora por persona, y un repositorio grande puede tardar hasta un minuto en leerse.",
+    "The suggested sources are a list the server provides. A self-hosted instance can replace it with its own file through":
+      "Las fuentes sugeridas son una lista que proporciona el servidor. Una instancia autoalojada puede reemplazarla por un archivo propio con",
+    ", or turn import off with":
+      ", o desactivar la importación con",
+    "; see":
+      "; consulta",
+    "Environment Variables":
+      "Variables de entorno",
+    "Updates from the source":
+      "Actualizaciones desde la fuente",
+    "An import is a copy: nothing changes when the source repository does, and nothing checks it on its own. On an imported skill,":
+      "Una importación es una copia: nada cambia cuando cambia el repositorio de origen, y nada busca actualizaciones por su cuenta. En una habilidad importada,",
+    "Check for updates":
+      "Buscar actualizaciones",
+    " asks GitHub once, when pressed, and the answer stays on the skill for everyone who opens it, with who checked and when. The answer is one of three: up to date with the branch or tag the skill came from; the source has changed since the import; or the source is gone, because the repository is missing or private, the branch or tag no longer exists, or the skill is no longer at its path. A skill whose source is gone keeps working; it just receives no updates.":
+      " consulta GitHub una vez, cuando lo pulsas, y la respuesta queda en la habilidad para cualquiera que la abra, con quién buscó actualizaciones y cuándo. La respuesta es una de tres: al día con la rama o etiqueta de la que proviene la habilidad; la fuente cambió desde la importación; o la fuente ya no está, porque el repositorio no existe o es privado, la rama o etiqueta ya no existe, o la habilidad ya no está en su ruta. Una habilidad cuya fuente ya no está sigue funcionando; simplemente no recibe actualizaciones.",
+    "When the source has changed, ":
+      "Cuando la fuente cambió, ",
+    "Get update as draft":
+      "Traer la actualización como borrador",
+    "imports it again as a new draft version and opens the same review, with the changes since the earlier version. The published version stays published until you publish the new one, and boards pinned to a version do not move. A skill imported from a fixed commit has nothing to check: import it again from a branch or tag to follow the source. Anyone who may import may check; everyone else reads the last answer.":
+      "la vuelve a importar como una nueva versión en borrador y abre la misma revisión, con los cambios desde la versión anterior. La versión publicada sigue publicada hasta que publiques la nueva, y los tableros fijados a una versión no se mueven. Una habilidad importada desde un commit fijo no tiene actualizaciones que buscar: vuelve a importarla desde una rama o etiqueta para seguir la fuente. Quien puede importar puede buscar actualizaciones; los demás leen la última respuesta.",
     "The self-improvement loop":
       "El bucle de automejora",
-    "Skills are the platform's mechanism for compounding what agents learn. The loop runs like this: a runner-bound agent works a card and, along the way, works out something durable — a debugging method that actually found the bug, a migration recipe that survived review, a convention the codebase enforces the hard way. Instead of letting that die with the session, the agent distills the method into a bundle and calls":
-      "Las habilidades son el mecanismo de la plataforma para capitalizar lo que los agentes aprenden. El bucle funciona así: un agente vinculado a un runner trabaja en una tarjeta y, por el camino, descubre algo duradero: un método de depuración que de verdad encontró el bug, una receta de migración que sobrevivió a la revisión, una convención que el código impone por las malas. En lugar de dejar que eso muera con la sesión, el agente destila el método en un paquete y llama a",
+    "Skills are the platform's mechanism for compounding what agents learn. The loop runs like this: a runner-bound agent works a card and, along the way, works out something durable, such as a debugging method that actually found the bug, a migration recipe that survived review or a convention the codebase enforces the hard way. Instead of letting that die with the session, the agent distills the method into a bundle and calls ":
+      "Las habilidades son el mecanismo de la plataforma para capitalizar lo que los agentes aprenden. El bucle funciona así: un agente vinculado a un runner trabaja en una tarjeta y, por el camino, descubre algo duradero, como un método de depuración que de verdad encontró el bug, una receta de migración que sobrevivió a la revisión o una convención que el código impone por las malas. En lugar de dejar que eso muera con la sesión, el agente destila el método en un paquete y llama a ",
+    ". A runner never publishes, so the save becomes a proposal.":
+      ". Un runner nunca publica, así que el guardado se convierte en una propuesta.",
+    ", the older call that only proposes, still works for runner keys. The platform refuses it from any other key with a 403. From backplane-mcp 0.10.1, a person's session that calls":
+      ", la llamada anterior que solo propone, sigue funcionando con claves de runner. Con cualquier otra clave, la plataforma la rechaza con un 403. Desde backplane-mcp 0.10.1, la sesión de una persona que llama a",
+    " is handed over to ":
+      " se deriva a ",
+    ", which publishes at once for someone who can manage skills.":
+      ", que publica de inmediato para quien puede gestionar habilidades.",
     "The proposal opens a scored request in the":
       "La propuesta abre una solicitud puntuada en la",
     "approvals queue":
       "cola de aprobaciones",
     " under the":
       " bajo la categoría",
-    " category, base risk 60 — far above the auto-approve threshold, by design, because skill content steers every future agent session that receives it. It can never auto-approve. A human reads the actual proposed files, and approving is the act that publishes the version. From then on, every future run on every board bound to that skill receives the distilled method. Rejecting keeps the currently published version — or nothing — in place.":
-      ", con riesgo base 60, muy por encima del umbral de aprobación automática, y por diseño: el contenido de una habilidad dirige cada sesión de agente futura que la reciba. Nunca puede aprobarse automáticamente. Una persona lee los archivos propuestos reales, y aprobar es el acto que publica la versión. A partir de entonces, cada ejecución futura en cada tablero vinculado a esa habilidad recibe el método destilado. Rechazar deja en su lugar la versión publicada actual, o ninguna.",
-    "Agents propose; humans decide what is published.":
-      "Los agentes proponen; las personas deciden qué se publica.",
-    " That split is the whole design: the flywheel spins as fast as agents learn, but the knowledge that steers future sessions only changes with a human's name on the decision.":
-      " Esa separación es todo el diseño: el volante gira tan rápido como aprenden los agentes, pero el conocimiento que dirige las sesiones futuras solo cambia con el nombre de una persona en la decisión.",
-    "Loops opt in per board: ":
-      "Los bucles se suman tablero por tablero: ",
-    " in the board's loop config — on by default — exposes the proposal tool to loop sessions. Switch it off for boards whose loops should consume skills but never suggest new ones.":
-      " en la configuración del bucle del tablero (activado de manera predeterminada) expone la herramienta de propuestas a las sesiones del bucle. Desactívalo en los tableros cuyos bucles deban consumir habilidades pero nunca sugerir nuevas.",
+    " category, base risk 60. That is far above the auto-approve threshold by design, because skill content steers every future agent session that receives it. It can never auto-approve. Someone who can manage skills reads the proposed files and decides, on the skill or in Approvals, and approving is the act that publishes the version. Approvals offers Decide on these requests only to people who can manage skills under the workspace's setting; everyone else sees that the request needs someone who can. Once published, boards that follow the latest version receive it on their next run, and pinned boards do not change. Rejecting keeps the currently published version, or nothing, in place.":
+      ", con riesgo base 60. Está muy por encima del umbral de aprobación automática por diseño, porque el contenido de una habilidad dirige cada sesión de agente futura que la reciba. Nunca puede aprobarse automáticamente. Alguien que puede gestionar habilidades lee los archivos propuestos y decide, en la habilidad o en Aprobaciones, y aprobar es el acto que publica la versión. Aprobaciones ofrece Decidir en estas solicitudes solo a quienes pueden gestionar habilidades según el ajuste del espacio de trabajo; los demás ven que la solicitud necesita a alguien que pueda hacerlo. Una vez publicada, los tableros que siguen la última versión la reciben en su siguiente ejecución, y los tableros fijados no cambian. Rechazar deja en su lugar la versión publicada actual, o ninguna.",
+    "Runners propose; people who can manage skills decide what is published.":
+      "Los runners proponen; las personas que pueden gestionar habilidades deciden qué se publica.",
+    "That split is the whole design: a runner can suggest as often as it learns, but the knowledge that steers future sessions only changes with a person's name on the decision.":
+      "Esa separación es todo el diseño: un runner puede sugerir tantas veces como aprenda, pero el conocimiento que dirige las sesiones futuras solo cambia con el nombre de una persona en la decisión.",
+    "Boards can opt out: ":
+      "Los tableros pueden excluirse: ",
+    ", shown as Skill proposals in the board's loop settings, is on by default. Switch it off and the backend refuses runner proposals for that board and removes ":
+      ", que aparece como Propuestas de habilidades en la configuración del bucle del tablero, está activado de manera predeterminada. Desactívalo y el backend rechaza las propuestas de runners para ese tablero y quita ",
+    "from the loop's tool allowlist. Use it for boards whose loops should consume skills but never suggest new ones.":
+      "de la allowlist de herramientas del bucle. Úsalo en los tableros cuyos bucles deban consumir habilidades pero nunca sugerir nuevas.",
     "Tell the prompt what qualifies as a skill":
       "Dile al prompt qué califica como habilidad",
-    "The proposals worth approving are methodologies — reusable procedure that would help a different agent on a different card next month. If your loop prompt asks for skill proposals, say what does not qualify: status updates, card-specific context, and anything the board definition already covers belong on the board, not in the library.":
+    "The proposals worth approving are methodologies: reusable procedure that would help a different agent on a different card next month. If your loop prompt asks for skill proposals, say what does not qualify: status updates, card-specific context, and anything the board definition already covers belong on the board, not in the library.":
       "Las propuestas que vale la pena aprobar son metodologías: procedimiento reutilizable que ayudaría a otro agente en otra tarjeta el mes que viene. Si tu prompt de bucle pide propuestas de habilidades, di qué no califica: las actualizaciones de estado, el contexto específico de una tarjeta y todo lo que la definición del tablero ya cubre pertenecen al tablero, no a la biblioteca.",
-    "Scope and roadmap":
-      "Alcance y hoja de ruta",
-    "Skills are ":
-      "Hoy las habilidades son paquetes ",
-    "text-only":
-      "de solo texto",
-    " bundles today, with hard limits: at most 32 files, 64 KiB per file, 512 KiB per bundle. No binaries and no executable bit — every file materializes as a plain":
-      ", con límites estrictos: como máximo 32 archivos, 64 KiB por archivo y 512 KiB por paquete. Sin binarios y sin bit de ejecución: cada archivo se materializa como un archivo normal con modo",
-    " file. A skill that ships a helper script must therefore instruct the agent to invoke it through an interpreter —":
-      ". Por eso, una habilidad que incluya un script auxiliar debe indicar al agente que lo invoque a través de un intérprete:",
-    ", never":
-      ", nunca",
-    "Text-only is a real constraint, not a footnote":
-      "Solo texto es una restricción real, no una nota al pie",
-    "A methodology that depends on a reference image, a binary fixture, or a large dataset cannot ship as a skill yet. The limits are deliberate: a skill is meant to be a method an agent reads, not an artifact pipeline — and every byte of it is reviewed by a human before it publishes, which only works while bundles stay small and readable.":
-      "Una metodología que dependa de una imagen de referencia, un fixture binario o un conjunto de datos grande todavía no puede publicarse como habilidad. Los límites son deliberados: una habilidad está pensada como un método que un agente lee, no como un pipeline de artefactos, y una persona revisa cada uno de sus bytes antes de publicarla, lo cual solo funciona mientras los paquetes sigan siendo pequeños y legibles.",
-    "Richer ingest is on the roadmap":
-      "Una ingesta más rica está en la hoja de ruta",
-    "Binary assets referenced as media rather than inlined, and per-file modes so a bundled script can be executable, are both on the roadmap. Until then, the interpreter-invocation convention above is the supported path.":
-      "Los recursos binarios referenciados como medios en lugar de incrustados, y los modos por archivo para que un script incluido pueda ser ejecutable, están ambos en la hoja de ruta. Hasta entonces, la convención de invocación mediante intérprete descrita arriba es la vía admitida.",
+    "Files and limits":
+      "Archivos y límites",
+    "A bundle holds at most 128 files, 512 KiB per file and 8 MiB in total. A ":
+      "Un paquete contiene como máximo 128 archivos, 512 KiB por archivo y 8 MiB en total. Una carpeta ",
+    " folder written for another agent is accepted as it is: the manifest needs readable frontmatter with a":
+      " escrita para otro agente se acepta tal como está: el manifiesto necesita un frontmatter legible con",
+    " and a ":
+      " y ",
+    ", and anything else unusual is reported as a warning, not refused. Binary files are stored and delivered byte for byte. The executable bit is kept: the runner writes an executable file as ":
+      ", y cualquier otra cosa inusual se informa como advertencia, sin rechazarla. Los archivos binarios se almacenan y se entregan byte a byte. El bit de ejecución se conserva: el runner escribe un archivo ejecutable con modo ",
+    " and every other file as ":
+      " y cualquier otro archivo con modo ",
+    ". A script stored without the bit still needs an interpreter: ":
+      ". Un script almacenado sin el bit sigue necesitando un intérprete: ",
+    "What the editor and older clients cannot do":
+      "Lo que el editor y los clientes antiguos no pueden hacer",
+    "The browser editor writes text files and keeps or removes the binary files a version already has. Binary files can only arrive through an import or an agent's save_skill. Runners and MCP clients released before binary files are refused on any skill that contains one, and must be updated before they can receive it.":
+      "El editor del navegador escribe archivos de texto y conserva o quita los archivos binarios que una versión ya tiene. Los archivos binarios solo pueden llegar por una importación o por el save_skill de un agente. Los runners y clientes MCP publicados antes de los archivos binarios son rechazados en cualquier habilidad que contenga uno, y deben actualizarse antes de poder recibirla.",
   },
   notes: {
     "Checking a published handoff":

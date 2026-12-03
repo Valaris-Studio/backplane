@@ -15,12 +15,12 @@ interface RevisionSelection {
   selected: number;
   from: number | null;
   to: number;
-  mode: "previous" | "current";
+  mode: "saved" | "previous" | "current";
 }
 
 const HISTORY_PAGE_SIZE = 50;
 
-export function useNoteHistory(slug: string, boardId: string | null, noteId: string, viewerId: string) {
+export function useNoteHistory(slug: string, boardId: string | null, noteId: string, viewerId: string, linkedRevision?: number) {
   const client = useQueryClient();
   const family = useMemo(() => noteHistoryKeys.root(slug, boardId, noteId, viewerId), [slug, boardId, noteId, viewerId]);
   const currentKey = useMemo(() => noteHistoryKeys.current(slug, boardId, noteId, viewerId), [slug, boardId, noteId, viewerId]);
@@ -28,9 +28,13 @@ export function useNoteHistory(slug: string, boardId: string | null, noteId: str
   const epoch = useRef(0);
   const denied = useRef(false);
   const activityVersion = useRef(0);
+  // A pasted link may name a board slug or enter through the workspace. Remember
+  // deletions until the authorized note read identifies its owning board UUID.
+  const pendingBoardDeletes = useRef(new Set<string>());
   const [accessLost, setAccessLost] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
-  const [selection, setSelection] = useState<RevisionSelection | null>(null);
+  const [selection, setSelection] = useState<RevisionSelection | null>(() => linkedRevision === undefined
+    ? null : { selected: linkedRevision, from: null, to: linkedRevision, mode: "saved" });
   const { status, onAccessRevoked } = useWebSocket();
   const previousStatus = useRef(status);
 
@@ -75,12 +79,17 @@ export function useNoteHistory(slug: string, boardId: string | null, noteId: str
     queryKey: currentKey,
     queryFn: async ({ signal }) => {
       const note = await read<Note>(base, signal);
-      return { history_revision: note.history_revision, revision_digest: note.revision_digest };
+      if (note.board_id !== null && pendingBoardDeletes.current.has(note.board_id)) {
+        revoke();
+        throw new DOMException("Board deleted", "AbortError");
+      }
+      pendingBoardDeletes.current.clear();
+      return { board_id: note.board_id, history_revision: note.history_revision, revision_digest: note.revision_digest };
     },
   });
   const snapshot = useQuery({
     ...options,
-    enabled: !accessLost && selection !== null,
+    enabled: !accessLost && selection !== null && (linkedRevision === undefined || current.data !== undefined),
     queryKey: selection?.from !== null && selection?.from !== undefined
       ? noteHistoryKeys.compare(slug, boardId, noteId, viewerId, selection.from, selection.to)
       : noteHistoryKeys.revision(slug, boardId, noteId, viewerId, selection?.to ?? 0),
@@ -109,13 +118,14 @@ export function useNoteHistory(slug: string, boardId: string | null, noteId: str
   }, [revalidateCurrent]);
 
   useDomainSync("activity.note", family, {
-    filter: (event) => event.payload.entity_id === noteId && (event.payload.board_id ?? null) === boardId,
+    filter: (event) => event.payload.entity_id === noteId,
     patch: (event) => {
       if (event.event.endsWith(".deleted")) revoke();
       else {
         activityVersion.current++;
         setHasChanges(true);
-        void client.cancelQueries({ queryKey: currentKey, exact: true });
+        // A pending initial read must still identify the note's owning board.
+        if (client.getQueryData(currentKey)) void client.cancelQueries({ queryKey: currentKey, exact: true });
       }
       return true;
     },
@@ -132,8 +142,15 @@ export function useNoteHistory(slug: string, boardId: string | null, noteId: str
     },
   });
   useDomainSync("activity.board", family, {
-    filter: (event) => !!boardId && event.payload.entity_id === boardId && event.event.endsWith(".deleted"),
-    patch: () => { revoke(); return true; },
+    event: "activity.board.deleted",
+    patch: (event) => {
+      const deletedId = event.payload.entity_id;
+      if (typeof deletedId !== "string") return true;
+      const metadata = client.getQueryData<Pick<Note, "board_id">>(currentKey);
+      if (metadata ? metadata.board_id === deletedId : boardId === deletedId) revoke();
+      else if (!metadata && linkedRevision !== undefined) pendingBoardDeletes.current.add(deletedId);
+      return true;
+    },
   });
 
   const revisions = list.data?.pages.flatMap((page) => page.items) ?? [];
@@ -162,6 +179,9 @@ export function useNoteHistory(slug: string, boardId: string | null, noteId: str
   return { accessLost, hasChanges, revisions, list, current, currentVerified, snapshot, selection,
     currentRevision: currentVerified && latest ? latest.revision : null,
     refresh, selectRevision, compareWithCurrent,
+    showLinkedRevision: () => {
+      if (linkedRevision !== undefined) setSelection({ selected: linkedRevision, from: null, to: linkedRevision, mode: "saved" });
+    },
     compareWithPrevious: () => {
       const selected = revisions.find((revision) => revision.revision === selection?.selected);
       if (selected) selectRevision(selected);

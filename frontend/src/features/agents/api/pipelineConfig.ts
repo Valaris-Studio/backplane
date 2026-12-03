@@ -357,6 +357,10 @@ export interface PipelineConfig {
   lock_roles?: boolean;
 }
 
+// Who may create, publish, archive and bind skills: `reviewed` keeps it to
+// admins and owners, `trusted_team` extends it to members. Viewers never.
+export type SkillsPolicy = "reviewed" | "trusted_team";
+
 export interface WorkspaceConfig {
   max_rework_attempts: number;
   card_cooldown_hours: number;
@@ -367,6 +371,8 @@ export interface WorkspaceConfig {
   // merged PR unless the workspace opts out. See app/services/kanban/card.py
   // _enforce_done_merge_gate; human-driven moves are never gated.
   enforce_done_merge_gate: boolean;
+  // Absent on a backend that predates the setting; read it as `reviewed`.
+  skills_policy?: SkillsPolicy;
   version: number;
 }
 
@@ -376,6 +382,7 @@ export interface WorkspaceConfigUpdatePayload {
   card_cooldown_hours?: number;
   commit_message_template?: string;
   pr_description_template?: string;
+  skills_policy?: SkillsPolicy;
   expected_version?: number;
 }
 

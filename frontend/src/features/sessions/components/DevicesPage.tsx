@@ -265,7 +265,6 @@ function DeviceActions({ slug, device, state }: { slug: string; device: Companio
 
   const menuItem = (label: string, onSelect: () => void, destructive = false) => (
     <DropdownMenuItem
-      tabIndex={0}
       onClick={onSelect}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {

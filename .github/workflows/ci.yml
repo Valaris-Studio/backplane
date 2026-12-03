@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     # Measured 2026-09-02: -n 4 on ubuntu-latest exceeds 20 min (run 33604721558
     # was cancelled mid-suite). Generous cap until the suite is timed and split.
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

@@ -93,3 +93,24 @@ describe("BoardFilterBar — collapsed by default, expandable on demand", () => 
     expect(screen.getByText("3")).toBeInTheDocument();
   });
 });
+
+describe("BoardFilterBar — sort menu under manual order", () => {
+  it("marks the direction entry unavailable, so the arrows pass it by and Enter cannot land on it", async () => {
+    const user = userEvent.setup();
+    const controls = makeControls();
+    renderBar(controls);
+    await user.click(screen.getByRole("button", { name: /filters/i }));
+    screen.getByRole("button", { name: /sort by/i }).focus();
+
+    await user.keyboard("{ArrowUp}");
+
+    const direction = screen.getByRole("menuitem", { name: /ascending/i });
+    expect(direction).toHaveAttribute("aria-disabled", "true");
+    expect(direction).not.toHaveFocus();
+
+    await user.keyboard("{End}{Enter}");
+
+    expect(direction).not.toHaveFocus();
+    expect(controls.toggleSortDirection).not.toHaveBeenCalled();
+  });
+});

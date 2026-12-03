@@ -6,12 +6,14 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
+    CHAR,
     Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -42,6 +44,8 @@ class SkillVersionStatus(str, enum.Enum):
 
 
 SKILL_VERSION_STATUSES = tuple(s.value for s in SkillVersionStatus)
+
+MAX_SKILL_FILE_BYTES = 512 * 1024
 
 
 class Skill(Base, UUIDMixin, TimestampMixin):
@@ -74,7 +78,7 @@ class Skill(Base, UUIDMixin, TimestampMixin):
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
-    # Soft-archive (house rule: skills are never hard-deleted). Set = hidden
+    # Soft-archive (house rule: a skill row is never hard-deleted). Set = hidden
     # from the default listing and closed to NEW attachment points; existing
     # bindings, detail, and history keep working.
     archived_at: Mapped[datetime | None] = mapped_column(
@@ -82,6 +86,17 @@ class Skill(Base, UUIDMixin, TimestampMixin):
     )
     archived_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    # The last on-demand comparison of an imported skill with its source.
+    # NULL until one ran.
+    upstream_check: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # The highest version number this skill ever issued. A discarded draft's
+    # number stays at or below it, so it is not issued again. During a rolling
+    # deploy an older replica, which does not know the mark, can still issue a
+    # number at or below it: the next number is taken above both the mark and
+    # the newest version.
+    version_high_water: Mapped[int] = mapped_column(
+        Integer, default=0, server_default="0"
     )
 
     # passive_deletes: the DB CASCADE owns removal, so a delete never
@@ -96,7 +111,12 @@ class Skill(Base, UUIDMixin, TimestampMixin):
 
 
 class SkillVersion(Base, UUIDMixin, TimestampMixin):
-    """An immutable snapshot of a skill's files at one version number."""
+    """An immutable snapshot of a skill's files at one version number.
+
+    Only `status` and `approval_id` ever change. A draft is the one row that
+    can be removed (`SkillVersionRepository.discard_draft`), and its number is
+    never issued again.
+    """
 
     __tablename__ = "skill_versions"
     __table_args__ = (
@@ -111,8 +131,15 @@ class SkillVersion(Base, UUIDMixin, TimestampMixin):
         UUID(as_uuid=True), ForeignKey("skills.id", ondelete="CASCADE"), index=True
     )
     version: Mapped[int] = mapped_column(Integer)
-    # The verbatim bundle: [{"path": ..., "content": ...}, ...].
+    # The verbatim bundle: [{"path": ..., "content": ...}, ...]; an entry
+    # also carries `"executable": true` when the file is to be run directly.
+    # A binary file has no `content`: its entry is {"path", "sha256", "size",
+    # "binary": true} and its bytes are the `skill_blobs` row of that digest.
     files: Mapped[list] = mapped_column(JSON)
+    # The manifest's `toolsets` ids as declared, mirrored at write so a
+    # listing never opens `files`. NULL on rows written before the column:
+    # those are read from their manifest.
+    declared_toolsets: Mapped[list | None] = mapped_column(JSON, nullable=True)
     status: Mapped[str] = mapped_column(String(16))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
@@ -134,6 +161,36 @@ class SkillVersion(Base, UUIDMixin, TimestampMixin):
     source_card_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     source_execution_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
     delegation_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)
+
+
+class SkillBlob(Base):
+    """The bytes of a binary skill file, stored once per workspace and digest.
+
+    Never updated or deleted: blobs are shared by digest, so a row a
+    discarded draft referenced may be referenced by another version too.
+    """
+
+    __tablename__ = "skill_blobs"
+    __table_args__ = (
+        CheckConstraint(
+            f"size > 0 AND size <= {MAX_SKILL_FILE_BYTES}",
+            name="ck_skill_blobs_size",
+        ),
+    )
+
+    workspace_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("workspaces.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    sha256: Mapped[str] = mapped_column(CHAR(64), primary_key=True)
+    size: Mapped[int] = mapped_column(Integer)
+    payload: Mapped[bytes] = mapped_column(LargeBinary)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        server_default=func.now(),
+    )
 
 
 SKILL_VERSION_MUTABLE_FIELDS = frozenset({"status", "approval_id"})

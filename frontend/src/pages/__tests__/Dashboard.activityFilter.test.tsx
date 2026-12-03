@@ -4,10 +4,12 @@
 import { describe, it, expect, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { screen } from "@testing-library/react";
+import { http, HttpResponse, server } from "@/test/msw-server";
 import { Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "@/test/test-utils";
 import type { Activity, ActivityEntityType } from "@/types/activity";
 import type { DashboardSummary } from "@/types/dashboard";
+import { panelResponse } from "@/features/dashboard/__tests__/activity-trend-fixtures";
 
 function makeActivity(
   id: string,
@@ -122,9 +124,31 @@ describe("Dashboard recent-activity type filter", () => {
     expect(screen.queryByTestId("activity-type-chip-resource")).toBeNull();
   });
 
-  it("renders the activity trend sparkline from the summary payload", () => {
+  it("renders the activity trend chart from its own request, not from the summary payload", async () => {
+    const trendRequests: URL[] = [];
+    server.use(
+      http.get("/api/workspaces/:slug/activity-trend", ({ request }) => {
+        const url = new URL(request.url);
+        trendRequests.push(url);
+        return HttpResponse.json(
+          panelResponse(Number(url.searchParams.get("days"))),
+        );
+      }),
+    );
+
     renderDashboard();
 
-    expect(screen.getByTestId("sparkline-path")).toBeInTheDocument();
+    // 177 comes from the trend endpoint; the mocked summary's 30 points sum to
+    // 435, so a panel still fed by `summary.activity_trend` cannot produce it.
+    expect(
+      await screen.findByRole("group", {
+        name: "Activity per day, last 30 days, 177 events",
+      }),
+    ).toBeInTheDocument();
+    expect(trendRequests[0]!.pathname).toBe(
+      "/api/workspaces/acme/activity-trend",
+    );
+    expect(trendRequests[0]!.searchParams.get("days")).toBe("30");
+    expect(screen.queryByTestId("sparkline-path")).toBeNull();
   });
 });

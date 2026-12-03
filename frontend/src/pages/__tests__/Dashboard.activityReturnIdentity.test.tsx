@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLocation } from "react-router-dom";
 import { ReturnLink } from "@/components/shared/ContextLink";
 import { stubAuthModes } from "@/features/sessions/__tests__/fixtures";
+import { emptyResponse } from "@/features/dashboard/__tests__/activity-trend-fixtures";
 import { renderBrowserNavigationRouter } from "@/test/navigation-router";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { act, screen, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
@@ -60,6 +61,7 @@ function mount() {
     }),
     get("/api/workspaces/acme", workspace),
     get("/api/workspaces/acme/boards", [board]),
+    get("/api/workspaces/acme/activity-trend", emptyResponse(30)),
     get("/api/workspaces/acme/members", [{ id: "membership-me", user_id: "user-me", email: "me@example.com", role: "owner", created_at: stamp }]),
     get("/api/workspaces/acme/resources", []),
     get(`/api/workspaces/acme/boards/${boardId}/git-repos`, []),

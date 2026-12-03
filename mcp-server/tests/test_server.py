@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import pytest
 from mcp.server.fastmcp import FastMCP
 
 
@@ -66,7 +67,7 @@ def test_server_loads_all_prompts():
     from valaris_mcp.server import mcp
 
     prompts = list(mcp._prompt_manager._prompts.keys())
-    assert len(prompts) == 10
+    assert len(prompts) == 12
 
     expected_prompts = [
         "init_project",
@@ -79,6 +80,8 @@ def test_server_loads_all_prompts():
         "pickup",
         "implement",
         "ship",
+        "skill_from_thread",
+        "improve_skill",
     ]
     for prompt_name in expected_prompts:
         assert prompt_name in prompts, f"Missing prompt: {prompt_name}"
@@ -443,6 +446,106 @@ def test_prompt_init_project_uses_ui_validation_body_marker_not_label():
     result = init_project("ws", "brief")
     assert "Validation: requires-ui-validation" in result
     assert "NEVER the label" in result
+
+
+INIT_PROJECT_TOOLSET_ONLY_CALLS = ("create_channel", "create_git_repo", "add_workspace_member")
+
+
+def _toolset_ids_enabled_before(prompt_text: str, tool_name: str) -> set[str]:
+    """Ids named by every enable_toolsets([...]) call that precedes `tool_name(`."""
+    import re
+
+    before_the_call = prompt_text[: prompt_text.index(f"{tool_name}(")]
+    enabled_lists = re.findall(
+        r"enable_toolsets\(\s*(?:toolset_ids\s*=\s*)?\[([^\]]*)\]", before_the_call
+    )
+    return {
+        toolset_id
+        for enabled in enabled_lists
+        for toolset_id in re.findall(r"""["']([^"']+)["']""", enabled)
+    }
+
+
+def _toolsets_carrying(tool_name: str) -> set[str]:
+    from valaris_mcp.toolsets import toolset_ids, tools_in_toolset
+
+    return {
+        toolset_id for toolset_id in toolset_ids() if tool_name in tools_in_toolset(toolset_id)
+    }
+
+
+def _tools_called_outside_the_default_hand(prompt_text: str) -> list[str]:
+    import re
+
+    from valaris_mcp.catalog import live_tool_names
+    from valaris_mcp.toolsets import default_hand
+
+    called = set(re.findall(r"\b([a-z][a-z_]+)\(", prompt_text))
+    return sorted((called & set(live_tool_names())) - default_hand())
+
+
+def test_prompt_init_project_calls_the_three_tools_outside_the_default_hand():
+    # Guards the premise of the enable_toolsets tests below: if one of these
+    # joins the default hand, its enable step becomes wasted bytes.
+    from valaris_mcp.prompts import init_project
+
+    assert set(INIT_PROJECT_TOOLSET_ONLY_CALLS) <= set(
+        _tools_called_outside_the_default_hand(init_project("ws", "brief"))
+    )
+
+
+@pytest.mark.parametrize("tool_name", INIT_PROJECT_TOOLSET_ONLY_CALLS)
+def test_prompt_init_project_enables_the_toolset_before_a_tool_outside_the_default_hand(
+    tool_name: str,
+):
+    from valaris_mcp.prompts import init_project
+
+    result = init_project("ws", "brief")
+    enabled = _toolset_ids_enabled_before(result, tool_name)
+    carrying = _toolsets_carrying(tool_name)
+    assert enabled & carrying, (
+        f"init_project calls {tool_name} with no earlier enable_toolsets naming "
+        f"one of {sorted(carrying)}; enabled before it: {sorted(enabled)}"
+    )
+
+
+def test_prompt_init_project_enables_a_toolset_for_every_call_outside_the_default_hand():
+    from valaris_mcp.prompts import init_project
+
+    result = init_project("ws", "brief")
+    unreachable = [
+        tool_name
+        for tool_name in _tools_called_outside_the_default_hand(result)
+        if not _toolset_ids_enabled_before(result, tool_name) & _toolsets_carrying(tool_name)
+    ]
+    assert not unreachable, f"init_project calls tools the default hand lacks: {unreachable}"
+
+
+def test_prompt_init_project_enables_only_real_toolsets_and_never_all():
+    # `all` would list the whole surface to reach three tools.
+    import re
+
+    from valaris_mcp.prompts import init_project
+    from valaris_mcp.toolsets import toolset_ids
+
+    result = init_project("ws", "brief")
+    assert "enable_toolsets" in result
+    named = {
+        toolset_id
+        for enabled in re.findall(r"enable_toolsets\(([^)]*)\)", result)
+        for toolset_id in re.findall(r"""["']([^"']+)["']""", enabled)
+    }
+    assert named, "enable_toolsets is mentioned without naming a toolset id"
+    assert named <= set(toolset_ids()), f"unknown toolset ids: {sorted(named - set(toolset_ids()))}"
+
+
+def test_prompt_init_project_has_no_em_dash_in_the_enable_step():
+    from valaris_mcp.prompts import init_project
+
+    result = init_project("ws", "brief")
+    assert "enable_toolsets" in result
+    enable_lines = [line for line in result.splitlines() if "enable_toolsets" in line]
+    assert not [line for line in enable_lines if "\u2014" in line]
 
 
 def test_prompt_plan_work_mandates_acceptance_card_and_ui_marker():

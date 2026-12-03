@@ -13070,6 +13070,93 @@
         "x-surface": "public"
       }
     },
+    "/api/workspaces/{slug}/activity-trend": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Get Workspace Activity Trend",
+        "operationId": "get_workspace_activity_trend_api_workspaces__slug__activity_trend_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                91
+              ],
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA time zone whose midnights bound the days. An unknown or malformed name falls back to UTC; the response names the zone used.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA time zone whose midnights bound the days. An unknown or malformed name falls back to UTC; the response names the zone used."
+          },
+          {
+            "name": "board_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Board Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityTrendRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
     "/api/workspaces/{slug}/boards/{board_id}/history": {
       "get": {
         "tags": [
@@ -15019,7 +15106,7 @@
           "skills"
         ],
         "summary": "Create Skill",
-        "description": "Create a skill with its files as draft version 1.\n\nIdempotent on slug: an existing slug returns the existing skill (200)\nuntouched instead of a 409 \u2014 agents retry, and a retry must not stack\nversions.",
+        "description": "Create a skill with its files as its first version, a draft. That\nversion is numbered above every number the slug's emptied skill issued,\nso it is 1 only at a slug never used.\n\nIdempotent on slug: an existing slug returns the existing skill (200)\nuntouched instead of a 409 \u2014 agents retry, and a retry must not stack\nversions.",
         "operationId": "create_skill_api_workspaces__slug__skills_post",
         "parameters": [
           {
@@ -15117,6 +15204,86 @@
         "x-surface": "public"
       }
     },
+    "/api/workspaces/{slug}/skills/import": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Import Skill",
+        "description": "Import one skill directory of a public GitHub repository as a draft.\n\nOpen to members under either skills policy, unlike the other skill\nwrites: a draft is run by nobody until someone who may publish does so.",
+        "operationId": "import_skill_api_workspaces__slug__skills_import_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SkillImportReceipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SkillImportCandidates"
+                    }
+                  ],
+                  "title": "Response Import Skill Api Workspaces  Slug  Skills Import Post"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Nothing was written: no `path` was given, so the skills found are listed; or the skill is already imported as it is upstream",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SkillImportReceipt"
+                    },
+                    {
+                      "$ref": "#/components/schemas/SkillImportCandidates"
+                    }
+                  ],
+                  "title": "Response 200 Import Skill Api Workspaces  Slug  Skills Import Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
     "/api/workspaces/{slug}/skills/{skill_slug}": {
       "get": {
         "tags": [
@@ -15151,6 +15318,81 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SkillRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/skills/{skill_slug}/save": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Save Skill",
+        "description": "Create the skill or add a version from what changed since\n`base_version`, in one call. The caller decides the outcome: `published`\nfor whoever may write skills here, `pending_review` for an agent-linked\nkey.",
+        "operationId": "save_skill_api_workspaces__slug__skills__skill_slug__save_post",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 255,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SkillSave"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillSaveRead"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Nothing was written: the latest published version already has these bytes, or the same proposal is still pending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillSaveRead"
                 }
               }
             }
@@ -15274,6 +15516,59 @@
         "x-surface": "public"
       }
     },
+    "/api/workspaces/{slug}/skills/{skill_slug}/upstream-check": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Check Skill Upstream",
+        "description": "Compare an imported skill with its source on GitHub, when a person\nasks. Open to whoever may import; the answer is kept on the skill for\nevery reader and nothing else is written. When the skill changed while\nGitHub was read, nothing is kept: 409 `upstream_check_superseded`.",
+        "operationId": "check_skill_upstream_api_workspaces__slug__skills__skill_slug__upstream_check_post",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillUpstreamCheckRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
     "/api/workspaces/{slug}/skills/{skill_slug}/versions": {
       "get": {
         "tags": [
@@ -15320,6 +15615,7 @@
               "anyOf": [
                 {
                   "type": "integer",
+                  "maximum": 2147483647,
                   "minimum": 1
                 },
                 {
@@ -15396,7 +15692,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SkillVersionRead"
+                  "$ref": "#/components/schemas/SkillVersionCreatedRead"
                 }
               }
             }
@@ -15447,6 +15743,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "From Version"
             }
@@ -15457,6 +15754,7 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
               "minimum": 1,
               "title": "To Version"
             }
@@ -15592,6 +15890,216 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "binary",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "manifest",
+                    "base64"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How binary files are returned: `manifest` gives their digest and size, `base64` adds their bytes as `content_base64`. Required when the version has a binary file (409 `binary_files_need_newer_client` otherwise).",
+              "title": "Binary"
+            },
+            "description": "How binary files are returned: `manifest` gives their digest and size, `base64` adds their bytes as `content_base64`. Required when the version has a binary file (409 `binary_files_need_newer_client` otherwise)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionDetailRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
+      "delete": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Discard Skill Draft",
+        "description": "Discard an unpublished draft: for whoever may write skills, and for\nthe draft's author. Idempotent for whoever may write skills and for\nsomeone with a draft of their own at the skill: a version already gone is\na 204. Anyone else gets the 404 of a slug never used.",
+        "operationId": "discard_skill_draft_api_workspaces__slug__skills__skill_slug__versions__version__delete",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/skills/{skill_slug}/versions/{version}/files/{file_path}": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Get Skill Version File",
+        "operationId": "get_skill_version_file_api_workspaces__slug__skills__skill_slug__versions__version__files__file_path__get",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version"
+            }
+          },
+          {
+            "name": "file_path",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "File Path"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file's exact bytes, text or binary, as a download",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/skills/{skill_slug}/versions/{version}/export": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Export Skill Version Folder",
+        "operationId": "export_skill_version_folder_api_workspaces__slug__skills__skill_slug__versions__version__export_get",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Version"
             }
           },
@@ -15607,13 +16115,9 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful Response",
+            "description": "The version's stored files, byte for byte, as a zip rooted at the skill slug. `X-Skill-Export-Warnings`, when present, is a JSON array of warning codes.",
             "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SkillVersionDetailRead"
-                }
-              }
+              "application/zip": {}
             }
           },
           "422": {
@@ -15653,6 +16157,8 @@
             "required": true,
             "schema": {
               "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
               "title": "Version"
             }
           },
@@ -15666,9 +16172,117 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SkillChangeReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/skills/{skill_slug}/versions/{version}/restore": {
+      "post": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "Restore Skill Version",
+        "description": "Publish an earlier published version's bytes as a new version.\n\nIdempotent: when the latest published version already carries those bytes\nnothing is written and it is returned with a 200.",
+        "operationId": "restore_skill_version_api_workspaces__slug__skills__skill_slug__versions__version__restore_post",
+        "parameters": [
+          {
+            "name": "skill_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Skill Slug"
+            }
+          },
+          {
+            "name": "version",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2147483647,
+              "minimum": 1,
+              "title": "Version"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/SkillChangeReason"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Data"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillVersionRead"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "The latest published version already has these bytes",
             "content": {
               "application/json": {
                 "schema": {
@@ -15742,7 +16356,7 @@
           "skills"
         ],
         "summary": "Activate Catalog Skill",
-        "description": "Copy a catalog entry into the workspace as a published v1. Idempotent:\nre-activation returns the existing workspace copy (200) untouched.",
+        "description": "Copy a catalog entry into the workspace as its first version,\npublished (numbered as `create_skill` numbers it). Idempotent:\nre-activation returns the existing workspace copy (200) untouched.",
         "operationId": "activate_catalog_skill_api_workspaces__slug__skill_catalog__catalog_id__activate_post",
         "parameters": [
           {
@@ -15770,6 +16384,50 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/skill-sources": {
+      "get": {
+        "tags": [
+          "skills"
+        ],
+        "summary": "List Skill Sources",
+        "description": "The suggested repositories to import from. Every member reads it,\nviewers too: importing stays gated on its own route.",
+        "operationId": "list_skill_sources_api_workspaces__slug__skill_sources_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SkillImportSourcesRead"
+                }
               }
             }
           },
@@ -22240,7 +22898,8 @@
           "dependency_removed",
           "dependencies_replaced",
           "published",
-          "unarchived"
+          "unarchived",
+          "task_run"
         ],
         "title": "ActivityAction"
       },
@@ -22674,6 +23333,85 @@
         ],
         "title": "ActivitySummary"
       },
+      "ActivityTrendActor": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "user",
+              "agent",
+              "others"
+            ],
+            "title": "Kind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "member_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Count"
+          },
+          "folded_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "user",
+                  "agent"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folded Kind"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "total"
+        ],
+        "title": "ActivityTrendActor"
+      },
+      "ActivityTrendFamily": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ActivityTrendFamily"
+      },
       "ActivityTrendPoint": {
         "properties": {
           "day": {
@@ -22693,6 +23431,124 @@
         ],
         "title": "ActivityTrendPoint",
         "description": "One calendar day of the activity sparkline. Zero-count days are present\nas real points \u2014 the chart is fixed-width, so a gap would misread as a dip\nin a shorter series rather than a quiet day."
+      },
+      "ActivityTrendPrevious": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date",
+            "title": "End"
+          },
+          "cells": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 3,
+              "minItems": 3
+            },
+            "type": "array",
+            "title": "Cells"
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "cells"
+        ],
+        "title": "ActivityTrendPrevious"
+      },
+      "ActivityTrendRead": {
+        "properties": {
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "days": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Days"
+          },
+          "workspace_created_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Workspace Created On"
+          },
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityTrendFamily"
+            },
+            "type": "array",
+            "title": "Families"
+          },
+          "actors": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityTrendActor"
+            },
+            "type": "array",
+            "title": "Actors"
+          },
+          "cells": {
+            "items": {
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array",
+              "maxItems": 4,
+              "minItems": 4
+            },
+            "type": "array",
+            "title": "Cells"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/ActivityTrendPrevious"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "timezone",
+          "days",
+          "workspace_created_on",
+          "families",
+          "actors",
+          "cells",
+          "previous",
+          "total"
+        ],
+        "title": "ActivityTrendRead"
       },
       "AddMemberRequest": {
         "properties": {
@@ -28164,6 +29020,30 @@
           },
           "card_type": {
             "$ref": "#/components/schemas/CardType"
+          },
+          "agent_presence": {
+            "type": "string",
+            "enum": [
+              "none",
+              "eligible",
+              "touched",
+              "suspended",
+              "active"
+            ],
+            "title": "Agent Presence",
+            "default": "none"
+          },
+          "active_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Execution Id"
           }
         },
         "type": "object",
@@ -28176,7 +29056,7 @@
           "card_type"
         ],
         "title": "CardSummary",
-        "description": "Browse-view card WITHOUT description, participants, or derived ballast.\n\nReturned by the search endpoint when `?summary_only=true`. A label query on\na busy board returns full CardRead payloads well past 100KB \u2014 enough to\noverflow an MCP client's token budget on what is meant to be a cheap triage\nscan. The retained fields are exactly what a caller needs to decide which\ncard to fetch in full: identity, where it sits, and how it is classified.\n\n`position` is part of that decision, not ballast: the documented triage rule\nbreaks priority ties by lowest position, and omitting it sent agents back to\nthe unsummarised payload for ordering alone \u2014 defeating the projection."
+        "description": "Browse-view card WITHOUT description, participants, or derived ballast.\n\nReturned by the search endpoint when `?summary_only=true`. A label query on\na busy board returns full CardRead payloads well past 100KB \u2014 enough to\noverflow an MCP client's token budget on what is meant to be a cheap triage\nscan. The retained fields are exactly what a caller needs to decide which\ncard to fetch in full: identity, where it sits, and how it is classified.\n\n`position` is part of that decision, not ballast: the documented triage rule\nbreaks priority ties by lowest position, and omitting it sent agents back to\nthe unsummarised payload for ordering alone \u2014 defeating the projection.\n`agent_presence` and `active_execution_id` stay for the same reason: a\ncaller picking work needs to know what is already being worked on."
       },
       "CardType": {
         "type": "string",
@@ -35881,6 +36761,90 @@
         ],
         "title": "HistoryDeleted",
         "description": "This session's history under `mapping_id` was deleted through\n`deleted_through`, on the device's clock: the server drops anything\nobserved at or before it and keeps what comes later, so the device need\nnot upload the former. `reason`: `owner` deleted it, or `retention`\nremoved it after the device's retention period."
+      },
+      "ImportedSkillSourceRead": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "source_url": {
+            "type": "string",
+            "title": "Source Url"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "ref_kind": {
+            "type": "string",
+            "enum": [
+              "default_branch",
+              "named_ref",
+              "commit"
+            ],
+            "title": "Ref Kind"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "skill_path": {
+            "type": "string",
+            "title": "Skill Path"
+          },
+          "tree_sha": {
+            "type": "string",
+            "title": "Tree Sha"
+          },
+          "license": {
+            "$ref": "#/components/schemas/SkillImportLicense"
+          },
+          "imported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Imported At"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/SkillImportExcludedFile"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "source_url",
+          "ref",
+          "ref_kind",
+          "commit",
+          "skill_path",
+          "tree_sha",
+          "license",
+          "imported_at",
+          "incomplete",
+          "excluded",
+          "version"
+        ],
+        "title": "ImportedSkillSourceRead",
+        "description": "Where an imported skill came from: what the import stored on the\nnewest imported version, and that version's number."
       },
       "ImprovementStatusRead": {
         "properties": {
@@ -44788,6 +45752,150 @@
         ],
         "title": "SkillAuditPageRead"
       },
+      "SkillBinaryFileDiffRead": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "modified",
+              "deleted"
+            ],
+            "title": "Change"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before_executable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Executable"
+          },
+          "after_executable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Executable"
+          },
+          "binary": {
+            "type": "boolean",
+            "const": true,
+            "title": "Binary"
+          },
+          "before_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Sha256"
+          },
+          "after_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Sha256"
+          },
+          "before_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Size"
+          },
+          "after_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "change",
+          "before",
+          "after",
+          "before_executable",
+          "after_executable",
+          "binary",
+          "before_sha256",
+          "after_sha256",
+          "before_size",
+          "after_size"
+        ],
+        "title": "SkillBinaryFileDiffRead",
+        "description": "A change with a binary file on either side: there is no text to\ncompare, so `before` and `after` are null and the digests and sizes tell\nwhat changed."
+      },
+      "SkillChangeReason": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "SkillChangeReason"
+      },
       "SkillCreate": {
         "properties": {
           "slug": {
@@ -44846,7 +45954,14 @@
           },
           "files": {
             "items": {
-              "$ref": "#/components/schemas/SkillFileDiffRead"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SkillBinaryFileDiffRead"
+                },
+                {
+                  "$ref": "#/components/schemas/SkillFileDiffRead"
+                }
+              ]
             },
             "type": "array",
             "title": "Files"
@@ -44868,14 +45983,53 @@
             "title": "Path"
           },
           "content": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Content"
+          },
+          "content_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Base64"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "binary": {
+            "type": "boolean",
+            "title": "Binary",
+            "default": false
+          },
+          "executable": {
+            "type": "boolean",
+            "title": "Executable",
+            "default": false
           }
         },
         "type": "object",
         "required": [
-          "path",
-          "content"
+          "path"
         ],
         "title": "SkillFile"
       },
@@ -44915,6 +46069,28 @@
               }
             ],
             "title": "After"
+          },
+          "before_executable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Executable"
+          },
+          "after_executable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Executable"
           }
         },
         "type": "object",
@@ -44922,9 +46098,596 @@
           "path",
           "change",
           "before",
-          "after"
+          "after",
+          "before_executable",
+          "after_executable"
         ],
         "title": "SkillFileDiffRead"
+      },
+      "SkillFileRead": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "content_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Base64"
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "binary": {
+            "type": "boolean",
+            "title": "Binary"
+          },
+          "executable": {
+            "type": "boolean",
+            "title": "Executable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "content",
+          "sha256",
+          "size",
+          "binary",
+          "executable"
+        ],
+        "title": "SkillFileRead"
+      },
+      "SkillImportCandidate": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "warning": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warning"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "description",
+          "files",
+          "bytes"
+        ],
+        "title": "SkillImportCandidate"
+      },
+      "SkillImportCandidates": {
+        "properties": {
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/SkillImportCandidate"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "candidates_total": {
+            "type": "integer",
+            "title": "Candidates Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commit",
+          "candidates",
+          "candidates_total"
+        ],
+        "title": "SkillImportCandidates"
+      },
+      "SkillImportExcludedFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "over_file_limit",
+              "excluded_by_caller"
+            ],
+            "title": "Reason"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "icon",
+              "content"
+            ],
+            "title": "Role"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "size",
+          "reason",
+          "role"
+        ],
+        "title": "SkillImportExcludedFile"
+      },
+      "SkillImportLicense": {
+        "properties": {
+          "declared": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Declared"
+          },
+          "files": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "repo_spdx": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repo Spdx"
+          }
+        },
+        "type": "object",
+        "required": [
+          "declared",
+          "files",
+          "repo_spdx"
+        ],
+        "title": "SkillImportLicense"
+      },
+      "SkillImportLimits": {
+        "properties": {
+          "max_files": {
+            "type": "integer",
+            "title": "Max Files"
+          },
+          "max_bundle_bytes": {
+            "type": "integer",
+            "title": "Max Bundle Bytes"
+          },
+          "max_file_bytes": {
+            "type": "integer",
+            "title": "Max File Bytes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "max_files",
+          "max_bundle_bytes",
+          "max_file_bytes"
+        ],
+        "title": "SkillImportLimits"
+      },
+      "SkillImportReceipt": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "new_version",
+              "unchanged"
+            ],
+            "title": "Status"
+          },
+          "skill": {
+            "$ref": "#/components/schemas/SkillImportedSkill"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "tree_sha": {
+            "type": "string",
+            "title": "Tree Sha"
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes"
+          },
+          "binary_files": {
+            "type": "integer",
+            "title": "Binary Files"
+          },
+          "incomplete": {
+            "type": "boolean",
+            "title": "Incomplete"
+          },
+          "excluded": {
+            "items": {
+              "$ref": "#/components/schemas/SkillImportExcludedFile"
+            },
+            "type": "array",
+            "title": "Excluded"
+          },
+          "license": {
+            "$ref": "#/components/schemas/SkillImportLicense"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "outbound_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Outbound Urls"
+          },
+          "outbound_urls_total": {
+            "type": "integer",
+            "title": "Outbound Urls Total"
+          },
+          "shell_commands": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Shell Commands"
+          },
+          "shell_commands_total": {
+            "type": "integer",
+            "title": "Shell Commands Total"
+          },
+          "diff_from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff From Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "skill",
+          "version",
+          "commit",
+          "tree_sha",
+          "files",
+          "bytes",
+          "binary_files",
+          "incomplete",
+          "excluded",
+          "license",
+          "warnings",
+          "outbound_urls",
+          "outbound_urls_total",
+          "shell_commands",
+          "shell_commands_total",
+          "diff_from_version"
+        ],
+        "title": "SkillImportReceipt"
+      },
+      "SkillImportRequest": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Source"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slug"
+          },
+          "exclude": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "maxLength": 1024
+                },
+                "type": "array",
+                "maxItems": 256
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exclude"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source"
+        ],
+        "title": "SkillImportRequest",
+        "description": "`source` names a public GitHub repository: `owner/repo`,\n`owner/repo@ref`, or a github.com repository, tree or SKILL.md blob URL.\nWithout a `path` the answer is the list of skills found there."
+      },
+      "SkillImportSourceHighlight": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path",
+          "name",
+          "description"
+        ],
+        "title": "SkillImportSourceHighlight"
+      },
+      "SkillImportSourceRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ref"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "publisher": {
+            "type": "string",
+            "title": "Publisher"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "license_spdx": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "License Spdx"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tags"
+          },
+          "skills_count": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Count"
+          },
+          "highlights": {
+            "items": {
+              "$ref": "#/components/schemas/SkillImportSourceHighlight"
+            },
+            "type": "array",
+            "title": "Highlights"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "source",
+          "name",
+          "publisher",
+          "description",
+          "url"
+        ],
+        "title": "SkillImportSourceRead",
+        "description": "One suggested repository to import skills from. The texts are instance\ncontent, shown as they are."
+      },
+      "SkillImportSourcesRead": {
+        "properties": {
+          "import_enabled": {
+            "type": "boolean",
+            "title": "Import Enabled"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SkillImportLimits"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SkillImportSourceRead"
+            },
+            "type": "array",
+            "title": "Sources"
+          }
+        },
+        "type": "object",
+        "required": [
+          "import_enabled",
+          "limits",
+          "sources"
+        ],
+        "title": "SkillImportSourcesRead"
+      },
+      "SkillImportedSkill": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "SkillImportedSkill"
       },
       "SkillProposalCreate": {
         "properties": {
@@ -44983,6 +46746,92 @@
           "files"
         ],
         "title": "SkillProposalCreate"
+      },
+      "SkillProvenanceRead": {
+        "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
+          "user_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Name"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Id"
+          },
+          "agent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Name"
+          },
+          "credential_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential Id"
+          },
+          "authentication_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Authentication Method"
+          },
+          "restored_from_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From Version"
+          }
+        },
+        "type": "object",
+        "title": "SkillProvenanceRead"
       },
       "SkillRead": {
         "properties": {
@@ -45067,6 +46916,26 @@
             },
             "type": "array",
             "title": "Lint Warnings"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportedSkillSourceRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upstream_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillUpstreamCheckRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -45082,9 +46951,314 @@
           "updated_at",
           "versions",
           "toolsets",
-          "lint_warnings"
+          "lint_warnings",
+          "source",
+          "upstream_check"
         ],
         "title": "SkillRead"
+      },
+      "SkillSave": {
+        "properties": {
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/SkillSaveFile"
+            },
+            "type": "array",
+            "title": "Files"
+          },
+          "delete_paths": {
+            "items": {
+              "type": "string",
+              "maxLength": 1024
+            },
+            "type": "array",
+            "title": "Delete Paths"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1024
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "title": "SkillSave",
+        "description": "A change set on top of `base_version`: `files` replace or add by path,\n`delete_paths` remove. For a skill with nothing published yet, `files` is\nthe whole bundle."
+      },
+      "SkillSaveFile": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 1024,
+            "title": "Path"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "content_base64": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content Base64"
+          },
+          "sha256": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sha256"
+          },
+          "binary": {
+            "type": "boolean",
+            "title": "Binary",
+            "default": false
+          },
+          "executable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Executable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "title": "SkillSaveFile"
+      },
+      "SkillSaveRead": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "published",
+              "pending_review",
+              "unchanged"
+            ],
+            "title": "Status"
+          },
+          "skill_slug": {
+            "type": "string",
+            "title": "Skill Slug"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "skill_slug",
+          "version",
+          "approval_id",
+          "warnings"
+        ],
+        "title": "SkillSaveRead"
+      },
+      "SkillUpstreamCheckActor": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "User Id"
+          },
+          "user_name": {
+            "type": "string",
+            "title": "User Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "user_name"
+        ],
+        "title": "SkillUpstreamCheckActor"
+      },
+      "SkillUpstreamCheckImported": {
+        "properties": {
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "tree_sha": {
+            "type": "string",
+            "title": "Tree Sha"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commit",
+          "tree_sha",
+          "version"
+        ],
+        "title": "SkillUpstreamCheckImported"
+      },
+      "SkillUpstreamCheckRead": {
+        "properties": {
+          "result": {
+            "type": "string",
+            "enum": [
+              "up_to_date",
+              "update_available",
+              "source_gone"
+            ],
+            "title": "Result"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "checked_by": {
+            "$ref": "#/components/schemas/SkillUpstreamCheckActor"
+          },
+          "imported": {
+            "$ref": "#/components/schemas/SkillUpstreamCheckImported"
+          },
+          "upstream": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillUpstreamCheckUpstream"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gone_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "source_not_found_or_private",
+                  "source_ref_not_found",
+                  "skill_not_found_at_path"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gone Reason"
+          },
+          "candidates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Candidates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "result",
+          "checked_at",
+          "checked_by",
+          "imported",
+          "upstream",
+          "gone_reason",
+          "candidates"
+        ],
+        "title": "SkillUpstreamCheckRead",
+        "description": "One comparison of an imported skill with its source, asked for by a\nperson. Stored on the skill as it is answered, so every reader sees the\nsame result."
+      },
+      "SkillUpstreamCheckUpstream": {
+        "properties": {
+          "commit": {
+            "type": "string",
+            "title": "Commit"
+          },
+          "tree_sha": {
+            "type": "string",
+            "title": "Tree Sha"
+          }
+        },
+        "type": "object",
+        "required": [
+          "commit",
+          "tree_sha"
+        ],
+        "title": "SkillUpstreamCheckUpstream"
       },
       "SkillVersionCreate": {
         "properties": {
@@ -45125,6 +47299,180 @@
           "files"
         ],
         "title": "SkillVersionCreate"
+      },
+      "SkillVersionCreatedRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "content_hash": {
+            "type": "string",
+            "title": "Content Hash"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "created_by_user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By User Id"
+          },
+          "created_by_agent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By Agent Id"
+          },
+          "approval_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Id"
+          },
+          "base_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Version"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "provenance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SkillProvenanceRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_board_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Board Id"
+          },
+          "source_card_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Card Id"
+          },
+          "source_execution_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Execution Id"
+          },
+          "delegation_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delegation Id"
+          },
+          "lint_warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lint Warnings"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "status",
+          "content_hash",
+          "created_at",
+          "lint_warnings",
+          "warnings"
+        ],
+        "title": "SkillVersionCreatedRead"
       },
       "SkillVersionDetailRead": {
         "properties": {
@@ -45211,7 +47559,7 @@
           "provenance": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SkillActorRead"
+                "$ref": "#/components/schemas/SkillProvenanceRead"
               },
               {
                 "type": "null"
@@ -45267,15 +47615,22 @@
             "title": "Delegation Id"
           },
           "lint_warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Lint Warnings"
           },
           "files": {
             "items": {
-              "$ref": "#/components/schemas/SkillFile"
+              "$ref": "#/components/schemas/SkillFileRead"
             },
             "type": "array",
             "title": "Files"
@@ -45414,7 +47769,7 @@
           "provenance": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SkillActorRead"
+                "$ref": "#/components/schemas/SkillProvenanceRead"
               },
               {
                 "type": "null"
@@ -45470,10 +47825,17 @@
             "title": "Delegation Id"
           },
           "lint_warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Lint Warnings"
           }
         },
@@ -47115,6 +49477,15 @@
             "title": "Enforce Done Merge Gate",
             "default": true
           },
+          "skills_policy": {
+            "type": "string",
+            "enum": [
+              "reviewed",
+              "trusted_team"
+            ],
+            "title": "Skills Policy",
+            "default": "reviewed"
+          },
           "version": {
             "type": "integer",
             "title": "Version"
@@ -47264,6 +49635,21 @@
               }
             ],
             "title": "Enforce Done Merge Gate"
+          },
+          "skills_policy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "reviewed",
+                  "trusted_team"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skills Policy"
           },
           "expected_version": {
             "anyOf": [

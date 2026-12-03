@@ -226,15 +226,18 @@ shows the effective set; list_skill_bindings_raw shows the raw operator rows.
 effective set → get_skill for each → write every file verbatim into your \
 local skills dir. Pipeline/loop runners skip this — the runner \
 pre-materializes the board's effective set into the repo automatically.
-  Credential identity controls skill authoring: propose_skill requires a
-runner-bound key. A human-key interactive AI receives 403 on that tool;
-prepare the bundle for an authorized human workspace admin to create a draft and publish in the workspace
-Skills Library. No MCP draft-authoring tool exists. Runner proposals wait for
-human approval; no agent session publishes. Loop runners may propose only
-on boards with skills_proposal_enabled (see set_board_loop).
-  Authoring, editing, and archiving skills are deliberately human/UI-only — \
-no MCP tools exist for them; catalog activation (activate_catalog_skill) \
-also rejects runner-bound callers.
+  Skill authoring: save_skill creates a skill or saves a new version. \
+A person or interactive agent with skill rights publishes directly; a \
+runner's save waits for approval by a workspace member with skill rights \
+(loop runners only on boards with skills_proposal_enabled, see \
+set_board_loop). People's sessions use save_skill; propose_skill is for \
+runners without save_skill. To improve a skill, read it with get_skill and pass its \
+version as base_version. get_skill(history=true) lists its versions, \
+diff_from compares two of them and restore_skill republishes an earlier one; \
+restore_skill needs enable_toolsets(toolset_ids=["skills"]) first. \
+The skill_from_thread and improve_skill prompts walk through both cases.
+  Agent-linked keys are refused by restore_skill, the binding tools and \
+activate_catalog_skill.
 
 DISCOVERY & IDENTITY:
   get_server_info: this server's version + full tool surface + which tools are enabled in THIS session (toolsets ∩ allowlist) + backend reachability. Call it when a tool seems "missing" — usually a toolset outside the current hand (widen with enable_toolsets) or version/allowlist drift, not an actual gap. Retired tools stay callable for one minor version as deprecated aliases (deprecated_aliases names them with their replacement); they are outside every toolset and every result they return carries `_deprecated`.
@@ -271,7 +274,7 @@ ENUMS:
   resource_type: file, folder
   git_provider: github, gitlab, bitbucket, gitea, other
   entity_type (activity): board, column, card, note, resource, definition, channel, git_repo, workspace, member, agent
-  action (activity): created, updated, deleted, moved, uploaded, archived, added_member, removed_member, dependency_added, dependency_removed, dependencies_replaced
+  action (activity): created, updated, deleted, moved, uploaded, archived, added_member, removed_member, dependency_added, dependency_removed, dependencies_replaced, task_run
   webhook events: activity.<entity>.<action> (e.g. activity.card.moved, activity.note.updated; member events are activity.member.added_member / activity.member.removed_member), approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed. Bare card.*/column.* names are deprecated aliases of activity.card.*/activity.column.*.\
 """
 

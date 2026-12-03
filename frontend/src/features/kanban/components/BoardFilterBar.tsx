@@ -207,6 +207,7 @@ export function BoardFilterBar({
             ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem
+              aria-disabled={sortDirectionDisabled || undefined}
               onClick={() => {
                 if (sortDirectionDisabled) return;
                 controls.toggleSortDirection();

@@ -107,7 +107,7 @@ def test_every_product_activity_record_with_summary_declares_structured_fields()
     helper_calls = [call for _, call in calls if call.func.attr == "_record_activity"]
 
     # Pins the audited surface so a new callsite cannot slip through silently.
-    assert len(direct_calls) == 67
+    assert len(direct_calls) == 70
     assert len(helper_calls) == 9
     missing = []
     for path, call in calls:

@@ -440,7 +440,8 @@ _SLOTS = [
 TEMPLATE = SystemTemplate(
     slug="coding-loop-standard",
     # 2 -> 3: bundle E — run history lives in the log note, not a definition key.
-    version=4,
+    # 4 -> 5: the distill stratum names `save_skill` and who approves a save.
+    version=5,
     name="Coding loop — Standard",
     profile={
         "emoji": "🔁",

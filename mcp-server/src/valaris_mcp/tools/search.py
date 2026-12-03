@@ -48,7 +48,7 @@ async def search_cards(
         exclude_column_type: Exclude columns of this type.
         include_untyped: Include untyped (human-only) columns; default True. Pass False when picking work.
         overdue: True for cards past their due date.
-        summary_only: Drop description/participants/derived fields; column_name/column_type stay.
+        summary_only: Drop description/participants/dependency counts; column_name/column_type, agent_presence and active_execution_id stay.
         limit: 1-100.
     """
     app: AppContext = ctx.request_context.lifespan_context

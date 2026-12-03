@@ -3,11 +3,13 @@
 
 """Board skill bindings — which skills a board's agents get, at which version.
 
-Bind/unbind is board configuration (like binding a board's loop), so it is
-admin-gated WITHOUT the agent ban that guards skill authoring: a binding
-selects among already-authored, already-published content. Backplane only
-answers "which skills, which version" — it never executes, renders, or
-interprets them.
+Bind/unbind is board configuration, so it is admin-gated (members too under
+the `trusted_team` skills policy), and like skill
+authoring it is closed to agent-linked API keys: a binding decides what future
+agent runs are steered by, so an agent must not choose its own skills whatever
+the role of the person who created it. Reads stay open to agents (runners
+fetch the effective set). Backplane only answers "which skills, which
+version" — it never executes, renders, or interprets them.
 """
 
 import uuid
@@ -15,10 +17,11 @@ import uuid
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.auth import forbid_agent_callers
 from app.core.workspace import (
     WorkspaceContext,
     get_workspace,
-    get_workspace_admin,
+    get_workspace_skill_writer,
     resolve_board_id,
 )
 from app.database import get_db
@@ -63,12 +66,16 @@ async def list_board_skill_bindings(
     return {"bindings": [row.model_dump(mode="json") for row in rows]}
 
 
-@router.put("/{skill_slug}", response_model=BoardSkillBindingRead)
+@router.put(
+    "/{skill_slug}",
+    response_model=BoardSkillBindingRead,
+    dependencies=[Depends(forbid_agent_callers)],
+)
 async def set_board_skill(
     skill_slug: str,
     data: BoardSkillBindingPut,
     board_id: uuid.UUID = Depends(resolve_board_id),
-    ctx: WorkspaceContext = Depends(get_workspace_admin),
+    ctx: WorkspaceContext = Depends(get_workspace_skill_writer),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> BoardSkillBindingRead:
     """Upsert the binding. `pinned_version` is TRI-STATE: omitted leaves any
@@ -82,11 +89,15 @@ async def set_board_skill(
     )
 
 
-@router.delete("/{skill_slug}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete(
+    "/{skill_slug}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    dependencies=[Depends(forbid_agent_callers)],
+)
 async def remove_board_skill(
     skill_slug: str,
     board_id: uuid.UUID = Depends(resolve_board_id),
-    ctx: WorkspaceContext = Depends(get_workspace_admin),
+    ctx: WorkspaceContext = Depends(get_workspace_skill_writer),
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> None:
     """Idempotent: removing a binding that does not exist is still a 204."""

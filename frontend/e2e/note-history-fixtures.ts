@@ -81,7 +81,9 @@ export interface HistoryFixture extends PublicationFixture {
   publishNote: (event: "updated" | "deleted", noteId?: string) => void;
 }
 
-export async function installHistoryFixture(page: Page, locale: string): Promise<HistoryFixture> {
+export async function installHistoryFixture(page: Page, locale: string, options: {
+  currentRevision?: number; workspaceScoped?: boolean;
+} = {}): Promise<HistoryFixture> {
   const base = await installPublicationFixture(page, locale);
   const gates = new Map<HistoryRequest["kind"], Promise<void>>();
   const state: HistoryFixture = Object.assign(base, {
@@ -117,6 +119,9 @@ export async function installHistoryFixture(page: Page, locale: string): Promise
   });
   await page.route("**/api/**", async (route) => {
     const request = route.request(), url = new URL(request.url());
+    if (options.workspaceScoped && url.pathname === `/api/workspaces/${publicationSlug}/notes/${historyNote.id}/publication-revision/presence`) {
+      return route.fulfill({ json: { has_record: false, recorded_at: null } });
+    }
     const match = new RegExp(`^/api/workspaces/${publicationSlug}/(?:boards/${publicationBoard}/)?notes/([^/]+)(/revisions(?:/(compare|[0-9]+))?)?$`).exec(url.pathname);
     if (!match || ![historyNote.id, baselineNote.id, handoffNote.id].includes(match[1]!)) return route.fallback();
     const noteId = match[1]!;
@@ -126,7 +131,7 @@ export async function installHistoryFixture(page: Page, locale: string): Promise
     try {
       assert.equal(request.method(), "GET", `History must not save or mutate: ${request.method()} ${url.pathname}`);
       assert(!request.headers().authorization && !request.headers().cookie, "Synthetic fixture must carry no real credentials");
-      const maximum = noteId === baselineNote.id ? 1 : latestRevision;
+      const maximum = noteId === baselineNote.id ? 1 : options.currentRevision ?? latestRevision;
       const detail = (revision: number) => {
         const retained = revisionDetail(revision);
         if (noteId === baselineNote.id) {
@@ -143,7 +148,8 @@ export async function installHistoryFixture(page: Page, locale: string): Promise
       let value: unknown;
       if (kind === "note") {
         const original = Object.values(publicationNotes).find((note) => note.id === noteId)!;
-        value = { ...original, ...detail(maximum).snapshot, history_revision: maximum,
+        value = { ...original, ...(options.workspaceScoped ? { board_id: null } : {}),
+          ...detail(maximum).snapshot, history_revision: maximum,
           revision_digest: state.currentDigestMismatch ? "d".repeat(64) : detail(maximum).revision_digest };
       } else if (kind === "list") {
         const limit = Number(url.searchParams.get("limit") ?? 50);

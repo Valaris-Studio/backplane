@@ -75,13 +75,46 @@ describe("ApprovalList — skill_publication category", () => {
     await user.click(screen.getByRole("button", { name: /^Category/ }));
 
     expect(
-      screen.getByRole("menuitem", { name: /skill publication/i }),
+      screen.getByRole("menuitemcheckbox", { name: /skill publication/i }),
     ).toBeInTheDocument();
   });
 
   it("decides a pending skill_publication approval via the decide dialog", async () => {
     let decided: { id: string; body: Record<string, unknown> } | null = null;
     server.use(
+      // Deciding a skill publication takes skill rights (see
+      // ApprovalList.skillRights.test.tsx): the caller is an admin here.
+      http.get("/api/me", () =>
+        HttpResponse.json({
+          id: "u-admin",
+          email: "admin@valaris.dev",
+          name: "Alex Admin",
+          avatar_url: null,
+        }),
+      ),
+      http.get(`/api/workspaces/${SLUG}/members`, () =>
+        HttpResponse.json([
+          {
+            user_id: "u-admin",
+            email: "admin@valaris.dev",
+            name: "Alex Admin",
+            role: "admin",
+            joined_at: "2026-03-01T00:00:00Z",
+          },
+        ]),
+      ),
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({
+          max_rework_attempts: 3,
+          card_cooldown_hours: 1,
+          commit_message_template: "",
+          pr_description_template: "",
+          pipeline_config: null,
+          enforce_done_merge_gate: true,
+          version: 1,
+          skills_policy: "reviewed",
+        }),
+      ),
       http.get(BASE, () => HttpResponse.json([SKILL_PUBLICATION_APPROVAL])),
       http.post(`${BASE}/:id/decide`, async ({ request, params }) => {
         decided = {
@@ -104,7 +137,8 @@ describe("ApprovalList — skill_publication category", () => {
       expect(screen.getByText(/skill publication/i)).toBeInTheDocument();
     });
 
-    await user.click(screen.getByText("Decide"));
+    // Decide waits for the caller's skill rights to resolve.
+    await user.click(await screen.findByText("Decide"));
 
     await waitFor(() => {
       expect(screen.getByText("Decide on Approval")).toBeInTheDocument();

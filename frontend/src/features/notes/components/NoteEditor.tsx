@@ -10,7 +10,7 @@ import { useNavigationGuard } from "@/providers/NavigationGuardProvider";
 import { Check, Download, Hash, Info, Link2, Pin, PinOff, Trash2 } from "lucide-react";
 import { useDeleteNote, useUpdateNote } from "../api/use-notes";
 import { downloadNoteMarkdown } from "../utils/noteToMarkdown";
-import { buildNoteLink } from "../utils/note-link";
+import { buildNoteLink, REVISION_SEARCH_PARAM } from "../utils/note-link";
 import { NoteEditorMeta } from "./NoteEditorMeta";
 import { EditorSheet } from "@/components/ui/editor-sheet";
 import { Button } from "@/components/ui/button";
@@ -138,6 +138,7 @@ export function NoteEditor({
     discard: resetDraft,
     leavesScope: (next) => !approvedClose.current && (
       next.pathname !== location.pathname ||
+      new URLSearchParams(next.search).has(REVISION_SEARCH_PARAM) ||
       new URLSearchParams(next.search).get("note") !== new URLSearchParams(location.search).get("note")
     ),
   });

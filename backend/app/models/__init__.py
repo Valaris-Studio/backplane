@@ -21,6 +21,12 @@ from app.models.agents.agent import Agent, AgentType
 from app.models.agents.context_receipt import ExecutionContextBinding, ExecutionContextReceipt
 from app.models.agents.execution import AgentExecution, ExecutionStatus
 from app.models.agents.prompt_config import AgentPromptConfig
+from app.models.agents.task_admission import (
+    TaskAdmission,
+    TaskAttempt,
+    TaskEnvironment,
+    TaskEnvironmentLease,
+)
 from app.models.agents.tool_invocation import ToolInvocation
 from app.models.agents.team import AgentTeam, AgentTeamMember
 from app.models.api_key import ApiKey
@@ -46,7 +52,7 @@ from app.models.session_search import (
     SessionSearchState,
 )
 from app.models.session_search_backfill import SessionSearchBackfillClaim, SessionSearchBackfillRun
-from app.models.skills.skill import BoardSkill, Skill, SkillAuditEvent, SkillVersion, SkillVersionStatus
+from app.models.skills.skill import BoardSkill, Skill, SkillAuditEvent, SkillBlob, SkillVersion, SkillVersionStatus
 from app.models.user import User
 from app.models.webhooks.webhook import Webhook, WebhookEvent
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
@@ -83,6 +89,10 @@ __all__ = [
     "ToolInvocation",
     "ExecutionContextBinding",
     "ExecutionContextReceipt",
+    "TaskAdmission",
+    "TaskAttempt",
+    "TaskEnvironment",
+    "TaskEnvironmentLease",
     "AgentTeam",
     "AgentTeamMember",
     "ApprovalRequest",
@@ -121,6 +131,7 @@ __all__ = [
     "BoardLoopTemplateBinding",
     "Skill",
     "SkillAuditEvent",
+    "SkillBlob",
     "SkillVersion",
     "SkillVersionStatus",
     "BoardSkill",

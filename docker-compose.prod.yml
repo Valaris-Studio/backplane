@@ -106,6 +106,11 @@ services:
       COMPANION_ENABLED: ${COMPANION_ENABLED:-false}
       # Rich session capture (content bodies); needs COMPANION_ENABLED.
       RICH_CAPTURE_ENABLED: ${RICH_CAPTURE_ENABLED:-false}
+      # Skill import from public GitHub repositories; the token is optional.
+      SKILLS_IMPORT_ENABLED: ${SKILLS_IMPORT_ENABLED:-true}
+      SKILLS_IMPORT_GITHUB_TOKEN: ${SKILLS_IMPORT_GITHUB_TOKEN:-}
+      # A JSON file inside the container that replaces the suggested sources.
+      SKILLS_IMPORT_SOURCES_FILE: ${SKILLS_IMPORT_SOURCES_FILE:-}
 
       # GCS service-account email, only relevant when GCS_BUCKET is set above.
       GCS_SA_EMAIL: ${GCS_SA_EMAIL:-}

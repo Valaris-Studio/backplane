@@ -206,7 +206,7 @@ get_card(workspace_slug="your-workspace", board_id="existing-returned-board-id",
 
       <h2 id="prompts">Use the exact prompt identifiers</h2>
       <p>
-        The MCP server currently registers ten prompts:
+        The MCP server currently registers twelve prompts:
       </p>
       <ul>
         <li>init_project initializes a project from a brief.</li>
@@ -216,6 +216,7 @@ get_card(workspace_slug="your-workspace", board_id="existing-returned-board-id",
           board work.
         </li>
         <li>pickup, implement, and ship guide the coding delivery loop.</li>
+        <li>skill_from_thread and improve_skill save what a conversation learned as a skill.</li>
       </ul>
       <p>
         These underscore names are the registered MCP IDs. Use the identifier

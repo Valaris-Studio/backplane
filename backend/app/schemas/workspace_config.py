@@ -7,6 +7,8 @@ from pydantic import BaseModel, Field
 
 from app.schemas.completion import CompletionPolicyV1
 
+SkillsPolicy = Literal["reviewed", "trusted_team"]
+
 
 class CostCircuitBreakerConfig(BaseModel):
     """Workspace-level cost circuit breaker settings.
@@ -38,6 +40,7 @@ class WorkspaceConfigRead(BaseModel):
     conflict_consolidator: dict | None = None
     completion_policy: CompletionPolicyV1 | None = None
     enforce_done_merge_gate: bool = True
+    skills_policy: SkillsPolicy = "reviewed"
     version: int
     # Non-blocking context-source ↔ prompt wiring findings (severity="warning").
     # Populated on read and after a config save so the UI can surface inert /
@@ -59,4 +62,5 @@ class WorkspaceConfigUpdate(BaseModel):
     conflict_consolidator: dict | None = None
     completion_policy: CompletionPolicyV1 | None = None
     enforce_done_merge_gate: bool | None = None
+    skills_policy: SkillsPolicy | None = None
     expected_version: int | None = None

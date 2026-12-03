@@ -39,7 +39,7 @@ async def test_get_skill_latest_resolves_published_version(mock_client, ctx):
     result = json.loads(await get_skill(workspace_slug="test", slug="pdf-tools", ctx=ctx))
     assert mock_client.get.call_args_list == [
         call("/workspaces/test/skills/pdf-tools"),
-        call("/workspaces/test/skills/pdf-tools/versions/3"),
+        call("/workspaces/test/skills/pdf-tools/versions/3", binary="manifest"),
     ]
     assert result["version"] == 3
     assert len(result["files"]) == 2
@@ -55,7 +55,7 @@ async def test_get_skill_explicit_version_single_get(mock_client, ctx):
     result = json.loads(
         await get_skill(workspace_slug="test", slug="pdf-tools", version=2, ctx=ctx)
     )
-    mock_client.get.assert_called_once_with("/workspaces/test/skills/pdf-tools/versions/2")
+    mock_client.get.assert_called_once_with("/workspaces/test/skills/pdf-tools/versions/2", binary="manifest")
     assert result["version"] == 2
     assert len(result["files"]) == 2
 

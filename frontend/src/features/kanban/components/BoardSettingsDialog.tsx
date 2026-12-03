@@ -3,7 +3,7 @@
 
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Download, Snowflake, Trash2, X } from "lucide-react";
 import {
@@ -16,11 +16,13 @@ import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { useWorkspaceConfig } from "@/features/agents/hooks/useWorkspaceConfig";
 import {
   useBoardSkillBindings,
+  useBoardSkills,
   useSetSkillBinding,
   useSkill,
   useSkills,
   useUnbindSkill,
 } from "@/features/skills/api/use-skills";
+import { useCanWriteSkills } from "@/features/skills/hooks/use-can-write-skills";
 import type { BoardSkillBindingRow } from "@/types/skill";
 import {
   Dialog,
@@ -49,6 +51,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { InfoTooltip } from "@/components/shared/InfoTooltip";
 import type { Board } from "@/types/kanban";
 
 import { LandingPolicyEditor } from "./LandingPolicyEditor";
@@ -80,6 +83,9 @@ function deserializeGate(value: string): boolean | null {
 // sentinel deserializes to an explicit `pinned_version: null`, which the PUT
 // must actually SEND (an omitted key means "unchanged" server-side).
 const PIN_LATEST = "latest";
+
+const BINDING_NOTICE_CLASS_NAME =
+  "ml-6 rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200";
 
 /** Version pin for one bound skill. Enumerates the skill's PUBLISHED versions
  * from its detail — pinning a draft or archived version is never offered. */
@@ -136,6 +142,65 @@ function SkillBindingPinSelect({
   );
 }
 
+function BindingStateCaption({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <Tooltip>
+      <TooltipTrigger>
+        <span className="cursor-help underline decoration-dotted underline-offset-4">
+          {enabled
+            ? t("skills.boardSection.stateBound")
+            : t("skills.boardSection.stateBoundDisabled")}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent variant="info" avoidCollisions>
+        {enabled
+          ? t("skills.boardSection.stateBoundHelp")
+          : t("skills.boardSection.stateBoundDisabledHelp")}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+/** What runs on this board receive, for people who cannot change bindings.
+ * The effective set already leaves out turned-off and draft-only bindings. */
+function ReadOnlyBoardSkills({
+  boardSkillsQuery,
+}: {
+  boardSkillsQuery: ReturnType<typeof useBoardSkills>;
+}) {
+  const { t } = useTranslation();
+  if (boardSkillsQuery.isError) {
+    return (
+      <p className="text-xs text-muted-foreground">{t("common.loadError")}</p>
+    );
+  }
+  if (!boardSkillsQuery.isSuccess) return null;
+  const effectiveSkills = boardSkillsQuery.data.skills;
+  if (effectiveSkills.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t("skills.boardSection.noneBound")}
+      </p>
+    );
+  }
+  return (
+    <ul className="space-y-1.5">
+      {effectiveSkills.map((skill) => (
+        <li
+          key={skill.skill_id}
+          className="flex items-baseline justify-between gap-3 text-sm"
+        >
+          <span className="min-w-0 truncate">{skill.name}</span>
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {t("skills.detail.versionLabel", { version: skill.version })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 interface Props {
   board: Board;
   open: boolean;
@@ -154,14 +219,20 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
   const freezeBoard = useFreezeBoard(slug, board.id);
   const unfreezeBoard = useUnfreezeBoard(slug, board.id);
 
-  // Bindings are an admin-only surface server-side (like the done gate), so
-  // members never fetch them — the section is hidden for them anyway.
-  const skillsQuery = useSkills(slug, { enabled: open && isAdmin });
+  // Raw bindings are write-gated server-side, so whoever cannot write skills
+  // never fetches them and reads the effective set instead.
+  const { canWriteSkills, isLoading: skillRightsLoading } =
+    useCanWriteSkills(slug);
+  const readsSkillsOnly = !skillRightsLoading && !canWriteSkills;
+  const effectiveSkillsQuery = useBoardSkills(slug, board.id, {
+    enabled: open && readsSkillsOnly,
+  });
+  const skillsQuery = useSkills(slug, { enabled: open && canWriteSkills });
   // RAW bindings, not the effective set: a disabled or draft-only binding is
   // absent from the effective set, which would render it as no binding at all
   // — unchecked and with no way to remove it.
   const boardSkillsQuery = useBoardSkillBindings(slug, board.id, {
-    enabled: open && isAdmin,
+    enabled: open && canWriteSkills,
   });
   const setSkillBinding = useSetSkillBinding(slug, board.id);
   const unbindSkill = useUnbindSkill(slug, board.id);
@@ -409,25 +480,46 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
             </div>
           )}
 
-          {/* Admin-gated like the done gate above: binding writes are
-              admin-only server-side. Toggles PUT immediately — bindings are
-              their own resource, not part of the board PATCH this form saves. */}
-          {isAdmin && !adminLoading && (
+          {/* Toggles PUT immediately — bindings are their own resource, not
+              part of the board PATCH this form saves. */}
+          {!skillRightsLoading && (
             <div className="space-y-3 rounded-[var(--radius-md)] border border-border/70 bg-surface-1/40 p-3">
               <div className="space-y-1">
-                <p className="text-sm font-medium">
-                  {t("skills.boardSection.title")}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-medium">
+                    {t("skills.boardSection.title")}
+                  </p>
+                  <InfoTooltip text={t("skills.boardSection.help")} />
+                </div>
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {t("skills.boardSection.hint")}
                 </p>
+                {readsSkillsOnly && (
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t("skills.boardSection.readOnly")}
+                  </p>
+                )}
               </div>
-              {workspaceSkills.length === 0 ? (
+              {readsSkillsOnly ? (
+                <ReadOnlyBoardSkills boardSkillsQuery={effectiveSkillsQuery} />
+              ) : skillsQuery.isSuccess && workspaceSkills.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  {t("skills.boardSection.empty")}
+                  {t("skills.boardSection.empty")}{" "}
+                  <Link
+                    to={`/${slug}/skills`}
+                    className="rounded-[var(--radius-cap)] font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    {t("skills.boardSection.openSkills")}
+                  </Link>
                 </p>
               ) : (
                 <div className="space-y-2">
+                  {boardSkillsQuery.isSuccess &&
+                    boardSkillBindings.length === 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        {t("skills.boardSection.noneBound")}
+                      </p>
+                    )}
                   {/* One shared flag for all three row controls: a click
                       landing between a mutation settling and the bindings
                       refetch landing would act on the stale cache (a pin PUT
@@ -440,7 +532,7 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
                     );
                     return (
                       <div key={skill.id} className="space-y-1">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <Checkbox
                             checked={binding?.enabled ?? false}
                             disabled={skillRowsMutating}
@@ -457,7 +549,7 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
                             label={skill.name}
                           />
                           {binding && (
-                            <div className="flex shrink-0 items-center gap-2">
+                            <div className="ml-auto flex shrink-0 items-center gap-2">
                               <SkillBindingPinSelect
                                 slug={slug}
                                 binding={binding}
@@ -469,6 +561,10 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
                                     pinned_version: pinnedVersion,
                                   })
                                 }
+                              />
+                              <InfoTooltip
+                                text={t("skills.boardSection.pinHelp")}
+                                side="left"
                               />
                               <Button
                                 type="button"
@@ -485,11 +581,7 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
                         </div>
                         {binding && (
                           <div className="flex items-center gap-2 pl-6 text-xs text-muted-foreground">
-                            <span>
-                              {binding.enabled
-                                ? t("skills.boardSection.stateBound")
-                                : t("skills.boardSection.stateBoundDisabled")}
-                            </span>
+                            <BindingStateCaption enabled={binding.enabled} />
                             {binding.resolved_version !== null && (
                               <span>
                                 {t("skills.boardSection.resolvedVersion", {
@@ -513,17 +605,45 @@ export function BoardSettingsDialog({ board, open, onOpenChange }: Props) {
                             ))}
                           </div>
                         )}
+                        {/* A pin outlives its version's status: once that
+                            version is no longer published the binding
+                            resolves to nothing and the skill silently stops
+                            reaching this board's agents. */}
+                        {binding &&
+                          binding.pinned_version !== null &&
+                          binding.resolved_version === null && (
+                            <p
+                              role="status"
+                              data-testid="skill-pin-unpublished"
+                              className={BINDING_NOTICE_CLASS_NAME}
+                            >
+                              {t("skills.boardSection.pinnedUnpublished", {
+                                version: binding.pinned_version,
+                              })}
+                            </p>
+                          )}
+                        {/* Following the latest version of a skill that has
+                            only drafts resolves to nothing: runs get no copy. */}
+                        {binding &&
+                          binding.pinned_version === null &&
+                          binding.resolved_version === null && (
+                            <p role="status" className={BINDING_NOTICE_CLASS_NAME}>
+                              {t("skills.boardSection.draftOnly")}
+                            </p>
+                          )}
                         {binding &&
                           (binding.uncovered_toolsets ?? []).length > 0 && (
                             <p
                               role="status"
                               data-testid="skill-uncovered-banner"
-                              className="ml-6 rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+                              className={BINDING_NOTICE_CLASS_NAME}
                             >
                               {t("skills.boardSection.uncoveredBanner", {
                                 toolsets: binding.uncovered_toolsets.join(", "),
                               })}{" "}
-                              {t("skills.boardSection.uncoveredHint")}
+                              <span className="block">
+                                {t("skills.boardSection.uncoveredHint")}
+                              </span>
                             </p>
                           )}
                       </div>

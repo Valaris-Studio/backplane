@@ -4,6 +4,83 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.1] - 2026-11-30
+
+### Changed
+
+- `propose_skill` called from a person's session saves through `save_skill`
+  and says so in its `_hint`, instead of failing. With `base_version`, files
+  the call does not send are kept, as in `save_skill`. Other refusals are
+  unchanged.
+- The server instructions and the `implement`, `ship` and `improve_skill`
+  prompts say that people's sessions use `save_skill` and `propose_skill` is
+  for runners.
+- Removal of the deprecated aliases remains postponed to 0.11.0.
+
+### Upgrade notes
+
+- Saving a person's proposal needs a platform release that refuses it with
+  `use_save_skill`. On an older platform the old refusal passes through
+  unchanged.
+- Install `backplane-mcp==0.10.1` and restart the MCP server/connection.
+  No tool or parameter changes; keep credentials, toolsets and allowlists.
+
+## [0.10.0] - 2026-11-30
+
+### Added
+
+- `save_skill` creates a skill or saves a new version of one through a single
+  call. A person or interactive agent with skill rights publishes directly; a
+  runner's save waits for approval by a workspace member with skill rights.
+  The result carries the backend status (`published`, `pending_review` or
+  `unchanged`) and a one-line `_hint`. A stale `base_version` returns the
+  current version and asks the agent to read the skill again.
+- `restore_skill` republishes an earlier published version's files as a new
+  version and reports `restored` or `unchanged`.
+- `import_skill` imports a skill from a public GitHub repository as an
+  unpublished draft. Without `path` it only lists the candidates found in the
+  source; with `path` it returns the backend's import receipt. It sits in the
+  `skills` toolset.
+- Backend errors keep the backend's `context` when it has one, for example
+  `suggested_slug` on a taken slug or `files` on an oversized skill.
+- `get_skill` gains `history` with `before_version` paging (20 versions per
+  page: version, status, author, credential kind, reason, creation time and
+  restored-from version) and `diff_from` for a per-file diff. Truncated files
+  are marked `truncated`, and every file keeps its `sha256`, `size` and
+  `executable` manifest fields.
+- Prompts `skill_from_thread` and `improve_skill` guide an agent from a
+  conversation to a saved skill.
+
+### Changed
+
+- `propose_skill` accepts `reason` and `base_version` and no longer accepts
+  `name` and `description`, which the backend ignored: `SKILL.md` frontmatter
+  is authoritative. Its response keeps `approval_id` and `status`.
+- Server instructions and the `implement` and `ship` prompts describe the
+  current rule for skill authoring instead of a human-only flow.
+- `set_skill_binding`, `remove_skill_binding` and `restore_skill` state that
+  agent-linked keys are refused.
+- Removal of the deprecated aliases is postponed to 0.11.0.
+
+### Upgrade notes
+
+- Upgrade the backend first: `save_skill` requires the
+  `/skills/{slug}/save` route and fails on an older backend.
+- `save_skill` is in the default hand. `restore_skill` and `import_skill` sit
+  in the `skills` toolset, outside it. Call
+  `enable_toolsets(toolset_ids=["skills"])` or start the server with
+  `VALARIS_MCP_TOOLSETS=default,skills`. A runner allowlist must name
+  `save_skill` for a stage to use it.
+- `get_card_verdict`, `get_upload_url`, `reorder_columns` and
+  `create_workspace` left the default hand to make room for `save_skill`. Call
+  `enable_toolsets` with `card-dependencies`, `resources`, `columns` or
+  `workspaces` first, or name those toolsets in `VALARIS_MCP_TOOLSETS`.
+- The `init_project` prompt enables the `collaboration` and `workspaces`
+  toolsets before it creates channels, repos and members.
+- Remove `name` and `description` from `propose_skill` calls.
+- Install `backplane-mcp==0.10.0`, restart the MCP server/connection and
+  verify its refreshed schema. Keep credentials, toolsets and allowlists.
+
 ## [0.9.5] - 2026-11-03
 
 ### Added

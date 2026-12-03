@@ -27,7 +27,11 @@ export function WizardSteps({
       className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
     >
       {steps.map((step, index) => (
-        <li key={step.id} className="flex items-center gap-2">
+        <li
+          key={step.id}
+          aria-current={index === currentIndex ? "step" : undefined}
+          className="flex items-center gap-2"
+        >
           <span
             className={cn(
               "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-semibold transition-[background-color,border-color,color] duration-200 ease-out",

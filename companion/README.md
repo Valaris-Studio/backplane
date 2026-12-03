@@ -6,7 +6,8 @@ sessions linked to Backplane work. Claude Code, Pi and Codex (CLI and
 Desktop) are supported; the agent interface (`internal/agent`) is where
 further adapters plug in.
 
-**macOS desktop preview 0.1.1-preview.3 is available below.** Linux and Windows
+**macOS desktop beta 0.1.1-preview.4 is the next release candidate; preview.3
+remains the published installer below.** Linux and Windows
 desktop packages remain source builds. The backend's `COMPANION_ENABLED` and
 `RICH_CAPTURE_ENABLED` flags default to `false`. Enable the services deliberately
 and choose the device scope, capture level and retention before collecting data.
@@ -26,6 +27,12 @@ hooks are installed once at the user level. For every session the companion
 decides, before retaining anything, whether it is in scope.
 
 ## macOS desktop preview
+
+The **0.1.1-preview.4 beta candidate** reduces redundant scope/session reads
+and transcript scans, including while paused, and supports capture histories
+up to 16 MiB. Scope, pause, revocation and policy-expiry checks remain in place.
+The signed installer currently available on the beta channel is preview.3.
+Companion has its own updater and capture settings.
 
 [Download Backplane Companion 0.1.1-preview.3](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.3/Backplane-Companion-0.1.1-preview.3-universal.dmg)
 for macOS 13 or later, on Apple silicon or Intel. The universal app and DMG are

@@ -111,7 +111,7 @@ export function NoteComparison({ before, after, identity }: {
       <SnapshotMetadata snapshot={after.snapshot} fields={unchangedFields} />
     </details>}
     {!before ? <>
-      {after.capture_kind !== "baseline" && <p className="text-sm text-muted-foreground">{t("notes.comparison.noPrevious")}</p>}
+      {after.revision === 1 && after.capture_kind !== "baseline" && <p className="text-sm text-muted-foreground">{t("notes.comparison.noPrevious")}</p>}
       {afterBlocks ? <RichSnapshot blocks={afterBlocks} identity={afterIdentity} /> : <UnrenderableSnapshot content={after.snapshot.content} />}
     </> : <div className="space-y-5 border-t border-border/70 pt-5">
       {structuresEqual && <p className="text-sm text-muted-foreground">{t(before.content_sha256 !== after.content_sha256

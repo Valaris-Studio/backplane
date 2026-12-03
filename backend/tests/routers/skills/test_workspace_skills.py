@@ -40,6 +40,8 @@ LIST_ITEM_KEYS = {
     # clients badge archived skills straight off the listing item.
     "archived_at",
     "toolsets",
+    "latest_version_status",
+    "has_pending_proposal",
 }
 
 
@@ -245,7 +247,7 @@ async def test_create_skill_rejects_path_traversal(
 async def test_create_skill_rejects_too_many_files(
     client: AsyncClient, test_workspace: Workspace, make_files
 ):
-    extra = [{"path": f"references/f{i}.md", "content": "x"} for i in range(33)]
+    extra = [{"path": f"references/f{i}.md", "content": "x"} for i in range(128)]
     files = make_files(extra_files=extra)
     response = await client.post(
         SKILLS_URL, json={"slug": "too-many", "files": files}
@@ -257,7 +259,7 @@ async def test_create_skill_rejects_oversized_file(
     client: AsyncClient, test_workspace: Workspace, make_files
 ):
     files = make_files(
-        extra_files=[{"path": "references/big.md", "content": "x" * (64 * 1024 + 1)}]
+        extra_files=[{"path": "references/big.md", "content": "x" * (512 * 1024 + 1)}]
     )
     response = await client.post(
         SKILLS_URL, json={"slug": "big-file", "files": files}
@@ -268,10 +270,10 @@ async def test_create_skill_rejects_oversized_file(
 async def test_create_skill_rejects_oversized_bundle(
     client: AsyncClient, test_workspace: Workspace, make_files
 ):
-    # 9 files × 60KiB ≈ 540KiB: each under the per-file cap, total over 512KiB.
+    # 18 files × 480KiB ≈ 8.4MiB: each under the per-file cap, total over 8MiB.
     extra = [
-        {"path": f"references/part{i}.md", "content": "x" * (60 * 1024)}
-        for i in range(9)
+        {"path": f"references/part{i}.md", "content": "x" * (480 * 1024)}
+        for i in range(18)
     ]
     files = make_files(extra_files=extra)
     response = await client.post(
@@ -390,8 +392,10 @@ async def test_get_skill_version_with_files(
     assert data["version"] == 1
     assert data["status"] == "draft"
     assert data["content_hash"] == canonical_hash(files)
-    # The version detail is the ONE place files are served — verbatim.
-    assert data["files"] == files
+    # The version detail is the ONE place files are served — verbatim, each
+    # with its digest, size and executable bit beside it.
+    assert [{"path": f["path"], "content": f["content"]} for f in data["files"]] == files
+    assert all({"sha256", "size", "executable"} <= set(f) for f in data["files"])
 
 
 async def test_get_skill_version_unknown_number(

@@ -91,6 +91,8 @@ async def seed_proposal(
     )
     db.add(approval)
     await db.flush()
+    row.approval_id = approval.id
+    await db.flush()
     return skill, row, approval
 
 

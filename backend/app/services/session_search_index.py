@@ -161,15 +161,24 @@ class SessionSearchIndexWriter:
         raise ValueError(f"unknown search source kind {source_kind!r}")
 
     async def index_new_contents(
-        self, session: AgentSession, contents: list[AgentSessionContent]
+        self,
+        session: AgentSession,
+        contents: list[AgentSessionContent],
+        *,
+        inline_texts: dict[str, str] | None = None,
     ) -> None:
         """Inline bodies just accepted under the caller's lock on `session`."""
+        inline_texts = inline_texts or {}
         await self._insert_new(
             session,
             [
-                _inline_record(content)
+                _inline_record(content, inline_texts.get(content.content_key))
                 for content in contents
-                if is_search_text(content) and content.inline_text is not None
+                if is_search_text(content)
+                and (
+                    content.inline_text is not None
+                    or content.content_key in inline_texts
+                )
             ],
         )
 
@@ -336,14 +345,17 @@ class SessionSearchIndexWriter:
         )
 
 
-def _inline_record(content: AgentSessionContent) -> SourceRecord:
-    encoded = content.inline_text.encode()
+def _inline_record(
+    content: AgentSessionContent, text: str | None = None
+) -> SourceRecord:
+    text = content.inline_text if text is None else text
+    encoded = text.encode()
     if (
         len(encoded) != content.byte_count
         or hashlib.sha256(encoded).hexdigest() != content.sha256
     ):
         return _content_record(content, "unavailable", "digest_mismatch", [])
-    chunks = content_chunks(content.inline_text, content.channel)
+    chunks = content_chunks(text, content.channel)
     return _content_record(content, "indexed", None, chunks)
 
 

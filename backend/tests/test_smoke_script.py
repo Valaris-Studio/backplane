@@ -167,18 +167,44 @@ def test_skip_via_env_skips_named_checks(smoke_module, monkeypatch):
     assert calls == ["first"]
 
 
+def run_full_smoke(smoke_module, monkeypatch) -> int:
+    monkeypatch.delenv("SMOKE_SKIP", raising=False)
+    return smoke_module.main(skip_frontend=True)
+
+
+def test_full_smoke_ignores_a_skip_list_inherited_from_the_caller(smoke_module, monkeypatch):
+    # A developer shell or CI job that exports SMOKE_SKIP must not turn
+    # "full smoke passes" into a run that executes nothing.
+    called: list[str] = []
+
+    def recording_check(name: str):
+        def run():
+            called.append(name)
+            return smoke_module.CheckResult(name=name, passed=True)
+        return run
+
+    names = ["migrations", "env-vars", "mcp-imports", "backend-boots", "cors", "round-trip"]
+    monkeypatch.setattr(
+        smoke_module, "_default_checks", lambda skip_frontend: [(name, recording_check(name)) for name in names]
+    )
+    monkeypatch.setenv("SMOKE_SKIP", ",".join(names))
+
+    exit_code = run_full_smoke(smoke_module, monkeypatch)
+
+    assert exit_code == 0
+    assert called == names
+
+
 @pytest.mark.slow
 @pytest.mark.timeout(120)
-def test_full_smoke_passes_on_clean_tree(smoke_module):
+def test_full_smoke_passes_on_clean_tree(smoke_module, monkeypatch, capsys):
     """Full integration: every check (except frontend, which is opt-in via fast mode)
     should pass on the current clean working tree.
     """
-    os.environ["SMOKE_SKIP"] = "frontend"
-    try:
-        exit_code = smoke_module.main(skip_frontend=True)
-    finally:
-        os.environ.pop("SMOKE_SKIP", None)
+    exit_code = run_full_smoke(smoke_module, monkeypatch)
+
     assert exit_code == 0
+    assert "[SKIP]" not in capsys.readouterr().out
 
 
 # ---- env-vars check must survive the public export -----------------------

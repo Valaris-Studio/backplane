@@ -5,23 +5,152 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 
+// The WAI-ARIA menu button pattern: the trigger opens the menu and focus moves
+// onto its items, which arrows, Home, End and typed characters move between.
+
+type FocusEdge = "first" | "last";
+
 interface DropdownMenuContextValue {
   open: boolean;
-  setOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  openMenu: (edge: FocusEdge) => void;
+  closeMenu: (options?: { focusTrigger?: boolean }) => void;
+  /**
+   * Closes after an item ran. A keyboard choice hands focus back to the
+   * trigger unless the item moved it; a pointer choice leaves it, so a
+   * trigger shown only on hover or focus can hide again.
+   */
+  closeAfterActivation: (byKeyboard: boolean) => void;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
+  contentRef: React.RefObject<HTMLDivElement | null>;
+  openFocusEdge: React.RefObject<FocusEdge>;
+  triggerId: string;
+  menuId: string;
+  /** The one item in the tab order (roving tabindex). */
+  activeItemId: string | null;
+  setActiveItemId: (itemId: string) => void;
 }
 
 const DropdownMenuContext = React.createContext<DropdownMenuContextValue>({
   open: false,
-  setOpen: () => {},
+  openMenu: () => {},
+  closeMenu: () => {},
+  closeAfterActivation: () => {},
   triggerRef: { current: null },
+  contentRef: { current: null },
+  openFocusEdge: { current: "first" },
+  triggerId: "",
+  menuId: "",
+  activeItemId: null,
+  setActiveItemId: () => {},
 });
+
+const MENU_ITEM_SELECTOR =
+  '[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]';
+const FIELD_SELECTOR = "input, textarea, select";
+// On first open the menu takes focus before its position is applied, while it
+// still sits at the page's top left: a scrolling focus would jump the page.
+const WITHOUT_SCROLL: FocusOptions = { preventScroll: true };
+
+function enabledItemsIn(menu: HTMLElement | null) {
+  if (!menu) return [];
+  return Array.from(menu.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)).filter(
+    (item) => item.getAttribute("aria-disabled") !== "true",
+  );
+}
+
+function fieldIn(menu: HTMLElement | null) {
+  return menu?.querySelector<HTMLElement>(FIELD_SELECTOR) ?? null;
+}
+
+function focusOnOpen(menu: HTMLElement | null, edge: FocusEdge) {
+  const items = enabledItemsIn(menu);
+  const item = edge === "first" ? items[0] : items.at(-1);
+  // A field (a filter box) heads its menu, so typing starts there. A menu
+  // with nothing to choose still takes focus, so Escape and Tab work.
+  (fieldIn(menu) ?? item ?? menu)?.focus(WITHOUT_SCROLL);
+}
+
+function isTextField(element: HTMLElement) {
+  return element.isContentEditable || element.matches(FIELD_SELECTOR);
+}
+
+function typeaheadText(item: HTMLElement) {
+  return (item.dataset.textValue ?? item.textContent ?? "").trim().toLocaleLowerCase();
+}
+
+function isActivationKey(key: string) {
+  return key === "Enter" || key === " ";
+}
+
+function isTypeaheadKey(event: React.KeyboardEvent) {
+  return (
+    event.key.length === 1 &&
+    event.key !== " " &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey
+  );
+}
+
+function stepIndex(key: string, current: number, count: number): number | null {
+  switch (key) {
+    case "ArrowDown":
+      return current < 0 ? 0 : (current + 1) % count;
+    case "ArrowUp":
+      return current < 0 ? count - 1 : (current - 1 + count) % count;
+    case "Home":
+      return 0;
+    case "End":
+      return count - 1;
+    default:
+      return null;
+  }
+}
 
 function DropdownMenu({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = React.useState(false);
+  const [activeItemId, setActiveItemId] = React.useState<string | null>(null);
   const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const contentRef = React.useRef<HTMLDivElement>(null);
+  const openFocusEdge = React.useRef<FocusEdge>("first");
+  const triggerId = React.useId();
+  const menuId = React.useId();
+
+  const closeMenu = React.useCallback(({ focusTrigger = false } = {}) => {
+    setOpen(false);
+    if (focusTrigger) triggerRef.current?.focus(WITHOUT_SCROLL);
+  }, []);
+
+  const context = React.useMemo<DropdownMenuContextValue>(
+    () => ({
+      open,
+      openMenu: (edge) => {
+        if (open) {
+          focusOnOpen(contentRef.current, edge);
+          return;
+        }
+        openFocusEdge.current = edge;
+        setOpen(true);
+      },
+      closeMenu,
+      closeAfterActivation: (byKeyboard) =>
+        closeMenu({
+          focusTrigger:
+            byKeyboard && !!contentRef.current?.contains(document.activeElement),
+        }),
+      triggerRef,
+      contentRef,
+      openFocusEdge,
+      triggerId,
+      menuId,
+      activeItemId,
+      setActiveItemId,
+    }),
+    [open, closeMenu, activeItemId, triggerId, menuId],
+  );
+
   return (
-    <DropdownMenuContext.Provider value={{ open, setOpen, triggerRef }}>
+    <DropdownMenuContext.Provider value={context}>
       <div className="relative inline-block text-left">{children}</div>
     </DropdownMenuContext.Provider>
   );
@@ -33,25 +162,39 @@ function DropdownMenu({ children }: { children: React.ReactNode }) {
 function DropdownMenuTrigger({
   children,
   className,
+  onClick,
+  onKeyDown,
   ...props
 }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  const { open, setOpen, triggerRef } = React.useContext(DropdownMenuContext);
+  const { open, openMenu, closeMenu, triggerRef, triggerId, menuId } =
+    React.useContext(DropdownMenuContext);
   return (
     <button
       ref={triggerRef}
       type="button"
+      aria-haspopup="menu"
+      {...props}
+      id={triggerId}
+      aria-expanded={open}
+      aria-controls={open ? menuId : undefined}
       className={cn(
         "transition-[background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
+      // Enter and Space arrive here as the button's own click.
       onClick={(event) => {
-        props.onClick?.(event);
-        if (!event.defaultPrevented) {
-          setOpen(!open);
-        }
+        onClick?.(event);
+        if (event.defaultPrevented) return;
+        if (open) closeMenu();
+        else openMenu("first");
       }}
-      aria-expanded={open}
-      {...props}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        if (event.defaultPrevented) return;
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        openMenu(event.key === "ArrowDown" ? "first" : "last");
+      }}
     >
       {children}
     </button>
@@ -67,14 +210,14 @@ function DropdownMenuContent({
   className?: string;
   align?: "start" | "end";
 }) {
-  const { open, setOpen, triggerRef } = React.useContext(DropdownMenuContext);
-  const ref = React.useRef<HTMLDivElement>(null);
+  const { open, closeMenu, triggerRef, contentRef, openFocusEdge, triggerId, menuId } =
+    React.useContext(DropdownMenuContext);
   const [position, setPosition] = React.useState({ top: 0, left: 0 });
 
   React.useLayoutEffect(() => {
-    if (!open || !triggerRef.current || !ref.current) return;
+    if (!open || !triggerRef.current || !contentRef.current) return;
     const triggerRect = triggerRef.current.getBoundingClientRect();
-    const menuHeight = ref.current.offsetHeight;
+    const menuHeight = contentRef.current.offsetHeight;
     const gap = 4;
 
     let top = triggerRect.bottom + gap;
@@ -91,21 +234,25 @@ function DropdownMenuContent({
       top,
       left: align === "end" ? triggerRect.right : triggerRect.left,
     });
-  }, [open, align, triggerRef]);
+  }, [open, align, triggerRef, contentRef]);
+
+  React.useLayoutEffect(() => {
+    if (open) focusOnOpen(contentRef.current, openFocusEdge.current);
+  }, [open, contentRef, openFocusEdge]);
 
   React.useEffect(() => {
     if (!open) return;
     function handleClick(e: MouseEvent) {
       if (
-        ref.current && !ref.current.contains(e.target as Node) &&
+        contentRef.current && !contentRef.current.contains(e.target as Node) &&
         triggerRef.current && !triggerRef.current.contains(e.target as Node)
       ) {
-        setOpen(false);
+        closeMenu();
       }
     }
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
-        setOpen(false);
+        closeMenu();
       }
     }
     function handleScroll(e: Event) {
@@ -113,13 +260,13 @@ function DropdownMenuContent({
       // page/container scroll outside the menu invalidates the anchored
       // position this close-on-scroll exists to protect.
       if (
-        ref.current &&
+        contentRef.current &&
         e.target instanceof Node &&
-        ref.current.contains(e.target)
+        contentRef.current.contains(e.target)
       ) {
         return;
       }
-      setOpen(false);
+      closeMenu();
     }
     document.addEventListener("mousedown", handleClick);
     document.addEventListener("keydown", handleKeyDown);
@@ -129,12 +276,75 @@ function DropdownMenuContent({
       document.removeEventListener("keydown", handleKeyDown);
       window.removeEventListener("scroll", handleScroll, true);
     };
-  }, [open, setOpen, triggerRef]);
+  }, [open, closeMenu, triggerRef, contentRef]);
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const target = event.target as HTMLElement;
+    // Handled here, not only on the document: a wrapper that stops keydown
+    // from bubbling (KanbanTableView's row menu) would otherwise swallow it.
+    if (event.key === "Escape") {
+      event.preventDefault();
+      closeMenu({ focusTrigger: true });
+      return;
+    }
+    if (event.key === "Tab") {
+      // The menu sits right after its trigger in the tab order, so Tab moves
+      // on from the trigger and Shift+Tab lands back on it.
+      if (event.shiftKey) event.preventDefault();
+      triggerRef.current?.focus(WITHOUT_SCROLL);
+      closeMenu();
+      return;
+    }
+    // A text field inside the menu keeps its keys; only the arrows lead out
+    // of it into the items.
+    if (isTextField(target) && event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+      return;
+    }
+    if (isActivationKey(event.key)) {
+      // Items that run themselves from their own key handler mark it handled.
+      if (target.matches(MENU_ITEM_SELECTOR) && !event.defaultPrevented) {
+        event.preventDefault();
+        target.click();
+      }
+      return;
+    }
+
+    const items = enabledItemsIn(contentRef.current);
+    const field = fieldIn(contentRef.current);
+    // The arrows step through a field heading the menu as through an item;
+    // Home and End stay on the items.
+    const stops =
+      field && (event.key === "ArrowDown" || event.key === "ArrowUp")
+        ? [field, ...items]
+        : items;
+    if (stops.length === 0) return;
+    const next = stepIndex(event.key, stops.indexOf(target), stops.length);
+    if (next !== null) {
+      event.preventDefault();
+      stops[next]!.focus(WITHOUT_SCROLL);
+      return;
+    }
+    if (isTypeaheadKey(event)) {
+      const typed = event.key.toLocaleLowerCase();
+      const current = items.indexOf(target);
+      const onward = [...items.slice(current + 1), ...items.slice(0, current + 1)];
+      const match = onward.find((item) => typeaheadText(item).startsWith(typed));
+      if (match) {
+        event.preventDefault();
+        match.focus(WITHOUT_SCROLL);
+      }
+    }
+  };
 
   if (!open) return null;
   return createPortal(
     <div
-      ref={ref}
+      ref={contentRef}
+      id={menuId}
+      role="menu"
+      aria-labelledby={triggerId}
+      tabIndex={-1}
+      onKeyDown={handleKeyDown}
       style={{
         position: "fixed",
         top: position.top,
@@ -142,7 +352,7 @@ function DropdownMenuContent({
         right: align === "end" ? window.innerWidth - position.left : "auto",
       }}
       className={cn(
-        "z-50 min-w-[12rem] overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)-0.1rem))] border border-border/80 bg-popover/96 p-1.5 text-popover-foreground shadow-panel backdrop-blur-xl",
+        "z-50 min-w-[12rem] overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)-0.1rem))] border border-border/80 bg-popover/96 p-1.5 text-popover-foreground shadow-panel outline-none backdrop-blur-xl",
         className,
       )}
     >
@@ -156,24 +366,48 @@ function DropdownMenuItem({
   children,
   className,
   onClick,
+  onKeyDown,
+  onFocus,
   // Copy actions render a transient "copied" confirmation in place — closing
   // the menu on click would unmount that feedback before anyone sees it.
   closeOnClick = true,
+  textValue,
   ...props
-}: React.HTMLAttributes<HTMLDivElement> & { closeOnClick?: boolean }) {
-  const { setOpen } = React.useContext(DropdownMenuContext);
+}: React.HTMLAttributes<HTMLDivElement> & {
+  closeOnClick?: boolean;
+  /** What a typed character matches, when the text holds more than the name seen. */
+  textValue?: string;
+}) {
+  const { activeItemId, setActiveItemId, closeAfterActivation } =
+    React.useContext(DropdownMenuContext);
+  const itemId = React.useId();
   return (
     <div
       role="menuitem"
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-accent-foreground",
+        "relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
         className,
       )}
-      onClick={(e) => {
-        onClick?.(e);
-        if (closeOnClick) setOpen(false);
-      }}
       {...props}
+      data-text-value={textValue}
+      tabIndex={activeItemId === itemId ? 0 : -1}
+      onFocus={(event) => {
+        onFocus?.(event);
+        setActiveItemId(itemId);
+      }}
+      onClick={(event) => {
+        onClick?.(event);
+        // A click no pointer made (detail 0) is Enter, Space or assistive tech.
+        if (closeOnClick) closeAfterActivation(event.detail === 0);
+      }}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        // An item that ran itself from its own Enter or Space handler still
+        // closes the menu, as its click would have.
+        if (event.defaultPrevented && closeOnClick && isActivationKey(event.key)) {
+          closeAfterActivation(true);
+        }
+      }}
     >
       {children}
     </div>
@@ -187,6 +421,7 @@ function DropdownMenuSeparator({
 }) {
   return (
     <div
+      role="separator"
       className={cn(
         "-mx-1 my-1 h-px bg-gradient-to-r from-transparent via-border to-transparent",
         className,
@@ -195,15 +430,17 @@ function DropdownMenuSeparator({
   );
 }
 
+// Not an item: the arrows pass it by and the menu is named by its trigger. A
+// caller can still name a group of items after it, by its id.
 function DropdownMenuLabel({
   children,
   className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
+  ...props
+}: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
+      role="presentation"
+      {...props}
       className={cn(
         "px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground",
         className,

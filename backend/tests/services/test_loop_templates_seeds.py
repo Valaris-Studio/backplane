@@ -165,10 +165,10 @@ def test_v1_entries_carry_their_published_version(slug: str):
 # append_note / replace_note_section into update_note(mode=...); secretary
 # again when get_workspace_velocity folded into get_workspace_metrics.
 V2_VERSIONS = {
-    "coding-loop": 8,
-    "coding-loop-easy": 3,
-    "coding-loop-standard": 4,
-    "revision-loop": 4,
+    "coding-loop": 9,
+    "coding-loop-easy": 4,
+    "coding-loop-standard": 5,
+    "revision-loop": 5,
     "triage-loop": 3,
     "documentator-loop": 3,
     "secretary-loop": 3,
@@ -1606,7 +1606,7 @@ SWEEP_TOOL_GRANTS = {
         },
     ),
     "revision-loop": (
-        19,
+        20,
         {
             "update_card",
             "create_card",
@@ -1616,6 +1616,7 @@ SWEEP_TOOL_GRANTS = {
             "list_skills",
             "get_skill",
             "propose_skill",
+            "save_skill",
         },
     ),
 }
@@ -1834,13 +1835,13 @@ def test_self_merge_variant_adds_no_tools_and_no_rails():
     assert self_merge.rails == {"loop_landing": "self_merge"}
 
 
-def test_coding_loop_grants_exactly_the_twenty_three_tool_allowlist():
+def test_coding_loop_grants_exactly_the_twenty_four_tool_allowlist():
     """The v55 grant (profile §1) minus `update_definition` (bundle E: the
-    definition is human-owned) plus the skills-distill trio. Tools are PART
+    definition is human-owned) plus the four skills-distill tools. Tools are PART
     of the template: a coding loop that cannot update_card or create_note
     cannot finish or remember."""
     tools = _coding_loop().content.tools
-    assert len(tools) == 23, f"expected the v55 grant - update_definition + skills trio, got {len(tools)}"
+    assert len(tools) == 24, f"expected the v55 grant - update_definition + four skills tools, got {len(tools)}"
     assert len(set(tools)) == len(tools), "duplicate tool in the grant"
     bare = {name.removeprefix("mcp__valaris__") for name in tools}
     assert {"update_card", "move_card", "create_note", "set_board_loop"} <= bare

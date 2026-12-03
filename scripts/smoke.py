@@ -11,8 +11,8 @@ Run via `make smoke` (full) or `make smoke-fast` (skips the frontend
 build). `SMOKE_SKIP=name1,name2 make smoke` skips named checks.
 
 Each check is a pure function returning a CheckResult. The driver
-short-circuits on the first failure so the operator sees the actionable
-error without scrolling through downstream noise.
+short-circuits on the first failure and lists the remaining checks as not run,
+except for explicitly skipped checks, which remain listed as skipped.
 """
 from __future__ import annotations
 
@@ -33,9 +33,10 @@ FRONTEND_DIR = REPO_ROOT / "frontend"
 MCP_DIR = REPO_ROOT / "mcp-server"
 CLOUDBUILD_PATH = REPO_ROOT / "cloudbuild.yaml"
 
-GREEN = "\033[32m" if sys.stdout.isatty() else ""
-RED = "\033[31m" if sys.stdout.isatty() else ""
-RESET = "\033[0m" if sys.stdout.isatty() else ""
+USE_COLOR = sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+GREEN = "\033[32m" if USE_COLOR else ""
+RED = "\033[31m" if USE_COLOR else ""
+RESET = "\033[0m" if USE_COLOR else ""
 
 
 @dataclass
@@ -325,7 +326,7 @@ def check_frontend_build() -> CheckResult:
     )
     if proc.returncode != 0:
         # Last 30 lines is enough signal to identify the broken file.
-        tail = "\n".join(proc.stderr.strip().splitlines()[-30:])
+        tail = "\n".join((proc.stdout.splitlines() + proc.stderr.splitlines())[-30:])
         return CheckResult("frontend-build", False, f"pnpm build failed:\n{tail}")
     return CheckResult("frontend-build", True, "pnpm build OK")
 
@@ -418,10 +419,17 @@ def _default_checks(skip_frontend: bool) -> list[tuple[str, CheckFn]]:
 
 def run_checks(checks: Iterable[tuple[str, CheckFn]]) -> int:
     skip = {s.strip() for s in os.environ.get("SMOKE_SKIP", "").split(",") if s.strip()}
+    checks = list(checks)
+    unknown = sorted(skip - {name for name, _ in checks})
+    if unknown:
+        print(f"[WARN] SMOKE_SKIP names no such check: {', '.join(unknown)}")
     failed = False
     for name, fn in checks:
         if name in skip:
             print(f"[SKIP] {name}")
+            continue
+        if failed:
+            print(f"[NOT RUN] {name}")
             continue
         start = time.monotonic()
         try:
@@ -432,7 +440,6 @@ def run_checks(checks: Iterable[tuple[str, CheckFn]]) -> int:
         print(f"{result.format_line()}  ({elapsed_ms} ms)")
         if not result.passed:
             failed = True
-            return 1
     return 1 if failed else 0
 
 

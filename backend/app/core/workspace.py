@@ -16,6 +16,7 @@ from app.models.agents.agent import Agent
 from app.models.kanban.board import Board
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
+from app.services.skills_policy import role_may_write_skills
 
 
 @dataclass
@@ -142,6 +143,18 @@ get_workspace = WorkspaceDep()
 get_workspace_member = WorkspaceDep(min_role=WorkspaceRole.member)
 get_workspace_admin = WorkspaceDep(min_role=WorkspaceRole.admin)
 get_workspace_owner = WorkspaceDep(min_role=WorkspaceRole.owner)
+
+
+async def get_workspace_skill_writer(
+    ctx: WorkspaceContext = Depends(get_workspace_member),
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> WorkspaceContext:
+    """The role gate on every skill write route (author, publish, archive,
+    bind). Agent-linked keys are refused separately, by `forbid_agent_callers`
+    on the same routes."""
+    if not await role_may_write_skills(db, ctx.workspace.id, ctx.membership.role):
+        raise ForbiddenError("Insufficient permissions")
+    return ctx
 
 
 async def resolve_board_id(

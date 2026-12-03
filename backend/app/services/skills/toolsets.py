@@ -14,8 +14,6 @@ import json
 from collections.abc import Iterable
 from pathlib import Path
 
-from app.exceptions import ValidationError
-
 _FIXTURE_PATH = Path(__file__).resolve().parents[2] / "data" / "mcp_toolsets.json"
 
 
@@ -55,22 +53,20 @@ def tools_for(toolset_ids: Iterable[str]) -> frozenset[str]:
 
 def tools_for_known(toolset_ids: Iterable[str]) -> frozenset[str]:
     """Like tools_for, but an unknown id contributes nothing instead of
-    raising — for READ paths over rows whose frontmatter predates validation."""
+    raising: a skill may declare ids this taxonomy does not have."""
     return frozenset().union(
         *(_TOOLS_BY_ID[t] for t in toolset_ids if t in _TOOLS_BY_ID)
     )
 
 
-def validate_toolset_ids(toolset_ids: Iterable[str]) -> list[str]:
-    """De-duplicate preserving order; unknown ids are a 422 that lists every
-    valid id so the error is self-explanatory on the wire."""
-    deduped = list(dict.fromkeys(toolset_ids))
-    unknown = [toolset_id for toolset_id in deduped if toolset_id not in _TOOLS_BY_ID]
-    if unknown:
-        raise ValidationError(
-            f"Unknown toolset id(s): {unknown}; valid ids: {list(TOOLSET_IDS)}"
-        )
-    return deduped
+def known_toolset_ids(toolset_ids: Iterable[str]) -> list[str]:
+    """De-duplicate preserving order and drop the ids the taxonomy does not
+    know: a declaration from another ecosystem, or from an older deploy."""
+    return [
+        toolset_id
+        for toolset_id in dict.fromkeys(toolset_ids)
+        if toolset_id in _TOOLS_BY_ID
+    ]
 
 
 def toolsets_of_tool(tool_name: str) -> list[str]:

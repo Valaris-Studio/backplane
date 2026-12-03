@@ -2,29 +2,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import uuid
-from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time import as_naive_utc
 from app.exceptions import ResourceNotFoundError
 from app.models.agents.agent import Agent
 from app.models.agents.execution import AgentExecution
 from app.repositories.agents.tool_invocation import ToolInvocationRepository
 from app.schemas.agents.execution import ToolInvocationCreate
 from app.services.agents.identity import verify_caller_owns_agent
-
-
-def _as_naive_utc(value: datetime | None) -> datetime | None:
-    # MCP tracker sends tz-aware UTC iso strings; the tool_invocations columns
-    # are TIMESTAMP WITHOUT TIME ZONE (consistent with the rest of the
-    # codebase). asyncpg rejects tz-aware values against that column type on
-    # Postgres, producing 500s and leaving executions with empty invocation
-    # lists. Normalize to naive UTC here so both asyncpg and aiosqlite accept
-    # the write without losing the instant.
-    if value is None or value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 class ToolInvocationService:
@@ -69,7 +57,7 @@ class ToolInvocationService:
         inv_dicts = []
         for inv in invocations:
             data = inv.model_dump(exclude_unset=False)
-            data["started_at"] = _as_naive_utc(data.get("started_at"))
-            data["completed_at"] = _as_naive_utc(data.get("completed_at"))
+            data["started_at"] = as_naive_utc(data.get("started_at"))
+            data["completed_at"] = as_naive_utc(data.get("completed_at"))
             inv_dicts.append(data)
         return await self.repo.bulk_create(execution_id, inv_dicts)

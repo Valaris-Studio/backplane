@@ -209,7 +209,8 @@ _LESSONS = SlotSpec(
 
 TEMPLATE = SystemTemplate(
     slug="revision-loop",
-    version=4,
+    # 4 -> 5: the distill stratum names `save_skill` and who approves a save.
+    version=5,
     name="Revision loop",
     profile={
         "emoji": "🔍",

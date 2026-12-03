@@ -3,12 +3,12 @@
 Every public change to Backplane, newest first. Components use independent
 version lines:
 
-| Component | What it is | Current release | Get it |
+| Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.5](#platform-v0.1.4-preview.5) | [Source archive](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.5) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.6](#platform-v0.1.4-preview.6) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
-| **MCP server** | Connects any MCP client to your boards | [0.9.5](#mcp-server-v0.9.5) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
-| **Companion desktop** | Local session capture and desktop controls | [0.1.1-preview.3](companion/README.md#macos-desktop-preview) | [Signed macOS installer](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.3/Backplane-Companion-0.1.1-preview.3-universal.dmg) |
+| **MCP server** | Connects any MCP client to your boards | [0.10.1](#mcp-server-v0.10.1) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
+| **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
 
 A platform release never republishes the runner or MCP server; each entry
 says which versions it was qualified with. Upgrade the platform before the
@@ -31,9 +31,104 @@ keeps its own detailed per-tool history in
 
 ## Unreleased
 
+Merged changes that are not yet part of a published release.
+
+### Companion desktop 0.1.1-preview.4
+
+`companion` `planned beta`
+
+#### Fixed
+
+- Reduce background CPU work by reusing unchanged scope and session inputs,
+  avoiding redundant transcript scans on upload wake-ups, and reading paused
+  transcripts less often while keeping control checks responsive.
+- Read capture histories up to 16 MiB so valid larger histories are retained.
+
+#### Known limitations
+
+- Signed macOS artifacts, clean installation, upgrade and native CPU checks are
+  pending. Source benchmarks do not establish installed application CPU usage.
+  Linux and Windows desktop packages remain source builds.
+- Capture remains optional. Scope, pause, revocation and policy-expiry checks
+  still apply; installing an update does not enable capture.
+
+---
+
+<a id="platform-v0.1.4-preview.6"></a>
+
+## Platform 0.1.4-preview.6 — 2026-12-03
+
+`platform` `preview`
+
+This source release adds the backend routes used by runner 0.8.11 and MCP
+server 0.10.1 for managed and binary skills.
+
+#### Added
+
+- Choose who can publish and bind skills in workspace settings. The default
+  reserves those actions for admins and owners. A trusted team can also let
+  members manage skills and review agent proposals.
+- Compare skill versions, restore a previous version as a new publication,
+  or download a version as a ZIP. Bundles can contain binary files and keep
+  executable file modes. Boards pinned to a specific version keep that pin.
+- Share a direct link to a saved note revision from its history.
+
+- Import a skill from a public GitHub repository in the browser: name a
+  repository or pick a suggested source, choose a skill, then review the
+  draft and publish, keep or discard it. `SKILLS_IMPORT_SOURCES_FILE`
+  replaces the suggested sources.
+- Discard an unpublished skill draft. Its version number is never issued
+  again.
+- Check an imported skill for upstream changes when you ask. The check writes
+  no version; an available update opens the import review with the diff.
+- The skills page is one searchable list with draft and proposal status, and
+  a guide explains how skills work in agent sessions and automated runs. Each
+  skill says how to use it, with prompts to copy.
+- The workspace dashboard's activity trend shows stacked bars by type or by
+  person, with filters, a summary and a table view. Days follow the viewer's
+  time zone.
+
+#### Changed
+
+- A skill proposal from a person's key is refused with the stable code
+  `use_save_skill`, and the message names `save_skill`.
+- The approvals inbox offers Decide on a skill proposal only to people who may
+  publish it; others see who can.
+- Menus across the app can be used from the keyboard.
+
 #### Security
 
+- Patch React Router to 7.18.5 for its route-manifest and deserialization
+  advisories, cross-spawn to 7.1.0 for Windows batch command injection,
+  and minimatch to 11.0.8 for pattern compilation and cache exhaustion.
+
 - Upgrade i18next to 26.3.4 to prevent deep catalog merges from modifying shared built-in objects (GHSA-6jcc-5g8w-32mx).
+
+#### Fixed
+
+- Companion uploads containing a null character can complete on PostgreSQL
+  while preserving the original content.
+- History, notifications and execution lists accept date filters that carry a
+  time zone; they answered an error on Postgres.
+
+#### Upgrade notes
+
+- Upgrade the backend before using runner 0.8.11 or MCP 0.10.1 skills features.
+  This release includes binary manifests, individual file downloads,
+  executable-file metadata and the matching skill save/import routes.
+- Migrations 138 and 139 add upstream-check metadata and a version high-water
+  mark. Migration 139 also clears origins and board bindings for unarchived
+  skills that have no versions; inspect those rows before upgrading.
+- During a rolling upgrade, wait until every old backend replica has stopped
+  before using **Discard draft**. Earlier replicas do not track discarded
+  version numbers.
+- `SKILLS_IMPORT_SOURCES_FILE` optionally supplies the browser's suggested
+  import sources. Without it, the built-in suggestions are used.
+
+#### Known limitations
+
+- Companion 0.1.1-preview.4 is a separate beta candidate. A platform upgrade
+  does not replace an installed Companion application.
 
 ---
 
@@ -67,6 +162,55 @@ keeps its own detailed per-tool history in
   the backend before enabling these features. Platform 0.1.4-preview.5 lacks
   the newer skills routes and is not a qualified pair for runner 0.8.11 and
   MCP 0.10.1. See [runner compatibility](runner/README.md#release-compatibility).
+
+---
+
+<a id="mcp-server-v0.10.1"></a>
+
+## MCP server 0.10.1 — 2026-11-30
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.1/)
+
+#### Changed
+
+- `propose_skill` called from a person's session saves through `save_skill`
+  and says so in its hint, instead of failing. Other refusals are unchanged.
+- The server instructions and the `implement`, `ship` and `improve_skill`
+  prompts say that people's sessions use `save_skill` and `propose_skill` is
+  for runners.
+
+#### Upgrade notes
+
+- Saving a person's proposal needs a platform release that refuses it with
+  `use_save_skill`. On an older platform the old refusal passes through
+  unchanged.
+
+---
+
+<a id="mcp-server-v0.10.0"></a>
+
+## MCP server 0.10.0 — 2026-11-30
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.0/)
+
+#### Added
+
+- `save_skill` creates a skill or saves a new version in one call. People and
+  interactive agents with skill rights publish directly; a runner's save waits
+  for approval by a workspace member with skill rights.
+- `restore_skill` republishes an earlier version's files as a new version.
+- `import_skill` imports a skill from a public GitHub repository as an
+  unpublished draft.
+- `get_skill` lists version history and per-file diffs, and lists binary files
+  by digest and size instead of inlining them.
+
+#### Upgrade notes
+
+- `save_skill` is in the default tool set. `get_card_verdict`,
+  `get_upload_url`, `reorder_columns` and `create_workspace` left it and need
+  `enable_toolsets` first.
+- These tools need a platform release that carries the matching skill routes.
+  See `mcp-server/CHANGELOG.md` for the full list.
 
 ---
 

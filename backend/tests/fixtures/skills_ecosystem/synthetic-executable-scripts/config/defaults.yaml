@@ -1,0 +1,6 @@
+vents:
+  - north-ridge
+  - south-ridge
+  - side-door
+half_open_percent: 50
+sample_every_minutes: 5

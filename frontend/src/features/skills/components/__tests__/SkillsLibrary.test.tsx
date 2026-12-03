@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import {
   renderWithProviders,
@@ -11,7 +11,20 @@ import {
   userEvent,
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
+
+// Catalog Activate is a skill write, so these tests act as an admin.
+vi.mock("@/hooks/useWorkspaceAdmin", () => ({
+  useWorkspaceAdmin: () => ({
+    role: "admin",
+    isAdmin: true,
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
 import { SkillsLibrary } from "@/features/skills/components/SkillsLibrary";
+import { versionHistoryHandler } from "./skill-version-history";
+import { findRowItem, findSection, searchBox } from "./skills-library-harness";
 
 const SLUG = "acme";
 const SKILLS_URL = "/api/workspaces/" + SLUG + "/skills";
@@ -64,6 +77,31 @@ const POSTMORTEM_ENTRY: CatalogEntryFixture = {
   description: "Guidance for writing blameless postmortems",
 };
 
+const VERSIONS_BY_SLUG: Record<string, object[]> = {
+  "release-checklist": [
+    {
+      version: 2,
+      status: "published",
+      content_hash: "hash-rc-2",
+      created_at: "2026-08-20T10:00:00Z",
+    },
+    {
+      version: 1,
+      status: "archived",
+      content_hash: "hash-rc-1",
+      created_at: "2026-08-10T10:00:00Z",
+    },
+  ],
+  "incident-triage": [
+    {
+      version: 1,
+      status: "published",
+      content_hash: "hash-it-1",
+      created_at: "2026-08-21T10:00:00Z",
+    },
+  ],
+};
+
 const SKILL_BODIES: Record<string, string> = {
   "release-checklist": "Tag the release before announcing it",
   "incident-triage": "Page the on-call before filing the report",
@@ -95,35 +133,16 @@ function stubSkillEndpoints({
     http.get(SKILLS_URL + "/release-checklist", () =>
       HttpResponse.json({
         ...RELEASE_CHECKLIST,
-        versions: [
-          {
-            version: 2,
-            status: "published",
-            content_hash: "hash-rc-2",
-            created_at: "2026-08-20T10:00:00Z",
-          },
-          {
-            version: 1,
-            status: "archived",
-            content_hash: "hash-rc-1",
-            created_at: "2026-08-10T10:00:00Z",
-          },
-        ],
+        versions: VERSIONS_BY_SLUG["release-checklist"],
       }),
     ),
     http.get(SKILLS_URL + "/incident-triage", () =>
       HttpResponse.json({
         ...INCIDENT_TRIAGE,
-        versions: [
-          {
-            version: 1,
-            status: "published",
-            content_hash: "hash-it-1",
-            created_at: "2026-08-21T10:00:00Z",
-          },
-        ],
+        versions: VERSIONS_BY_SLUG["incident-triage"],
       }),
     ),
+    versionHistoryHandler(SKILLS_URL, (skillSlug) => VERSIONS_BY_SLUG[skillSlug]),
     http.get(SKILLS_URL + "/:skillSlug/versions/:n", ({ params }) => {
       const skillSlug = params.skillSlug as string;
       observed.versionRequests.push(skillSlug + "@" + params.n);
@@ -175,12 +194,6 @@ function renderLibrary() {
   );
 }
 
-// The filter input may be a plain textbox or a type="search" input — accept
-// either so the test pins behavior, not markup.
-function getSearchInput() {
-  return screen.queryByRole("searchbox") ?? screen.getByRole("textbox");
-}
-
 describe("SkillsLibrary — workspace skill list", () => {
   it("lists every workspace skill with its name and description", async () => {
     stubSkillEndpoints();
@@ -204,7 +217,7 @@ describe("SkillsLibrary — workspace skill list", () => {
     // Select the skill that will SURVIVE the filter first, so a detail pane
     // echoing the selected skill's name can't keep the filtered-out one alive.
     await user.click(await screen.findByText("Incident Triage"));
-    await user.type(getSearchInput(), "incident");
+    await user.type(searchBox(), "incident");
 
     await waitFor(() => {
       expect(screen.queryByText("Release Checklist")).not.toBeInTheDocument();
@@ -234,10 +247,10 @@ describe("SkillsLibrary — skill detail", () => {
     // Version history renders every version's status — scoped to the version
     // rows so page chrome (e.g. the "Show archived" toggle) can't satisfy or
     // break the match.
-    expect(screen.getByText(/^v2$/).closest("li")).toHaveTextContent(
+    expect(await screen.findByTestId("skill-version-row-2")).toHaveTextContent(
       /published/i,
     );
-    expect(screen.getByText(/^v1$/).closest("li")).toHaveTextContent(
+    expect(screen.getByTestId("skill-version-row-1")).toHaveTextContent(
       /archived/i,
     );
     // The content shown must come from the LATEST PUBLISHED version (2).
@@ -251,7 +264,8 @@ describe("SkillsLibrary — skill detail", () => {
 
     await user.click(await screen.findByText("Incident Triage"));
     await screen.findByText(/Page the on-call before filing the report/);
-    // Exact-match badge: the "From catalog" tab label must NOT satisfy this.
+    // Exact-match badge: the "Built-in catalog" section heading must NOT
+    // satisfy this.
     expect(screen.getByText(/^catalog$/i)).toBeInTheDocument();
 
     await user.click(screen.getByText("Release Checklist"));
@@ -269,13 +283,17 @@ describe("SkillsLibrary — catalog activation", () => {
     await screen.findByText("Release Checklist");
     const listFetchesBeforeActivate = observed.listFetches;
 
-    await user.click(screen.getByText(/from catalog/i));
-    await screen.findByText("Postmortem Writer");
+    // The catalog sits in the same list as the workspace skills.
+    const catalog = await findSection("catalog");
+    expect(within(catalog).getByText("Postmortem Writer")).toBeInTheDocument();
     expect(
-      screen.getByText("Guidance for writing blameless postmortems"),
+      within(catalog).getByText("Guidance for writing blameless postmortems"),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /activate/i }));
+    // The button appears once the caller's skill rights have loaded.
+    await user.click(
+      await within(catalog).findByRole("button", { name: /^activate$/i }),
+    );
 
     await waitFor(() => {
       expect(observed.activatePosts).toEqual(["postmortem-writer"]);
@@ -290,14 +308,19 @@ describe("SkillsLibrary — catalog activation", () => {
 });
 
 describe("SkillsLibrary — catalog activated state", () => {
-  // Row-scoped queries: each catalog entry renders as a list item, so scoping
-  // to the entry's <li> keeps one row's badge from satisfying another row's
-  // assertion.
+  // Row-scoped queries: each catalog entry renders as a list item in the
+  // "Built-in catalog" section, so scoping to the entry's <li> keeps one row's
+  // badge (or a workspace skill of the same name) from satisfying another
+  // row's assertion.
   async function findCatalogRow(name: string) {
-    const label = await screen.findByText(name);
-    const row = label.closest("li");
-    if (!row) throw new Error('catalog entry row not found for "' + name + '"');
-    return within(row);
+    return within(await findRowItem("catalog", name));
+  }
+
+  // An activated entry cannot be activated again: its row carries the chip and
+  // no control that would send the request.
+  function expectNoOperableActivate(row: ReturnType<typeof within>) {
+    const activate = row.queryByRole("button", { name: /^activate$/i });
+    if (activate) expect(activate).toBeDisabled();
   }
 
   it("marks a catalog entry as Activated with a disabled button when a workspace skill shares its slug", async () => {
@@ -317,11 +340,14 @@ describe("SkillsLibrary — catalog activated state", () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(await screen.findByText(/from catalog/i));
+    // With no query the section leads with entries not yet activated; a
+    // query lists every match.
+    await findSection("workspace");
+    await user.type(searchBox(), "release");
     const row = await findCatalogRow("Release Checklist");
 
     expect(row.getByText(/^activated$/i)).toBeInTheDocument();
-    expect(row.getByRole("button", { name: /activate/i })).toBeDisabled();
+    expectNoOperableActivate(row);
   });
 
   it("marks a catalog entry as Activated when a workspace skill's origin references it", async () => {
@@ -343,11 +369,12 @@ describe("SkillsLibrary — catalog activated state", () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(await screen.findByText(/from catalog/i));
+    await findSection("workspace");
+    await user.type(searchBox(), "blameless postmortems");
     const row = await findCatalogRow("Postmortem Writer");
 
     expect(row.getByText(/^activated$/i)).toBeInTheDocument();
-    expect(row.getByRole("button", { name: /activate/i })).toBeDisabled();
+    expectNoOperableActivate(row);
   });
 
   it("keeps non-activated entries operable while activated ones are marked, and near-miss origins do not match", async () => {
@@ -380,13 +407,14 @@ describe("SkillsLibrary — catalog activated state", () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(await screen.findByText(/from catalog/i));
+    const catalog = await findSection("catalog");
+    await user.click(
+      within(catalog).getByRole("button", { name: "Show all 2" }),
+    );
 
     const activatedRow = await findCatalogRow("Release Checklist");
     expect(activatedRow.getByText(/^activated$/i)).toBeInTheDocument();
-    expect(
-      activatedRow.getByRole("button", { name: /activate/i }),
-    ).toBeDisabled();
+    expectNoOperableActivate(activatedRow);
 
     const freshRow = await findCatalogRow("Postmortem Writer");
     expect(freshRow.queryByText(/^activated$/i)).not.toBeInTheDocument();
@@ -406,19 +434,23 @@ describe("SkillsLibrary — catalog activated state", () => {
     const user = userEvent.setup();
     renderLibrary();
 
-    await user.click(await screen.findByText(/from catalog/i));
+    // A query keeps the entry listed once it counts as activated.
+    await findSection("workspace");
+    await user.type(searchBox(), "blameless postmortems");
     const row = await findCatalogRow("Postmortem Writer");
     await user.click(row.getByRole("button", { name: /^activate$/i }));
 
     // Query invalidation refetches the workspace list; the catalog row must
-    // flip to Activated with no reload or tab switch.
+    // flip to Activated with no reload.
     await waitFor(() => {
-      const freshRow = screen.getByText("Postmortem Writer").closest("li");
-      expect(freshRow).not.toBeNull();
-      expect(within(freshRow!).getByText(/^activated$/i)).toBeInTheDocument();
-      expect(
-        within(freshRow!).getByRole("button", { name: /activate/i }),
-      ).toBeDisabled();
+      const catalog = screen.getByRole("group", { name: /^Built-in catalog/ });
+      const freshItem = within(catalog)
+        .getByRole("option", { name: /Postmortem Writer/ })
+        .closest("li");
+      expect(freshItem).not.toBeNull();
+      const freshRow = within(freshItem!);
+      expect(freshRow.getByText(/^activated$/i)).toBeInTheDocument();
+      expectNoOperableActivate(freshRow);
     });
   });
 });

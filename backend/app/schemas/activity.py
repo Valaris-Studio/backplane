@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
+from typing import Literal
 
 from app.core.json_response import UTCModel
 
@@ -94,3 +95,41 @@ class TimelineResponse(UTCModel):
     # v1.1 — current-state baseline so legacy boards (null event snapshots) still
     # render real titles/columns. Optional + default None for backward compat.
     baseline: BoardBaseline | None = None
+
+
+class ActivityTrendFamily(UTCModel):
+    key: str
+
+
+class ActivityTrendActor(UTCModel):
+    # `user:{id}`, `agent:{id}`, or `others:user` / `others:agent` for each
+    # kind's actors past the cap.
+    key: str
+    kind: Literal["user", "agent", "others"]
+    # None for a deleted agent and for a fold.
+    name: str | None
+    total: int
+    # Only on a fold: how many actors were folded into it.
+    member_count: int | None = None
+    # Only on a fold: which kind of actor it holds.
+    folded_kind: Literal["user", "agent"] | None = None
+
+
+class ActivityTrendPrevious(UTCModel):
+    start: date
+    end: date
+    # Sparse [family_index, actor_index, count].
+    cells: list[tuple[int, int, int]]
+
+
+class ActivityTrendRead(UTCModel):
+    timezone: str
+    # Local calendar days in `timezone`, oldest first; the last one is today.
+    days: list[date]
+    workspace_created_on: date
+    families: list[ActivityTrendFamily]
+    actors: list[ActivityTrendActor]
+    # Sparse [day_index, family_index, actor_index, count], non-zero only.
+    cells: list[tuple[int, int, int, int]]
+    previous: ActivityTrendPrevious
+    total: int

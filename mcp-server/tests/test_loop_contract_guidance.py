@@ -20,11 +20,10 @@ def test_pickup_contract_distinguishes_pipeline_loop_and_interactive():
 
 
 def test_skill_guidance_routes_by_credential_identity():
-    assert "human-key interactive AI" in mcp.instructions
-    assert "runner-bound" in mcp.instructions
-    assert "draft" in mcp.instructions
-    assert "Skills Library" in mcp.instructions
-    assert "authorized human workspace admin" in mcp.instructions
+    assert "A person or interactive agent with skill rights publishes directly" in mcp.instructions
+    assert "a runner's save waits for approval by a workspace member with skill rights" in mcp.instructions
+    assert "Agent-linked keys are refused by restore_skill" in mcp.instructions
+    assert "human-key interactive AI" not in mcp.instructions
 
 
 def test_evidence_only_contract_has_human_completion_without_fake_pr():

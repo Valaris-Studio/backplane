@@ -142,6 +142,16 @@ export function formatDateTime(
   return new Date(value).toLocaleString(applicationLocale(), options);
 }
 
+/** A whole number of units from now, in words: "5 minutes ago", "yesterday". */
+export function formatRelativeTime(
+  value: number,
+  unit: Intl.RelativeTimeFormatUnit,
+): string {
+  return new Intl.RelativeTimeFormat(applicationLocale(), {
+    numeric: "auto",
+  }).format(value, unit);
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${formatNumber(bytes)} B`;
   const unitOptions = { minimumFractionDigits: 1, maximumFractionDigits: 1 };

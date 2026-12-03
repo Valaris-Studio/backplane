@@ -7,6 +7,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time import as_naive_utc_filter
 from app.core.mcp_invocation import current_mcp_invocation_id
 from app.core.event_bus import event_bus
 from app.models.activity import ActivityAction, ActivityEntityType
@@ -219,7 +220,7 @@ class ActivityService:
         rows = await self.repo.list_by_workspace(
             workspace_id,
             limit,
-            before,
+            as_naive_utc_filter(before, "before"),
             entity_type=entity_type,
             action=action,
             actor_id=actor_id,
@@ -303,7 +304,7 @@ class ActivityService:
         rows = await self.repo.list_by_board(
             board_id,
             limit,
-            before,
+            as_naive_utc_filter(before, "before"),
             entity_type=entity_type,
             action=action,
             actor_id=actor_id,

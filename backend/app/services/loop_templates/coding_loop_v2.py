@@ -420,7 +420,7 @@ Budget ~200 chars: `shipped <sha> (PR #N, <<INTEGRATION_BRANCH>>) — <one findi
 fits; gate counts belong in the run log, not the status. Count before
 sending. The definition is human-edited — you never write it. Lessons for the
 next iteration go in this run's log note; a method worth keeping beyond this
-board goes through `propose_skill` for a human to approve.
+board goes through `save_skill`: a workspace member with skill rights approves.
 
 If reality diverges from a LATER card, update that card now with an as-built
 block. Findings needing OPERATOR action MUST become an unlabelled card marked
@@ -1027,7 +1027,8 @@ TEMPLATE = SystemTemplate(
     slug="coding-loop",
     # 6 -> 7: bounded note discovery replaces the obsolete overflow warning;
     # the bump exposes drift without changing existing bound prompts.
-    version=8,
+    # 8 -> 9: the distill stratum names `save_skill` and who approves a save.
+    version=9,
     name="Coding loop — Advanced",
     profile={
         "emoji": "🛠️",

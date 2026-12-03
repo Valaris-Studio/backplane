@@ -47,6 +47,8 @@ interface ActivityTimelineProps {
   slug: string;
   boardId?: string;
   filters?: ActivityFilters;
+  /** ISO instant: list what happened before it instead of the newest activity. */
+  initialBefore?: string;
 }
 
 const actionIcons: Record<ActivityAction, typeof Plus> = {
@@ -61,6 +63,7 @@ const actionIcons: Record<ActivityAction, typeof Plus> = {
   dependency_added: Link2,
   dependency_removed: Unlink,
   dependencies_replaced: RefreshCw,
+  task_run: RefreshCw,
 };
 
 function timeOnly(dateStr: string): string {
@@ -93,10 +96,15 @@ function groupByDate(items: ActivityStreamItem[], t: TFunction): DateGroup[] {
   return groups;
 }
 
-export function ActivityTimeline({ slug, boardId, filters }: ActivityTimelineProps) {
+export function ActivityTimeline({
+  slug,
+  boardId,
+  filters,
+  initialBefore,
+}: ActivityTimelineProps) {
   const { t } = useTranslation();
   const { data, isLoading, hasNextPage, fetchNextPage, isFetchingNextPage } =
-    useActivity(slug, boardId, filters);
+    useActivity(slug, boardId, filters, { initialBefore });
   const reducedMotion = useReducedMotion();
   const groupsRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);

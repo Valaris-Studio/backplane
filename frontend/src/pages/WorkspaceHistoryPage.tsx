@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useCallback, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ActivityFiltersBar } from "@/features/activity/components/ActivityFilters";
 import { ActivityTimeline } from "@/features/activity/components/ActivityTimeline";
+import { HistoryUntilChip } from "@/features/activity/components/HistoryUntilChip";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { localMidnightAfter } from "@/lib/calendar-day";
 import { useReturnNavigation } from "@/providers/ReturnNavigationProvider";
 import type { ActivityFilters } from "@/types/activity";
 
@@ -18,10 +20,25 @@ interface HistoryFiltersView {
 export function WorkspaceHistoryPage() {
   const { slug = "" } = useParams();
   const location = useLocation();
-  return <WorkspaceHistoryView key={`${slug}:${location.key}`} slug={slug} />;
+  const [searchParams] = useSearchParams();
+  // `?until=YYYY-MM-DD` arrives from a bar of the dashboard's activity trend.
+  const untilDay = searchParams.get("until") ?? "";
+  return (
+    <WorkspaceHistoryView
+      key={`${slug}:${location.key}`}
+      slug={slug}
+      untilDay={localMidnightAfter(untilDay) ? untilDay : null}
+    />
+  );
 }
 
-function WorkspaceHistoryView({ slug }: { slug: string }) {
+function WorkspaceHistoryView({
+  slug,
+  untilDay,
+}: {
+  slug: string;
+  untilDay: string | null;
+}) {
   const { t } = useTranslation();
   const returnNavigation = useReturnNavigation();
   const viewKey = `workspace-history-filter-input:${slug}`;
@@ -55,7 +72,18 @@ function WorkspaceHistoryView({ slug }: { slug: string }) {
         searchInput={searchInput}
         onSearchInputChange={updateSearchInput}
       />
-      <ActivityTimeline slug={slug} filters={filters} />
+      {untilDay && (
+        <HistoryUntilChip untilDay={untilDay} latestHref={`/${slug}/history`} />
+      )}
+      <ActivityTimeline
+        slug={slug}
+        filters={filters}
+        // The trend's days are the viewer's local days, so the day ends at
+        // the viewer's own next midnight.
+        initialBefore={
+          untilDay ? localMidnightAfter(untilDay)?.toISOString() : undefined
+        }
+      />
     </div>
   );
 }

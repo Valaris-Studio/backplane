@@ -106,26 +106,25 @@ def test_parse_manifest_strips_quotes_from_ids():
     assert block.toolsets == ["cards", "notes"]
 
 
-def test_parse_manifest_keeps_unknown_keys_verbatim_in_raw():
+def test_parse_manifest_passes_specification_keys_through_without_warning():
     from app.services.skills.skill_service import parse_manifest
 
     manifest = parse_manifest(
         _skill_md("license: MIT\nallowed-tools: [bash]\ntoolsets: [cards]")
     )
-    assert manifest.raw["allowed-tools"] == "[bash]"
-    assert manifest.raw["license"] == "MIT"
-    assert manifest.raw["name"] == "Manifest Probe"
+    assert manifest.name == "Manifest Probe"
     assert manifest.toolsets == ["cards"]
+    assert manifest.warnings == []
 
 
-def test_parse_manifest_does_not_validate_ids():
-    """Parsing is syntax only — an unknown id survives to validate_manifest,
-    which owns the 422. Catalog tests read entries through parse_manifest and
-    must not blow up on the parse step."""
+def test_parse_manifest_keeps_an_unknown_id_as_declared_but_never_resolves_it():
+    """An unknown id never fails the parse (catalog tests read entries through
+    parse_manifest): it stays in the declaration and out of the hand."""
     from app.services.skills.skill_service import parse_manifest
 
     manifest = parse_manifest(_skill_md("toolsets: [not-a-toolset]"))
-    assert manifest.toolsets == ["not-a-toolset"]
+    assert manifest.declared_toolsets == ["not-a-toolset"]
+    assert manifest.toolsets == []
 
 
 def test_parse_manifest_missing_frontmatter_is_422():
@@ -155,14 +154,13 @@ def test_validate_manifest_dedupes_toolsets_preserving_order():
     assert manifest.toolsets == ["notes", "cards"]
 
 
-def test_validate_manifest_unknown_toolset_is_422_naming_id_and_valid_ids():
-    from app.exceptions import ValidationError
+def test_validate_manifest_unknown_toolset_warns_naming_id_and_valid_ids():
     from app.services.skills.skill_service import validate_manifest
     from app.services.skills.toolsets import TOOLSET_IDS
 
-    with pytest.raises(ValidationError) as excinfo:
-        validate_manifest(_files("toolsets: [cards, not-a-toolset]"))
-    message = str(excinfo.value.detail)
+    manifest = validate_manifest(_files("toolsets: [cards, not-a-toolset]"))
+    assert manifest.toolsets == ["cards"]
+    (message,) = manifest.warnings
     assert "not-a-toolset" in message
     assert "valid" in message
     for toolset_id in TOOLSET_IDS:
@@ -170,8 +168,8 @@ def test_validate_manifest_unknown_toolset_is_422_naming_id_and_valid_ids():
 
 
 def test_validate_manifest_still_enforces_bundle_rails():
-    """validate_manifest is validate_files plus toolsets — the structural 422s
-    (no root SKILL.md, missing description) must not be lost on the new path."""
+    """The structural 422s (no root SKILL.md, missing description) hold on
+    the manifest path."""
     from app.exceptions import ValidationError
     from app.services.skills.skill_service import validate_manifest
 
@@ -183,10 +181,11 @@ def test_validate_manifest_still_enforces_bundle_rails():
         )
 
 
-def test_validate_files_keeps_its_two_tuple_for_existing_callers():
-    from app.services.skills.skill_service import validate_files
+def test_validate_manifest_returns_name_and_description():
+    from app.services.skills.skill_service import validate_manifest
 
-    assert validate_files(_files("toolsets: [cards]")) == (
+    manifest = validate_manifest(_files("toolsets: [cards]"))
+    assert (manifest.name, manifest.description) == (
         "Manifest Probe",
         "Probes the manifest parser.",
     )

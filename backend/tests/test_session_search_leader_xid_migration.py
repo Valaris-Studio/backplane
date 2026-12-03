@@ -19,7 +19,7 @@ def test_leader_getter_has_real_parent_chain_and_no_sqlite_ddl():
     config = Config()
     config.set_main_option("script_location", str(SCRIPTS))
     script = ScriptDirectory.from_config(config)
-    assert script.get_heads() == ["131"]
+    assert script.get_heads() == ["139"]
     assert script.get_revision("131").down_revision == "130"
     revision = script.get_revision("130")
     assert revision.down_revision == "129"

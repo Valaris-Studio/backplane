@@ -21,7 +21,7 @@ async def test_skill_lifecycle_records_actor_and_idempotent_events(
     from app.models.skills.skill import SkillAuditEvent
 
     service = SkillService(db_session)
-    skill, _ = await service.get_or_create_skill(
+    skill, _, _ = await service.get_or_create_skill(
         test_workspace.id, SkillCreate(slug="audit", files=FILES), test_user.id
     )
     await service.publish_version(test_workspace.id, "audit", 1, test_user.id)
@@ -52,7 +52,10 @@ async def test_skill_lifecycle_records_actor_and_idempotent_events(
 async def test_audit_failure_rolls_back_revision_and_skill(
     db_session, test_workspace, test_user, monkeypatch
 ):
+    from sqlalchemy import update
+
     from app.models.skills.skill import Skill, SkillAuditEvent, SkillVersion
+    from app.models.workspace import Workspace
     from app.repositories.skills.skill import SkillAuditEventRepository
 
     await db_session.commit()
@@ -63,6 +66,13 @@ async def test_audit_failure_rolls_back_revision_and_skill(
     monkeypatch.setattr(SkillAuditEventRepository, "create", fail)
     with pytest.raises(RuntimeError, match="audit unavailable"):
         async with db_session.begin():
+            # pysqlite opens a transaction only before DML, so a savepoint as the
+            # first write would commit on release; Postgres has a real BEGIN.
+            await db_session.execute(
+                update(Workspace)
+                .where(Workspace.id == test_workspace.id)
+                .values(name=test_workspace.name)
+            )
             await SkillService(db_session).get_or_create_skill(
                 test_workspace.id, SkillCreate(slug="audit", files=FILES), test_user.id
             )

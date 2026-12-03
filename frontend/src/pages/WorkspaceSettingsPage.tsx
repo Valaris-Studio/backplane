@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IntegrationsPanel } from "@/features/integrations/components/IntegrationsPanel";
 import { NotificationPreferences } from "@/features/notifications";
+import { SkillsPolicySection } from "@/features/skills/components/SkillsPolicySection";
 import { DangerZoneSection } from "@/features/workspaces/components/DangerZoneSection";
 import { useWorkspaces } from "@/features/workspaces/api/use-workspaces";
 import { useDocsBasePath } from "@/pages/documentation/use-docs-base-path";
@@ -92,6 +93,8 @@ export function WorkspaceSettingsPage() {
       />
 
       {slug ? <IntegrationsPanel slug={slug} /> : null}
+
+      {slug ? <SkillsPolicySection slug={slug} /> : null}
 
       {slug ? <NotificationPreferences slug={slug} /> : null}
 

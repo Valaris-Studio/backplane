@@ -38,25 +38,23 @@ your team works, ready to reuse across projects.
 > APIs and workflows may evolve. **Runners are experimental**; review the
 > [known limitations](#known-limitations) before planning a deployment.
 
-The current platform preview includes interactive project snapshots, private
-session readers, reviewed excerpt handoff and prepared runner context. Use
-[platform 0.1.4-preview.5](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.5),
-[runner 0.8.10](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.10)
-and [MCP server 0.9.5](https://pypi.org/project/backplane-mcp/0.9.5/).
-The signed [macOS Companion preview](companion/README.md#macos-desktop-preview)
-provides local capture and its desktop controls.
+[Platform 0.1.4-preview.6](CHANGELOG.md#platform-v0.1.4-preview.6)
+adds browser skill search, GitHub import and draft review, upstream update
+checks, and dashboard activity trends. For managed and binary skills, use
+[runner 0.8.11](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11)
+and [MCP server 0.10.1](https://pypi.org/project/backplane-mcp/0.10.1/).
+Upgrade the platform before enabling those features on existing clients.
 
-Runner 0.8.10 setup generates `uvx backplane-mcp==0.9.5`. Existing custom
-MCP configurations are preserved. To update an older generated configuration,
-change only its package argument to `backplane-mcp==0.9.5` in
-`mcpServers.valaris.args` in the MCP JSON selected by `llm.mcp_config_path`.
-Keep the existing command, environment, toolsets and allowlist settings.
+Runner 0.8.11 setup generates `uvx backplane-mcp==0.10.1`. Existing custom
+MCP configurations are preserved. After upgrading to a backend with the
+[required skills routes](runner/README.md#release-compatibility), update an older
+generated configuration by changing only its package argument to
+`backplane-mcp==0.10.1` in `mcpServers.valaris.args` in the MCP JSON selected by
+`llm.mcp_config_path`. Keep its command, environment, toolsets and allowlist.
 
-[Runner 0.8.11](CHANGELOG.md#v0.8.11) adds skill reconciliation and binary-file
-support, and generates MCP 0.10.1 configurations. Those skills features need
-newer backend routes; the preview.5 release pair above remains the qualified
-public combination. Read [runner compatibility](runner/README.md#release-compatibility)
-before upgrading the runner independently.
+Companion ships separately. The next beta reduces repeated scope reads and
+transcript scans. The [desktop installation guide](companion/README.md#macos-desktop-preview)
+links to the available signed macOS installer.
 
 Companion and rich capture are disabled by default on self-hosted instances.
 Device scope and capture level decide what is retained; sharing a selected
@@ -127,13 +125,18 @@ debugging approach, review standards, or team conventions. Keep it in your
 workspace library and apply it to the project boards that need it.
 
 - **📚 Build your team's playbook.** Author your own `SKILL.md` bundles or start
-  from the built-in catalog. Your methodology stays yours.
+  from the built-in catalog or import a public GitHub skill. Search the library,
+  review imported drafts, and publish or discard them. Your methodology stays yours.
 - **🔗 Share across projects.** Reuse a skill across boards in your workspace.
   Each board can follow the **latest published version** or **pin a version**.
 - **🌱 Improve as you learn.** Publish new versions as your methods evolve.
+  Compare versions, restore an earlier version, or download a version as a ZIP
+  with its binary and executable files intact. Review upstream changes before
+  updating an imported skill. Workspace settings control who can publish.
   Runner agents can propose improvements; **humans review and approve publication**.
 - **🔌 Put it to work.** MCP-connected agents can read skill files. Configured
-  runners place board skills where Claude Code and Codex discover them.
+  runners place board skills where Claude Code and Codex discover them. Open
+  **How skills work** in the library for setup steps and prompts to copy.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme/skills-dark.png">
@@ -621,7 +624,7 @@ than the rest of the platform. Verify your first deployment carefully.
   Docker Compose builds them locally. Client artifacts are released separately:
   the runner as a multi-arch image (`ghcr.io/valaris-studio/backplane-runner`)
   and standalone binaries with checksums
-  ([darwin/linux/windows × arm64/amd64](https://storage.googleapis.com/backplane-artifacts/runner/v0.8.10/SHA256SUMS)),
+  ([darwin/linux/windows × arm64/amd64](https://storage.googleapis.com/backplane-artifacts/runner/v0.8.11/SHA256SUMS)),
   and the MCP server through `uvx backplane-mcp`.
 - **GitLab PAT connections are supported** for repository credentials and backend
   merge-queue plumbing. The runner forge driver for GitLab does not yet open,

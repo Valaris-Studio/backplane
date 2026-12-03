@@ -208,7 +208,7 @@ export function UnderTheHoodArchitectureOverview() {
 ├── mcp-server/       Python MCP server (FastMCP)
 │   └── src/valaris_mcp/
 │       ├── tools/         # @mcp.tool() modules, drift-guarded in CI
-│       ├── prompts.py     # 10 workflow prompts
+│       ├── prompts.py     # 12 workflow prompts
 │       └── resources.py   # 3 URI resources
 └── infra/            setup.sh, cloudbuild.yaml, Terraform (future)`}
       </CodeExample>

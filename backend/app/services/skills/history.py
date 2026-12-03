@@ -10,9 +10,17 @@ from app.repositories.skills.skill import SkillAuditEventRepository
 from app.schemas.skills.skill import (
     SkillAuditEventRead,
     SkillAuditPageRead,
+    SkillBinaryFileDiffRead,
     SkillDiffRead,
     SkillFileDiffRead,
     SkillVersionPageRead,
+)
+from app.services.skills.file_entries import (
+    entry_sha256,
+    entry_size,
+    is_binary,
+    is_executable,
+    text_content,
 )
 from app.services.skills.skill_service import SkillService, build_version_read
 
@@ -49,25 +57,49 @@ class SkillHistoryService:
     ) -> SkillDiffRead:
         before = await self.skills.get_version(workspace_id, slug, from_version)
         after = await self.skills.get_version(workspace_id, slug, to_version)
-        before_files = {file["path"]: file["content"] for file in before.files}
-        after_files = {file["path"]: file["content"] for file in after.files}
+        before_files = {file["path"]: file for file in before.files}
+        after_files = {file["path"]: file for file in after.files}
         changes = []
         for path in sorted(before_files.keys() | after_files.keys()):
-            old_content = before_files.get(path)
-            new_content = after_files.get(path)
-            if old_content == new_content:
+            old_file = before_files.get(path)
+            new_file = after_files.get(path)
+            # Entries are compared whole: the executable bit is part of one.
+            if old_file == new_file:
                 continue
-            if path not in before_files:
+            if old_file is None:
                 change = "added"
-            elif path not in after_files:
+            elif new_file is None:
                 change = "deleted"
             else:
                 change = "modified"
-            changes.append(
-                SkillFileDiffRead(
-                    path=path, change=change, before=old_content, after=new_content
+            changed = {
+                "path": path,
+                "change": change,
+                "before_executable": old_file and is_executable(old_file),
+                "after_executable": new_file and is_executable(new_file),
+            }
+            # Text that became binary, or the reverse, has no line diff either.
+            if any(is_binary(file) for file in (old_file, new_file) if file):
+                changes.append(
+                    SkillBinaryFileDiffRead(
+                        **changed,
+                        binary=True,
+                        before=None,
+                        after=None,
+                        before_sha256=old_file and entry_sha256(old_file),
+                        after_sha256=new_file and entry_sha256(new_file),
+                        before_size=old_file and entry_size(old_file),
+                        after_size=new_file and entry_size(new_file),
+                    )
                 )
-            )
+            else:
+                changes.append(
+                    SkillFileDiffRead(
+                        **changed,
+                        before=old_file and text_content(old_file),
+                        after=new_file and text_content(new_file),
+                    )
+                )
         return SkillDiffRead(
             from_version=from_version, to_version=to_version, files=changes
         )

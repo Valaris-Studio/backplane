@@ -7,6 +7,7 @@ import {
   screen,
   userEvent,
   waitFor,
+  within,
 } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import type { ApiKey } from "@/types/api-key";
@@ -123,6 +124,24 @@ describe("AccountMenu", () => {
 
       expect(await screen.findByText("Ada Lovelace")).toBeInTheDocument();
       expect(screen.getByText("ada@valaris.dev")).toBeInTheDocument();
+    });
+
+    it("names the account's actions after the signed-in person, for screen readers too", async () => {
+      // The name and email are not items, so arrow keys pass them by; the
+      // group they label is how a screen reader still hears whose menu it is.
+      mockApis();
+      renderWithProviders(<AccountMenu />);
+
+      await openMenu();
+
+      const actions = await screen.findByRole("group", { name: /Ada Lovelace/ });
+      expect(actions).toHaveAccessibleName(/ada@valaris\.dev/);
+      expect(
+        within(actions).getByRole("menuitem", { name: /API keys/i }),
+      ).toBeInTheDocument();
+      expect(
+        within(actions).getByRole("menuitem", { name: /sign out/i }),
+      ).toBeInTheDocument();
     });
 
     it("shows the email in place of the name when the user has no name", async () => {
@@ -272,14 +291,32 @@ describe("AccountMenu", () => {
       });
     });
 
-    it("OIDC mode: renders an anchor to the deployment's logout path", async () => {
+    it("OIDC mode: offers sign out as a menu item linking to the deployment's logout path", async () => {
       mockApis({ modes: OIDC_MODES });
       renderWithProviders(<AccountMenu />);
 
       await openMenu();
 
-      const link = await screen.findByRole("link", { name: /sign out/i });
-      expect(link).toHaveAttribute("href", "/api/auth/oidc/logout");
+      // A link inside a menu is still one of its items, or arrow keys skip it.
+      const signOut = await screen.findByRole("menuitem", { name: /sign out/i });
+      expect(signOut).toHaveAttribute("href", "/api/auth/oidc/logout");
+    });
+
+    it("OIDC mode: reaches sign out from the keyboard", async () => {
+      mockApis({ modes: OIDC_MODES });
+      const user = userEvent.setup();
+      renderWithProviders(<AccountMenu />);
+      const trigger = await screen.findByRole("button", { name: /account/i });
+      await screen.findByText("AL");
+      trigger.focus();
+
+      await user.keyboard("{ArrowDown}");
+      await screen.findByText(/sign out/i);
+      await user.keyboard("{End}");
+
+      expect(
+        screen.getByRole("menuitem", { name: /sign out/i }),
+      ).toHaveFocus();
     });
   });
 });

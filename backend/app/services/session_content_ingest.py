@@ -9,6 +9,7 @@ upload, or recorded without one."""
 
 import json
 import math
+import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from fnmatch import fnmatchcase
@@ -16,6 +17,7 @@ from fnmatch import fnmatchcase
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.local_paths import place_text
+from app.core.session_content_keys import body_key
 from app.core.time import as_utc
 from app.models.agent_session import AgentSession, AgentSessionContent
 from app.models.companion import CompanionInstallation, CompanionProjectMapping
@@ -25,6 +27,7 @@ from app.schemas.session_content import (
     MAX_INSTALLATION_BODY_BYTES,
     MAX_SESSION_BODY_BYTES,
     STAGING_TTL,
+    PREVIEW_BYTES,
     WITH_BODY,
     ContentAck,
     ContentDeclaration,
@@ -34,6 +37,7 @@ from app.schemas.session_content import (
 from app.services.rich_capture import effective_capture, grants_bodies
 from app.services.session_history_cutoff import MAX_CLOCK_SKEW
 from app.services.session_search_index import SessionSearchIndexWriter
+from app.services.storage.session_content import content_store, stored
 
 JSON_MEDIA_TYPES = frozenset({"application/json"})
 NDJSON_MEDIA_TYPES = frozenset({"application/x-ndjson"})
@@ -201,6 +205,7 @@ class SessionContentIngest:
         level = effective_capture(mapping, installation).effective_content_level
         now = datetime.now(timezone.utc)
         accepted_inline = []
+        inline_texts = {}
         for item in record.contents:
             if cutoff is not None and as_utc(item.occurred_at) <= cutoff:
                 declared.acks.append(self._ack(record, item, "dropped"))
@@ -242,6 +247,8 @@ class SessionContentIngest:
                     self._accept_body(content, item, now)
                     if content.state == "available":
                         accepted_inline.append(content)
+                        inline_texts[content.content_key] = content.inline_text
+                        await self._store_inline(content)
             if server_coverage is not None:
                 content.state = "recorded"
                 content.coverage, content.coverage_reason = server_coverage
@@ -253,9 +260,26 @@ class SessionContentIngest:
         await self.db.flush()
         # Searchable in the same transaction as the bodies themselves.
         await SessionSearchIndexWriter(self.db).index_new_contents(
-            session, accepted_inline
+            session, accepted_inline, inline_texts=inline_texts
         )
         return declared
+
+    @staticmethod
+    async def _store_inline(content: AgentSessionContent) -> None:
+        if "\x00" not in (content.inline_text or ""):
+            return
+        # PostgreSQL text cannot hold NUL. Keep the verified body byte-for-byte
+        # in the existing object store, including on older readers during rollout.
+        body = content.inline_text.encode()
+        content.id = uuid.uuid4()
+        store = content_store()
+        key = body_key(content)
+        await stored(store.put, key, body)
+        content.storage_backend, content.storage_key = store.backend, key
+        content.preview = (
+            body[:PREVIEW_BYTES].split(b"\x00", 1)[0].decode("utf-8", errors="ignore")
+        )
+        content.inline_text = None
 
     async def _generation(self, installation, record: RichCaptureRecord):
         reference = record.capture_generation

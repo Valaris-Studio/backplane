@@ -7,7 +7,6 @@ import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { useDashboardSummary } from "../use-dashboard";
 import { BoardStatsPanel } from "../../components/BoardStatsPanel";
-import { ActivityTrendPanel } from "../../components/ActivityTrendPanel";
 import type { DashboardSummary } from "@/types/dashboard";
 
 // Mirrors the real prod payload shape probed on 2026-08-14 (10 boards, 30
@@ -61,16 +60,26 @@ function summaryPayload(overrides: Partial<DashboardSummary> = {}) {
   } satisfies DashboardSummary;
 }
 
-// The panels as the Dashboard page wires them, driven by the REAL hook. The
-// page-level suites mock `useDashboardSummary` wholesale, so nothing until now
-// proved the hook actually delivers `board_stats`/`activity_trend` from an HTTP
-// response into the panels.
+// The board panel as the Dashboard page wires it, driven by the REAL hook. The
+// page-level suites mock `useDashboardSummary` wholesale, so nothing else
+// proves the hook actually delivers `board_stats` from an HTTP response into
+// the panel.
+//
+// The trend panel no longer reads the summary: it has its own request (see
+// use-activity-trend.test.tsx). `activity_trend` still rides the summary
+// untouched for other consumers (the MCP `get_workspace_summary` tool), so the
+// probe below pins that the hook keeps passing it through.
 function DashboardPanels({ slug }: { slug: string }) {
   const { data: summary } = useDashboardSummary(slug);
+  const trend = summary?.activity_trend;
   return (
     <>
       <BoardStatsPanel slug={slug} boardStats={summary?.board_stats} />
-      <ActivityTrendPanel trend={summary?.activity_trend} />
+      {trend && (
+        <output data-testid="summary-trend">
+          {trend.map((point) => `${point.day}=${point.count}`).join(" ")}
+        </output>
+      )}
     </>
   );
 }
@@ -104,7 +113,7 @@ describe("useDashboardSummary → dashboard panels", () => {
     );
   }
 
-  it("renders board_stats rows and the trend sparkline from the fetched summary", async () => {
+  it("renders board_stats rows and passes activity_trend through from the fetched summary", async () => {
     serveSummary([summaryPayload()]);
 
     renderWithProviders(<DashboardPanels slug="acme" />, {
@@ -116,10 +125,10 @@ describe("useDashboardSummary → dashboard panels", () => {
     expect(screen.getByRole("link", { name: /Acme/ })).toBeInTheDocument();
     expect(screen.getByTestId("overdue-badge")).toHaveTextContent("2");
 
-    // 7-day default window covers all three points: 4 + 7 + 2.
-    expect(screen.getByTestId("trend-total")).toHaveTextContent("13");
+    expect(screen.getByTestId("summary-trend")).toHaveTextContent(
+      "2026-08-12=4 2026-08-13=7 2026-08-14=2",
+    );
     expect(screen.queryByTestId("board-stats-empty")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("trend-empty")).not.toBeInTheDocument();
   });
 
   it("still renders empty states for a genuinely empty workspace", async () => {
@@ -137,7 +146,9 @@ describe("useDashboardSummary → dashboard panels", () => {
     });
 
     expect(await screen.findByTestId("board-stats-empty")).toBeInTheDocument();
-    expect(screen.getByTestId("trend-empty")).toBeInTheDocument();
+    // The board panel shows its empty state while loading too; the probe only
+    // exists once the summary has arrived.
+    expect(await screen.findByTestId("summary-trend")).toBeEmptyDOMElement();
   });
 
   it("shows fresh data when the dashboard is remounted, without a page refresh", async () => {
@@ -171,7 +182,9 @@ describe("useDashboardSummary → dashboard panels", () => {
         screen.getByRole("link", { name: /Acme Renamed/ }),
       ).toBeInTheDocument();
     });
-    expect(screen.getByTestId("trend-total")).toHaveTextContent("99");
+    expect(screen.getByTestId("summary-trend")).toHaveTextContent(
+      "2026-08-14=99",
+    );
   });
 
   it("issues exactly one summary request per dashboard view", async () => {

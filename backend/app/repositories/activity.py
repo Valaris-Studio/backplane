@@ -11,6 +11,15 @@ from sqlalchemy.orm import selectinload
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
 
 
+_TREND_GROUPING = (
+    Activity.entity_type,
+    Activity.action,
+    Activity.actor_id,
+    Activity.agent_id,
+    Activity.principal_key,
+)
+
+
 class ActivityRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
@@ -88,6 +97,60 @@ class ActivityRepository:
             (day, counts_by_iso_day.get(day.isoformat(), 0))
             for day in (oldest_day + timedelta(days=offset) for offset in range(days))
         ]
+
+    async def trend_counts(
+        self,
+        workspace_id: uuid.UUID,
+        window_start_utc: datetime,
+        window_end_utc: datetime,
+        day_offset_minutes: int,
+        board_id: uuid.UUID | None = None,
+    ) -> list[
+        tuple[str, ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
+    ]:
+        local_day = self._local_day(Activity.created_at, day_offset_minutes).label("local_day")
+        stmt = (
+            select(local_day, *_TREND_GROUPING, func.count(Activity.id))
+            .where(Activity.workspace_id == workspace_id)
+            .where(Activity.created_at >= window_start_utc)
+            .where(Activity.created_at < window_end_utc)
+            # By label name: repeating the expression would bind the offset a
+            # second time, and Postgres does not see two parameters as one
+            # grouped expression.
+            .group_by("local_day", *_TREND_GROUPING)
+        )
+        if board_id is not None:
+            stmt = stmt.where(Activity.board_id == board_id)
+        result = await self.db.execute(stmt)
+        # Postgres yields a date, SQLite a string.
+        return [(str(row[0]), *row[1:]) for row in result.all()]
+
+    async def trend_totals(
+        self,
+        workspace_id: uuid.UUID,
+        start_utc: datetime,
+        end_utc: datetime,
+        board_id: uuid.UUID | None = None,
+    ) -> list[
+        tuple[ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
+    ]:
+        stmt = (
+            select(*_TREND_GROUPING, func.count(Activity.id))
+            .where(Activity.workspace_id == workspace_id)
+            .where(Activity.created_at >= start_utc)
+            .where(Activity.created_at < end_utc)
+            .group_by(*_TREND_GROUPING)
+        )
+        if board_id is not None:
+            stmt = stmt.where(Activity.board_id == board_id)
+        result = await self.db.execute(stmt)
+        return [tuple(row) for row in result.all()]
+
+    def _local_day(self, utc_column, offset_minutes: int):
+        # No shared spelling: Postgres adds an interval, SQLite takes a modifier string.
+        if self.db.get_bind().dialect.name == "postgresql":
+            return func.date(utc_column + func.make_interval(0, 0, 0, 0, 0, offset_minutes))
+        return func.date(utc_column, f"{offset_minutes:+d} minutes")
 
     async def list_board_timeline(
         self, board_id: uuid.UUID, limit: int = 5000

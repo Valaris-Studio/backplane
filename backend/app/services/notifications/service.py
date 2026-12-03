@@ -17,6 +17,7 @@ from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.time import as_naive_utc_filter
 from app.exceptions import ResourceNotFoundError
 from app.models.notifications.notification import Notification
 from app.repositories.notifications.notification import NotificationRepository
@@ -66,7 +67,7 @@ class NotificationApiService:
             user_id,
             workspace_id=workspace_id,
             limit=limit,
-            before=before,
+            before=as_naive_utc_filter(before, "before"),
             unread_only=unread_only,
         )
 

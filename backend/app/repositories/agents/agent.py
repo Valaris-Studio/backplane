@@ -22,6 +22,12 @@ class AgentRepository(BaseRepository[Agent]):
         result = await self.db.execute(query)
         return list(result.scalars().all())
 
+    async def names_by_ids(self, agent_ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+        if not agent_ids:
+            return {}
+        rows = await self.db.execute(select(Agent.id, Agent.name).where(Agent.id.in_(agent_ids)))
+        return dict(rows.all())
+
     async def get_current(self, agent_id: uuid.UUID) -> Agent | None:
         """Re-read from the database even if this session already holds the
         row, so an authorization re-check sees a concurrent deactivation."""

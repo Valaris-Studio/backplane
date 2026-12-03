@@ -301,20 +301,18 @@ export function CoreConceptsLoopMode() {
         step: the runner re-fetches the board's effective skill set at the top
         of every iteration and materializes it into the working tree before
         the session starts. Bind, pin, or publish mid-run and the next
-        iteration picks up the change — the same live-instrument property as
-        the prompt. Unbinding stops updates but does not yet remove the
-        already-materialized files from the loop working directory:
-        materialization only ever adds, so a removed skill&apos;s directory
-        lingers until that cleanup ships.
+        iteration picks up the change, the same live-instrument property as
+        the prompt. Unbind a skill or turn it off and the runner removes its files
+        from the loop working directory before the next session starts.
       </p>
       <p>
         The traffic also flows the other way. With{" "}
-        <code>skills_proposal_enabled</code> — on by default in the loop
-        config — a session that proved out a durable method can distill it
-        into a proposed skill via <code>propose_skill</code>. Nothing
-        publishes on its own: the proposal waits in the approvals queue for a
-        human, and only approval makes it part of what future iterations are
-        taught.
+        <code>skills_proposal_enabled</code>, on by default in the loop
+        config, a session that proved out a durable method can distill it
+        into a proposed skill via <code>save_skill</code> or the older{" "}
+        <code>propose_skill</code>. Nothing publishes on its own: the proposal
+        waits in the approvals queue for someone with skill rights, and only
+        approval makes it part of what future iterations are taught.
       </p>
 
       <h2 id="stopping">Knowing why it stopped</h2>

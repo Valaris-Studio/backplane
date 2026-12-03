@@ -29,6 +29,43 @@ export interface ActivityTrendPoint {
   count: number;
 }
 
+export type ActivityTrendActorKind = "user" | "agent" | "others";
+
+export interface ActivityTrendActor {
+  /**
+   * `user:{id}`, `agent:{id}`, or a server-side fold past 12 actors: one per
+   * kind (`others:user`, `others:agent`), or a single `others` from servers
+   * that predate folding by kind.
+   */
+  key: string;
+  kind: ActivityTrendActorKind;
+  /** Null for a deleted agent and for a fold. */
+  name: string | null;
+  total: number;
+  /** How many actors a fold holds; null on named actors. */
+  member_count?: number | null;
+  /** What a fold holds; null on named actors and on a single legacy fold. */
+  folded_kind?: "user" | "agent" | null;
+}
+
+/** `[day_index, family_index, actor_index, count]`, non-zero only. */
+export type ActivityTrendCell = [number, number, number, number];
+/** `[family_index, actor_index, count]` for the period before the window. */
+export type ActivityTrendPreviousCell = [number, number, number];
+
+export interface ActivityTrendRead {
+  /** The IANA zone the server bucketed in; differs from the request on fallback. */
+  timezone: string;
+  /** Local calendar days (`YYYY-MM-DD`), oldest first; the last one is today. */
+  days: string[];
+  workspace_created_on: string;
+  families: { key: string }[];
+  actors: ActivityTrendActor[];
+  cells: ActivityTrendCell[];
+  previous: { start: string; end: string; cells: ActivityTrendPreviousCell[] };
+  total: number;
+}
+
 export interface DashboardSummary {
   board_count: number;
   card_count: number;

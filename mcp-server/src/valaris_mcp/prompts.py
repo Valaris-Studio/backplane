@@ -94,7 +94,8 @@ Keys MUST match exactly, otherwise the structured view will not render:
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PHASE 3 — BUILD
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-Execute these tool calls in order:
+Execute these tool calls in order. First widen the session for steps 4, 6 and 9:
+enable_toolsets(toolset_ids=["collaboration", "workspaces"])
 
 1. create_board(workspace_slug="{workspace_slug}", name=<project_name>, description=<one_liner>)
    Save the returned board_id.
@@ -899,10 +900,12 @@ Implementation record should include:
   - Open questions or follow-ups
 
 If a durable, reusable methodology emerged from this work (a debugging
-recipe, a migration playbook — not card-specific detail), distill it into a
-skill. Runner-keyed sessions call propose_skill (lands as a draft pending
-human approval, never auto-published; the backend rejects human callers).
-Human sessions author it directly in the workspace Skills Library instead.
+recipe, a migration playbook, not card-specific detail), distill it into a
+skill with save_skill (the skill_from_thread prompt walks through it). A
+person or interactive agent with skill rights publishes directly; a runner's
+save waits for approval by a workspace member with skill rights. A runner must pass
+board_id="{board_id}". People's sessions use save_skill; propose_skill is for
+runners without save_skill.
 """
 
 
@@ -966,8 +969,9 @@ Completion record should include:
   - Any follow-up items or tech debt noted
 
 If a reusable methodology surfaced during implementation and was not yet
-distilled into a skill (see the implement prompt), do it now — propose_skill
-for runner-keyed sessions, the Skills Library for human ones.
+distilled into a skill (see the implement prompt), do it now with save_skill.
+A runner must pass board_id="{board_id}". People's sessions use save_skill;
+propose_skill is for runners without save_skill.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 PHASE 3 — UNBLOCK
@@ -991,4 +995,92 @@ Output:
   COMPLETED: <card_title> ({card_id})
   UNBLOCKED: <list of unblocked cards, or "None">
   SUGGESTED NEXT: <card_title> (<card_id>) — <rationale>
+"""
+
+
+# ---------------------------------------------------------------------------
+# 11. Skill authoring
+# ---------------------------------------------------------------------------
+
+_SKILL_WRITING_RULES = """\
+  - Separate the reusable procedure from this task's facts. Names, ids,
+    dates and one-off values stay out unless they are part of the procedure.
+  - Record lessons, not a log of what happened: what to do, in which order,
+    what to check, and the mistakes worth avoiding.
+  - State what good output looks like, so the next agent can tell when it
+    is done.
+  - Keep the SKILL.md frontmatter name and description specific enough to
+    trigger: say what the skill does and when to use it."""
+
+_SKILL_SAVE_REPORT = """\
+Report the returned status honestly:
+  - published: the version is live. Say which version, and that
+    restore_skill can bring back the previous one.
+  - pending_review: nothing is live yet. A workspace member with skill
+    rights must approve it. Do not wait for the decision.
+  - unchanged: nothing was saved, because the files are already the latest.
+  - an error: quote it. On stale_base_version, get_skill again, reapply the
+    change to the current files and save with the new base_version."""
+
+
+@mcp.prompt()
+def skill_from_thread(workspace_slug: str, board_id: str = "") -> str:
+    """Turn what this conversation worked out into a reusable skill, or improve the skill that already covers it."""
+    board_scope = f"\nBOARD: {board_id}" if board_id else ""
+    board_filter = f', board_id="{board_id}"' if board_id else ""
+    return f"""\
+Distill the reusable procedure from this conversation into a skill.
+
+WORKSPACE: {workspace_slug}{board_scope}
+
+STEP 1: LOOK FOR AN EXISTING SKILL
+  list_skills(workspace_slug="{workspace_slug}")
+  If a skill already covers this procedure, improve it instead of creating
+  a near-duplicate: read it with get_skill and keep its version to pass as
+  base_version when you save.
+
+STEP 2: WRITE THE BUNDLE
+  A SKILL.md plus any text support files.
+{_SKILL_WRITING_RULES}
+
+STEP 3: SAVE
+  save_skill(workspace_slug="{workspace_slug}", slug=<skill_slug>,
+    files=<the bundle>, reason=<why>{board_filter})
+  Add base_version=<version from get_skill> when improving an existing
+  skill; omit it for a new one.
+
+{_SKILL_SAVE_REPORT}
+"""
+
+
+@mcp.prompt()
+def improve_skill(workspace_slug: str, slug: str) -> str:
+    """Improve an existing skill with what this conversation learned and save it as a new version."""
+    return f"""\
+Improve the skill "{slug}" with what this conversation learned.
+
+WORKSPACE: {workspace_slug}
+SKILL: {slug}
+
+STEP 1: READ WHAT EXISTS
+  list_skills(workspace_slug="{workspace_slug}")
+  Confirm "{slug}" is the right home for the change. Improve the existing
+  skill that covers the procedure; never create a near-duplicate.
+  get_skill(workspace_slug="{workspace_slug}", slug="{slug}")
+  Note the returned version: it is your base_version. Fetch any truncated
+  file whole with file_path before editing it.
+
+STEP 2: REVISE THE BUNDLE
+  Change only what the lesson requires and keep the rest verbatim.
+{_SKILL_WRITING_RULES}
+
+STEP 3: SAVE
+  save_skill(workspace_slug="{workspace_slug}", slug="{slug}",
+    files=<changed files only>, reason=<why>,
+    base_version=<version from get_skill>)
+  Pass delete_paths for files the skill no longer needs.
+  A runner must also pass board_id=<board UUID>. People's sessions use
+  save_skill; propose_skill is for runners without save_skill.
+
+{_SKILL_SAVE_REPORT}
 """

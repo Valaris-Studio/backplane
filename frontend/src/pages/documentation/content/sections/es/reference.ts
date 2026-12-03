@@ -364,8 +364,8 @@ const ES_MCP_TOOL_CATALOG = {
   "UUID of the board; the board's slug also works.": "UUID del tablero; también funciona su slug.",
   "Return per-column counts and priority/status breakdowns with no cards. Most compact.":
     "Devuelve recuentos por columna y distribuciones de prioridad/status sin tarjetas. Es la opción más compacta.",
-  "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels for large boards.":
-    "Conserva las tarjetas, pero limita cada una a id/column_id/title/status/priority/card_type/labels.",
+  "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels plus the being-worked-on flag (agent_presence, active_execution_id) for large boards.":
+    "Conserva las tarjetas, pero limita cada una a id/column_id/title/status/priority/card_type/labels más el indicador de trabajo en curso (agent_presence, active_execution_id) en tableros grandes.",
   "Large boards can overflow the response cap — fall back to titles_only, then summary_only.":
     "Los tableros grandes pueden exceder el límite; usa titles_only y luego summary_only.",
   "summary_only wins over titles_only when both are set.":
@@ -665,8 +665,8 @@ const ES_MCP_TOOL_CATALOG = {
     "Incluye columnas sin tipo. Predeterminado true; runners autónomos deben usar false.",
   "True for cards past their due date.": "True para tarjetas vencidas.",
   "Maximum results, 1-100. Defaults to 50.": "Máximo 1-100; predeterminado 50.",
-  "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type only. Recommended for browse and triage queries; full responses carry every description and participant list.":
-    "Devuelve tarjetas compactas: solo id, title, column_id, column_name, column_type, labels, priority, status y card_type. Se recomienda para consultas de exploración y triage; las respuestas completas incluyen todas las descripciones y listas de participantes.",
+  "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type, plus agent_presence and active_execution_id. Description, participants and dependency counts are dropped. Recommended for browse and triage queries; full responses carry every description and participant list.":
+    "Devuelve tarjetas compactas: id, title, column_id, column_name, column_type, labels, priority, status, card_type, más agent_presence y active_execution_id. Se omiten la descripción, los participantes y los conteos de dependencias. Se recomienda para consultas de exploración y triage; las respuestas completas incluyen todas las descripciones y listas de participantes.",
   "Untyped-column cards (human scratchpad zones) are INCLUDED by default. Autonomous runners picking up work must pass include_untyped=false — those cards were deliberately parked by a human. User-facing reports can omit the flag.":
     "Las columnas sin tipo se INCLUYEN por defecto. Runners deben usar include_untyped=false.",
   "Full responses include every matched card's description, so a broad label or text query on a busy board can overflow the tool-result token budget. Pass summary_only=true to browse, then get_card for the one you need.":
@@ -1655,15 +1655,11 @@ const ES_MCP_TOOL_CATALOG = {
     "Los listados del espacio de trabajo ocultan las skills archivadas por defecto; pasa true para incluirlas. Se ignora cuando se indica board_id.",
   "Listings never inline file contents — install a skill by calling get_skill and writing each returned file verbatim into your local skills dir.":
     "Los listados nunca incluyen el contenido de los archivos: instala una skill llamando a get_skill y escribiendo cada archivo devuelto textualmente en tu directorio local de skills.",
-  "Fetch a skill version's files verbatim (SKILL.md plus support files) and its declared toolsets. Omitting version resolves the latest published one.":
-    "Obtiene textualmente los archivos de una versión de una skill (SKILL.md más archivos de apoyo) y sus toolsets declarados. Si se omite version, se resuelve la última versión publicada.",
   "The skill slug.": "El slug de la skill.",
   "Explicit version number. Omit to fetch the latest published version; pass explicitly to fetch a specific version or a draft.":
     "Número de versión explícito. Omítelo para obtener la última versión publicada; pásalo explícitamente para obtener una versión concreta o un borrador.",
   "Path of a single file to return in full, bypassing the per-file truncation cap.":
     "Ruta de un único archivo que se devuelve completo, omitiendo el límite de truncado por archivo.",
-  "Files longer than 6000 chars are truncated in the multi-file response (flagged via _files_truncated) — re-fetch each one in full with file_path.":
-    "Los archivos de más de 6000 caracteres se truncan en la respuesta multiarchivo (marcada vía _files_truncated); vuelve a obtener cada uno completo con file_path.",
   "A skill with no published version returns empty files; pass version explicitly to read a draft.":
     "Una skill sin versión publicada devuelve archivos vacíos; pasa version explícitamente para leer un borrador.",
   "Enable or disable a workspace skill on a board, optionally pinning a version. Idempotent — re-binding updates in place.":
@@ -1699,22 +1695,106 @@ const ES_MCP_TOOL_CATALOG = {
     "El id de la entrada del catálogo, obtenido de list_skill_catalog.",
   "Human sessions only: the backend rejects runner-bound callers (API keys linked to a runner identity) with a 403 — activation is a curation decision reserved for people.":
     "Solo para sesiones humanas: el backend rechaza con 403 a quienes llaman con identidad de runner (claves de API vinculadas a un runner), porque la activación es una decisión de curación reservada a las personas.",
-  "Propose a new skill (or version) for the workspace library. Lands as a draft pending human approval; idempotent — re-proposing returns the existing pending proposal.":
-    "Propone una skill nueva (o una nueva versión de una existente) para la biblioteca del espacio de trabajo. Queda como borrador pendiente de aprobación humana; idempotente: volver a proponer devuelve la propuesta pendiente existente.",
   "The skill slug the proposal creates or versions.":
     "El slug de la skill que la propuesta crea o versiona.",
   'The skill\'s files as [{"path": ..., "content": ...}] — SKILL.md plus any support files, contents sent verbatim.':
     'Los archivos de la skill como [{"path": ..., "content": ...}]: SKILL.md más cualquier archivo de apoyo, con el contenido enviado textualmente.',
-  "Display name. Omit to let the backend take it from the SKILL.md frontmatter, which is authoritative.":
-    "Nombre para mostrar. Omítelo para que el backend lo tome del frontmatter de SKILL.md, que es la fuente autoritativa.",
-  "Description. Omit to let the backend take it from the SKILL.md frontmatter, which is authoritative.":
-    "Descripción. Omítela para que el backend la tome del frontmatter de SKILL.md, que es la fuente autoritativa.",
   "Board UUID or slug (backend-resolved) to associate the proposal with — e.g. the board whose loop produced it.":
     "UUID o slug del tablero (resuelto por el backend) al que asociar la propuesta, p. ej. el tablero cuyo loop la produjo.",
-  "Nothing is published until a human approves — poll get_approval_status with the returned approval_id before relying on the skill.":
-    "Nada se publica hasta que un humano lo aprueba: consulta get_approval_status con el approval_id devuelto antes de confiar en la skill.",
   "File contents are sent verbatim on this write path — the 6000-char truncation cap only applies to reads via get_skill.":
     "El contenido de los archivos se envía textualmente en esta ruta de escritura: el límite de truncado de 6000 caracteres solo aplica a lecturas vía get_skill.",
+  "Fetch a skill version's files verbatim and its declared toolsets, or the skill's version history or a per-file diff. Omitting version resolves the latest published one.":
+    "Obtiene textualmente los archivos de una versión de una skill y sus toolsets declarados, o el historial de versiones de la skill o un diff por archivo. Si se omite version, se resuelve la última versión publicada.",
+  "Pass true to list the skill's versions instead of files, newest first and 20 per page: version, status, author, credential kind, reason, creation time and the version it was restored from.":
+    "Pasa true para listar las versiones de la skill en lugar de los archivos, de la más reciente a la más antigua y 20 por página: versión, estado, autor, tipo de credencial, motivo, fecha de creación y la versión desde la que se restauró.",
+  "With history, return the page of versions older than this one. Use the next_before_version of the previous page.":
+    "Con history, devuelve la página de versiones anteriores a esta. Usa el next_before_version de la página anterior.",
+  "Return a per-file diff from this version to version, or to the latest published version when version is omitted.":
+    "Devuelve un diff por archivo desde esta versión hasta version, o hasta la última versión publicada cuando se omite version.",
+  "Files longer than 6000 chars are truncated in the multi-file response (each one carries truncated: true, counted in _files_truncated). Fetch each one in full with file_path.":
+    "Los archivos de más de 6000 caracteres se truncan en la respuesta con varios archivos (cada uno lleva truncated: true y se cuenta en _files_truncated). Obtén cada uno completo con file_path.",
+  "Every file carries sha256, size and executable for the stored file, also when its content is truncated.":
+    "Cada archivo incluye sha256, size y executable del archivo almacenado, también cuando su contenido está truncado.",
+  "Pass the returned version as base_version when you save a change with save_skill.":
+    "Pasa la versión devuelta como base_version cuando guardes un cambio con save_skill.",
+  "Create a skill or save a new version. With skill rights it publishes directly; a runner's save waits for approval by a workspace member with skill rights.":
+    "Crea una skill o guarda una nueva versión. Con permisos sobre skills se publica directamente; lo que guarda un runner espera la aprobación de un miembro del espacio de trabajo con permisos sobre skills.",
+  "The skill slug to create or to save a new version of.":
+    "El slug de la skill que se crea o de la que se guarda una nueva versión.",
+  "Files as [{\"path\": ..., \"content\": ..., \"executable\": ...}], contents sent verbatim; executable is optional. Send a binary file as content_base64 instead of content. For a new skill this is the whole bundle and must include SKILL.md. For an existing skill it lists only the files to add or replace.":
+    "Archivos como [{\"path\": ..., \"content\": ..., \"executable\": ...}], con el contenido enviado textualmente; executable es opcional. Envía un archivo binario como content_base64 en lugar de content. Para una skill nueva es el paquete completo y debe incluir SKILL.md. Para una skill existente lista solo los archivos que se añaden o reemplazan.",
+  "Why the skill changed. Shown in the skill's history.":
+    "Por qué cambió la skill. Se muestra en el historial de la skill.",
+  "The version the change was made on, as returned by get_skill. Required for an existing skill; omit for a new one.":
+    "La versión sobre la que se hizo el cambio, tal como la devuelve get_skill. Obligatoria para una skill existente; omítela para una nueva.",
+  "Paths to remove from base_version. Only for an existing skill; SKILL.md cannot be removed.":
+    "Rutas que se quitan de base_version. Solo para una skill existente; SKILL.md no se puede quitar.",
+  "UUID of the board the skill came from. Required when a runner saves, so the board's skill proposal switch is consulted.":
+    "UUID del tablero del que salió la skill. Obligatorio cuando guarda un runner, para que se consulte el interruptor de propuestas de skills del tablero.",
+  "Outside the default hand: call enable_toolsets with the skills toolset first.":
+    "Fuera de la mano predeterminada: llama primero a enable_toolsets con el toolset skills.",
+  "Read status in the result. published means the version is live, pending_review means it waits for approval and nothing is live yet, unchanged means the files already match the latest published version.":
+    "Lee status en el resultado. published significa que la versión está activa, pending_review que espera aprobación y todavía no hay nada activo, unchanged que los archivos ya coinciden con la última versión publicada.",
+  "A stale base_version returns a 409 with current_version. Call get_skill again, reapply the change to the current files and save with the new base_version.":
+    "Un base_version desactualizado devuelve un 409 con current_version. Llama de nuevo a get_skill, vuelve a aplicar el cambio sobre los archivos actuales y guarda con el nuevo base_version.",
+  "Do not wait or poll for an approval: carry on with the work.":
+    "No esperes ni consultes repetidamente una aprobación: continúa con el trabajo.",
+  "A person's key without skill rights is refused with a 403.":
+    "La clave de una persona sin permisos sobre skills se rechaza con un 403.",
+  "Republish the files of an earlier published version as a new version. Nothing is written when the latest published version already has those files.":
+    "Vuelve a publicar los archivos de una versión publicada anterior como una versión nueva. No se escribe nada cuando la última versión publicada ya tiene esos archivos.",
+  "The published version whose files to bring back.":
+    "La versión publicada cuyos archivos se recuperan.",
+  "Why the version is restored. Shown in the skill's history.":
+    "Por qué se restaura la versión. Se muestra en el historial de la skill.",
+  "Import a skill from a public GitHub repository as an unpublished draft. Without path it only lists the skills found in the source and imports nothing.":
+    "Importa una skill desde un repositorio público de GitHub como borrador sin publicar. Sin path solo lista las skills encontradas en el origen y no importa nada.",
+  "The repository as owner/repo, owner/repo@ref, or a github.com repository, tree or SKILL.md URL.":
+    "El repositorio como owner/repo, owner/repo@ref, o una URL de github.com de un repositorio, un árbol o un SKILL.md.",
+  "The skill directory to import, as listed in the candidates; \".\" is the repository root. Omit to list candidates only.":
+    "El directorio de la skill que se importa, tal como aparece en los candidatos; \".\" es la raíz del repositorio. Omítelo para solo listar candidatos.",
+  "Branch, tag or commit to read. Omit for the default branch.":
+    "Rama, etiqueta o commit que se lee. Omítelo para usar la rama predeterminada.",
+  "The slug to save the skill under. Omit to derive it from the skill's name.":
+    "El slug con el que se guarda la skill. Omítelo para derivarlo del nombre de la skill.",
+  "Paths relative to the skill directory to leave out: an exact file, or a directory prefix ending in /.":
+    "Rutas relativas al directorio de la skill que se dejan fuera: un archivo exacto, o un prefijo de directorio terminado en /.",
+  "An import never publishes: it lands as a draft version that a workspace member with skill rights reviews and publishes.":
+    "Una importación nunca publica: llega como una versión en borrador que un miembro del espacio de trabajo con permisos sobre skills revisa y publica.",
+  "Public GitHub repositories only. A private or missing repository answers 404.":
+    "Solo repositorios públicos de GitHub. Un repositorio privado o inexistente responde 404.",
+  "A 409 slug_taken carries context.suggested_slug: pass it as slug. A 413 skill_bundle_over_limit lists up to 50 files in context.files, the largest first: pass the ones to drop as exclude. SKILL.md, which cannot be left out, is never listed, but context.files_total and context.bytes_total count it with every other file the import would keep. A 404 skill_not_found_at_path lists up to 20 skill directories in context.candidates, of context.candidates_total.":
+    "Un 409 slug_taken trae context.suggested_slug: pásalo como slug. Un 413 skill_bundle_over_limit lista hasta 50 archivos en context.files, los más grandes primero: pasa los que quieras quitar como exclude. SKILL.md, que no se puede omitir, nunca aparece en la lista, pero context.files_total y context.bytes_total lo cuentan junto con todos los demás archivos que la importación conservaría. Un 404 skill_not_found_at_path lista hasta 20 directorios de skill en context.candidates, de context.candidates_total.",
+  "A 429 source_rate_limited carries context.reset_at; a 429 import_rate_limited carries context.retry_after_seconds; a 504 source_timeout means GitHub was slow: try again later. A 422 commit_not_on_default_branch asks for a branch or tag name. A 422 unsupported_file_names lists the files to exclude in context.paths.":
+    "Un 429 source_rate_limited trae context.reset_at; un 429 import_rate_limited trae context.retry_after_seconds; un 504 source_timeout significa que GitHub tardó demasiado: inténtalo más tarde. Un 422 commit_not_on_default_branch pide el nombre de una rama o un tag. Un 422 unsupported_file_names lista en context.paths los archivos a excluir.",
+  "Read status in the receipt: created, new_version or unchanged. Importing a branch that has moved creates a new draft version.":
+    "Lee status en el recibo: created, new_version o unchanged. Importar una rama que ha avanzado crea una nueva versión en borrador.",
+  "Agent-linked keys are refused with a 403.":
+    "Las claves vinculadas a un agente se rechazan con un 403.",
+  "History is kept: the restore adds a version and status reports restored, or unchanged when nothing was written.":
+    "El historial se conserva: la restauración añade una versión y status indica restored, o unchanged cuando no se escribió nada.",
+  "Propose a skill or version as a draft that waits for approval by a workspace member with skill rights. Idempotent: the same files return the pending proposal.":
+    "Propone una skill o una versión como borrador a la espera de la aprobación de un miembro del espacio de trabajo con permisos sobre skills. Idempotente: los mismos archivos devuelven la propuesta pendiente.",
+  "The version the change was made on, as returned by get_skill.":
+    "La versión sobre la que se hizo el cambio, tal como la devuelve get_skill.",
+  "Nothing is published until a workspace member with skill rights approves. Do not wait or poll for the decision.":
+    "Nada se publica hasta que lo aprueba un miembro del espacio de trabajo con permisos sobre skills. No esperes ni consultes repetidamente la decisión.",
+  "Name and description come from the SKILL.md frontmatter.":
+    "El nombre y la descripción salen del frontmatter de SKILL.md.",
+  "For runners. The platform refuses a proposal from a person's session with a 403 use_save_skill; backplane-mcp 0.10.1 and newer then save the same files through save_skill and say so in _hint, which publishes at once with skill rights. With base_version, files the call does not send are kept.":
+    "Para runners. La plataforma rechaza con un 403 use_save_skill una propuesta hecha desde la sesión de una persona; backplane-mcp 0.10.1 y posteriores guardan entonces los mismos archivos con save_skill y lo indican en _hint, lo que publica de inmediato con permisos sobre skills. Con base_version, los archivos que la llamada no envía se conservan.",
+  "Slug of the workspace whose skill library receives the skill.":
+    "Slug del espacio de trabajo cuya biblioteca de skills recibe la skill.",
+  "ID of the board the work happened on. Passed to save_skill, which a runner needs.":
+    "ID del tablero donde se hizo el trabajo. Se pasa a save_skill, que lo necesita cuando guarda un runner.",
+  "Slug of the workspace that owns the skill.":
+    "Slug del espacio de trabajo al que pertenece la skill.",
+  "Slug of the skill to improve.":
+    "Slug de la skill que se mejora.",
+  "Turn what a conversation worked out into a reusable skill: check the library first, improve an existing skill instead of adding a near-duplicate, write the procedure without this task's facts, save it with save_skill and report the returned status.":
+    "Convierte lo que resolvió una conversación en una skill reutilizable: revisa primero la biblioteca, mejora una skill existente en lugar de añadir un casi duplicado, escribe el procedimiento sin los datos de esta tarea, guárdalo con save_skill e informa el estado devuelto.",
+  "Improve an existing skill with what a conversation learned: read the current version, change only what the lesson requires, save it with save_skill on that base version and report the returned status.":
+    "Mejora una skill existente con lo aprendido en una conversación: lee la versión actual, cambia solo lo que la lección exige, guárdala con save_skill sobre esa versión base e informa el estado devuelto.",
   "Whether loop agents on this board may call propose_skill. Defaults to true (backend-enforced). When false the backend strips propose_skill from the loop's served tool allowlist. Omit to leave unchanged.":
     "Si los agentes de loop de este tablero pueden llamar a propose_skill. Por defecto es true (lo aplica el backend). Cuando es false, el backend elimina propose_skill de la lista de herramientas servida al loop. Omítelo para dejarlo sin cambios.",
   "Returns version; tools and tool_count (the full live surface, even when this session is filtered); deprecated_aliases (retired names still callable until deprecated_removed_in) and allowlist_deprecated (the granted ones); toolsets (loaded ids, resolved_tool_count = the toolset hand before the allowlist intersection, the default, available ids and a hint to widen); allowlist_outside_toolsets (allowlist entries the loaded toolsets clip); listing_bytes and listing_tokens_estimate (bytes/4) for this session's compact tools/list; and annotated_tools.":
@@ -1735,8 +1815,8 @@ const ES_MCP_TOOL_CATALOG = {
     "Envía {} para vaciar un campo de tipo diccionario.",
   "Each stage's llm.context_sources[] entry is {\"kind\", \"filter\"?, \"as\"?}, with kind one of card_notes, board_definition, pinned_notes, sibling_cards, board_snapshot or review_history.":
     "Cada entrada de llm.context_sources[] de una etapa es {\"kind\", \"filter\"?, \"as\"?}, con kind igual a card_notes, board_definition, pinned_notes, sibling_cards, board_snapshot o review_history.",
-  "With board_id, each skill also reports the toolsets the board's loop grant does not cover.":
-    "Con board_id, cada skill también informa los toolsets que la concesión del loop del tablero no cubre.",
+  "With board_id, each skill also lists in uncovered_toolsets the toolsets the board's loop does not allow.":
+    "Con board_id, cada skill también lista en uncovered_toolsets los toolsets que el loop del tablero no permite.",
   "A non-member asking for a taken slug gets a 409 that reveals nothing about the existing workspace.":
     "Quien no es miembro y pide un slug ya ocupado recibe un 409 que no revela nada del espacio de trabajo existente.",
   "board_stats gives each board's card_count, overdue_count and cards by column_type (untyped included); activity_trend covers 30 days of {day, count}, with quiet days zero-filled.":
@@ -1780,6 +1860,10 @@ const ES_MCP_PROMPT_CATALOG = {
   "Claim a card interactively: pick from the backlog-typed column, move it into the active-typed column, and output an implementation brief. Runners use next_assignment.": "Toma una tarjeta de backlog, la mueve a active y genera un brief; runners usan next_assignment.",
   "Run the full delivery loop for one card: claim it, plan against the codebase, implement with strict TDD, verify, then move it to review with an implementation record.": "Ejecuta entrega completa con TDD y mueve a review.",
   "Close out a reviewed card: move it to Done, mark it completed, write a completion note, report newly unblocked cards, and suggest the next card to pick up.": "Cierra una tarjeta revisada, registra el resultado y los desbloqueos.",
+  "Turn what a conversation worked out into a reusable skill: check the library first, improve an existing skill instead of adding a near-duplicate, write the procedure without this task's facts, save it with save_skill and report the returned status.":
+    "Convierte lo que resolvió una conversación en una skill reutilizable: revisa primero la biblioteca, mejora una skill existente en lugar de añadir un casi duplicado, escribe el procedimiento sin los datos de esta tarea, guárdalo con save_skill e informa el estado devuelto.",
+  "Improve an existing skill with what a conversation learned: read the current version, change only what the lesson requires, save it with save_skill on that base version and report the returned status.":
+    "Mejora una skill existente con lo aprendido en una conversación: lee la versión actual, cambia solo lo que la lección exige, guárdala con save_skill sobre esa versión base e informa el estado devuelto.",
   "How a host invokes them": "Cómo los invoca un host",
   "In Claude Code and Claude Desktop, prompts appear in the slash- command palette. The host fetches the prompt template, interpolates any parameters the user typed, and sends the resulting prose to the model as a user turn. The model then executes it as a plan — no different from the user typing a long, careful instruction by hand.": "En Claude Code y Desktop aparecen como comandos con barra; el host interpola parámetros y envía el plan al modelo.",
   "The Go runner does not expand this MCP prompt catalog during stage assembly. It fetches workspace prompt configurations and pipeline assignments through REST, then gives the spawned coding-agent session its allowed MCP tools. MCP prompts are host-facing templates, separate from the platform's pipeline prompt configurations.": "El runner de Go no expande este catálogo de prompts MCP durante el armado de una etapa. Obtiene las configuraciones de prompts del espacio de trabajo y las asignaciones del pipeline mediante REST, y luego entrega a la sesión del agente de código las herramientas MCP permitidas. Los prompts MCP son plantillas para los hosts, distintas de las configuraciones de prompts del pipeline de la plataforma.",
@@ -2098,6 +2182,11 @@ const ES_ENVIRONMENT_VARIABLES = {
   "Local-disk path for resource uploads when GCS isn't configured. Persist this directory or volume in self-hosted deployments.": "Ruta de disco local para subir recursos cuando GCS no está configurado. Conserva este directorio o volumen en despliegues self-hosted.",
   "Last-resort provider tokens when a workspace has no matching stored git connection. Each credential is host-checked; there is no cross-provider fallback.": "Tokens de proveedor de último recurso cuando el espacio no tiene una conexión git compatible. Cada credencial se valida contra el host; no hay fallback entre proveedores.",
   "GitHub REST base URL, including GitHub Enterprise deployments.": "URL base de la API REST de GitHub, incluidas instalaciones de GitHub Enterprise.",
+  "Allows importing a skill from a public GitHub repository as a draft. Disable it for an install that must not reach the internet.": "Permite importar una habilidad desde un repositorio público de GitHub como borrador. Desactívalo en una instalación que no deba acceder a internet.",
+  "Optional token for skill import. Its only purpose is to lift GitHub's anonymous limit of 60 metadata requests an hour per IP. Give it no scopes: import reads public repositories only. It is sent to api.github.com only.":
+    "Token opcional para importar habilidades. Su único propósito es elevar el límite anónimo de GitHub de 60 solicitudes de metadatos por hora por IP. No le des ningún scope: la importación solo lee repositorios públicos. Solo se envía a api.github.com.",
+  "Path to a JSON file that replaces the suggested skill import sources shipped with the app. An empty list in the file hides the suggestions. Leave the setting empty to keep the shipped list. A file that is missing or malformed fails the request instead of falling back to the shipped list.":
+    "Ruta a un archivo JSON que reemplaza las fuentes sugeridas para importar habilidades incluidas con la aplicación. Una lista vacía en el archivo oculta las sugerencias. Deja el ajuste vacío para conservar la lista incluida. Un archivo ausente o mal formado hace fallar la solicitud en lugar de recurrir a la lista incluida.",
   "Allows Git Connections to fall back to the platform token after workspace credentials. Disable it for a strict multi-tenant posture.": "Permite que Git Connections recurra al token de la plataforma después de las credenciales del espacio. Desactívalo para un aislamiento multi-tenant estricto.",
   "Commit identity used by the backend merge worker.": "Identidad de commit usada por el worker de merge del backend.",
   "Age after which board health reports a non-terminal merge-queue entry as stale.": "Antigüedad tras la cual la salud del tablero marca como obsoleta una entrada no terminal de la cola de merge.",
@@ -2236,6 +2325,10 @@ const ES_MCP_TOOLSETS = {
     "las instrucciones del servidor indican a los agentes interactivos que instalen las skills del tablero",
   "read-only reporting used by the standup workflow":
     "informes de solo lectura que usa el flujo de standup",
+  "low use; left to make room for save_skill":
+    "poco uso; salió para dejar espacio a save_skill",
+  "non-destructive write; interactive agents save skills from a conversation":
+    "escritura no destructiva; los agentes interactivos guardan skills a partir de una conversación",
   "Pulled into it from groups the default hand does not load:":
     "Incorporadas a ella desde grupos que la mano predeterminada no carga:",
   "Why it is included":

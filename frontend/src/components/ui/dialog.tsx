@@ -355,6 +355,11 @@ const DialogContentImpl = React.forwardRef<
           role="dialog"
           aria-modal="true"
           aria-labelledby={titleId}
+          // Closed is closed to assistive technology at once: the exit tween
+          // is for the eye, and a modal still exposed while focus is back on
+          // the page can hold a screen reader's cursor inside it.
+          aria-hidden={open ? undefined : true}
+          inert={!open}
           tabIndex={-1}
           className={cn(
             "pointer-events-auto grid w-full max-w-xl max-h-[calc(100dvh-1.5rem)] gap-4 overflow-y-auto rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border border-border/75 bg-card/95 p-5 shadow-panel backdrop-blur-xl focus:outline-none sm:p-6",

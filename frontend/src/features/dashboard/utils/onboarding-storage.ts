@@ -20,6 +20,15 @@ export function mcpCalloutDismissedKey(slug: string): string {
   return `valaris:mcpCallout:dismissed:${slug}`;
 }
 
+// Holds "collapsed" or "dismissed"; absent means expanded.
+export function skillsGuideStateKey(slug: string): string {
+  return `valaris:skillsGuide:state:${slug}`;
+}
+
+export function skillsGuideTrackKey(slug: string): string {
+  return `valaris:skillsGuide:track:${slug}`;
+}
+
 function skippedStepsKey(slug: string): string {
   return `valaris:onboardingChecklist:skippedSteps:${slug}`;
 }

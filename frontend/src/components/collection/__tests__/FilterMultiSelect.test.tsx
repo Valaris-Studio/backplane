@@ -115,6 +115,46 @@ describe("FilterMultiSelect", () => {
     expect(screen.getByText(/no items match/i)).toBeInTheDocument();
   });
 
+  it("offers each option as a checkbox that says whether it is checked", async () => {
+    renderSelect(FEW, ["frontend"]);
+    await openMenu();
+
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: "frontend" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("menuitemcheckbox", { name: "backend" }),
+    ).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("opens on the search box, and the arrows lead into the options and back", async () => {
+    const user = userEvent.setup();
+    renderSelect(MANY);
+    await user.click(screen.getByRole("button", { name: /labels/i }));
+    const search = screen.getByTestId("filter-multi-select-search");
+
+    expect(search).toHaveFocus();
+
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("menuitemcheckbox", { name: "label-0" })).toHaveFocus();
+
+    await user.keyboard("{ArrowUp}");
+    expect(search).toHaveFocus();
+  });
+
+  it("narrows by typing and toggles a match, all from the keyboard", async () => {
+    const user = userEvent.setup();
+    const onChange = renderSelect(MANY);
+    screen.getByRole("button", { name: /labels/i }).focus();
+
+    await user.keyboard("{Enter}");
+    await user.keyboard("label-19");
+    await user.keyboard("{ArrowDown}[Space]");
+
+    expect(onChange).toHaveBeenCalledWith(["label-19"]);
+    expect(screen.getByRole("menuitemcheckbox", { name: "label-19" })).toHaveFocus();
+  });
+
   it("hides the search box for small option sets", async () => {
     renderSelect(FEW);
     await openMenu();

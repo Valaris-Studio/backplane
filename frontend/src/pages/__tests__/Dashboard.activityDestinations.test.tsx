@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useLocation } from "react-router-dom";
 import { ReturnLink } from "@/components/shared/ContextLink";
 import { stubAuthModes } from "@/features/sessions/__tests__/fixtures";
+import { emptyResponse } from "@/features/dashboard/__tests__/activity-trend-fixtures";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { renderBrowserNavigationRouter } from "@/test/navigation-router";
 import { act, screen, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
@@ -122,6 +123,7 @@ beforeEach(() => {
   server.use(
     http.get("/api/workspaces/acme", () => HttpResponse.json(workspace)),
     http.get("/api/workspaces/acme/boards", () => HttpResponse.json([board])),
+    http.get("/api/workspaces/acme/activity-trend", () => HttpResponse.json(emptyResponse(30))),
     http.get("/api/workspaces/acme/members", () => HttpResponse.json([{
       id: "membership-me", user_id: "user-me", email: "me@example.com",
       role: "owner", created_at: workspace.created_at,

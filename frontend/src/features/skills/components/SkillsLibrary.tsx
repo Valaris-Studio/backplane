@@ -1,573 +1,377 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { GraduationCap } from "lucide-react";
+import { ArrowLeft, CircleHelp, Download, GraduationCap } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/layout/EmptyState";
-import { Badge } from "@/components/ui/badge";
+import { badgeVariants } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MarkdownPreview } from "@/features/resources/components/preview/MarkdownPreview";
-import {
-  useApprovals,
-  useDecideApproval,
-} from "@/features/approvals/hooks/useApprovals";
-import { cn } from "@/lib/utils";
-import { resolveApiErrorMessage } from "@/lib/localized-errors";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { skillKeys } from "@/lib/query-keys";
-import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
-import { hasToolsets, type SkillVersionStatus } from "@/types/skill";
+import { cn } from "@/lib/utils";
+import type { SkillImportRequest } from "@/types/skill";
+import { useSkillSources } from "../api/use-skill-import";
 import {
   useActivateCatalogSkill,
-  useArchiveSkill,
-  usePublishSkillVersion,
-  useSkill,
   useSkillCatalog,
   useSkills,
-  useSkillVersion,
-  useUnarchiveSkill,
 } from "../api/use-skills";
+import { useCanImportSkills } from "../hooks/use-can-import-skills";
+import { useCanWriteSkills } from "../hooks/use-can-write-skills";
+import {
+  useLibrarySelection,
+  type LibrarySelection,
+} from "../hooks/use-library-selection";
+import { useSkillsGuideState } from "../hooks/use-skills-guide-state";
 import { SkillEditorDialog } from "./SkillEditorDialog";
+import { SkillsGuidePanel } from "./SkillsGuidePanel";
+import { CatalogEntryDetail } from "./library/CatalogEntryDetail";
+import { SkillDetailPane } from "./library/SkillDetailPane";
+import { SkillSourceDetail } from "./library/SkillSourceDetail";
+import { SkillsList } from "./library/SkillsList";
+import { findActivatedCopy } from "./library/library-rows";
 
-type LibraryTab = "workspace" | "catalog";
+// An import with no repository named yet: the dialog opens on its first step.
+const IMPORT_WITHOUT_SOURCE: SkillImportRequest = { source: "", ref: null };
 
-export function SkillsLibrary() {
+// Below Tailwind's `lg` the list and the detail replace each other. A
+// max-width query, so a browser that answers no media query reads as wide.
+const LIST_OR_DETAIL_QUERY = "(max-width: 1023.98px)";
+
+function showsListOrDetail() {
+  return window.matchMedia?.(LIST_OR_DETAIL_QUERY).matches ?? false;
+}
+
+type FocusAfterSelection = "detail-heading" | "search";
+
+interface SkillsLibraryProps {
+  /** Starts an import. The library only reports the request: whoever mounts
+   * it owns the import dialog. Without it the library offers no import. */
+  onImportFrom?: (request: SkillImportRequest) => void;
+}
+
+export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
   const { slug = "" } = useParams();
-  const { t, i18n } = useTranslation();
-  const [tab, setTab] = useState<LibraryTab>("workspace");
-  const [search, setSearch] = useState("");
+  const { t } = useTranslation();
+  const reducedMotion = useReducedMotion();
   const [showArchived, setShowArchived] = useState(false);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
-
   const [createSkillOpen, setCreateSkillOpen] = useState(false);
-  const [newVersionOpen, setNewVersionOpen] = useState(false);
+  const { selection, select } = useLibrarySelection();
+  const queryClient = useQueryClient();
+  const browseRegionRef = useRef<HTMLDivElement>(null);
+  const guideButtonRef = useRef<HTMLButtonElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const detailRef = useRef<HTMLDivElement>(null);
+  // Where focus goes once the next selection has rendered: on a phone the
+  // control that made it has just been hidden.
+  const focusAfterSelection = useRef<FocusAfterSelection | null>(null);
+
+  useEffect(() => {
+    const target = focusAfterSelection.current;
+    focusAfterSelection.current = null;
+    if (target === "search") searchInputRef.current?.focus();
+    // Every detail view opens with its name as its first h2.
+    if (target === "detail-heading")
+      detailRef.current?.querySelector<HTMLElement>("h2")?.focus();
+  }, [selection]);
+
+  function selectFromList(next: LibrarySelection) {
+    if (showsListOrDetail()) focusAfterSelection.current = "detail-heading";
+    select(next);
+  }
+
+  function backToList() {
+    focusAfterSelection.current = "search";
+    select(null);
+  }
+
+  // The skill's last draft was discarded elsewhere: every read of it answers
+  // 404, and the next list leaves it out.
+  const forgetEmptiedSkill = useCallback(() => {
+    select(null);
+    for (const listKey of [skillKeys.all(slug), skillKeys.archivedList(slug)]) {
+      void queryClient.invalidateQueries({ queryKey: listKey, exact: true });
+    }
+  }, [queryClient, select, slug]);
 
   const skillsQuery = useSkills(slug, { includeArchived: showArchived });
   const catalogQuery = useSkillCatalog(slug);
+  const sourcesQuery = useSkillSources(slug);
   const activateSkill = useActivateCatalogSkill(slug);
-  // Authoring (New skill / New version / Publish) is admin-only; members keep
-  // the read-only library. Gating the controls means a member never even
-  // sends the request.
-  const { isAdmin } = useWorkspaceAdmin(slug);
-  const publishVersion = usePublishSkillVersion(slug);
-  const archiveSkill = useArchiveSkill(slug);
-  const unarchiveSkill = useUnarchiveSkill(slug);
+  // Without write access the library stays read-only: gating the controls
+  // means the request is never even sent.
+  const { canWriteSkills, isLoading: writeRightsLoading } =
+    useCanWriteSkills(slug);
+  const { canImportSkills, isLoading: importRightsLoading } =
+    useCanImportSkills(slug);
+  const startImport = canImportSkills ? onImportFrom : undefined;
 
   const skills = useMemo(
     () => skillsQuery.data?.skills ?? [],
     [skillsQuery.data],
   );
-  // Selection resolves against the UNFILTERED list so the detail pane survives
-  // a search that filters the selected skill out of view.
-  const selectedSkill = skills.find((s) => s.slug === selectedSlug) ?? null;
-
-  const filteredSkills = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    if (!query) return skills;
-    return skills.filter(
-      (s) =>
-        s.name.toLowerCase().includes(query) ||
-        s.description.toLowerCase().includes(query),
-    );
-  }, [skills, search]);
-
-  // A catalog entry is activated when a workspace skill copied its slug or
-  // carries its "catalog:{id}@{version}" origin — the "@" delimiter keeps
-  // "catalog:foo-extended@1" from marking entry "foo".
-  function isEntryActivated(catalogId: string) {
-    return skills.some(
-      (skill) =>
-        skill.slug === catalogId ||
-        skill.origin?.startsWith("catalog:" + catalogId + "@"),
-    );
-  }
-
-  const detailQuery = useSkill(slug, selectedSkill?.slug ?? null);
-  const versionQuery = useSkillVersion(
-    slug,
-    selectedSkill?.slug ?? null,
-    selectedSkill?.latest_published_version ?? null,
+  // From the list's own flag: a proposal on an older version still waits
+  // when a newer draft came after it.
+  const skillsAwaitingReview = skills.filter(
+    (skill) => skill.has_pending_proposal,
+  ).length;
+  const catalogEntries = useMemo(
+    () => catalogQuery.data?.entries ?? [],
+    [catalogQuery.data],
+  );
+  // A failed or missing sources route and an instance with import turned off
+  // look the same here: no suggestions.
+  const sources = useMemo(
+    () =>
+      sourcesQuery.data?.import_enabled ? (sourcesQuery.data.sources ?? []) : [],
+    [sourcesQuery.data],
   );
 
-  // A new draft starts from the LATEST version by number — including an
-  // unpublished draft — not from the latest published one the preview shows.
-  const latestVersionNumber = detailQuery.data?.versions.length
-    ? Math.max(...detailQuery.data.versions.map((v) => v.version))
-    : null;
-  const draftSourceQuery = useSkillVersion(
-    slug,
-    newVersionOpen ? (selectedSkill?.slug ?? null) : null,
-    newVersionOpen ? latestVersionNumber : null,
-  );
+  // Selection resolves against the UNFILTERED lists so the detail pane
+  // survives a search that filters the selected row out of view.
+  const selectedEntry =
+    selection?.kind === "catalog"
+      ? (catalogEntries.find((entry) => entry.catalog_id === selection.id) ??
+        null)
+      : null;
+  // A link to a catalog entry that has since been activated lands on the
+  // workspace copy, the only one of the two with content to read.
+  const selectedSkill =
+    selection?.kind === "skill"
+      ? (skills.find((skill) => skill.slug === selection.id) ?? null)
+      : selectedEntry
+        ? findActivatedCopy(skills, selectedEntry.catalog_id)
+        : null;
+  const selectedSource =
+    selection?.kind === "source"
+      ? (sources.find((source) => source.id === selection.id) ?? null)
+      : null;
+  // A link naming something that is gone falls back to the list.
+  const hasSelection = Boolean(selectedSkill || selectedEntry || selectedSource);
 
-  // Absent key ⇒ no warnings: the field is a backend lint, not a contract
-  // every payload carries.
-  const lintWarnings = detailQuery.data?.lint_warnings ?? [];
+  const libraryIsEmpty = !skillsQuery.isLoading && skills.length === 0;
+  // The guide opens itself only where there is nothing else to read. Collapsed
+  // while the list loads, so a workspace with skills never flashes it open.
+  // The header button and the panel must agree on this default, or the
+  // button's first click appears to do nothing.
+  const guideDefaultState = libraryIsEmpty ? "expanded" : "collapsed";
+  const guide = useSkillsGuideState(slug, guideDefaultState);
+  // What the empty state says and offers depends on the person's rights, so
+  // it waits for them rather than flashing the reader's version at an admin.
+  const rightsLoading = writeRightsLoading || importRightsLoading;
+  const hasRowsToBrowse =
+    catalogEntries.length > 0 || sources.length > 0 || catalogQuery.isError;
 
-  // SKILL.md is the open-standard entry point; its content is shown verbatim.
-  const skillMarkdown =
-    versionQuery.data?.files.find((f) => f.path === "SKILL.md")?.content ??
-    versionQuery.data?.files[0]?.content;
-
-  const approvalsQuery = useApprovals(slug);
-  const decideApproval = useDecideApproval(slug);
-  const queryClient = useQueryClient();
-
-  // A proposed version is only actionable through its gating approval — match
-  // on category + payload slug so an unrelated pending skill_publication in
-  // the workspace cannot light up this skill's pane.
-  const pendingProposal = useMemo(() => {
-    if (!selectedSkill) return null;
-    const hasProposedVersion = detailQuery.data?.versions.some(
-      (version) => version.status === "proposed",
-    );
-    if (!hasProposedVersion) return null;
-    return (
-      approvalsQuery.data?.find(
-        (approval) =>
-          approval.category === "skill_publication" &&
-          approval.status === "pending" &&
-          approval.action_payload.slug === selectedSkill.slug,
-      ) ?? null
-    );
-  }, [selectedSkill, detailQuery.data, approvalsQuery.data]);
-
-  function decideProposal(decision: "approved" | "rejected") {
-    if (!pendingProposal || decideApproval.isPending) return;
-    const decidedSkillSlug = selectedSkill?.slug;
-    decideApproval.mutate(
-      {
-        approvalId: pendingProposal.id,
-        decision,
-        // Stored on the approval, never rendered from the catalog — a plain
-        // English trace of which surface decided it, not a translated string.
-        reason: "decided from skills library",
-      },
-      {
-        // Deciding publishes or rejects the version, so the skills queries
-        // this screen renders from go stale. The shared approvals hook knows
-        // nothing about skills — the invalidation belongs at the callsite.
-        onSuccess: () => {
-          queryClient.invalidateQueries({ queryKey: skillKeys.all(slug) });
-          if (decidedSkillSlug) {
-            queryClient.invalidateQueries({
-              queryKey: skillKeys.detail(slug, decidedSkillSlug),
-            });
-          }
-        },
-      },
-    );
+  function scrollToBrowseRegion() {
+    browseRegionRef.current?.scrollIntoView?.({
+      behavior: reducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
   }
-
-  function statusLabel(status: SkillVersionStatus) {
-    return t(`skills.status.${status}`, { defaultValue: status });
-  }
-
-  const showEmptyLibrary =
-    tab === "workspace" && !skillsQuery.isLoading && skills.length === 0;
 
   return (
     <div className="space-y-4">
       <PageHeader
         title={t("skills.title")}
-        description={t("skills.subtitle")}
+        // A node, not a string: PageHeader turns a string that does not fit
+        // into a marquee, and this sentence has to be readable at rest.
+        description={<>{t("skills.subtitle")}</>}
         actions={
-          isAdmin ? (
-            <Button type="button" onClick={() => setCreateSkillOpen(true)}>
-              {t("skills.authoring.newSkill")}
+          <>
+            {/* In the action row, which a pill fits without growing: under
+                the subtitle it would push the page down once the list loads. */}
+            {skillsAwaitingReview > 0 && (
+              <Link
+                to={`/${slug}/approvals`}
+                className={cn(
+                  badgeVariants({ variant: "warning" }),
+                  "hover:bg-warning/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                )}
+              >
+                {t("skills.list.waitingForReview", {
+                  count: skillsAwaitingReview,
+                })}
+              </Link>
+            )}
+            <Button
+              ref={guideButtonRef}
+              type="button"
+              variant="ghost"
+              onClick={guide.toggle}
+            >
+              <CircleHelp aria-hidden />
+              {t("skills.guide.open")}
             </Button>
-          ) : undefined
+            {startImport && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => startImport(IMPORT_WITHOUT_SOURCE)}
+              >
+                <Download aria-hidden />
+                {t("skills.import.action")}
+              </Button>
+            )}
+            {canWriteSkills && (
+              <Button type="button" onClick={() => setCreateSkillOpen(true)}>
+                {t("skills.authoring.newSkill")}
+              </Button>
+            )}
+          </>
         }
       />
 
-      {showEmptyLibrary ? (
-        <EmptyState
-          icon={GraduationCap}
-          title={t("skills.empty.title")}
-          description={t("skills.empty.description")}
-          action={
-            <Button type="button" onClick={() => setTab("catalog")}>
-              {t("skills.tabs.fromCatalog")}
-            </Button>
-          }
-        />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Card>
-            <CardContent className="space-y-3 p-4">
-              <div className="flex gap-1">
-                <Button
-                  type="button"
-                  variant={tab === "workspace" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setTab("workspace")}
-                >
-                  {t("skills.tabs.workspace")}
-                </Button>
-                <Button
-                  type="button"
-                  variant={tab === "catalog" ? "secondary" : "ghost"}
-                  size="sm"
-                  onClick={() => setTab("catalog")}
-                >
-                  {t("skills.tabs.fromCatalog")}
-                </Button>
-              </div>
+      <SkillsGuidePanel
+        workspaceSlug={slug}
+        defaultState={guideDefaultState}
+        selectedSkillSlug={selectedSkill?.slug ?? null}
+        onDismissed={() => guideButtonRef.current?.focus()}
+      />
 
-              {tab === "workspace" ? (
-                <>
-                  <Input
-                    type="search"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t("skills.searchPlaceholder")}
-                  />
-                  {/* Member-visible on purpose: the list GET is member-
-                      accessible; only archive-state CHANGES are admin-gated. */}
-                  <Checkbox
-                    checked={showArchived}
-                    onCheckedChange={setShowArchived}
-                    label={t("skills.archive.showArchived")}
-                  />
-                  {skillsQuery.isLoading ? (
-                    <div className="space-y-2">
-                      <Skeleton className="h-14 w-full" />
-                      <Skeleton className="h-14 w-full" />
-                    </div>
-                  ) : filteredSkills.length === 0 ? (
-                    <p className="py-4 text-sm text-muted-foreground">
-                      {t("skills.noMatches")}
-                    </p>
-                  ) : (
-                    <ul className="space-y-1">
-                      {filteredSkills.map((skill) => (
-                        <li key={skill.id}>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedSlug(skill.slug)}
-                            className={cn(
-                              "w-full rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors",
-                              skill.slug === selectedSlug
-                                ? "border-primary/40 bg-primary/5"
-                                : "border-transparent hover:bg-muted/60",
-                            )}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span className="text-sm font-medium text-foreground">
-                                {skill.name}
-                              </span>
-                              {skill.archived_at && (
-                                <Badge variant="outline">
-                                  {t("skills.archive.archivedBadge")}
-                                </Badge>
-                              )}
-                            </span>
-                            <span className="block text-xs text-muted-foreground">
-                              {skill.description}
-                            </span>
-                            {hasToolsets(skill) && (
-                              <span className="mt-1 flex flex-wrap gap-1">
-                                {skill.toolsets.map((toolsetId) => (
-                                  <Badge
-                                    key={toolsetId}
-                                    variant="secondary"
-                                    data-testid="skill-toolset-chip"
-                                  >
-                                    {toolsetId}
-                                  </Badge>
-                                ))}
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              ) : catalogQuery.isLoading ? (
-                <div className="space-y-2">
-                  <Skeleton className="h-14 w-full" />
-                  <Skeleton className="h-14 w-full" />
-                </div>
-              ) : (catalogQuery.data?.entries.length ?? 0) === 0 ? (
-                <p className="py-4 text-sm text-muted-foreground">
-                  {t("skills.catalog.empty")}
-                </p>
-              ) : (
-                <ul className="space-y-1">
-                  {catalogQuery.data?.entries.map((entry) => {
-                    const activated = isEntryActivated(entry.catalog_id);
-                    return (
-                      <li
-                        key={entry.catalog_id}
-                        className="flex items-start justify-between gap-3 rounded-[var(--radius-md)] px-3 py-2"
+      {libraryIsEmpty &&
+        (rightsLoading ? (
+          <Skeleton className="h-72 w-full" />
+        ) : (
+          <EmptyState
+            icon={GraduationCap}
+            title={t("skills.empty.title")}
+            description={
+              canWriteSkills
+                ? t("skills.empty.description")
+                : startImport
+                  ? t("skills.empty.descriptionImportOnly")
+                  : t("skills.empty.descriptionReader")
+            }
+            action={
+              (canWriteSkills || startImport) && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {canWriteSkills && catalogEntries.length > 0 && (
+                      <Button type="button" onClick={scrollToBrowseRegion}>
+                        {t("skills.empty.browseCatalog")}
+                      </Button>
+                    )}
+                    {startImport && (
+                      <Button
+                        type="button"
+                        variant={canWriteSkills ? "outline" : "default"}
+                        onClick={() => startImport(IMPORT_WITHOUT_SOURCE)}
                       >
-                        <div className="min-w-0">
-                          <span className="block text-sm font-medium text-foreground">
-                            {entry.name}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {entry.description}
-                          </span>
-                          {hasToolsets(entry) && (
-                            <span className="mt-1 flex flex-wrap gap-1">
-                              {(entry.toolsets ?? []).map((toolsetId) => (
-                                <Badge
-                                  key={toolsetId}
-                                  variant="secondary"
-                                  data-testid="skill-toolset-chip"
-                                >
-                                  {toolsetId}
-                                </Badge>
-                              ))}
-                            </span>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          {activated && (
-                            <Badge variant="secondary">
-                              {t("skills.catalog.activated")}
-                            </Badge>
-                          )}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={activated || activateSkill.isPending}
-                            onClick={() =>
-                              activateSkill.mutate(entry.catalog_id)
-                            }
-                          >
-                            {t("skills.catalog.activate")}
-                          </Button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </CardContent>
-          </Card>
+                        {t("skills.empty.importFromGithub")}
+                      </Button>
+                    )}
+                  </div>
+                  {!canWriteSkills && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("skills.empty.needsPublisher")}
+                    </p>
+                  )}
+                </div>
+              )
+            }
+          />
+        ))}
 
-          <Card>
-            <CardContent className="space-y-4 p-4">
-              {!selectedSkill ? (
+      {(!libraryIsEmpty || hasRowsToBrowse) && (
+        <div
+          ref={browseRegionRef}
+          className="grid scroll-mt-4 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+        >
+          {/* Hidden with CSS, never unmounted: a wide screen shows both panes,
+              and the search and its expanded sections survive a selection. */}
+          <SkillsList
+            className={cn(hasSelection && "hidden lg:block")}
+            skills={skills}
+            skillsLoading={skillsQuery.isLoading}
+            hideWorkspaceSection={libraryIsEmpty}
+            catalog={{
+              entries: catalogEntries,
+              isLoading: catalogQuery.isLoading,
+              isError: catalogQuery.isError,
+              retry: () => void catalogQuery.refetch(),
+            }}
+            sources={sources}
+            showArchived={showArchived}
+            onShowArchivedChange={setShowArchived}
+            selection={selection}
+            onSelect={selectFromList}
+            searchInputRef={searchInputRef}
+            canWriteSkills={canWriteSkills}
+            onActivate={(catalogId) => activateSkill.mutate(catalogId)}
+            activatePending={activateSkill.isPending}
+            onImportFrom={startImport}
+          />
+
+          <Card className={cn(!hasSelection && "hidden lg:block")}>
+            <CardContent ref={detailRef} className="space-y-4 p-4">
+              {hasSelection && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="-ml-2 lg:hidden"
+                  onClick={backToList}
+                >
+                  <ArrowLeft aria-hidden />
+                  {t("skills.list.backToSkills")}
+                </Button>
+              )}
+              {selectedSkill ? (
+                <SkillDetailPane
+                  // Keyed so an open diff, a restore outcome or a half-opened
+                  // editor never follows the selection to another skill.
+                  key={selectedSkill.slug}
+                  slug={slug}
+                  skill={selectedSkill}
+                  canWriteSkills={canWriteSkills}
+                  canImportSkills={canImportSkills}
+                  onImportFrom={startImport}
+                  onGone={forgetEmptiedSkill}
+                />
+              ) : selectedEntry ? (
+                <CatalogEntryDetail
+                  entry={selectedEntry}
+                  canWriteSkills={canWriteSkills}
+                  onActivate={() =>
+                    activateSkill.mutate(selectedEntry.catalog_id)
+                  }
+                  activatePending={activateSkill.isPending}
+                />
+              ) : selectedSource ? (
+                <SkillSourceDetail
+                  source={selectedSource}
+                  onBrowse={
+                    startImport &&
+                    (() =>
+                      startImport({
+                        source: selectedSource.source,
+                        ref: selectedSource.ref,
+                      }))
+                  }
+                />
+              ) : (
                 <p className="py-8 text-center text-sm text-muted-foreground">
                   {t("skills.detail.selectPrompt")}
                 </p>
-              ) : (
-                <>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <h2 className="text-lg font-semibold text-foreground">
-                          {selectedSkill.name}
-                        </h2>
-                        {selectedSkill.origin?.startsWith("catalog:") && (
-                          <Badge variant="secondary">
-                            {t("skills.detail.provenanceCatalog")}
-                          </Badge>
-                        )}
-                        {selectedSkill.archived_at && (
-                          <Badge variant="outline">
-                            {t("skills.archive.archivedBadge")}
-                          </Badge>
-                        )}
-                        {hasToolsets(selectedSkill) &&
-                          selectedSkill.toolsets.map((toolsetId) => (
-                            <Badge
-                              key={toolsetId}
-                              variant="secondary"
-                              data-testid="skill-toolset-chip"
-                            >
-                              {toolsetId}
-                            </Badge>
-                          ))}
-                      </div>
-                      {isAdmin && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          disabled={
-                            archiveSkill.isPending || unarchiveSkill.isPending
-                          }
-                          onClick={() =>
-                            selectedSkill.archived_at
-                              ? unarchiveSkill.mutate(selectedSkill.slug)
-                              : archiveSkill.mutate(selectedSkill.slug)
-                          }
-                        >
-                          {selectedSkill.archived_at
-                            ? t("skills.archive.unarchive")
-                            : t("skills.archive.archive")}
-                        </Button>
-                      )}
-                    </div>
-                    <p className="text-sm text-muted-foreground">
-                      {selectedSkill.description}
-                    </p>
-                  </div>
-
-                  {lintWarnings.length > 0 && (
-                    <p
-                      role="status"
-                      data-testid="skill-lint-warnings"
-                      className="rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-                    >
-                      {t("skills.detail.lintWarnings", {
-                        tools: lintWarnings.join(", "),
-                      })}
-                    </p>
-                  )}
-
-                  {pendingProposal && (
-                    <div
-                      role="status"
-                      className="space-y-2 rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
-                    >
-                      <p>
-                        {t("skills.proposal.pendingBanner", {
-                          version: pendingProposal.action_payload.version,
-                        })}
-                      </p>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={decideApproval.isPending}
-                          onClick={() => decideProposal("approved")}
-                        >
-                          {t("skills.proposal.approve")}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={decideApproval.isPending}
-                          onClick={() => decideProposal("rejected")}
-                        >
-                          {t("skills.proposal.reject")}
-                        </Button>
-                      </div>
-                    </div>
-                  )}
-
-                  {versionQuery.isLoading ? (
-                    <Skeleton className="h-32 w-full" />
-                  ) : skillMarkdown !== undefined ? (
-                    <MarkdownPreview content={skillMarkdown} />
-                  ) : null}
-
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-medium text-foreground">
-                        {t("skills.detail.versionHistory")}
-                      </h3>
-                      {isAdmin && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          // Until the detail loads, "latest version" is
-                          // unknown — opening now would prefill from nothing.
-                          disabled={!detailQuery.data}
-                          onClick={() => {
-                            setNewVersionOpen(true);
-                            // A previous failed prefill leaves the query in
-                            // error with retries off; re-opening retries it.
-                            if (draftSourceQuery.isError)
-                              draftSourceQuery.refetch();
-                          }}
-                        >
-                          {t("skills.authoring.newVersion")}
-                        </Button>
-                      )}
-                    </div>
-                    {(publishVersion.isError || draftSourceQuery.isError) && (
-                      <p className="text-sm text-destructive">
-                        {resolveApiErrorMessage(
-                          publishVersion.isError
-                            ? publishVersion.error
-                            : draftSourceQuery.error,
-                          t,
-                          i18n,
-                        )}
-                      </p>
-                    )}
-                    {detailQuery.isLoading ? (
-                      <Skeleton className="h-10 w-full" />
-                    ) : (
-                      <ul className="space-y-1">
-                        {detailQuery.data?.versions.map((version) => (
-                          <li
-                            key={version.version}
-                            className="flex items-center gap-2 text-sm"
-                          >
-                            <span className="font-medium text-foreground">
-                              {t("skills.detail.versionLabel", {
-                                version: version.version,
-                              })}
-                            </span>
-                            <Badge variant="outline">
-                              {statusLabel(version.status)}
-                            </Badge>
-                            {isAdmin && version.status === "draft" && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                disabled={publishVersion.isPending}
-                                onClick={() =>
-                                  publishVersion.mutate({
-                                    skillSlug: selectedSkill.slug,
-                                    version: version.version,
-                                  })
-                                }
-                              >
-                                {t("skills.authoring.publish")}
-                              </Button>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </>
               )}
             </CardContent>
           </Card>
         </div>
       )}
 
-      {isAdmin && createSkillOpen && (
+      {canWriteSkills && createSkillOpen && (
         <SkillEditorDialog
           slug={slug}
           mode="create-skill"
           onClose={() => setCreateSkillOpen(false)}
         />
       )}
-      {/* Mounted only once the source files are loaded (or the skill has no
-          versions yet), so the state initializers see the pre-fill. */}
-      {isAdmin &&
-        newVersionOpen &&
-        selectedSkill &&
-        (latestVersionNumber === null || draftSourceQuery.data) && (
-          <SkillEditorDialog
-            slug={slug}
-            mode="new-version"
-            skillSlug={selectedSkill.slug}
-            initialFiles={draftSourceQuery.data?.files ?? []}
-            onClose={() => setNewVersionOpen(false)}
-          />
-        )}
     </div>
   );
 }

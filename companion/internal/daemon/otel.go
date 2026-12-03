@@ -58,7 +58,7 @@ func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate
 	if cached, ok := d.resolved[key]; ok && now.Before(cached.until) {
 		return cached.decision
 	}
-	threads, err := state.Load[state.Threads](d.config.Layout.Threads())
+	threads, err := d.threadCache.load(d.config.Layout.Threads(), now)
 	thread, known := threads.Threads[threadID]
 	if err != nil || !known {
 		return otlpgate.Decision{Verdict: otlpgate.Undecided}

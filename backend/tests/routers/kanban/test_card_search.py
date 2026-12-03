@@ -806,6 +806,8 @@ async def test_search_cards_summary_only_drops_ballast_fields(
         "priority",
         "status",
         "card_type",
+        "agent_presence",
+        "active_execution_id",
     }
     assert card["title"] == "Compact me"
     assert card["column_name"] == "To Do"

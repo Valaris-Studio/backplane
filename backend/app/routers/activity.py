@@ -3,15 +3,23 @@
 
 import uuid
 from datetime import datetime, timezone
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import AfterValidator
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.workspace import WorkspaceContext, get_workspace, resolve_board_id
 from app.database import get_db
 from app.models.activity import ActivityAction, ActivityEntityType
-from app.schemas.activity import ActivityListRead, ActivityRead, TimelineResponse
+from app.schemas.activity import (
+    ActivityListRead,
+    ActivityRead,
+    ActivityTrendRead,
+    TimelineResponse,
+)
 from app.services.activity import ActivityService
+from app.services.activity_trend import TREND_DAY_CHOICES, ActivityTrendService
 
 router = APIRouter(tags=["activity"])
 
@@ -47,6 +55,40 @@ async def list_workspace_activity(
     if summary:
         return [ActivityListRead.model_validate(row) for row in rows]
     return rows
+
+
+def _one_of_the_trend_day_choices(days: int) -> int:
+    if days not in TREND_DAY_CHOICES:
+        raise ValueError(f"days must be one of {TREND_DAY_CHOICES}")
+    return days
+
+
+@router.get(
+    "/api/workspaces/{slug}/activity-trend",
+    response_model=ActivityTrendRead,
+)
+async def get_workspace_activity_trend(
+    ctx: WorkspaceContext = Depends(get_workspace),
+    db: AsyncSession = Depends(get_db, scope="function"),
+    days: Annotated[
+        int,
+        Query(json_schema_extra={"enum": list(TREND_DAY_CHOICES)}),
+        AfterValidator(_one_of_the_trend_day_choices),
+    ] = 30,
+    # Deliberately unconstrained: a browser zone the server cannot resolve
+    # must degrade to UTC days, not to a 422 that blanks the panel.
+    tz: str = Query(
+        default="UTC",
+        description=(
+            "IANA time zone whose midnights bound the days. An unknown or "
+            "malformed name falls back to UTC; the response names the zone used."
+        ),
+    ),
+    board_id: uuid.UUID | None = Query(default=None),
+):
+    return await ActivityTrendService(db).get_trend(
+        ctx.workspace, days=days, tz=tz, board_id=board_id
+    )
 
 
 @router.get(

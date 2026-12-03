@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Route, Routes } from "react-router-dom";
 import {
   renderWithProviders,
@@ -10,7 +10,19 @@ import {
   userEvent,
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
+
+// Deciding a proposal is a skill write, so these tests act as an admin.
+vi.mock("@/hooks/useWorkspaceAdmin", () => ({
+  useWorkspaceAdmin: () => ({
+    role: "admin",
+    isAdmin: true,
+    isLoading: false,
+    isError: false,
+  }),
+}));
+
 import { SkillsLibrary } from "@/features/skills/components/SkillsLibrary";
+import { versionHistoryHandler } from "./skill-version-history";
 
 const SLUG = "acme";
 const SKILLS_URL = "/api/workspaces/" + SLUG + "/skills";
@@ -73,6 +85,32 @@ function stubEndpoints({
   // and the gating approval leaves the pending list — exactly what a refetch
   // must pick up.
   let published = false;
+  function versionsOf(skillSlug: string) {
+    if (skillSlug === "release-checklist") {
+      return [
+        {
+          version: 1,
+          status: "published",
+          content_hash: "hash-rc-1",
+          created_at: "2026-08-20T10:00:00Z",
+        },
+      ];
+    }
+    return [
+      {
+        version: 2,
+        status: published ? "published" : "proposed",
+        content_hash: "hash-dr-2",
+        created_at: "2026-08-24T08:00:00Z",
+      },
+      {
+        version: 1,
+        status: "published",
+        content_hash: "hash-dr-1",
+        created_at: "2026-08-10T10:00:00Z",
+      },
+    ];
+  }
   server.use(
     http.get(SKILLS_URL, () =>
       HttpResponse.json({
@@ -83,35 +121,16 @@ function stubEndpoints({
     http.get(SKILLS_URL + "/deploy-runbook", () =>
       HttpResponse.json({
         ...DEPLOY_RUNBOOK,
-        versions: [
-          {
-            version: 2,
-            status: published ? "published" : "proposed",
-            content_hash: "hash-dr-2",
-            created_at: "2026-08-24T08:00:00Z",
-          },
-          {
-            version: 1,
-            status: "published",
-            content_hash: "hash-dr-1",
-            created_at: "2026-08-10T10:00:00Z",
-          },
-        ],
+        versions: versionsOf("deploy-runbook"),
       }),
     ),
     http.get(SKILLS_URL + "/release-checklist", () =>
       HttpResponse.json({
         ...RELEASE_CHECKLIST,
-        versions: [
-          {
-            version: 1,
-            status: "published",
-            content_hash: "hash-rc-1",
-            created_at: "2026-08-20T10:00:00Z",
-          },
-        ],
+        versions: versionsOf("release-checklist"),
       }),
     ),
+    versionHistoryHandler(SKILLS_URL, versionsOf),
     http.get(SKILLS_URL + "/:skillSlug/versions/:n", ({ params }) =>
       HttpResponse.json({
         files: [
@@ -164,7 +183,9 @@ describe("SkillsLibrary — pending skill proposals", () => {
     await openSkill(user, "Deploy Runbook");
 
     // Detail pane surfaces the proposal awaiting review.
-    expect(await screen.findByText(/pending/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/an agent proposed version \d+ of this skill/i),
+    ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /approve/i }),
     ).toBeInTheDocument();
@@ -222,7 +243,9 @@ describe("SkillsLibrary — pending skill proposals", () => {
       await screen.findByText(/Body of release-checklist v1/),
     ).toBeInTheDocument();
 
-    expect(screen.queryByText(/pending/i)).toBeNull();
+    expect(
+      screen.queryByText(/an agent proposed version \d+ of this skill/i),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /reject/i })).toBeNull();
   });
@@ -255,7 +278,7 @@ describe("SkillsLibrary — pending skill proposals", () => {
     await openSkill(user, "Deploy Runbook");
 
     // The approval's payload version (2), not the skill's published version.
-    expect(await screen.findByText(/version 2/i)).toBeInTheDocument();
+    expect(await screen.findByText(/proposed version 2/i)).toBeInTheDocument();
   });
 
   it("sends a non-empty decision reason so the stored approval explains where it came from", async () => {

@@ -399,8 +399,10 @@ export const ES_CONFIGURATION = {
     " must always cross a human — no payload detail lowers it into auto-approve range.":
       " propuesta por un agente siempre debe pasar por una persona; ningún detalle del payload la baja al rango de aprobación automática.",
     "The queue and the decision": "La cola y la decisión",
-    "The current API route checks workspace membership but no minimum role: an owner, admin, member, or viewer can approve or reject. The backend publishes":
-      "La ruta actual de la API verifica la pertenencia al espacio de trabajo, pero no exige un rol mínimo: propietarios, administradores, miembros y lectores pueden aprobar o rechazar. El backend publica",
+    "The current API route checks workspace membership but no minimum role: an owner, admin, member, or viewer can approve or reject. The one exception is ":
+      "La ruta actual de la API verifica la pertenencia al espacio de trabajo, pero no exige un rol mínimo: propietarios, administradores, miembros y lectores pueden aprobar o rechazar. La única excepción es ",
+    ", which only someone who can manage skills in the workspace can decide. The backend publishes":
+      ", que solo puede decidir alguien que pueda gestionar habilidades en el espacio de trabajo. El backend publica",
     "; the subscribed runner wakes the same tick and re-enters the stage via":
       "; el runner suscrito se activa en el mismo ciclo y vuelve a ingresar a la etapa mediante",
     ". No HTTP polling, no retry gymnastics — the request and the continuation share an approval ID that the runner carries across the gate.":

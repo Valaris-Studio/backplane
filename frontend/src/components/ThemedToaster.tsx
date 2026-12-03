@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { CSSProperties } from "react";
+import { createPortal } from "react-dom";
 import { Toaster } from "sonner";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -19,7 +20,9 @@ const toasterTokenVars = {
 export function ThemedToaster() {
   const { resolvedTheme } = useTheme();
 
-  return (
+  // Beside the dialogs, which portal to <body>: inside #root, which isolates
+  // its stacking, every toast sat under an open dialog's overlay, unreadable.
+  return createPortal(
     <Toaster
       theme={resolvedTheme}
       position="bottom-right"
@@ -39,6 +42,7 @@ export function ThemedToaster() {
             "[--normal-bg:color-mix(in_oklab,var(--color-destructive)_14%,var(--color-popover))] [--normal-border:color-mix(in_oklab,var(--color-destructive)_40%,var(--color-border))]",
         },
       }}
-    />
+    />,
+    document.body,
   );
 }

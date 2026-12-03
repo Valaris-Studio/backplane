@@ -53,16 +53,18 @@ const MCP_GLOSSARY_TECHNICAL_ALLOWLIST: Readonly<
     ["board", "card", "workspace"],
   "Only WORKSPACE-scoped prompt configs are included; platform defaults re-seed on the target and are deliberately excluded.":
     ["WORKSPACE"],
-  "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels for large boards.":
-    ["labels"],
+  "Keep the cards but slim each to id/column_id/title/status/priority/card_type/labels plus the being-worked-on flag (agent_presence, active_execution_id) for large boards.":
+    ["labels", "agent_presence", "active_execution_id"],
   "labels REPLACES the whole list; to add one label, send the existing labels plus the new one.":
     ["labels"],
   "List of card objects. Each needs column_id and title; optional: description, card_type, priority, due_date, status, labels and git_repo_slug.": ["labels"],
   'Declarative run-complete condition, {"label": ..., "exclude_column_type": "done"} — the runner evaluates it before each iteration and disables the loop itself when zero cards match, without spawning a session. It also verifies any session\'s objective_complete claim. Pass {} to clear it (omitting the field leaves it unchanged).': [
     "label",
   ],
-  "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type only. Recommended for browse and triage queries; full responses carry every description and participant list.": [
+  "Return compact cards — id, title, column_id, column_name, column_type, labels, priority, status, card_type, plus agent_presence and active_execution_id. Description, participants and dependency counts are dropped. Recommended for browse and triage queries; full responses carry every description and participant list.": [
     "labels",
+    "agent_presence",
+    "active_execution_id",
   ],
   "On multi-repo boards, slug is the per-card selector (card.git_repo_slug); pick it deliberately.": [
     "card.git_repo_slug",
