@@ -35,7 +35,10 @@ export function useCurrentUserIdentity() {
 // delivered only to the recipient's sockets, but the FE still matches
 // `payload.recipient_user_id === me.id` defensively before touching the badge
 // cache — a shared workspace socket must never bump another user's count.
-export function useCurrentUser() {
+export function useCurrentUser(freshness?: {
+  staleTime: number; refetchInterval: number;
+  refetchOnWindowFocus: boolean | "always"; refetchOnReconnect: boolean | "always";
+}) {
   const client = useQueryClient();
   return useQuery<CurrentUser>({
     queryKey: meKeys.me(),
@@ -69,5 +72,6 @@ export function useCurrentUser() {
       }
     },
     staleTime: 5 * 60 * 1000,
+    ...freshness,
   });
 }

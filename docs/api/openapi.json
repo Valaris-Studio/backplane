@@ -4822,6 +4822,147 @@
         "x-surface": "public"
       }
     },
+    "/api/me/mcp-connections": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "List Mcp Connections",
+        "operationId": "list_mcp_connections_api_me_mcp_connections_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConnectionRead"
+                  },
+                  "type": "array",
+                  "title": "Response List Mcp Connections Api Me Mcp Connections Get"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "internal"
+      }
+    },
+    "/api/me/mcp-connections/choices": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "List Mcp Connection Choices",
+        "operationId": "list_mcp_connection_choices_api_me_mcp_connections_choices_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConsentWorkspace"
+                  },
+                  "type": "array",
+                  "title": "Response List Mcp Connection Choices Api Me Mcp Connections Choices Get"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "internal"
+      }
+    },
+    "/api/me/mcp-connections/{grant_id}": {
+      "patch": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Change Mcp Connection",
+        "operationId": "change_mcp_connection_api_me_mcp_connections__grant_id__patch",
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Grant Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "internal"
+      },
+      "delete": {
+        "tags": [
+          "me"
+        ],
+        "summary": "Revoke Mcp Connection",
+        "operationId": "revoke_mcp_connection_api_me_mcp_connections__grant_id__delete",
+        "parameters": [
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Grant Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "internal"
+      }
+    },
     "/api/notifications": {
       "get": {
         "tags": [
@@ -5170,6 +5311,553 @@
           }
         },
         "x-surface": "internal"
+      }
+    },
+    "/api/me/briefing": {
+      "get": {
+        "tags": [
+          "personal briefing"
+        ],
+        "summary": "Get My Briefing",
+        "operationId": "get_my_briefing_api_me_briefing_get",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "Start"
+            }
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "title": "End"
+            }
+          },
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "mentions",
+                    "approvals",
+                    "changes"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonalBriefing"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/me/watch-sources/{notification_id}": {
+      "get": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "Get Watch Source",
+        "operationId": "get_watch_source_api_me_watch_sources__notification_id__get",
+        "parameters": [
+          {
+            "name": "notification_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Notification Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchSource"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/me/watches": {
+      "post": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "Create Personal Watch",
+        "operationId": "create_personal_watch_api_me_watches_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
+      "get": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "List Personal Watches",
+        "operationId": "list_personal_watches_api_me_watches_get",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "closed"
+              ],
+              "type": "string",
+              "default": "active",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/me/watches/{watch_id}": {
+      "get": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "Get Personal Watch",
+        "operationId": "get_personal_watch_api_me_watches__watch_id__get",
+        "parameters": [
+          {
+            "name": "watch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Watch Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
+      "patch": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "Update Personal Watch",
+        "operationId": "update_personal_watch_api_me_watches__watch_id__patch",
+        "parameters": [
+          {
+            "name": "watch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Watch Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
+      "delete": {
+        "tags": [
+          "personal watches"
+        ],
+        "summary": "Delete Personal Watch",
+        "operationId": "delete_personal_watch_api_me_watches__watch_id__delete",
+        "parameters": [
+          {
+            "name": "watch_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Watch Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/me/resolution-center": {
+      "get": {
+        "tags": [
+          "resolution center"
+        ],
+        "summary": "Get My Resolution Center",
+        "operationId": "get_my_resolution_center_api_me_resolution_center_get",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "active",
+                "closed"
+              ],
+              "type": "string",
+              "default": "active",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "section",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "watches",
+                    "approvals"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Section"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolutionCenter"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
       }
     },
     "/api/agents": {
@@ -27946,6 +28634,107 @@
         "type": "object",
         "title": "BoardUpdate"
       },
+      "BriefingSection_DeliveredMention_": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompleteSection_DeliveredMention_"
+          },
+          {
+            "$ref": "#/components/schemas/ContinuedSection_DeliveredMention_"
+          },
+          {
+            "$ref": "#/components/schemas/UnavailableSection"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "status",
+          "mapping": {
+            "complete": "#/components/schemas/CompleteSection_DeliveredMention_",
+            "truncated": "#/components/schemas/ContinuedSection_DeliveredMention_",
+            "unavailable": "#/components/schemas/UnavailableSection"
+          }
+        }
+      },
+      "BriefingSection_PendingApproval_": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompleteSection_PendingApproval_"
+          },
+          {
+            "$ref": "#/components/schemas/ContinuedSection_PendingApproval_"
+          },
+          {
+            "$ref": "#/components/schemas/UnavailableSection"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "status",
+          "mapping": {
+            "complete": "#/components/schemas/CompleteSection_PendingApproval_",
+            "truncated": "#/components/schemas/ContinuedSection_PendingApproval_",
+            "unavailable": "#/components/schemas/UnavailableSection"
+          }
+        }
+      },
+      "BriefingSection_Union_WorkspaceChanges__RecordedChange__": {
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/CompleteSection_Union_WorkspaceChanges__RecordedChange__"
+          },
+          {
+            "$ref": "#/components/schemas/ContinuedSection_Union_WorkspaceChanges__RecordedChange__"
+          },
+          {
+            "$ref": "#/components/schemas/UnavailableSection"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "status",
+          "mapping": {
+            "complete": "#/components/schemas/CompleteSection_Union_WorkspaceChanges__RecordedChange__",
+            "truncated": "#/components/schemas/ContinuedSection_Union_WorkspaceChanges__RecordedChange__",
+            "unavailable": "#/components/schemas/UnavailableSection"
+          }
+        }
+      },
+      "BriefingSourceRef": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
+          },
+          "entity_type": {
+            "type": "string",
+            "title": "Entity Type"
+          },
+          "entity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Entity Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_id",
+          "board_id",
+          "entity_type",
+          "entity_id"
+        ],
+        "title": "BriefingSourceRef"
+      },
       "BudgetStatus": {
         "properties": {
           "budget_usd": {
@@ -29259,6 +30048,47 @@
         ],
         "title": "CardVerdictRead"
       },
+      "CenterWatchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "truncated"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total",
+          "status"
+        ],
+        "title": "CenterWatchPage"
+      },
       "ChangePasswordRequest": {
         "properties": {
           "current_password": {
@@ -29864,6 +30694,79 @@
         },
         "type": "object",
         "title": "ColumnUpdate"
+      },
+      "CompleteSection_DeliveredMention_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "complete",
+            "title": "Status",
+            "default": "complete"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveredMention"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CompleteSection[DeliveredMention]"
+      },
+      "CompleteSection_PendingApproval_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "complete",
+            "title": "Status",
+            "default": "complete"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PendingApproval"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CompleteSection[PendingApproval]"
+      },
+      "CompleteSection_Union_WorkspaceChanges__RecordedChange__": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "complete",
+            "title": "Status",
+            "default": "complete"
+          },
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceChanges"
+                },
+                {
+                  "$ref": "#/components/schemas/RecordedChange"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "CompleteSection[Union[WorkspaceChanges, RecordedChange]]"
       },
       "CompletionArtifact": {
         "properties": {
@@ -31151,6 +32054,74 @@
         "title": "ConflictInfo",
         "description": "A card in a done-typed column that still depends on at least one card\nthat is NOT in a done-typed column \u2014 an unsatisfied prerequisite on\nsomething already marked done."
       },
+      "ConnectionBoard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "ConnectionBoard"
+      },
+      "ConnectionChange": {
+        "properties": {
+          "workspaces": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkspaceChoice"
+                },
+                "type": "array",
+                "maxItems": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspaces"
+          },
+          "board_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "type": "array",
+                "maxItems": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Ids"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 16,
+            "title": "Scopes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scopes"
+        ],
+        "title": "ConnectionChange",
+        "description": "The person widening or narrowing one of their connections. Staying\nconnected (offline_access) is not part of it and is kept as it was."
+      },
       "ConnectionCheck": {
         "properties": {
           "name": {
@@ -31174,6 +32145,288 @@
         ],
         "title": "ConnectionCheck",
         "description": "One verified duty and what to do when it is not satisfied."
+      },
+      "ConnectionClient": {
+        "properties": {
+          "client_id": {
+            "type": "string",
+            "title": "Client Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uri"
+          }
+        },
+        "type": "object",
+        "required": [
+          "client_id",
+          "name",
+          "uri"
+        ],
+        "title": "ConnectionClient"
+      },
+      "ConnectionRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ConnectionClient"
+          },
+          "workspace": {
+            "$ref": "#/components/schemas/ConnectionWorkspace"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionBoard"
+            },
+            "type": "array",
+            "title": "Boards"
+          },
+          "can_write_notes": {
+            "type": "boolean",
+            "title": "Can Write Notes"
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionWorkspaceAccess"
+            },
+            "type": "array",
+            "title": "Workspaces"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Scopes"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "authorized",
+              "connected",
+              "expired",
+              "revoked"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "last_used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Used At"
+          },
+          "first_board_read_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Board Read At"
+          },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "client",
+          "workspace",
+          "boards",
+          "can_write_notes",
+          "workspaces",
+          "scopes",
+          "status",
+          "created_at",
+          "last_used_at",
+          "first_board_read_at",
+          "revoked_at"
+        ],
+        "title": "ConnectionRead"
+      },
+      "ConnectionWorkspace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name"
+        ],
+        "title": "ConnectionWorkspace"
+      },
+      "ConnectionWorkspaceAccess": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "all_boards": {
+            "type": "boolean",
+            "title": "All Boards"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionBoard"
+            },
+            "type": "array",
+            "title": "Boards"
+          },
+          "can_write": {
+            "type": "boolean",
+            "title": "Can Write"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "all_boards",
+          "boards",
+          "can_write"
+        ],
+        "title": "ConnectionWorkspaceAccess"
+      },
+      "ConsentBoard": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "slug"
+        ],
+        "title": "ConsentBoard"
+      },
+      "ConsentWorkspace": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "slug": {
+            "type": "string",
+            "title": "Slug"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "can_write": {
+            "type": "boolean",
+            "title": "Can Write"
+          },
+          "can_write_notes": {
+            "type": "boolean",
+            "title": "Can Write Notes"
+          },
+          "boards": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentBoard"
+            },
+            "type": "array",
+            "title": "Boards"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "name",
+          "role",
+          "can_write",
+          "can_write_notes",
+          "boards"
+        ],
+        "title": "ConsentWorkspace",
+        "description": "A workspace the person may grant, with every board in it: on the\nconsent screen and in the connection editor's choices."
       },
       "ContentAck": {
         "properties": {
@@ -32828,6 +34081,97 @@
         "title": "ContextSource",
         "description": "One configured context source, in configuration order.\n\n`record_traced` sources list every admitted record; `source_only` sources\ncarry the hash of their whole rendered block and no record provenance."
       },
+      "ContinuedSection_DeliveredMention_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "truncated",
+            "title": "Status",
+            "default": "truncated"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DeliveredMention"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ContinuedSection[DeliveredMention]"
+      },
+      "ContinuedSection_PendingApproval_": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "truncated",
+            "title": "Status",
+            "default": "truncated"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PendingApproval"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ContinuedSection[PendingApproval]"
+      },
+      "ContinuedSection_Union_WorkspaceChanges__RecordedChange__": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "truncated",
+            "title": "Status",
+            "default": "truncated"
+          },
+          "items": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceChanges"
+                },
+                {
+                  "$ref": "#/components/schemas/RecordedChange"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "ContinuedSection[Union[WorkspaceChanges, RecordedChange]]"
+      },
       "CostCircuitBreakerConfig": {
         "properties": {
           "enabled": {
@@ -33069,6 +34413,68 @@
         },
         "type": "object",
         "title": "DefinitionUpsert"
+      },
+      "DeliveredMention": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "mention",
+            "title": "Kind",
+            "default": "mention"
+          },
+          "reason": {
+            "type": "string",
+            "const": "delivered_mention",
+            "title": "Reason",
+            "default": "delivered_mention"
+          },
+          "notification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Notification Id"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSourceRef"
+          },
+          "destination": {
+            "type": "string",
+            "title": "Destination"
+          },
+          "current_title": {
+            "type": "string",
+            "title": "Current Title"
+          },
+          "current_excerpt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Excerpt"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notification_id",
+          "occurred_at",
+          "workspace",
+          "source",
+          "destination",
+          "current_title"
+        ],
+        "title": "DeliveredMention"
       },
       "DeviceBoard": {
         "properties": {
@@ -42594,6 +44000,130 @@
         ],
         "title": "ParticipantUserRead"
       },
+      "PendingApproval": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "approval",
+            "title": "Kind",
+            "default": "approval"
+          },
+          "reason": {
+            "type": "string",
+            "const": "eligible_pending_approval",
+            "title": "Reason",
+            "default": "eligible_pending_approval"
+          },
+          "audience": {
+            "type": "string",
+            "const": "shared",
+            "title": "Audience",
+            "default": "shared"
+          },
+          "status": {
+            "type": "string",
+            "const": "pending",
+            "title": "Status"
+          },
+          "approval_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Approval Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSourceRef"
+          },
+          "destination": {
+            "type": "string",
+            "title": "Destination"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "approval_id",
+          "created_at",
+          "workspace",
+          "source",
+          "destination",
+          "category",
+          "description"
+        ],
+        "title": "PendingApproval"
+      },
+      "PersonalBriefing": {
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "mentions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefingSection_DeliveredMention_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "approvals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefingSection_PendingApproval_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefingSection_Union_WorkspaceChanges__RecordedChange__"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "start",
+          "end",
+          "checked_at"
+        ],
+        "title": "PersonalBriefing"
+      },
       "PostmergeValidation": {
         "properties": {
           "role": {
@@ -43158,6 +44688,62 @@
         ],
         "title": "QueueStatus"
       },
+      "RecordedChange": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "change",
+            "title": "Kind",
+            "default": "change"
+          },
+          "reason": {
+            "type": "string",
+            "const": "recorded_activity",
+            "title": "Reason",
+            "default": "recorded_activity"
+          },
+          "activity_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Activity Id"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSourceRef"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "summary": {
+            "type": "string",
+            "title": "Summary"
+          },
+          "destination": {
+            "type": "string",
+            "title": "Destination"
+          }
+        },
+        "type": "object",
+        "required": [
+          "activity_id",
+          "workspace",
+          "occurred_at",
+          "source",
+          "action",
+          "summary",
+          "destination"
+        ],
+        "title": "RecordedChange"
+      },
       "RedactionFact": {
         "properties": {
           "filter_version": {
@@ -43408,6 +44994,47 @@
           "expires_at"
         ],
         "title": "ReservationInfo"
+      },
+      "ResolutionCenter": {
+        "properties": {
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "questions": {
+            "$ref": "#/components/schemas/UnsupportedQuestions"
+          },
+          "watches": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CenterWatchPage"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Watches"
+          },
+          "approvals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BriefingSection_PendingApproval_"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "checked_at"
+        ],
+        "title": "ResolutionCenter"
       },
       "ResourceAncestorRead": {
         "properties": {
@@ -48845,6 +50472,18 @@
         ],
         "title": "TriggerRead"
       },
+      "UnavailableSection": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "unavailable",
+            "title": "Status",
+            "default": "unavailable"
+          }
+        },
+        "type": "object",
+        "title": "UnavailableSection"
+      },
       "UnreadCountRead": {
         "properties": {
           "count": {
@@ -48857,6 +50496,18 @@
           "count"
         ],
         "title": "UnreadCountRead"
+      },
+      "UnsupportedQuestions": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "unsupported",
+            "title": "Status",
+            "default": "unsupported"
+          }
+        },
+        "type": "object",
+        "title": "UnsupportedQuestions"
       },
       "UpdateMemberRoleRequest": {
         "properties": {
@@ -49046,6 +50697,320 @@
           "cards_completed_90d"
         ],
         "title": "VelocityRead"
+      },
+      "WatchCreate": {
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Notification Id"
+          },
+          "source_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision"
+          },
+          "selection": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Selection"
+          },
+          "occurrence": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occurrence"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Label"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
+          },
+          "client_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "notification_id",
+          "source_revision",
+          "selection",
+          "label"
+        ],
+        "title": "WatchCreate"
+      },
+      "WatchPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WatchRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "WatchPage"
+      },
+      "WatchRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "notification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Notification Id"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSourceRef"
+          },
+          "current_title": {
+            "type": "string",
+            "title": "Current Title"
+          },
+          "source_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision"
+          },
+          "selection": {
+            "type": "string",
+            "title": "Selection"
+          },
+          "occurrence": {
+            "type": "integer",
+            "title": "Occurrence"
+          },
+          "needs_review": {
+            "type": "boolean",
+            "title": "Needs Review"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "closed"
+            ],
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "notification_id",
+          "workspace",
+          "source",
+          "current_title",
+          "source_revision",
+          "selection",
+          "occurrence",
+          "needs_review",
+          "label",
+          "annotation",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "WatchRead"
+      },
+      "WatchSource": {
+        "properties": {
+          "notification_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Notification Id"
+          },
+          "source_revision": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$",
+            "title": "Source Revision"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "current_title": {
+            "type": "string",
+            "title": "Current Title"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "source": {
+            "$ref": "#/components/schemas/BriefingSourceRef"
+          }
+        },
+        "type": "object",
+        "required": [
+          "notification_id",
+          "source_revision",
+          "text",
+          "current_title",
+          "workspace",
+          "source"
+        ],
+        "title": "WatchSource"
+      },
+      "WatchUpdate": {
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "annotation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "active",
+                  "closed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          },
+          "expected_label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Label"
+          },
+          "expected_annotation": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "pattern": "^[^\\x00]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Annotation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "WatchUpdate"
       },
       "WebhookCreate": {
         "properties": {
@@ -49385,6 +51350,79 @@
           "bytes"
         ],
         "title": "WithheldContent"
+      },
+      "WorkspaceChanges": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "workspace_changes",
+            "title": "Kind",
+            "default": "workspace_changes"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "latest_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Latest At"
+          },
+          "examples": {
+            "items": {
+              "$ref": "#/components/schemas/RecordedChange"
+            },
+            "type": "array",
+            "title": "Examples"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace",
+          "workspace_id",
+          "count",
+          "latest_at",
+          "examples"
+        ],
+        "title": "WorkspaceChanges"
+      },
+      "WorkspaceChoice": {
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Workspace Id"
+          },
+          "all_boards": {
+            "type": "boolean",
+            "title": "All Boards",
+            "default": false
+          },
+          "board_ids": {
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Board Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspace_id"
+        ],
+        "title": "WorkspaceChoice",
+        "description": "One workspace of a connection: every board in it, including boards\ncreated later, or the named ones."
       },
       "WorkspaceConfigRead": {
         "properties": {

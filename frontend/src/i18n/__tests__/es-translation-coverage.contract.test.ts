@@ -92,6 +92,8 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "Gitea",
   "OAuth",
   "Kanban",
+  "Codex CLI", // third-party agent names in the remote MCP wizard
+  "Claude Code",
   // Product vocabulary the es catalog keeps in English by design (the es
   // prose already uses these as loanwords: "el pipeline", "el prompt",
   // "el loop", "el slot", "valores de slots").

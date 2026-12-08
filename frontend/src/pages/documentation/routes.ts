@@ -51,6 +51,7 @@ export const DOC_SECTIONS = [
   // Installing Backplane
   { slug: "install-with-docker-compose", title: "Install with Docker Compose", group: "installing", order: 10 },
   { slug: "securing-a-self-hosted-deployment", title: "Securing a Self-Hosted Deployment", group: "installing", order: 20 },
+  { slug: "enable-the-remote-mcp", title: "Enable the Remote MCP", group: "installing", order: 25 },
   { slug: "upgrading-backplane", title: "Upgrading Backplane", group: "installing", order: 30 },
   { slug: "backup-and-restore", title: "Backup and Restore", group: "installing", order: 40 },
 

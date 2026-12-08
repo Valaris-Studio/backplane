@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 from mcp.server.fastmcp import Context
 
@@ -22,14 +23,14 @@ async def list_activity(
     search: str | None = None,
     ctx: Context = None,
 ) -> str:
-    """Query a workspace's or board's activity log, newest first.
+    """Read workspace or board history, newest first.
 
     Args:
-        board_id: Scope to one board.
-        limit: 1-100.
-        entity_type: Activity entity_type; see ENUMS in the server instructions.
-        action: Activity action; see ENUMS in the server instructions.
-        search: Free-text over summaries.
+        board_id: Optional board UUID.
+        limit: 1–100.
+        entity_type: See ENUMS.
+        action: See ENUMS.
+        search: Match summary text.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
@@ -48,4 +49,38 @@ async def list_activity(
         params["search"] = search
 
     result = await client.get(path, **params)
+    return json.dumps(result, indent=2, default=str)
+
+
+@mcp.tool()
+@handle_api_errors
+async def get_my_briefing(
+    start: str,
+    end: str,
+    workspace: str | None = None,
+    section: Literal["mentions", "approvals", "changes"] | None = None,
+    cursor: str | None = None,
+    limit: int = 20,
+    ctx: Context = None,
+) -> str:
+    """Read my mentions, changes and current shared approvals.
+
+    Args:
+        start: Inclusive ISO time with offset.
+        end: Exclusive ISO time with offset.
+        workspace: Drill into this slug.
+        section: Omit for all three.
+        cursor: Continue this section and window.
+        limit: Page size, 1–100.
+    """
+    app: AppContext = ctx.request_context.lifespan_context
+    params = {"start": start, "end": end, "limit": limit}
+    for name, value in (("workspace", workspace), ("section", section), ("cursor", cursor)):
+        if value is not None:
+            params[name] = value
+    result = await app.client.get("/me/briefing", **params)
+    result["_hint"] = (
+        "Follow each truncated section with its next_cursor and the same window and scope. "
+        "Report unavailable sections as incomplete. A fresh read checks current access and pending state."
+    )
     return json.dumps(result, indent=2, default=str)

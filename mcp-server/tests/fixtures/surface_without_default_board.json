@@ -53,15 +53,11 @@
           "type": "string"
         },
         "pipeline_role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Stage role (planner, implementer, reviewer, ... or custom; max 64 chars)."
+          "description": "Stage role (planner, implementer, reviewer, ... or custom; max 64 chars).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role": {
           "default": "hero",
@@ -91,15 +87,11 @@
           "type": "string"
         },
         "role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Single role (legacy; prefer roles)."
+          "description": "Single role (legacy; prefer roles).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "roles": {
           "anyOf": [
@@ -154,15 +146,11 @@
     "append_note": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content": {
           "description": "Blocks to append (markdown recommended).",
@@ -404,15 +392,11 @@
           "type": "array"
         },
         "budget_usd": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Spending cap in USD."
+          "description": "Spending cap in USD.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "description": {
           "default": "",
@@ -438,15 +422,11 @@
     "create_board": {
       "properties": {
         "coding_standards": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Free text."
+          "description": "Free text.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "constraints": {
           "anyOf": [
@@ -460,7 +440,7 @@
               "type": "null"
             }
           ],
-          "description": "Hard constraints."
+          "description": "Hard limits."
         },
         "custom_fields": {
           "anyOf": [
@@ -474,7 +454,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"key\", \"value\"?}]."
+          "description": "[{key, value?}]."
         },
         "decisions": {
           "anyOf": [
@@ -488,7 +468,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"decision\", \"rationale\"?}]."
+          "description": "[{decision, rationale?}]."
         },
         "definition_content": {
           "anyOf": [
@@ -499,11 +479,10 @@
               "type": "null"
             }
           ],
-          "description": "Raw dict for other definition keys."
+          "description": "Extra definition keys."
         },
         "description": {
           "default": "",
-          "description": "Board purpose.",
           "type": "string"
         },
         "exclusions": {
@@ -518,7 +497,7 @@
               "type": "null"
             }
           ],
-          "description": "Out-of-scope items."
+          "description": "Out of scope."
         },
         "milestones": {
           "anyOf": [
@@ -532,7 +511,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"title\", \"date\", \"type\"?}]."
+          "description": "[{title, date, type?}]."
         },
         "name": {
           "type": "string"
@@ -549,7 +528,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"text\", \"priority\"?}]."
+          "description": "[{text, priority?}]."
         },
         "references": {
           "anyOf": [
@@ -563,34 +542,26 @@
               "type": "null"
             }
           ],
-          "description": "[{\"url\", \"label\"?}]."
+          "description": "[{url, label?}]."
         },
         "scope": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Definition scope/summary."
+          "description": "Definition summary.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "skip_default_columns": {
           "default": false,
-          "description": "Skip the default typed columns.",
+          "description": "Start without columns.",
           "type": "boolean"
         },
         "slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "URL slug; the idempotency key."
+          "description": "URL slug and retry key.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stakeholders": {
           "anyOf": [
@@ -604,7 +575,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"name\", \"role\"?, \"member_id\"?, \"channel_id\"?}]."
+          "description": "[{name, role?, member_id?, channel_id?}]."
         },
         "tags": {
           "anyOf": [
@@ -631,7 +602,7 @@
               "type": "null"
             }
           ],
-          "description": "[\"python\", \"react\", ...]."
+          "description": "Technology names."
         },
         "workspace_slug": {
           "type": "string"
@@ -664,26 +635,18 @@
           "type": "string"
         },
         "due_date": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "YYYY-MM-DD."
+          "description": "YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "git_repo_slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Repo slug on multi-repo boards; omit for the primary."
+          "description": "Repo slug on multi-repo boards; omit for the primary.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "labels": {
           "anyOf": [
@@ -705,15 +668,11 @@
           "type": "string"
         },
         "status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Short state label. Max 255 characters."
+          "description": "Short state label. Max 255 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "title": {
           "description": "Max 500 characters.",
@@ -778,26 +737,18 @@
           "type": "string"
         },
         "color": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Hex color for the header."
+          "description": "Hex color for the header.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "column_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "backlog|active|review|done|blocked; untyped columns are human-only."
+          "description": "backlog|active|review|done|blocked; untyped columns are human-only.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
           "type": "string"
@@ -842,15 +793,11 @@
           "type": "boolean"
         },
         "slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Per-card git_repo_slug selector; derived from name."
+          "description": "Per-card git_repo_slug selector; derived from name.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "url": {
           "description": "Repository URL.",
@@ -914,37 +861,25 @@
     "create_note": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Card to link; needs board_id and a card on this board."
+          "description": "Card to link; needs board_id and a card on this board.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "client_request_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Excerpt save retry key (UUID); pairs with excerpt_source."
+          "description": "Excerpt save retry key (UUID); pairs with excerpt_source.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content": {
           "default": "",
@@ -991,18 +926,68 @@
       ],
       "type": "object"
     },
-    "create_prompt_config": {
+    "create_personal_watch": {
       "properties": {
-        "agent_type": {
+        "annotation": {
+          "description": "Optional private context.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_request_id": {
           "anyOf": [
             {
+              "format": "uuid",
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "coding|manager|reviewer|secretary|improver."
+          "description": "Retry UUID for this payload."
+        },
+        "label": {
+          "description": "Private label.",
+          "type": "string"
+        },
+        "notification_id": {
+          "description": "Delivered mention UUID.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "occurrence": {
+          "description": "Zero-based match when text repeats.",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "selection": {
+          "description": "Exact ask text.",
+          "type": "string"
+        },
+        "source_revision": {
+          "description": "Revision from the center source read.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "notification_id",
+        "source_revision",
+        "selection",
+        "label"
+      ],
+      "type": "object"
+    },
+    "create_prompt_config": {
+      "properties": {
+        "agent_type": {
+          "description": "coding|manager|reviewer|secretary|improver.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content": {
           "description": "Prompt template text.",
@@ -1020,26 +1005,18 @@
           "type": "string"
         },
         "team_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Team UUID scope."
+          "description": "Team UUID scope.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "team_role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "e.g. orchestrator|reviewer."
+          "description": "e.g. orchestrator|reviewer.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -1057,36 +1034,24 @@
     "create_resource": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "gcs_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Storage path from get_upload_url (uploaded files)."
+          "description": "Storage path from get_upload_url (uploaded files).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "metadata": {
           "anyOf": [
@@ -1104,15 +1069,11 @@
           "type": "string"
         },
         "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Parent folder UUID."
+          "description": "Parent folder UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_type": {
           "default": "file",
@@ -1132,15 +1093,11 @@
     "create_team": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID to scope the team to."
+          "description": "Board UUID to scope the team to.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
           "default": "",
@@ -1233,15 +1190,11 @@
           "type": "string"
         },
         "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Optional reason."
+          "description": "Optional reason.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -1352,15 +1305,11 @@
     "delete_note": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "note_id": {
           "description": "Note UUID.",
@@ -1373,6 +1322,19 @@
       "required": [
         "workspace_slug",
         "note_id"
+      ],
+      "type": "object"
+    },
+    "delete_personal_watch": {
+      "properties": {
+        "watch_id": {
+          "description": "My watch UUID.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "watch_id"
       ],
       "type": "object"
     },
@@ -1395,15 +1357,11 @@
     "delete_resource": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_id": {
           "description": "Resource UUID.",
@@ -1449,15 +1407,11 @@
     "duplicate_loop_template": {
       "properties": {
         "new_slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Slug for the copy; omit to derive one."
+          "description": "Slug for the copy; omit to derive one.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "ref": {
           "description": "System slug or template UUID.",
@@ -1515,15 +1469,11 @@
           "type": "string"
         },
         "integration_branch": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Target branch (default: the repo's integration, then default branch)."
+          "description": "Target branch (default: the repo's integration, then default branch).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "pr_branch": {
           "description": "PR head branch.",
@@ -1859,15 +1809,11 @@
     "get_download_url": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_id": {
           "description": "Resource UUID.",
@@ -1886,26 +1832,18 @@
     "get_loop_template": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID/slug; required for fit, optional for preview."
+          "description": "Board UUID/slug; required for fit, optional for preview.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "draft": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "True=draft, false=published. Default: false for full, true for rehearsal."
+          "description": "True=draft, false=published. Default: false for full, true for rehearsal.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "include_archived": {
           "default": false,
@@ -1944,15 +1882,11 @@
           "description": "fit/preview: proposed slot values."
         },
         "version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "fit/preview: exact published version; requires draft=false."
+          "description": "fit/preview: exact published version; requires draft=false.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "view": {
           "default": "full",
@@ -2001,18 +1935,126 @@
       ],
       "type": "object"
     },
-    "get_note": {
+    "get_my_briefing": {
       "properties": {
-        "board_id": {
+        "cursor": {
+          "description": "Continue this section and window.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "end": {
+          "description": "Exclusive ISO time with offset.",
+          "type": "string"
+        },
+        "limit": {
+          "default": 20,
+          "description": "Page size, 1–100.",
+          "type": "integer"
+        },
+        "section": {
           "anyOf": [
             {
+              "enum": [
+                "mentions",
+                "approvals",
+                "changes"
+              ],
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Board UUID if board-scoped."
+          "description": "Omit for all three."
+        },
+        "start": {
+          "description": "Inclusive ISO time with offset.",
+          "type": "string"
+        },
+        "workspace": {
+          "description": "Drill into this slug.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "get_my_resolution_center": {
+      "properties": {
+        "cursor": {
+          "description": "Continue with the original filters.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "limit": {
+          "default": 20,
+          "description": "Page size, 1–100.",
+          "type": "integer"
+        },
+        "notification_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Source mode. Pass only the delivered mention UUID."
+        },
+        "section": {
+          "anyOf": [
+            {
+              "enum": [
+                "watches",
+                "approvals"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Narrow or continue one section."
+        },
+        "status": {
+          "default": "active",
+          "description": "Watch lifecycle filter.",
+          "enum": [
+            "active",
+            "closed"
+          ],
+          "type": "string"
+        },
+        "workspace": {
+          "description": "Filter by workspace slug.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "get_note": {
+      "properties": {
+        "board_id": {
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "format": {
           "default": "prosemirror",
@@ -2079,15 +2121,11 @@
     "get_resource": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_id": {
           "description": "Resource UUID.",
@@ -2110,37 +2148,25 @@
     "get_skill": {
       "properties": {
         "before_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Next history page."
+          "description": "Next history page.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "diff_from": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Diff this version to `version`."
+          "description": "Diff this version to `version`.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "file_path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Return this one file in full."
+          "description": "Return this one file in full.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "history": {
           "default": false,
@@ -2152,15 +2178,11 @@
           "type": "string"
         },
         "version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Omit for the latest published; pass explicitly for a draft."
+          "description": "Omit for the latest published; pass explicitly for a draft.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2191,15 +2213,11 @@
     "get_upload_url": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content_type": {
           "description": "MIME type.",
@@ -2385,37 +2403,25 @@
           "description": "Paths to skip."
         },
         "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Skill directory; \".\" is the repo root."
+          "description": "Skill directory; \".\" is the repo root.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "ref": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Branch, tag or commit."
+          "description": "Branch, tag or commit.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Target slug."
+          "description": "Target slug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "source": {
           "description": "owner/repo or GitHub URL.",
@@ -2450,53 +2456,37 @@
     "list_activity": {
       "properties": {
         "action": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Activity action; see ENUMS in the server instructions."
+          "description": "See ENUMS.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Scope to one board."
+          "description": "Optional board UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "entity_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Activity entity_type; see ENUMS in the server instructions."
+          "description": "See ENUMS.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "limit": {
           "default": 50,
-          "description": "1-100.",
+          "description": "1–100.",
           "type": "integer"
         },
         "search": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Free-text over summaries."
+          "description": "Match summary text.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2520,15 +2510,11 @@
     "list_approvals": {
       "properties": {
         "status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "pending|approved|rejected|expired|auto_approved."
+          "description": "pending|approved|rejected|expired|auto_approved.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2621,26 +2607,18 @@
     "list_executions": {
       "properties": {
         "agent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Only this runner."
+          "description": "Only this runner.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "That card's history; ignores limit, newest 200 rows."
+          "description": "That card's history; ignores limit, newest 200 rows.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "limit": {
           "default": 20,
@@ -2648,26 +2626,18 @@
           "type": "integer"
         },
         "role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Pipeline role."
+          "description": "Pipeline role.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "started|running|completed|failed|aborted|skipped, or inflight (every active row; ignores limit)."
+          "description": "started|running|completed|failed|aborted|skipped, or inflight (every active row; ignores limit).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2718,15 +2688,11 @@
           "type": "boolean"
         },
         "q": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Free-text filter over name and slug."
+          "description": "Free-text filter over name and slug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "sort": {
           "default": "name",
@@ -2745,15 +2711,11 @@
     "list_merge_queue": {
       "properties": {
         "merged_within_hours": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Also include entries merged within 1..720 hours."
+          "description": "Also include entries merged within 1..720 hours.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2767,26 +2729,18 @@
     "list_notes": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Only notes linked to this card on this board (needs board_id)."
+          "description": "Only notes linked to this card on this board (needs board_id).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "kinds": {
           "anyOf": [
@@ -2818,15 +2772,11 @@
           "type": "boolean"
         },
         "q": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Case-insensitive search in title and body, before paging."
+          "description": "Case-insensitive search in title and body, before paging.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "summary_only": {
           "default": true,
@@ -2846,15 +2796,11 @@
     "list_prompt_configs": {
       "properties": {
         "team_role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Filter, e.g. orchestrator|reviewer."
+          "description": "Filter, e.g. orchestrator|reviewer.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2868,59 +2814,39 @@
     "list_resources": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Parent folder UUID."
+          "description": "Parent folder UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "file|folder."
+          "description": "file|folder.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "search": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Name search."
+          "description": "Name search.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "tag": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Tag filter."
+          "description": "Tag filter.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -2977,15 +2903,11 @@
     "list_skills": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID or slug."
+          "description": "Board UUID or slug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "include_archived": {
           "default": false,
@@ -3020,15 +2942,11 @@
     "list_webhooks": {
       "properties": {
         "is_active": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "true = active only, false = inactive only."
+          "description": "true = active only, false = inactive only.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3042,26 +2960,18 @@
     "list_workspace_members": {
       "properties": {
         "limit": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Max members returned."
+          "description": "Max members returned.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "query": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Case-insensitive name/email search (capped)."
+          "description": "Case-insensitive name/email search (capped).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3087,74 +2997,50 @@
           "type": "string"
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Card UUID if card-scoped; marks it actively worked."
+          "description": "Card UUID if card-scoped; marks it actively worked.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_prompt": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Full rendered prompt."
+          "description": "Full rendered prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "input_summary": {
           "description": "What the runner was asked to do.",
           "type": "string"
         },
         "parent_execution_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Execution UUID this retries."
+          "description": "Execution UUID this retries.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Pipeline role, e.g. 'implementer'."
+          "description": "Pipeline role, e.g. 'implementer'.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "session_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Coding-agent session id."
+          "description": "Coding-agent session id.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3189,63 +3075,43 @@
           "description": "Card UUIDs touched."
         },
         "cost_usd": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Cost in USD."
+          "description": "Cost in USD.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "duration_seconds": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Wall-clock seconds."
+          "description": "Wall-clock seconds.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "error_message": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Details when failed."
+          "description": "Details when failed.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "execution_id": {
           "description": "From log_execution_start.",
           "type": "string"
         },
         "input_prompt": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Full rendered prompt."
+          "description": "Full rendered prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "output_summary": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "What was accomplished."
+          "description": "What was accomplished.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "ship_warnings": {
           "anyOf": [
@@ -3266,26 +3132,18 @@
           "type": "string"
         },
         "tokens_used": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Input + output tokens."
+          "description": "Input + output tokens.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "tool_calls_count": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Total tool calls."
+          "description": "Total tool calls.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "tools_used": {
           "anyOf": [
@@ -3324,15 +3182,11 @@
           "type": "string"
         },
         "position": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Fractional index (midpoint between neighbours); omitted appends."
+          "description": "Fractional index (midpoint between neighbours); omitted appends.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3353,26 +3207,18 @@
           "type": "string"
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Restrict the scan to one board UUID."
+          "description": "Restrict the scan to one board UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role_override": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "A team role to take instead of the primary."
+          "description": "A team role to take instead of the primary.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3399,15 +3245,11 @@
     "preview_loop_template": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board to render for."
+          "description": "Board to render for.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "include_prompts": {
           "default": true,
@@ -3442,26 +3284,18 @@
     "propose_skill": {
       "properties": {
         "base_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Version this change was made on."
+          "description": "Version this change was made on.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Originating board."
+          "description": "Originating board.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "files": {
           "description": "[{\"path\", \"content\"}], SKILL.md plus support files, verbatim.",
@@ -3471,15 +3305,11 @@
           "type": "array"
         },
         "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why the skill changed."
+          "description": "Why the skill changed.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "slug": {
           "description": "Skill slug to create or version.",
@@ -3499,26 +3329,18 @@
     "publish_loop_template": {
       "properties": {
         "expected_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Optimistic lock."
+          "description": "Optimistic lock.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "note": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Changelog line (<= 500 chars)."
+          "description": "Changelog line (<= 500 chars).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "ref": {
           "description": "Workspace template UUID or slug.",
@@ -3556,15 +3378,11 @@
           "type": "string"
         },
         "version": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Version from list_documentation; mismatches fail explicitly."
+          "description": "Version from list_documentation; mismatches fail explicitly.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [
@@ -3609,26 +3427,18 @@
           "type": "string"
         },
         "pipeline_role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Stage role whose holders are all removed (planner, implementer, ... or custom); instead of user_id."
+          "description": "Stage role whose holders are all removed (planner, implementer, ... or custom); instead of user_id.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "user_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Participant's user UUID (one person)."
+          "description": "Participant's user UUID (one person).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -3756,15 +3566,11 @@
           "type": "string"
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content": {
           "default": "",
@@ -3801,15 +3607,11 @@
           "type": "string"
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "category": {
           "description": "deletion|bulk_change|deployment|schema_change|permission_change|external_action.",
@@ -3885,15 +3687,11 @@
     "restore_skill": {
       "properties": {
         "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why; shown in the skill's history."
+          "description": "Why; shown in the skill's history.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "slug": {
           "description": "Skill slug.",
@@ -3973,26 +3771,18 @@
     "save_skill": {
       "properties": {
         "base_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Version this change was made on, from get_skill; omit for a new skill."
+          "description": "Version this change was made on, from get_skill; omit for a new skill.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID; a runner must pass it."
+          "description": "Board UUID; a runner must pass it.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "delete_paths": {
           "anyOf": [
@@ -4016,15 +3806,11 @@
           "type": "array"
         },
         "reason": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Why the skill changed; shown in its history."
+          "description": "Why the skill changed; shown in its history.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "slug": {
           "description": "Skill slug to create or version.",
@@ -4044,149 +3830,101 @@
     "search_cards": {
       "properties": {
         "assignee_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Participant user/runner UUID."
+          "description": "User or runner UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "board_id": {
           "description": "Board UUID.",
           "type": "string"
         },
         "card_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "task|issue|feature|bug."
+          "description": "task|issue|feature|bug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "column_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Column UUID."
+          "description": "Column UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "column_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "backlog|active|review|done|blocked."
+          "description": "backlog|active|review|done|blocked.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "exclude_column_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Exclude columns of this type."
+          "description": "Omit this column type.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "has_assignee": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "True = has a hero, False = unassigned."
+          "description": "True=hero, false=unassigned.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "include_untyped": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Include untyped (human-only) columns; default True. Pass False when picking work."
+          "description": "Include human-only columns. False for runner pickup.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "label": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Cards carrying this label."
+          "description": "Required label.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "limit": {
           "default": 50,
-          "description": "1-100.",
+          "description": "1–100.",
           "type": "integer"
         },
         "overdue": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "True for cards past their due date."
+          "description": "Past due.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "priority": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "none|low|medium|high|urgent."
+          "description": "none|low|medium|high|urgent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "q": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Text to match in titles and descriptions."
+          "description": "Match title or description.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Status string."
+          "description": "Status label.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "summary_only": {
           "default": false,
-          "description": "Drop description/participants/dependency counts; column_name/column_type, agent_presence and active_execution_id stay.",
+          "description": "Compact rows retain column_name, column_type and active_execution_id.",
           "type": "boolean"
         },
         "workspace_slug": {
@@ -4206,15 +3944,11 @@
           "type": "string"
         },
         "budget_usd": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Cumulative budget since enable (>0)."
+          "description": "Since enable, >0.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "completion_query": {
           "anyOf": [
@@ -4225,171 +3959,115 @@
               "type": "null"
             }
           ],
-          "description": "{label, exclude_column_type:\"done\"}; zero matches stops; {} clears."
+          "description": "{label,exclude_column_type}; zero matches stops; {} clears."
         },
         "detach_template": {
           "default": false,
-          "description": "Drop the binding, keep the rendered text.",
+          "description": "Unbind, keep rendered text.",
           "type": "boolean"
         },
         "enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "True=start/resume, false=stop; omitted=config only."
+          "description": "True=start/resume; false=stop.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "expected_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Last-read loop version; stale=409."
+          "description": "Last-read version; stale=409.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "iteration_delay_seconds": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Iteration cooldown (>=0)."
+          "description": "Cooldown, ≥0.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "iteration_timeout_seconds": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Session timeout (>=1)."
+          "description": "Timeout, ≥1.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "loop_landing": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Legacy human|self_merge|merge_queue."
+          "description": "human|self_merge|merge_queue.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "loop_prompt": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Iteration prompt."
+          "description": "Iteration prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "max_blocked_on_human": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Consecutive blocked_on_human stop threshold; 0=park only."
+          "description": "Stop after N; 0=park.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "max_consecutive_failures": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Failure breaker (>=1)."
+          "description": "Breaker, ≥1.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "max_iterations": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Iterations/process (>=1)."
+          "description": "Per process, ≥1.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "merge_gate": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "forge_ci (require green CI before queue merge)|none."
+          "description": "forge_ci|none.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "model": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Tier (premium/mid/low) or model ID."
+          "description": "Model ID or premium/mid/low.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "provider": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Coding agent (empty=runner default)."
+          "description": "Agent; empty=runner default.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "reason": {
           "default": "",
-          "description": "Stop reason (kept on disable).",
+          "description": "Reason for stopping.",
           "type": "string"
         },
         "relax_done_merge_gate": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "False declines self_merge auto-relax for this save."
+          "description": "False declines auto-relax for this save.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "skills_proposal_enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Allow runner propose_skill; default true."
+          "description": "Allow propose_skill (default true).",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "slot_values": {
           "anyOf": [
@@ -4400,62 +4078,42 @@
               "type": "null"
             }
           ],
-          "description": "Full replacement {SLOT_NAME:value}."
+          "description": "Replace {SLOT_NAME:value}."
         },
         "starvation_policy": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "park (sleep when idle)|always_run."
+          "description": "park|always_run.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "system_prompt": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Session system prompt."
+          "description": "Session prompt.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "template_ref": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "System slug or workspace UUID to bind."
+          "description": "System slug or workspace UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "template_source": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "system (default)|workspace."
+          "description": "system|workspace.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "template_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Published version; omitted=newest."
+          "description": "Published version (default latest).",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "tools": {
           "anyOf": [
@@ -4469,7 +4127,7 @@
               "type": "null"
             }
           ],
-          "description": "Replacement mcp__valaris__* allowlist; []=full surface."
+          "description": "Replace mcp__valaris__* allowlist; []=all."
         },
         "workspace_slug": {
           "type": "string"
@@ -4493,26 +4151,18 @@
           "type": "boolean"
         },
         "enabled": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Active on the board."
+          "description": "Active on the board.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "pinned_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Version to pin."
+          "description": "Version to pin.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "skill_slug": {
           "description": "Workspace skill slug.",
@@ -4572,15 +4222,11 @@
           "type": "string"
         },
         "source_sha": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Evidence source commit SHA (full)."
+          "description": "Evidence source commit SHA (full).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -4645,24 +4291,16 @@
           "description": "Replacement allowlist; non-empty."
         },
         "budget_usd": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New spending cap."
+          "description": "New spending cap.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "hard_delete": {
@@ -4671,35 +4309,23 @@
           "type": "boolean"
         },
         "is_active": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "False disables (reversible)."
+          "description": "False disables (reversible).",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "max_requests_per_minute": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New rate limit."
+          "description": "New rate limit.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         }
       },
@@ -4715,34 +4341,22 @@
           "type": "string"
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "done_merge_gate": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "inherit|enforced|off (admin/owner): gates runner moves into done."
+          "description": "inherit|enforced|off (admin/owner): gates runner moves into done.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "tags": {
@@ -4776,30 +4390,22 @@
           "type": "string"
         },
         "branch_name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Branch the work landed on."
+          "description": "Branch the work landed on.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
           "description": "Card UUID or id prefix.",
           "type": "string"
         },
         "card_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "task|issue|feature|bug."
+          "description": "task|issue|feature|bug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "clear_fields": {
           "anyOf": [
@@ -4824,36 +4430,24 @@
           "description": "Nullable fields to null: due_date, status, labels, pr_url, branch_name, git_repo_slug."
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "due_date": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "YYYY-MM-DD."
+          "description": "YYYY-MM-DD.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "git_repo_slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Target repo slug on multi-repo boards."
+          "description": "Target repo slug on multi-repo boards.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "labels": {
           "anyOf": [
@@ -4870,48 +4464,32 @@
           "description": "Replaces the whole label list."
         },
         "pr_url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "PR the card shipped as."
+          "description": "PR the card shipped as.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "priority": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "none|low|medium|high|urgent."
+          "description": "none|low|medium|high|urgent.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "status": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Short state label. Max 255 characters."
+          "description": "Short state label. Max 255 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Max 500 characters."
+          "description": "Max 500 characters.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -4931,35 +4509,23 @@
           "type": "string"
         },
         "channel_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "email|slack|whatsapp|phone|website|other."
+          "description": "email|slack|whatsapp|phone|website|other.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "contact_value": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New address or identifier."
+          "description": "New address or identifier.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "metadata_json": {
@@ -4974,13 +4540,9 @@
           "description": "Shallow-merged per key; set a key to null to remove it."
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "workspace_slug": {
@@ -5000,39 +4562,27 @@
           "type": "string"
         },
         "color": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New hex color."
+          "description": "New hex color.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "column_id": {
           "description": "Column UUID.",
           "type": "string"
         },
         "column_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "backlog|active|review|done|blocked, or \"null\" to clear it (human-only column)."
+          "description": "backlog|active|review|done|blocked, or \"null\" to clear it (human-only column).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "workspace_slug": {
@@ -5053,15 +4603,11 @@
           "type": "string"
         },
         "coding_standards": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Free-text conventions."
+          "description": "Free text.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "constraints": {
           "anyOf": [
@@ -5075,7 +4621,7 @@
               "type": "null"
             }
           ],
-          "description": "Hard constraints."
+          "description": "Hard limits."
         },
         "content": {
           "anyOf": [
@@ -5086,7 +4632,7 @@
               "type": "null"
             }
           ],
-          "description": "Raw dict for keys with no dedicated param."
+          "description": "Extra definition keys."
         },
         "custom_fields": {
           "anyOf": [
@@ -5100,7 +4646,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"key\", \"value\"?}]."
+          "description": "[{key, value?}]."
         },
         "decisions": {
           "anyOf": [
@@ -5114,7 +4660,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"decision\", \"rationale\"?}]."
+          "description": "[{decision, rationale?}]."
         },
         "exclusions": {
           "anyOf": [
@@ -5128,7 +4674,7 @@
               "type": "null"
             }
           ],
-          "description": "Out-of-scope items."
+          "description": "Out of scope."
         },
         "milestones": {
           "anyOf": [
@@ -5142,7 +4688,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"title\", \"date\", \"type\"?}]."
+          "description": "[{title, date, type?}]."
         },
         "objectives": {
           "anyOf": [
@@ -5156,7 +4702,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"text\", \"priority\"?}]."
+          "description": "[{text, priority?}]."
         },
         "references": {
           "anyOf": [
@@ -5170,18 +4716,14 @@
               "type": "null"
             }
           ],
-          "description": "[{\"url\", \"label\"?}]."
+          "description": "[{url, label?}]."
         },
         "scope": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Summary paragraph."
+          "description": "Summary.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stakeholders": {
           "anyOf": [
@@ -5195,7 +4737,7 @@
               "type": "null"
             }
           ],
-          "description": "[{\"name\", \"role\"?, \"member_id\"?, \"channel_id\"?}]."
+          "description": "[{name, role?, member_id?, channel_id?}]."
         },
         "tech_stack": {
           "anyOf": [
@@ -5209,7 +4751,7 @@
               "type": "null"
             }
           ],
-          "description": "[\"python\", \"react\", ...]."
+          "description": "Technology names."
         },
         "workspace_slug": {
           "type": "string"
@@ -5228,94 +4770,62 @@
           "type": "string"
         },
         "default_branch": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New default branch."
+          "description": "New default branch.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "integration_branch": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Staging branch for stages with git.base_ref=\"integration_branch\"."
+          "description": "Staging branch for stages with git.base_ref=\"integration_branch\".",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "provider": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New provider."
+          "description": "New provider.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "repo_id": {
           "description": "Git repo UUID.",
           "type": "string"
         },
         "require_branch_protection": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Toggle the policy."
+          "description": "Toggle the policy.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New board-unique slug."
+          "description": "New board-unique slug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New URL."
+          "description": "New URL.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -5342,24 +4852,16 @@
           "description": "Full replacement body."
         },
         "expected_updated_at": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "draft_updated_at last read; 409 on conflict."
+          "description": "draft_updated_at last read; 409 on conflict.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "profile": {
@@ -5390,59 +4892,39 @@
     "update_note": {
       "properties": {
         "anchor_heading": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "mode=\"section\" only: heading text without # marks (trimmed, case-insensitive)."
+          "description": "mode=\"section\" only: heading text without # marks (trimmed, case-insensitive).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "card_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Card to link (on the note's board); omit to keep the link."
+          "description": "Card to link (on the note's board); omit to keep the link.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "client_request_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Retry key (UUID): a resent identical edit replays instead of applying twice."
+          "description": "Retry key (UUID): a resent identical edit replays instead of applying twice.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Markdown (HTML, text or ProseMirror JSON accepted); required for mode=\"append\"."
+          "description": "Markdown (HTML, text or ProseMirror JSON accepted); required for mode=\"append\".",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "detach_card": {
           "default": false,
@@ -5450,26 +4932,18 @@
           "type": "boolean"
         },
         "expected_digest": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Reject unless the note still has this revision_digest."
+          "description": "Reject unless the note still has this revision_digest.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "expected_revision": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Reject unless the note is still at this history_revision."
+          "description": "Reject unless the note is still at this history_revision.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "mode": {
           "default": "replace",
@@ -5481,15 +4955,11 @@
           "type": "string"
         },
         "pinned": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Pin state. Agent keys cannot pin, unpin or edit a pinned note."
+          "description": "Pin state. Agent keys cannot pin, unpin or edit a pinned note.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "return_content": {
           "default": false,
@@ -5497,13 +4967,9 @@
           "type": "boolean"
         },
         "title": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "workspace_slug": {
@@ -5516,87 +4982,101 @@
       ],
       "type": "object"
     },
-    "update_prompt_config": {
+    "update_personal_watch": {
       "properties": {
-        "agent_type": {
+        "annotation": {
+          "description": "Empty string clears it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "Replacement private label.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
           "anyOf": [
             {
+              "enum": [
+                "active",
+                "closed"
+              ],
               "type": "string"
             },
             {
               "type": "null"
             }
           ],
-          "description": "coding|manager|reviewer|secretary|improver."
+          "description": "Close or reopen."
+        },
+        "watch_id": {
+          "description": "My watch UUID.",
+          "format": "uuid",
+          "type": "string"
+        }
+      },
+      "required": [
+        "watch_id"
+      ],
+      "type": "object"
+    },
+    "update_prompt_config": {
+      "properties": {
+        "agent_type": {
+          "description": "coding|manager|reviewer|secretary|improver.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "config_id": {
           "description": "Prompt config UUID.",
           "type": "string"
         },
         "content": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New prompt text."
+          "description": "New prompt text.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "slug": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New slug."
+          "description": "New slug.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "stage": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New stage."
+          "description": "New stage.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "team_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New team UUID."
+          "description": "New team UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "team_role": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New team role filter."
+          "description": "New team role filter.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"
@@ -5611,24 +5091,16 @@
     "update_resource": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "metadata": {
@@ -5643,25 +5115,17 @@
           "description": "Shallow-merged; only tags survive, replacing the whole list."
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New parent folder UUID (moves it)."
+          "description": "New parent folder UUID (moves it).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "resource_id": {
           "description": "Resource UUID.",
@@ -5680,34 +5144,22 @@
     "update_team": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New board scope."
+          "description": "New board scope.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "name": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "team_id": {
@@ -5746,37 +5198,25 @@
           "description": "REPLACES the whole subscription list."
         },
         "is_active": {
-          "anyOf": [
-            {
-              "type": "boolean"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "false pauses deliveries, true resumes."
+          "description": "false pauses deliveries, true resumes.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         },
         "secret": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New HMAC secret."
+          "description": "New HMAC secret.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "url": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "New delivery URL."
+          "description": "New delivery URL.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "webhook_id": {
           "description": "Webhook UUID.",
@@ -5795,26 +5235,18 @@
     "update_workspace_config": {
       "properties": {
         "card_cooldown_hours": {
-          "anyOf": [
-            {
-              "type": "number"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Wait before re-offering a released card."
+          "description": "Wait before re-offering a released card.",
+          "type": [
+            "number",
+            "null"
+          ]
         },
         "commit_message_template": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Runner commit message template."
+          "description": "Runner commit message template.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "cost_circuit_breaker": {
           "anyOf": [
@@ -5828,26 +5260,18 @@
           "description": "{enabled, threshold_usd_per_15min, action: alert|pause|kill_runner}."
         },
         "expected_version": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "409 when the stored version differs."
+          "description": "409 when the stored version differs.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "max_rework_attempts": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Per-card rework cap."
+          "description": "Per-card rework cap.",
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "model_pricing": {
           "anyOf": [
@@ -5872,15 +5296,11 @@
           "description": "{\"stages\": [{role, discover, claim, git, llm, on_success}], \"scheduling\"?}."
         },
         "pr_description_template": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "PR description template."
+          "description": "PR description template.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "role_labels": {
           "anyOf": [
@@ -5926,80 +5346,52 @@
     "upload_resource": {
       "properties": {
         "board_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Board UUID if board-scoped."
+          "description": "Board UUID if board-scoped.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content_base64": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Base64 bytes; 5 MiB cap."
+          "description": "Base64 bytes; 5 MiB cap.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "content_type": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "MIME type; default sniffed."
+          "description": "MIME type; default sniffed.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "description": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
+          "type": [
+            "string",
+            "null"
           ]
         },
         "filename": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Required with content_base64."
+          "description": "Required with content_base64.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "parent_id": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Folder UUID."
+          "description": "Folder UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "path": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "description": "Local file; stdio only, 25 MiB cap."
+          "description": "Local file; stdio only, 25 MiB cap.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "workspace_slug": {
           "type": "string"

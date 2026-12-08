@@ -87,6 +87,12 @@ CREDENTIAL_MANAGEMENT_ROUTES = {
     ("POST", "/api/me/companion/pairing/lookup"),
     ("POST", "/api/me/companion/pairing/approve"),
     ("POST", "/api/me/companion/pairing/deny"),
+    # Remote MCP connections are access a person granted; a delegated or
+    # agent caller must not be able to list or end them.
+    ("GET", "/api/me/mcp-connections"),
+    ("GET", "/api/me/mcp-connections/choices"),
+    ("PATCH", "/api/me/mcp-connections/{grant_id}"),
+    ("DELETE", "/api/me/mcp-connections/{grant_id}"),
 }
 
 AGENT_ADMINISTRATION_REFUSAL = "Agent keys cannot perform agent administration"

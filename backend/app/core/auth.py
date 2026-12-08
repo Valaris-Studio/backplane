@@ -79,6 +79,17 @@ def companion_bearer_present(authorization: str) -> bool:
     )
 
 
+def mcp_bearer_present(authorization: str) -> bool:
+    """A credential the remote MCP authorization server issued (`bpm_`). It is
+    meant for the /mcp resource alone and must never authenticate the REST API."""
+    parts = authorization.split(None, 1)
+    return (
+        len(parts) == 2
+        and parts[0].casefold() == "bearer"
+        and parts[1].startswith("bpm_")
+    )
+
+
 def normalize_email(email: str) -> str:
     # Canonical-on-write: every entry point stores and queries the lowercase
     # form, so the hot auth path stays on the plain ix_users_email index and
@@ -120,14 +131,40 @@ current_agent_id: ContextVar[uuid.UUID | None] = ContextVar(
 )
 
 
+# Set when the caller acts through a remote MCP grant: a delegated actor, held
+# to that grant's boards and scopes even when its person owns the workspace.
+current_mcp_grant_id: ContextVar[uuid.UUID | None] = ContextVar(
+    "current_mcp_grant_id", default=None
+)
+
+
+# Beside it: how activity names the route a delegated change arrived by, e.g.
+# "Claude (remote MCP)". The author is still the person.
+current_mcp_channel: ContextVar[str | None] = ContextVar(
+    "current_mcp_channel", default=None
+)
+
+
+def is_delegated_actor() -> bool:
+    return current_mcp_grant_id.get() is not None
+
+
+def caller_is_agent() -> bool:
+    """For the Done gates only: a remote MCP grant acts as its person but is
+    driven by a model, so it may not do there what a runner may not."""
+    return current_agent_id.get() is not None or is_delegated_actor()
+
+
 def may_manage_credentials() -> bool:
     """Minting, revoking or pairing credentials is for a person's own login.
     A companion installation's key otherwise carries its person's full reach,
     but it sits in every agent session the person runs, so a credential minted
-    through it would outlive revoking the device."""
+    through it would outlive revoking the device. A remote MCP grant is a
+    consented slice of a person: it never mints or manages credentials."""
     return (
         current_agent_id.get() is None
         and current_api_key_installation_id.get() is None
+        and not is_delegated_actor()
     )
 
 # Shared across requests. CacheControl wraps the session so verify_token's
@@ -327,10 +364,12 @@ async def get_current_user(
     current_api_key_name.set(None)
     current_api_key_installation_id.set(None)
     current_authentication_method.set(None)
+    current_mcp_grant_id.set(None)
+    current_mcp_channel.set(None)
 
     # API key auth: Bearer vlr_... tokens (prefix distinguishes from IAP OIDC JWTs)
     auth_header = request.headers.get("Authorization", "")
-    if companion_bearer_present(auth_header):
+    if companion_bearer_present(auth_header) or mcp_bearer_present(auth_header):
         raise ForbiddenError()
     if auth_header.startswith("Bearer vlr_"):
         from app.services.api_key import ApiKeyService

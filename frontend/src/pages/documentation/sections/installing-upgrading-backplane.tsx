@@ -44,6 +44,14 @@ docker compose -f docker-compose.prod.yml logs backend`}
         pause. A backend that never reaches Starting production server... has
         not completed the upgrade.
       </p>
+      <p>
+        If the remote MCP is switched on, add its overlay to each of these
+        commands, as shown in{" "}
+        <a href="../documentation/enable-the-remote-mcp#upgrade">
+          Enable the Remote MCP
+        </a>
+        . A command without the overlay switches the remote MCP off.
+      </p>
 
       <DangerZone title="Compose recreation can interrupt requests">
         This deployment is not documented as zero-downtime. Recreating the

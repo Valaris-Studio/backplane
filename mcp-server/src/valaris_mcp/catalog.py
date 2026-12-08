@@ -104,6 +104,7 @@ class ToolMeta:
     # act on (e.g. "update_note(mode='append')"). An alias is hidden from every
     # toolset, counted apart from the live surface, and flagged on the wire.
     deprecated_for: str | None = None
+    private: bool = False
 
 
 # category/kind mirror the frontend ToolDoc entries. destructive = the verb set
@@ -234,6 +235,11 @@ TOOL_META: dict[str, ToolMeta] = {
     "lint_loop_template": ToolMeta(
         "loop-templates", "read", deprecated_for="get_loop_template(view='lint')"
     ),
+    "get_my_resolution_center": ToolMeta("activity", "read", private=True),
+    "create_personal_watch": ToolMeta("activity", "write", idempotent=True, private=True),
+    "update_personal_watch": ToolMeta("activity", "write", idempotent=True, private=True),
+    "delete_personal_watch": ToolMeta("activity", "write", destructive=True, idempotent=True, private=True),
+    "get_my_briefing": ToolMeta("activity", "read"),
     "list_activity": ToolMeta("activity", "read"),
     "list_agents": ToolMeta("agents-executions", "read"),
     "list_approvals": ToolMeta("approvals", "read"),
@@ -503,6 +509,17 @@ def finalize_tool_surface(server: Any) -> None:
             if "default" in prop and prop["default"] is None:
                 del prop["default"]
             _drop_open_object_markers(prop)
+            # An unconstrained nullable scalar has a shorter equivalent JSON
+            # Schema spelling. Keep enums, array items and formats intact.
+            branches = prop.get("anyOf", [])
+            if (
+                len(branches) == 2
+                and branches[1] == {"type": "null"}
+                and set(branches[0]) == {"type"}
+                and branches[0]["type"] in {"string", "integer", "number", "boolean"}
+            ):
+                prop["type"] = [branches[0]["type"], "null"]
+                del prop["anyOf"]
 
 
 def _drop_open_object_markers(schema: dict[str, Any]) -> None:

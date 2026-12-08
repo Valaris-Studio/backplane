@@ -42,6 +42,7 @@ const WorkspaceChannelsPage = lazyPage(() => import("@/pages/WorkspaceChannelsPa
 const WorkspaceNotesPage = lazyPage(() => import("@/pages/WorkspaceNotesPage"), "WorkspaceNotesPage");
 const WorkspaceMembersPage = lazyPage(() => import("@/pages/WorkspaceMembersPage"), "WorkspaceMembersPage");
 const WorkspaceHistoryPage = lazyPage(() => import("@/pages/WorkspaceHistoryPage"), "WorkspaceHistoryPage");
+const ResolutionCenter = lazyPage(() => import("@/features/resolution/ResolutionCenter"), "ResolutionCenter");
 const WorkspaceApprovalsPage = lazyPage(() => import("@/pages/WorkspaceApprovalsPage"), "WorkspaceApprovalsPage");
 const WorkspaceMergeQueuePage = lazyPage(() => import("@/pages/WorkspaceMergeQueuePage"), "WorkspaceMergeQueuePage");
 const WorkspaceSkillsPage = lazyPage(() => import("@/pages/WorkspaceSkillsPage"), "WorkspaceSkillsPage");
@@ -64,6 +65,7 @@ const DocumentationLanding = lazyPage(() => import("@/pages/documentation"), "Do
 const DocumentationSection = lazyPage(() => import("@/pages/documentation"), "DocumentationSection");
 const DocumentationStandalone = lazyPage(() => import("@/pages/documentation"), "DocumentationStandalone");
 const CompanionPairPage = lazyPage(() => import("@/features/companion-pairing/components/CompanionPairPage"), "CompanionPairPage");
+const McpConnectPage = lazyPage(() => import("@/features/mcp-connect/components/McpConnectPage"), "McpConnectPage");
 const MySessionsPage = lazyPage(() => import("@/features/sessions/components/MySessionsPage"), "MySessionsPage");
 const GlobalSessionsPage = lazyPage(() => import("@/features/sessions/components/GlobalSessionsPage"), "GlobalSessionsPage");
 const DevicesPage = lazyPage(() => import("@/features/sessions/components/DevicesPage"), "DevicesPage");
@@ -96,6 +98,8 @@ export function App() {
           <Routes>
             <Route path="/" element={<WorkspacesPage />} />
             <Route path="/-/sessions" element={<GlobalSessionsPage />} />
+            <Route path="/-/resolution-center" element={<ResolutionCenter />} />
+            <Route path="/-/connect" element={<McpConnectPage />} />
             {/* Sign-in surface for the OIDC session tier. Static, so it outranks
                 /:slug — and reachable while signed out, unlike everything else. */}
             <Route path="/login" element={<LoginPage />} />

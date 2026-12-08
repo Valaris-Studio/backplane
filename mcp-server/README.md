@@ -213,6 +213,14 @@ intersection; `enabled_tools` is the hand after it.
 
 ## Upgrading
 
+### Upgrading from 0.10.2
+
+Install `backplane-mcp==0.10.3` and restart the personal connection. On a backend serving `/api/me/resolution-center`, ask “What am I tracking?” or select a specific ask in a delivered mention and say “Keep tracking this.” Your watch is visible only to you. The center also shows pending approvals you can decide. Hosted OAuth connections have a separate grant-scoped catalog. Deprecated alias removal remains postponed to 0.11.0.
+
+### Upgrading from 0.10.1
+
+Install `backplane-mcp==0.10.2` and restart the personal connection. On a backend serving `/api/me/briefing`, ask your agent what changed and where you were mentioned during a specific time window. The briefing also includes shared approvals you can decide now. Deprecated alias removal remains postponed to 0.11.0.
+
 ### Upgrading from 0.10.0
 
 0.10.1 changes what `propose_skill` does in a person's session. Proposals are

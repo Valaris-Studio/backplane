@@ -3,10 +3,26 @@
 
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 
-from app.models.workspace_config import WorkspaceConfig
+from app.models.workspace import WorkspaceRole
+from app.models.workspace_config import SKILLS_POLICY_TRUSTED_TEAM, WorkspaceConfig
 from app.repositories.base import BaseRepository
+
+
+def skill_writer_predicate(role, workspace_id):
+    trusted = (
+        select(WorkspaceConfig.workspace_id)
+        .where(
+            WorkspaceConfig.workspace_id == workspace_id,
+            WorkspaceConfig.skills_policy == SKILLS_POLICY_TRUSTED_TEAM,
+        )
+        .exists()
+    )
+    return or_(
+        role.in_((WorkspaceRole.owner, WorkspaceRole.admin)),
+        and_(role == WorkspaceRole.member, trusted),
+    )
 
 
 class WorkspaceConfigRepository(BaseRepository[WorkspaceConfig]):

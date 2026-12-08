@@ -16,10 +16,12 @@ import {
   renderWizard,
   stubMatchMedia,
 } from "./wizard-harness";
+import { mockAuthModes } from "@/test/mcp-connection-fixture";
 
 beforeEach(() => {
   stubMatchMedia(true);
   mockMe();
+  mockAuthModes();
 });
 
 afterEach(() => {

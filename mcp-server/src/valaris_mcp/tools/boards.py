@@ -111,24 +111,23 @@ async def create_board(
     definition_content: dict | None = None,
     ctx: Context = None,
 ) -> str:
-    """Create a board, optionally with its definition. Idempotent only with slug. See docs.
+    """Create a board with optional definition fields. A slug makes retries idempotent. See docs.
 
     Args:
-        slug: URL slug; the idempotency key.
-        description: Board purpose.
-        skip_default_columns: Skip the default typed columns.
-        scope: Definition scope/summary.
-        objectives: [{"text", "priority"?}].
-        exclusions: Out-of-scope items.
-        milestones: [{"title", "date", "type"?}].
-        tech_stack: ["python", "react", ...].
-        stakeholders: [{"name", "role"?, "member_id"?, "channel_id"?}].
-        constraints: Hard constraints.
-        decisions: [{"decision", "rationale"?}].
-        references: [{"url", "label"?}].
-        custom_fields: [{"key", "value"?}].
+        slug: URL slug and retry key.
+        skip_default_columns: Start without columns.
+        scope: Definition summary.
+        objectives: [{text, priority?}].
+        exclusions: Out of scope.
+        milestones: [{title, date, type?}].
+        tech_stack: Technology names.
+        stakeholders: [{name, role?, member_id?, channel_id?}].
+        constraints: Hard limits.
+        decisions: [{decision, rationale?}].
+        references: [{url, label?}].
+        custom_fields: [{key, value?}].
         coding_standards: Free text.
-        definition_content: Raw dict for other definition keys.
+        definition_content: Extra definition keys.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
@@ -330,35 +329,35 @@ async def set_board_loop(
     expected_version: int | None = None,
     ctx: Context = None,
 ) -> str:
-    """Edit a board's loop config and/or state; omitted fields persist. When running in loop mode: call this with enabled=false and a concise reason when the objective is complete or you are blocked. See docs.
+    """Edit loop settings. Omitted fields persist. When running in loop mode: call this with enabled=false and a concise reason when the objective is complete or you are blocked. See docs.
 
     Args:
         board_id: Board UUID or slug.
-        enabled: True=start/resume, false=stop; omitted=config only.
-        reason: Stop reason (kept on disable).
+        enabled: True=start/resume; false=stop.
+        reason: Reason for stopping.
         loop_prompt: Iteration prompt.
-        system_prompt: Session system prompt.
-        provider: Coding agent (empty=runner default).
-        model: Tier (premium/mid/low) or model ID.
-        tools: Replacement mcp__valaris__* allowlist; []=full surface.
-        max_iterations: Iterations/process (>=1).
-        iteration_delay_seconds: Iteration cooldown (>=0).
-        iteration_timeout_seconds: Session timeout (>=1).
-        budget_usd: Cumulative budget since enable (>0).
-        max_consecutive_failures: Failure breaker (>=1).
-        max_blocked_on_human: Consecutive blocked_on_human stop threshold; 0=park only.
-        starvation_policy: park (sleep when idle)|always_run.
-        loop_landing: Legacy human|self_merge|merge_queue.
-        merge_gate: forge_ci (require green CI before queue merge)|none.
-        completion_query: {label, exclude_column_type:"done"}; zero matches stops; {} clears.
-        skills_proposal_enabled: Allow runner propose_skill; default true.
-        relax_done_merge_gate: False declines self_merge auto-relax for this save.
-        template_ref: System slug or workspace UUID to bind.
-        template_source: system (default)|workspace.
-        template_version: Published version; omitted=newest.
-        slot_values: Full replacement {SLOT_NAME:value}.
-        detach_template: Drop the binding, keep the rendered text.
-        expected_version: Last-read loop version; stale=409.
+        system_prompt: Session prompt.
+        provider: Agent; empty=runner default.
+        model: Model ID or premium/mid/low.
+        tools: Replace mcp__valaris__* allowlist; []=all.
+        max_iterations: Per process, ≥1.
+        iteration_delay_seconds: Cooldown, ≥0.
+        iteration_timeout_seconds: Timeout, ≥1.
+        budget_usd: Since enable, >0.
+        max_consecutive_failures: Breaker, ≥1.
+        max_blocked_on_human: Stop after N; 0=park.
+        starvation_policy: park|always_run.
+        loop_landing: human|self_merge|merge_queue.
+        merge_gate: forge_ci|none.
+        completion_query: {label,exclude_column_type}; zero matches stops; {} clears.
+        skills_proposal_enabled: Allow propose_skill (default true).
+        relax_done_merge_gate: False declines auto-relax for this save.
+        template_ref: System slug or workspace UUID.
+        template_source: system|workspace.
+        template_version: Published version (default latest).
+        slot_values: Replace {SLOT_NAME:value}.
+        detach_template: Unbind, keep rendered text.
+        expected_version: Last-read version; stale=409.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client

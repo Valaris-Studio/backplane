@@ -10,8 +10,10 @@ from app.core.auth import forbid_credential_management, get_current_user
 from app.database import get_db
 from app.models.user import User
 from app.schemas.api_key import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
+from app.schemas.mcp_oauth import ConnectionChange, ConnectionRead, ConsentWorkspace
 from app.schemas.user import UserRead
 from app.services.api_key import ApiKeyService
+from app.services.mcp_oauth.connections import ConnectionService
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
@@ -66,3 +68,54 @@ async def delete_api_key(
 ):
     service = ApiKeyService(db)
     await service.delete_key(key_id, user.id)
+
+
+@router.get(
+    "/mcp-connections",
+    response_model=list[ConnectionRead],
+    dependencies=[Depends(forbid_credential_management)],
+)
+async def list_mcp_connections(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    return await ConnectionService(db).list_connections(user)
+
+
+@router.get(
+    "/mcp-connections/choices",
+    response_model=list[ConsentWorkspace],
+    dependencies=[Depends(forbid_credential_management)],
+)
+async def list_mcp_connection_choices(
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    return await ConnectionService(db).choices(user)
+
+
+@router.patch(
+    "/mcp-connections/{grant_id}",
+    response_model=ConnectionRead,
+    dependencies=[Depends(forbid_credential_management)],
+)
+async def change_mcp_connection(
+    grant_id: uuid.UUID,
+    change: ConnectionChange,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    return await ConnectionService(db).change(user, grant_id, change)
+
+
+@router.delete(
+    "/mcp-connections/{grant_id}",
+    status_code=204,
+    dependencies=[Depends(forbid_credential_management)],
+)
+async def revoke_mcp_connection(
+    grant_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    await ConnectionService(db).revoke(user, grant_id)

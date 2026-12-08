@@ -118,6 +118,9 @@ export const PT_BR_GETTING_STARTED = {
       "Recuperação do catálogo e configuração do operador remoto",
     "backplane-mcp exposes Backplane operations and guided prompts to any MCP-aware agent host. Install it on each machine that needs platform access and give each client its own revocable API key.":
       "backplane-mcp expõe operações do Backplane e prompts guiados a qualquer host de agentes compatível com MCP. Instale-o em cada máquina que precise acessar a plataforma e dê a cada cliente sua própria API key revogável.",
+    "If your instance has the remote MCP switched on, people can also connect their agent to it over HTTPS and sign in as themselves, without a local install or an API key. It covers the boards they choose with a smaller set of tools and none of the prompts below. Operators switch it on as described in":
+      "Se a sua instância tiver o MCP remoto ativado, as pessoas também podem conectar o agente a ela por HTTPS e entrar com a própria conta, sem instalação local nem API key. Ele cobre os quadros que elas escolherem com um conjunto menor de ferramentas e nenhum dos prompts abaixo. Quem opera a instância o ativa como descrito em",
+    "Enable the Remote MCP": "Ativação do MCP remoto",
     "Install or run the package": "Instale ou execute o pacote",
     "Run the published package with uvx": "Execute o pacote publicado com uvx",
     "Install into the active virtual environment": "Instale no ambiente virtual ativo",

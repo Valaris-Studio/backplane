@@ -4,6 +4,28 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.3] - 2026-12-08
+
+### Added
+
+- Personal agents can use `get_my_resolution_center` to read private watches and shared approvals they can decide. Select an ask from a delivered mention with `create_personal_watch`, then edit, close, reopen or remove it with `update_personal_watch` and `delete_personal_watch`. Tracking is private to the person who selected the ask.
+
+### Upgrade notes
+
+- Upgrade the backend to a version serving `/api/me/resolution-center`, install `backplane-mcp==0.10.3` and restart the personal MCP connection.
+- Deprecated alias removal remains postponed to 0.11.0.
+
+## [0.10.2] - 2026-12-08
+
+### Added
+
+- The default interactive toolset includes `get_my_briefing`. Supply start and end timestamps with offsets to review mentions and changes across accessible workspaces, alongside approvals you can decide now. Narrow to one workspace or continue one section at a time.
+
+### Upgrade notes
+
+- Upgrade the backend to a version serving `/api/me/briefing`, install `backplane-mcp==0.10.2` and restart the personal connection.
+- Deprecated alias removal remains postponed to 0.11.0.
+
 ## [0.10.1] - 2026-11-30
 
 ### Changed

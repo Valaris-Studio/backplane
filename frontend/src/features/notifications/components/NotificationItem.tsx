@@ -126,6 +126,11 @@ export function NotificationItem({
             )}
           </p>
         ) : null}
+        {notification.category === "mention" && ["card", "note"].includes(notification.entity_type) && (
+          <Link to={`/-/resolution-center?mention=${encodeURIComponent(notification.id)}`}
+            className="mr-3 inline-block py-1 text-xs font-medium text-primary hover:underline"
+            onClick={onNavigate}>{t("resolution.keep")}</Link>
+        )}
         {route ? (
           <Link
             to={route}

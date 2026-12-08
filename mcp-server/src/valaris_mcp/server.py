@@ -16,7 +16,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.lowlevel.server import NotificationOptions, request_ctx
 
 from valaris_mcp.allowlist import install_hand
-from valaris_mcp.catalog import finalize_tool_surface, install_board_defaults
+from valaris_mcp.catalog import TOOL_META, finalize_tool_surface, install_board_defaults
 from valaris_mcp.client import ValarisClient, current_invocation_id
 from valaris_mcp.config import DefaultBoard, load_default_board
 from valaris_mcp.hand import HandState, load_hand
@@ -94,6 +94,10 @@ def install_tracking(server: Any, recorder: InvocationRecorder) -> None:
     original = manager.call_tool
 
     async def tracked(name, arguments, **kwargs):
+        meta = TOOL_META.get(name)
+        if meta is not None and meta.private:
+            # A shared invocation receipt would disclose the watch even with its text redacted.
+            return normalize_tool_result(await original(name, arguments, **kwargs))
         current = _current_recorder(recorder)
         call = current.begin(name, arguments)
         token = current_invocation_id.set(call.id)
@@ -339,6 +343,7 @@ import valaris_mcp.tools.card_dependencies  # noqa: F401, E402
 import valaris_mcp.tools.columns  # noqa: F401, E402
 import valaris_mcp.tools.notes  # noqa: F401, E402
 import valaris_mcp.tools.activity  # noqa: F401, E402
+import valaris_mcp.tools.resolution_center  # noqa: F401, E402
 import valaris_mcp.tools.definitions  # noqa: F401, E402
 import valaris_mcp.tools.resources  # noqa: F401, E402
 import valaris_mcp.tools.channels  # noqa: F401, E402

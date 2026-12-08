@@ -106,6 +106,13 @@ services:
       COMPANION_ENABLED: ${COMPANION_ENABLED:-false}
       # Rich session capture (content bodies); needs COMPANION_ENABLED.
       RICH_CAPTURE_ENABLED: ${RICH_CAPTURE_ENABLED:-false}
+      # Remote MCP. Pinned off in this file: serving it also takes its own
+      # service and proxy routes, so it is switched on as a whole deployment
+      # decision, never by this variable alone.
+      REMOTE_MCP_ENABLED: "false"
+      REMOTE_MCP_SERVICE_SECRET: ${REMOTE_MCP_SERVICE_SECRET:-}
+      REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS: ${REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS:-900}
+      REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS: ${REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS:-2592000}
       # Skill import from public GitHub repositories; the token is optional.
       SKILLS_IMPORT_ENABLED: ${SKILLS_IMPORT_ENABLED:-true}
       SKILLS_IMPORT_GITHUB_TOKEN: ${SKILLS_IMPORT_GITHUB_TOKEN:-}

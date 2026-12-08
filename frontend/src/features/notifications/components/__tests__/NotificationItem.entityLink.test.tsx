@@ -72,6 +72,18 @@ function renderItem(notification: NotificationRead, slug?: string) {
 }
 
 describe("NotificationItem entity links", () => {
+  it("opens private selection for the exact mention without marking it read", async () => {
+    const delivery = makeNotification(
+      {kind: "card", board_id: BOARD_ID, card_id: CARD_ID, workspace_slug: "ws1"},
+      {category: "mention", entity_type: "card"},
+    );
+    const { onMarkRead, onNavigate } = renderItem(delivery);
+    await userEvent.setup().click(screen.getByRole("link", {name: "Keep tracking this"}));
+    expect(screen.getByTestId("location")).toHaveTextContent("/-/resolution-center?mention=n1");
+    expect(onMarkRead).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
   it("navigates to the affected card for a backend-enriched card link", async () => {
     // Exactly the shape generate_for_event._resolvable_link now stores.
     const { onNavigate } = renderItem(

@@ -166,6 +166,7 @@ describe("installing and getting-started documentation against main", () => {
         "install-with-docker-compose",
         "securing-a-self-hosted-deployment",
         "upgrading-backplane",
+        "enable-the-remote-mcp",
         "backup-and-restore",
         "creating-your-first-workspace",
         "your-first-board-and-card",

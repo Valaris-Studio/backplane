@@ -59,6 +59,14 @@ _RULES: tuple[tuple[str | None, str, str], ...] = (
     (None, "/api/workspaces/{slug}/metrics", "internal"),
     (None, "/api/notifications", "internal"),
     (None, "/api/me/mcp-invocations", "internal"),
+    # Remote MCP. Clients find the authorization endpoints through the OAuth
+    # discovery documents and are held to the OAuth and MCP specifications,
+    # not to this API's compatibility promise.
+    (None, "/api/mcp/oauth", "internal"),
+    (None, "/api/internal/mcp", "internal"),
+    # Called only by the remote MCP service, which ships with the backend.
+    (None, "/api/delegated", "internal"),
+    (None, "/api/me/mcp-connections", "internal"),
     (None, "/api/integrations", "internal"),
     (None, "/api/media", "internal"),
     (None, "/api/local-storage", "internal"),

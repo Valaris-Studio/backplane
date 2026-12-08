@@ -36,5 +36,9 @@ esac
 if [ "$retain_to_volume" = true ]; then
     python3 /usr/local/bin/retain-assets.py /usr/share/nginx/html/.asset-history "$ASSET_VOLUME"
 fi
-envsubst '${BACKEND_URL} ${EDGE_PROXY_SECRET}' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf
+# The remote MCP overlay points /mcp at its service. Without it /mcp goes to the
+# backend, which has no such route, so the remote MCP stays off.
+MCP_UPSTREAM_URL="${MCP_UPSTREAM_URL:-$BACKEND_URL}"
+export MCP_UPSTREAM_URL
+envsubst '${BACKEND_URL} ${EDGE_PROXY_SECRET} ${MCP_UPSTREAM_URL}' < /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf
 exec nginx -g 'daemon off;'

@@ -3,7 +3,7 @@
 # valaris_mcp module and the "valaris" MCP namespace are the permanent
 # technical namespace — see docs/branding.md.
 name = "backplane-mcp"
-version = "0.10.1"
+version = "0.10.3"
 description = "MCP server exposing Backplane platform tools for AI agents"
 requires-python = ">=3.12"
 license = "AGPL-3.0-or-later"
@@ -41,6 +41,8 @@ dev = ["pytest>=8.0.0", "ruff>=0.4.0"]
 backplane-mcp = "valaris_mcp.server:main"
 # Compat alias — dev tooling (run.sh, docs, in-app reference) invokes this name.
 valaris-mcp = "valaris_mcp.server:main"
+# The remote MCP resource: Streamable HTTP with a caller identity per request.
+backplane-mcp-remote = "valaris_mcp.remote:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -347,9 +347,9 @@ class CompletionPolicyService:
                 "Completion acceptance is required before Done",
                 error_code="completion_acceptance_required",
             )
-        from app.core.auth import current_agent_id
+        from app.core.auth import caller_is_agent
 
-        if not policy.auto_complete and current_agent_id.get() is not None:
+        if not policy.auto_complete and caller_is_agent():
             raise ForbiddenError(
                 "This completion policy requires a human to move accepted work to Done",
                 error_code="completion_human_required",

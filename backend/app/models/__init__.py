@@ -16,6 +16,14 @@ from app.models.agent_session import (
 from app.models.companion import CompanionInstallation, CompanionProjectMapping
 from app.models.companion_pairing import CompanionPairing, CompanionPairingLookupFailure
 from app.models.mcp_invocation import MCPConsultation, MCPInvocation
+from app.models.mcp_oauth import (
+    McpGrant,
+    McpGrantBoard,
+    McpNoteReceipt,
+    McpOAuthClient,
+    McpOAuthCode,
+    McpOAuthToken,
+)
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
 from app.models.agents.agent import Agent, AgentType
 from app.models.agents.context_receipt import ExecutionContextBinding, ExecutionContextReceipt
@@ -45,6 +53,7 @@ from app.models.kanban.completion import CompletionCandidate, CompletionAttempt
 from app.models.notes import Note, NoteSaveReceipt
 from app.models.notes.history import NoteRevision, NoteRevisionChunk, NoteRevisionManifest, NoteMutationReceipt
 from app.models.notifications import Notification, NotificationPreference
+from app.models.personal_watch import PersonalWatch, PersonalWatchCreateReceipt
 from app.models.resources import Resource, ResourceType
 from app.models.session_search import (
     SessionSearchChunk,
@@ -81,6 +90,12 @@ __all__ = [
     "CompanionProjectMapping",
     "MCPInvocation",
     "MCPConsultation",
+    "McpGrant",
+    "McpGrantBoard",
+    "McpNoteReceipt",
+    "McpOAuthClient",
+    "McpOAuthCode",
+    "McpOAuthToken",
     "Agent",
     "AgentType",
     "AgentExecution",
@@ -121,6 +136,8 @@ __all__ = [
     "NoteSaveReceipt",
     "Notification",
     "NotificationPreference",
+    "PersonalWatch",
+    "PersonalWatchCreateReceipt",
     "Resource",
     "ResourceType",
     "Definition",

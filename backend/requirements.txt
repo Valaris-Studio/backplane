@@ -21,6 +21,10 @@ cryptography==50.0.0
 argon2-cffi==25.1.0
 githubkit==0.15.4
 itsdangerous==2.2.0
+# OAuth 2.1 protocol engine for the remote MCP authorization server
+# (app/services/mcp_oauth/protocol.py): request validation, PKCE, client
+# authentication, grant dispatch and RFC 6749 error rendering.
+authlib==1.9.11
 markdown-it-py==4.0.0
 PyYAML==6.0.3
 tzdata==2026.6  # IANA zone files for zoneinfo; the slim image is not guaranteed to carry system ones

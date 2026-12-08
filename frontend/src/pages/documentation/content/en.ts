@@ -110,6 +110,7 @@ export const EN_DOCUMENTATION: DocumentationLocaleCopy = {
     notes: NOTES_SECTION_TITLE,
     "install-with-docker-compose": "Install with Docker Compose",
     "securing-a-self-hosted-deployment": "Securing a Self-Hosted Deployment",
+    "enable-the-remote-mcp": "Enable the Remote MCP",
     "upgrading-backplane": "Upgrading Backplane",
     "backup-and-restore": "Backup and Restore",
     "creating-your-first-workspace": "Creating Your First Workspace",

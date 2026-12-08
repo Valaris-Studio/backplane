@@ -1,4 +1,39 @@
 {
+  "resolution": {
+    "editConflict": "Otro cliente editó este campo. Vuelve a cargar los valores actuales antes de guardar.",
+    "reloadLatest": "Cargar valores actuales",
+    "title": "Centro de resolución",
+    "keep": "Seguir esto en privado",
+    "ask": "Petición a seguir",
+    "selectHint": "Selecciona o copia el texto exacto de una de las peticiones de arriba.",
+    "label": "Etiqueta privada",
+    "annotation": "Nota privada (opcional)",
+    "savePrivately": "Guardar en privado",
+    "noMatch": "El texto no coincide con la fuente actual.",
+    "occurrence": "Aparición (1–{{count}})",
+    "sourceUnavailable": "Esta mención no está disponible.",
+    "stale": "La fuente cambió. Revísala antes de usar esta selección.",
+    "saveFailed": "No se pudo guardar el cambio. Actualiza y vuelve a intentarlo.",
+    "close": "Cerrar seguimiento",
+    "reopen": "Reabrir seguimiento",
+    "deleteTitle": "¿Eliminar este seguimiento privado?",
+    "workspace": "Espacio de trabajo",
+    "allWorkspaces": "Todos los espacios",
+    "refresh": "Actualizar",
+    "privateWatches": "Mi seguimiento privado",
+    "active": "Activos",
+    "closed": "Cerrados",
+    "emptyActive": "No hay seguimientos activos.",
+    "emptyClosed": "No hay seguimientos cerrados.",
+    "sharedApprovals": "Aprobaciones compartidas",
+    "emptyApprovals": "No hay aprobaciones pendientes que puedas decidir.",
+    "approvalUnavailable": "Esta aprobación no está disponible.",
+    "questions": "Necesita mi respuesta",
+    "unsupported": "Las preguntas compartidas aún no están disponibles.",
+    "unavailable": "Esta vista no está disponible. Actualiza para comprobar el acceso.",
+    "first": "Primera página",
+    "next": "Página siguiente"
+  },
   "pageRecovery": {
     "title": "No se pudo cargar esta página",
     "moduleDescription": "No se pudo cargar un archivo necesario. Puede haber una versión nueva o se puede haber interrumpido la conexión.",
@@ -149,7 +184,65 @@
     "keyCreatedWarning": "Copia esta clave ahora. No podras verla de nuevo.",
     "noKeys": "Sin claves API",
     "revokeKey": "Revocar",
-    "revokeConfirm": "Revocar esta clave?"
+    "revokeConfirm": "Revocar esta clave?",
+    "mcpConnections": {
+      "title": "Agentes conectados",
+      "description": "Agentes que conectaste a Backplane mediante el MCP remoto. Cada uno accede solo a los tableros que elegiste. Cambia a qué puede acceder un agente o revócalo.",
+      "empty": "Aún no hay agentes conectados",
+      "loadFailed": "No se pudieron cargar tus agentes conectados. Inténtalo de nuevo.",
+      "tryAgain": "Reintentar",
+      "switchedOff": "Las conexiones de agentes están desactivadas en este servidor, así que estos agentes no pueden acceder a Backplane ahora. Aún puedes revocarlos.",
+      "unverified": "Cada agente indica su propio nombre y sitio web. Backplane no los verifica.",
+      "unnamedAgent": "Agente sin nombre",
+      "status": {
+        "authorized": "Esperando al agente",
+        "connected": "Conectado",
+        "expired": "Caducado",
+        "revoked": "Revocado"
+      },
+      "workspaces": "Espacios de trabajo",
+      "allBoards": "Todos los tableros, incluidos los futuros",
+      "readOnlyHere": "Solo lectura aquí",
+      "permissions": "Permisos",
+      "readBoards": "Leer los tableros elegidos y sus tarjetas y notas",
+      "leaveNotes": "Dejar notas en las tarjetas",
+      "changeCards": "Crear, editar y mover tarjetas, y agregarte a tarjetas",
+      "readResolution": "Leer tu centro de resolución: las peticiones que sigues y las aprobaciones que te esperan, en los espacios de trabajo y tableros a los que llega esta conexión",
+      "notesPaused": "Tu rol en {{workspaces}} no permite dejar notas, así que este permiso está en pausa allí.",
+      "cardsPaused": "Tu rol en {{workspaces}} no permite cambiar tarjetas, así que este permiso está en pausa allí.",
+      "staysConnected": "Seguir conectado sin volver a iniciar sesión",
+      "lastUsed": "Último uso",
+      "neverUsed": "Nunca",
+      "firstBoardRead": "Primera lectura de un tablero",
+      "noBoardReadYet": "Todavía no",
+      "revokedOn": "Revocado el",
+      "expiredHint": "Esta conexión caducó por falta de uso. Vuelve a iniciar sesión desde {{agent}} para reconectarlo, o revócala.",
+      "edit": "Editar acceso",
+      "revoke": "Revocar",
+      "revokeConfirm": "¿Revocar {{agent}}? El agente pierde el acceso a Backplane en su próxima solicitud. Tus otros agentes conectados siguen funcionando.",
+      "revokeFailed": "No se pudo revocar esta conexión. Inténtalo de nuevo.",
+      "saved": "Guardado. {{agent}} verá el cambio en su próxima solicitud.",
+      "chooseWorkspaces": "Elige los espacios de trabajo que puede usar este agente. En cada uno, elige algunos tableros o Todos los tableros.",
+      "chooseAWorkspace": "Elige al menos un espacio de trabajo.",
+      "chooseBoardsIn": "Elige al menos un tablero de {{workspace}}, o Todos los tableros.",
+      "allBoardsWarning": "El agente también accederá a los tableros que se creen aquí más adelante, sin volver a preguntarte.",
+      "loadingChoices": "Cargando tus espacios de trabajo…",
+      "choicesLoadFailed": "No se pudieron cargar tus espacios de trabajo y sus tableros.",
+      "notesNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite dejar notas.",
+      "cardsNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite cambiar tarjetas.",
+      "save": "Guardar",
+      "errors": {
+        "selectionNotAllowed": "Uno de los espacios de trabajo o tableros seleccionados ya no está disponible para ti. Revisa tu elección e inténtalo de nuevo.",
+        "notesNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite dejar notas. Desmarca Dejar notas en las tarjetas e inténtalo de nuevo.",
+        "cardsNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite cambiar tarjetas. Desmarca Crear, editar y mover tarjetas e inténtalo de nuevo.",
+        "selectionRequired": "Elige al menos un espacio de trabajo y, en cada uno, un tablero o Todos los tableros. Después inténtalo de nuevo.",
+        "editorOutdated": "Esta página está desactualizada. Recárgala e inténtalo de nuevo.",
+        "revoked": "Esta conexión fue revocada, así que ya no se puede cambiar.",
+        "notFound": "Esta conexión ya no existe.",
+        "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+        "saveFailed": "No se pudo guardar el cambio. Inténtalo de nuevo."
+      }
+    }
   },
   "boardTabs": {
     "kanban": "Kanban",
@@ -3120,6 +3213,9 @@
       "import_skill": {
         "summary": "Importar una skill desde un repositorio público de GitHub como borrador."
       },
+      "get_my_briefing": {
+        "summary": "Consultar mi resumen entre espacios de trabajo."
+      },
       "list_activity": {
         "summary": "Listar la actividad."
       },
@@ -3149,6 +3245,18 @@
       },
       "list_loop_template_versions": {
         "summary": "Listar las versiones publicadas de una plantilla de ciclo."
+      },
+      "get_my_resolution_center": {
+        "summary": "Consultar mis seguimientos privados y las aprobaciones compartidas que puedo decidir."
+      },
+      "create_personal_watch": {
+        "summary": "Guardar en privado el seguimiento de una solicitud concreta."
+      },
+      "update_personal_watch": {
+        "summary": "Editar, cerrar o reabrir mi seguimiento privado."
+      },
+      "delete_personal_watch": {
+        "summary": "Eliminar mi seguimiento privado y su anotación."
       },
       "list_loop_templates": {
         "summary": "Listar el catálogo de plantillas de ciclo como resúmenes."
@@ -8247,7 +8355,12 @@
     },
     "settings": {
       "deleteApiKey": "Eliminar clave de API",
-      "copyApiKey": "Copiar clave de API"
+      "copyApiKey": "Copiar clave de API",
+      "mcpConnections": {
+        "list": "Agentes conectados",
+        "edit": "Editar acceso de {{agent}}",
+        "revoke": "Revocar {{agent}}"
+      }
     },
     "alerts": {
       "deleteThreshold": "Eliminar umbral de alerta"
@@ -8270,7 +8383,15 @@
       "copyJson": "Copiar la configuración del cliente MCP",
       "copyGitInstall": "Copiar el comando de instalación desde el código fuente",
       "copyToolName": "Copiar el nombre de la herramienta",
-      "dismissCallout": "Descartar el aviso para conectar tu agente"
+      "dismissCallout": "Descartar el aviso para conectar tu agente",
+      "remote": {
+        "copyUrl": "Copiar la URL del MCP de Backplane",
+        "copyCodexAdd": "Copiar el comando para agregar Backplane a Codex",
+        "copyCodexLogin": "Copiar el comando de inicio de sesión de Codex",
+        "copyClaudeCodeAdd": "Copiar el comando para agregar Backplane a Claude Code",
+        "copyClaudeCodeMcp": "Copiar el comando de inicio de sesión de Claude Code",
+        "copyCheck": "Copiar la comprobación para tu agente"
+      }
     }
   },
   "observer": {
@@ -8957,7 +9078,78 @@
     "verifyRecoveryMissingTools": "Si faltan herramientas nativas, usa el restart_env exacto devuelto cuando esté disponible y conserva todos los grupos habilitados, incluidos los personalizados. Mantén intactas las listas de permitidos. La configuración del preset es un ejemplo para una conexión nueva, no un reemplazo de la configuración existente.\n\nPara stdio local, aplícalo al entorno de lanzamiento del servidor MCP, incluso si la API de Backplane es remota. Para MCP HTTP remoto, pide al operador que lo aplique al entorno del servidor remoto; cambiar el entorno local del cliente no configura ese servicio.\n\nReinicia el servidor o la conexión MCP y luego inicia una sesión nueva del agente y repite la comprobación. Un chat nuevo por sí solo puede reutilizar un catálogo obsoleto; repetir enable_toolsets por sí solo puede no actualizarlo.",
     "verifyRecoveryAuth": "Revisa con el operador la API key configurada y el acceso autorizado al workspace. Confirma que la credencial esté activa y tenga los permisos necesarios; seleccionar herramientas no otorga acceso. No pegues credenciales en la comprobación ni elimines restricciones de autorización.",
     "verifyRecoveryNetwork": "Revisa la conectividad de red y la URL o el endpoint configurado. Para stdio local, comprueba que el proceso MCP pueda acceder a la API de Backplane; para HTTP remoto, que el cliente acceda al servicio MCP y este a Backplane. Pide al operador que revise la disponibilidad del servicio.",
-    "verifyRecoveryVersionAllowlist": "Compara la versión instalada del servidor MCP con las herramientas documentadas y pide al operador que revise los grupos y las listas de permitidos configurados. Un preset no puede eludir esas listas; consérvalas y resuelve las diferencias de versión o configuración autorizada antes de reiniciar el servidor o la conexión y repetir la comprobación."
+    "verifyRecoveryVersionAllowlist": "Compara la versión instalada del servidor MCP con las herramientas documentadas y pide al operador que revise los grupos y las listas de permitidos configurados. Un preset no puede eludir esas listas; consérvalas y resuelve las diferencias de versión o configuración autorizada antes de reiniciar el servidor o la conexión y repetir la comprobación.",
+    "remote": {
+      "unnamedAgent": "Agente sin nombre",
+      "loading": "Cargando las conexiones de tus agentes…",
+      "calloutHeadline": "Deja que tu agente de código lea tus tableros",
+      "calloutBody": "Conecta Claude, Codex o tu propio agente por MCP. Puede leer los tableros que elijas y, si lo permites, dejar notas en las tarjetas. Inicias sesión desde el agente, sin clave API ni instalación.",
+      "connectIntro": "Tu agente se conecta a Backplane por HTTPS e inicias sesión desde él. No necesitas una clave API, una instalación ni un archivo de configuración.",
+      "urlLabel": "URL del MCP de Backplane",
+      "terminalLabel": "En una terminal",
+      "claudeCodeLabel": "En Claude Code",
+      "agentHeading": "¿Qué agente vas a conectar?",
+      "agents": {
+        "codex-cli": {
+          "label": "Codex CLI",
+          "add": "En una terminal, agrega Backplane a Codex:",
+          "signIn": "Al agregarlo, se abre tu navegador para iniciar sesión en Backplane. Si ese inicio de sesión se interrumpe, ejecuta:"
+        },
+        "codex-app": {
+          "label": "App de Codex",
+          "openSettings": "Abre los ajustes de la app de Codex y busca sus servidores MCP.",
+          "addServer": "Agrega tu propio servidor MCP con el nombre backplane y la URL de arriba.",
+          "signIn": "La app inicia por sí sola el inicio de sesión en Backplane en tu navegador."
+        },
+        "claude-code": {
+          "label": "Claude Code",
+          "add": "En una terminal, agrega Backplane a Claude Code:",
+          "signIn": "Inicia Claude Code, ejecuta esto, elige backplane e inicia sesión:"
+        },
+        "claude-apps": {
+          "label": "Claude (web y escritorio)",
+          "openConnectors": "En Claude, abre Customize y luego Connectors.",
+          "addCustom": "Elige + Add y luego Add custom connector.",
+          "pasteUrl": "Pega la URL de arriba y elige Continue.",
+          "oauth": "Comprueba que el método de inicio de sesión sea OAuth y elige Add.",
+          "connect": "Elige Connect e inicia sesión en Backplane en la página que se abre."
+        },
+        "claude-mobile": {
+          "label": "Claude en el teléfono",
+          "addOnce": "Agrega el conector una vez en claude.ai o en Claude Desktop, con la misma cuenta de Claude. Los pasos de Claude (web y escritorio) muestran cómo.",
+          "available": "Después también está disponible en la app móvil de Claude, incluso con esta computadora apagada."
+        }
+      },
+      "claudeTeam": "En un plan Team o Enterprise de Claude, puede que un propietario de tu organización tenga que agregar el conector o permitir conectores personalizados primero. Después, eliges Connect para iniciar sesión.",
+      "claudeReach": "Claude accede a Backplane desde los servidores de Anthropic, así que la URL debe ser accesible desde internet.",
+      "nextHeading": "Qué pasa después",
+      "nextBody": "Tu agente abre una página de Backplane en tu navegador. Ahí eliges los tableros que puede leer y si puede dejar notas en las tarjetas. No se comparte nada hasta que elijas.",
+      "verify": {
+        "waitingTitle": "Esperando a tu agente",
+        "waitingBody": "Completa los pasos en tu agente y permite el acceso en la página de Backplane que abre. Esta página sigue el proceso y se actualiza sola.",
+        "didThis": "Ya lo hice",
+        "hintsTitle": "Todavía no llegó nada a Backplane. Revisa esto:",
+        "hintUrl": "Tu agente tiene exactamente esta URL: {{url}}",
+        "hintSignIn": "Si no se abrió ninguna página de Backplane en tu navegador, inicia sesión desde tu agente: ejecuta codex mcp login backplane en Codex CLI o /mcp en Claude Code.",
+        "hintAllow": "Si se abrió la página de Backplane, elige al menos un tablero y selecciona Permitir.",
+        "hintClaudeTeam": "En un plan Team o Enterprise de Claude, puede que un propietario tenga que agregar el conector o permitir conectores personalizados primero.",
+        "checkAgain": "Comprobar de nuevo",
+        "authorizedTitle": "Acceso permitido para {{agent}}",
+        "authorizedBody": "{{agent}} aún no terminó de conectarse. Vuelve a él: debería indicar que está conectado a Backplane. Si muestra un error, vuelve a iniciar sesión desde tu agente.",
+        "connectedTitle": "{{agent}} está conectado",
+        "connectedBody": "Para terminar, pídele que lea un tablero que elegiste. Pega esto en tu agente. Esta página lo confirma en cuanto lea un tablero.",
+        "checkLabel": "Comprobación de solo lectura para tu agente",
+        "verifiedTitle": "Verificado",
+        "verifiedBody": "{{agent}} leyó un tablero de {{workspace}} el {{date}}. Puede acceder a estos tableros:",
+        "verifiedChange": "Para cambiar a qué tableros accede, abre Agentes conectados en el menú de tu cuenta.",
+        "expiredTitle": "La conexión caducó",
+        "expiredBody": "{{agent}} dejó de usar su conexión y caducó. Vuelve a iniciar sesión desde tu agente: ejecuta codex mcp login backplane en Codex CLI o /mcp en Claude Code, o elige Connect en el conector en Claude.",
+        "revokedTitle": "La conexión fue revocada",
+        "revokedBody": "{{agent}} ya no puede acceder a Backplane. Vuelve a conectar para dar acceso a un agente.",
+        "requestError": "No se pudieron comprobar las conexiones de tus agentes. Revisa tu conexión de red y tu sesión, y vuelve a intentarlo.",
+        "retry": "Reintentar comprobación"
+      }
+    }
   },
   "mergeQueue": {
     "title": "Cola de merge",
@@ -10108,6 +10300,83 @@
       "invalid": {
         "title": "Código no reconocido",
         "body": "Revisa el código que muestra el companion e introdúcelo de nuevo."
+      }
+    }
+  },
+  "mcpConnect": {
+    "title": "Conectar un agente a Backplane",
+    "subtitle": "Un agente solicita acceso a algunos de tus espacios de trabajo y tableros. Tú eliges cuáles.",
+    "loading": "Cargando la solicitud…",
+    "agent": "Agente",
+    "unnamedAgent": "Agente sin nombre",
+    "clientId": "ID de cliente",
+    "website": "Sitio web",
+    "signedInAs": "Sesión iniciada como",
+    "unverified": "El agente indica su propio nombre y sitio web. Backplane no los verifica.",
+    "returnsTo": "Cuando decidas, tu navegador volverá a {{host}}.",
+    "warning": "Permite esto solo si acabas de iniciar la conexión desde tu propio agente.",
+    "workspaces": "Espacios de trabajo",
+    "chooseWorkspaces": "Elige los espacios de trabajo que puede usar este agente. En cada uno, elige algunos tableros o Todos los tableros.",
+    "noWorkspaces": "No eres miembro de ningún espacio de trabajo, así que no hay nada que conectar. Cancela para avisar al agente.",
+    "readOnlyHere": "Solo lectura aquí",
+    "allBoards": "Todos los tableros de {{workspace}}, incluidos los futuros",
+    "allBoardsHelp": "El agente accede a todos los tableros de {{workspace}}.",
+    "allBoardsWarning": "El agente también accederá a los tableros que se creen aquí más adelante, sin volver a preguntarte. Puedes desactivarlo en Agentes conectados, en el menú de tu cuenta.",
+    "noBoards": "Este espacio de trabajo aún no tiene tableros.",
+    "chooseAWorkspace": "Elige al menos un espacio de trabajo.",
+    "chooseBoardsIn": "Elige al menos un tablero de {{workspace}}, o Todos los tableros.",
+    "permissions": "Permisos",
+    "readBoards": "Leer los tableros seleccionados y sus tarjetas y notas",
+    "leaveNotes": "Dejar notas en las tarjetas",
+    "changeCards": "Crear, editar y mover tarjetas, y agregarte a tarjetas",
+    "readResolution": "Leer tu centro de resolución: las peticiones que sigues y las aprobaciones que te esperan, en los espacios de trabajo y tableros que elijas aquí",
+    "notesNeedWorkspace": "Elige primero un espacio de trabajo.",
+    "notesNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite dejar notas.",
+    "cardsNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite cambiar tarjetas.",
+    "writesOnlyWhereAllowed": "Solo donde tu rol permite cambios. Solo lectura en: {{workspaces}}.",
+    "staysConnected": "La conexión sigue activa hasta que la revoques en Backplane o pasen 30 días sin usarla.",
+    "allow": "Permitir",
+    "cancel": "Cancelar",
+    "accountChanged": "Ahora tienes la sesión iniciada como {{email}}, una cuenta distinta. No se permitió nada. Revisa la solicitud de nuevo.",
+    "decisionErrors": {
+      "selectionNotAllowed": "Uno de los espacios de trabajo o tableros seleccionados ya no está disponible para ti. Revisa tu elección e inténtalo de nuevo.",
+      "selectionRequired": "Elige al menos un espacio de trabajo y, en cada uno, un tablero o Todos los tableros. Después inténtalo de nuevo.",
+      "selectionAmbiguous": "Backplane no pudo leer tu elección. Recarga esta página e inténtalo de nuevo.",
+      "notesNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite dejar notas. Desmarca Dejar notas en las tarjetas e inténtalo de nuevo.",
+      "cardsNotAllowed": "Tu rol en los espacios de trabajo elegidos no permite cambiar tarjetas. Desmarca Crear, editar y mover tarjetas e inténtalo de nuevo.",
+      "scopesNotAccepted": "No se pudieron conceder los permisos seleccionados. Revísalos e inténtalo de nuevo.",
+      "failed": "No se pudo enviar tu decisión. Inténtalo de nuevo."
+    },
+    "loadFailed": "No se pudo cargar la solicitud. Inténtalo de nuevo.",
+    "rateLimited": "Demasiados intentos. Espera unos minutos e inténtalo de nuevo.",
+    "tryAgain": "Reintentar",
+    "signInBody": "Inicia sesión para revisar esta solicitud.",
+    "signIn": "Iniciar sesión",
+    "errorCode": "Código de error",
+    "outcome": {
+      "remoteMcpOff": {
+        "title": "Las conexiones de agentes no están disponibles",
+        "body": "Este servidor de Backplane no acepta conexiones de agentes. Pide a tu administrador que las active."
+      },
+      "refused": {
+        "title": "Se rechazó la solicitud del agente",
+        "body": "Backplane no pudo aceptar la solicitud de tu agente, así que aquí no hay nada que decidir. Vuelve a iniciar la conexión desde tu agente."
+      },
+      "invalid": {
+        "title": "Esta solicitud ya no es válida",
+        "body": "Vuelve a iniciar la conexión desde tu agente."
+      },
+      "expired": {
+        "title": "Esta solicitud caducó",
+        "body": "Una solicitud sigue abierta durante 10 minutos. Vuelve a iniciar la conexión desde tu agente."
+      },
+      "approved": {
+        "title": "Acceso permitido",
+        "body": "Volviendo a {{host}}…"
+      },
+      "denied": {
+        "title": "Solicitud cancelada",
+        "body": "Volviendo a {{host}}…"
       }
     }
   },

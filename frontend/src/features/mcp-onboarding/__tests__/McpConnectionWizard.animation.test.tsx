@@ -12,10 +12,12 @@ import { screen, waitFor } from "@/test/test-utils";
 // This file is the positive control for the animated path — it must run with
 // stubMatchMedia(false).
 import { mockApiKeys, mockMe, renderWizard, stubMatchMedia } from "./wizard-harness";
+import { mockAuthModes } from "@/test/mcp-connection-fixture";
 
 beforeEach(() => {
   stubMatchMedia(false);
   mockMe();
+  mockAuthModes();
   mockApiKeys([]);
 });
 

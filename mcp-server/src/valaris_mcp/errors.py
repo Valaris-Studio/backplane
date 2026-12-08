@@ -12,17 +12,22 @@ import httpx
 def api_error_payload(error: httpx.HTTPStatusError) -> dict:
     detail = error.response.text
     error_code = None
+    error_params = None
     context = None
     try:
         body = error.response.json()
         detail = body.get("detail", detail)
         error_code = body.get("error_code")
+        error_params = body.get("error_params")
         context = body.get("context")
     except Exception:
         pass
     payload = {"error": True, "status": error.response.status_code, "message": detail}
     if error_code is not None:
         payload["error_code"] = error_code
+    # The machine-readable half of the refusal (e.g. which scope is missing).
+    if error_params:
+        payload["error_params"] = error_params
     if context:
         payload["context"] = context
     return payload

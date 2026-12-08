@@ -625,7 +625,11 @@ class AgentSessionIngestService:
         level = effective_capture(mapping, installation).effective_content_level
 
         received_at = datetime.now(timezone.utc)
-        occurred = [event.occurred_at for event in valid.promoted] or [
+        # Match event insertion below: the first copy of each event id wins.
+        occurred_by_id = {}
+        for event in valid.promoted:
+            occurred_by_id.setdefault(event.event_id, event.occurred_at)
+        occurred = list(occurred_by_id.values()) or [
             as_utc(item.occurred_at)
             for item in record.contents
             if cutoff is None or as_utc(item.occurred_at) > cutoff

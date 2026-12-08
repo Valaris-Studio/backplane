@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { WizardSteps } from "@/components/ui/wizard-steps";
 import { fadeInUp } from "@/lib/animations";
+import { remoteMcpUrlOf, useAuthModes } from "@/features/auth/api/use-auth-modes";
 import { useApiKeys } from "@/features/settings/api/use-api-keys";
 import type { ApiKey } from "@/types/api-key";
 import { StepIntro } from "./components/StepIntro";
@@ -22,6 +23,7 @@ import { StepKey, type SelectedKey } from "./components/StepKey";
 import { DEFAULT_HANDOFF_INTENT, type ConnectionPreset } from "./agent-handoff";
 import { StepConnect } from "./components/StepConnect";
 import { StepVerify } from "./components/StepVerify";
+import { RemoteConnectionWizard } from "./RemoteConnectionWizard";
 
 interface McpConnectionWizardProps {
   open: boolean;
@@ -40,7 +42,23 @@ function openingStep(keys: ApiKey[]): Step {
   return keys.some((key) => key.last_used_at) ? "verify" : "key";
 }
 
+// With the remote MCP on, the person connects their agent over HTTPS and signs
+// in from it. Otherwise (off, older server, or modes unreadable) the local
+// API-key path, unchanged. Neither renders until the modes have answered.
 export function McpConnectionWizard({ open, onOpenChange }: McpConnectionWizardProps) {
+  const modes = useAuthModes();
+  const remoteMcpUrl = remoteMcpUrlOf(modes.data);
+  if (remoteMcpUrl) {
+    return <RemoteConnectionWizard open={open} onOpenChange={onOpenChange} remoteMcpUrl={remoteMcpUrl} />;
+  }
+  return <LocalConnectionWizard open={open} onOpenChange={onOpenChange} pathDecided={!modes.isPending} />;
+}
+
+function LocalConnectionWizard({
+  open,
+  onOpenChange,
+  pathDecided,
+}: McpConnectionWizardProps & { pathDecided: boolean }) {
   const { t } = useTranslation();
   const { data: keys, isLoading } = useApiKeys();
   const [step, setStep] = useState<Step | null>(null);
@@ -112,7 +130,7 @@ export function McpConnectionWizard({ open, onOpenChange }: McpConnectionWizardP
           <DialogDescription>{t("mcpOnboarding.subtitle")}</DialogDescription>
         </DialogHeader>
 
-        {step === null ? (
+        {step === null || !pathDecided ? (
           <div
             data-testid="wizard-loading"
             className="flex items-center gap-2 py-8 text-sm text-muted-foreground"

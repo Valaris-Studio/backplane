@@ -10,6 +10,7 @@ import {
   within,
 } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { mcpConnection, mockMcpConnections } from "@/test/mcp-connection-fixture";
 import type { ApiKey } from "@/types/api-key";
 import { AccountMenu } from "../AccountMenu";
 
@@ -250,6 +251,79 @@ describe("AccountMenu", () => {
       const panel = scrollRegion.closest(".overflow-hidden");
       expect(panel).not.toBeNull();
       expect(panel!.className).toContain("flex-col");
+    });
+  });
+
+  describe("connected agents", () => {
+    it("offers the person's remote MCP connections next to API keys when the remote MCP is on", async () => {
+      mockApis({ modes: { ...DEV_MODES, remote_mcp_enabled: true, remote_mcp_url: "https://bp.example/mcp" } });
+      mockMcpConnections([mcpConnection()]);
+      renderWithProviders(<AccountMenu />);
+
+      await openMenu();
+      const actions = await screen.findByRole("group", { name: /Ada Lovelace/ });
+      await userEvent.click(within(actions).getByRole("menuitem", { name: /connected agents/i }));
+
+      const dialog = await screen.findByRole("dialog", { name: /connected agents/i });
+      expect(await within(dialog).findByRole("article", { name: "Codex" })).toBeInTheDocument();
+    });
+
+    it("asks for connections only once the menu opens while the remote MCP is off, never on page load", async () => {
+      let modesRead = false;
+      mockApis({ modes: DEV_MODES });
+      server.use(
+        http.get("/api/auth/modes", () => {
+          modesRead = true;
+          return HttpResponse.json(DEV_MODES);
+        }),
+      );
+      let listings = 0;
+      server.use(
+        http.get("/api/me/mcp-connections", () => {
+          listings += 1;
+          return HttpResponse.json([]);
+        }),
+      );
+      renderWithProviders(<AccountMenu />);
+
+      await waitFor(() => expect(modesRead).toBe(true));
+      // Absence can only be shown by waiting: long enough for a request the
+      // modes answer would trigger to have been sent.
+      await new Promise((settle) => setTimeout(settle, 150));
+      expect(listings).toBe(0);
+
+      await openMenu();
+      await waitFor(() => expect(listings).toBe(1));
+    });
+
+    it("hides the entry when the remote MCP is off and the person has no connection", async () => {
+      mockApis({ modes: DEV_MODES });
+      let listed = false;
+      server.use(
+        http.get("/api/me/mcp-connections", () => {
+          listed = true;
+          return HttpResponse.json([]);
+        }),
+      );
+      renderWithProviders(<AccountMenu />);
+
+      await openMenu();
+      await waitFor(() => expect(listed).toBe(true));
+      await screen.findByRole("menuitem", { name: /API keys/i });
+      expect(screen.queryByRole("menuitem", { name: /connected agents/i })).toBeNull();
+    });
+
+    it("keeps the entry while the remote MCP is off so existing connections can still be ended", async () => {
+      mockApis({ modes: { ...DEV_MODES, remote_mcp_enabled: false } });
+      mockMcpConnections([mcpConnection({ status: "expired" })]);
+      renderWithProviders(<AccountMenu />);
+
+      await openMenu();
+      await userEvent.click(await screen.findByRole("menuitem", { name: /connected agents/i }));
+
+      const dialog = await screen.findByRole("dialog", { name: /connected agents/i });
+      const card = await within(dialog).findByRole("article", { name: "Codex" });
+      expect(within(card).getByRole("button", { name: /revoke codex/i })).toBeInTheDocument();
     });
   });
 

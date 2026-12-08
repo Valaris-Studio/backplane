@@ -1,4 +1,39 @@
 {
+  "resolution": {
+    "editConflict": "Another client edited this field. Reload the current values before saving.",
+    "reloadLatest": "Reload latest",
+    "title": "Resolution center",
+    "keep": "Keep tracking this",
+    "ask": "Ask to track",
+    "selectHint": "Select or copy the exact text of one ask above.",
+    "label": "Private label",
+    "annotation": "Private note (optional)",
+    "savePrivately": "Save privately",
+    "noMatch": "This text does not match the current source.",
+    "occurrence": "Occurrence (1–{{count}})",
+    "sourceUnavailable": "This mention is unavailable.",
+    "stale": "The source changed. Review it before using this selection.",
+    "saveFailed": "The change could not be saved. Refresh and try again.",
+    "close": "Close watch",
+    "reopen": "Reopen watch",
+    "deleteTitle": "Delete this private watch?",
+    "workspace": "Workspace",
+    "allWorkspaces": "All workspaces",
+    "refresh": "Refresh",
+    "privateWatches": "I’m tracking privately",
+    "active": "Active",
+    "closed": "Closed",
+    "emptyActive": "No active watches.",
+    "emptyClosed": "No closed watches.",
+    "sharedApprovals": "Shared approvals",
+    "emptyApprovals": "No pending approvals you can decide.",
+    "approvalUnavailable": "This approval is unavailable.",
+    "questions": "Needs my answer",
+    "unsupported": "Shared questions are not available yet.",
+    "unavailable": "This view is unavailable. Refresh to check access.",
+    "first": "First page",
+    "next": "Next page"
+  },
   "pageRecovery": {
     "title": "This page could not load",
     "moduleDescription": "A required file could not be loaded. A new version may be available, or your connection may have been interrupted.",
@@ -149,7 +184,65 @@
     "keyCreatedWarning": "Copy this key now. You will not be able to see it again.",
     "noKeys": "No API keys yet",
     "revokeKey": "Revoke",
-    "revokeConfirm": "Revoke this key?"
+    "revokeConfirm": "Revoke this key?",
+    "mcpConnections": {
+      "title": "Connected agents",
+      "description": "Agents you connected to Backplane through the remote MCP. Each one reaches only the boards you chose. Change what an agent may reach, or revoke it.",
+      "empty": "No agents connected yet",
+      "loadFailed": "Could not load your connected agents. Try again.",
+      "tryAgain": "Try again",
+      "switchedOff": "Agent connections are switched off on this server, so these agents cannot reach Backplane now. You can still revoke them.",
+      "unverified": "Each agent gives its own name and website. Backplane does not verify them.",
+      "unnamedAgent": "Unnamed agent",
+      "status": {
+        "authorized": "Waiting for the agent",
+        "connected": "Connected",
+        "expired": "Expired",
+        "revoked": "Revoked"
+      },
+      "workspaces": "Workspaces",
+      "allBoards": "All boards, including future ones",
+      "readOnlyHere": "Read only here",
+      "permissions": "Permissions",
+      "readBoards": "Read the chosen boards and their cards and notes",
+      "leaveNotes": "Leave notes on cards",
+      "changeCards": "Create, edit and move cards, and add you to cards",
+      "readResolution": "Read your resolution center: the asks you track and the approvals waiting for you, in the workspaces and boards this connection reaches",
+      "notesPaused": "Your role in {{workspaces}} cannot leave notes, so this is paused there.",
+      "cardsPaused": "Your role in {{workspaces}} cannot change cards, so this is paused there.",
+      "staysConnected": "Stay connected without signing in again",
+      "lastUsed": "Last used",
+      "neverUsed": "Never",
+      "firstBoardRead": "First board read",
+      "noBoardReadYet": "Not yet",
+      "revokedOn": "Revoked on",
+      "expiredHint": "This connection lapsed after going unused. Sign in again from {{agent}} to reconnect, or revoke it.",
+      "edit": "Edit access",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke {{agent}}? The agent loses access to Backplane at its next request. Your other connected agents keep working.",
+      "revokeFailed": "Could not revoke this connection. Try again.",
+      "saved": "Saved. {{agent}} sees the change at its next request.",
+      "chooseWorkspaces": "Choose the workspaces this agent may use. In each one, choose some boards or All boards.",
+      "chooseAWorkspace": "Choose at least one workspace.",
+      "chooseBoardsIn": "Choose at least one board in {{workspace}}, or All boards.",
+      "allBoardsWarning": "The agent will also reach boards created here later, without asking you again.",
+      "loadingChoices": "Loading your workspaces…",
+      "choicesLoadFailed": "Your workspaces and their boards could not be loaded.",
+      "notesNotAllowed": "Your role in the chosen workspaces cannot leave notes.",
+      "cardsNotAllowed": "Your role in the chosen workspaces cannot change cards.",
+      "save": "Save",
+      "errors": {
+        "selectionNotAllowed": "One of the selected workspaces or boards is no longer available to you. Review your choice and try again.",
+        "notesNotAllowed": "Your role in the chosen workspaces cannot leave notes. Clear Leave notes on cards and try again.",
+        "cardsNotAllowed": "Your role in the chosen workspaces cannot change cards. Clear Create, edit and move cards and try again.",
+        "selectionRequired": "Choose at least one workspace and, in each one, a board or All boards. Then try again.",
+        "editorOutdated": "This page is out of date. Reload it and try again.",
+        "revoked": "This connection was revoked, so it can no longer be changed.",
+        "notFound": "This connection no longer exists.",
+        "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+        "saveFailed": "The change could not be saved. Try again."
+      }
+    }
   },
   "boardTabs": {
     "kanban": "Kanban",
@@ -3080,6 +3173,9 @@
       "import_skill": {
         "summary": "Import a skill from a public GitHub repository as a draft."
       },
+      "get_my_briefing": {
+        "summary": "Read my cross-workspace briefing."
+      },
       "list_activity": {
         "summary": "List activity."
       },
@@ -3109,6 +3205,18 @@
       },
       "list_loop_template_versions": {
         "summary": "List a loop template's published versions."
+      },
+      "get_my_resolution_center": {
+        "summary": "Read my private watches and eligible shared approvals."
+      },
+      "create_personal_watch": {
+        "summary": "Track one selected ask privately."
+      },
+      "update_personal_watch": {
+        "summary": "Edit, close, or reopen my private watch."
+      },
+      "delete_personal_watch": {
+        "summary": "Delete my private watch and its annotation."
       },
       "list_loop_templates": {
         "summary": "List the loop template catalog as summaries."
@@ -8205,7 +8313,12 @@
     },
     "settings": {
       "deleteApiKey": "Delete API key",
-      "copyApiKey": "Copy API key"
+      "copyApiKey": "Copy API key",
+      "mcpConnections": {
+        "list": "Connected agents",
+        "edit": "Edit access for {{agent}}",
+        "revoke": "Revoke {{agent}}"
+      }
     },
     "alerts": {
       "deleteThreshold": "Delete alert threshold"
@@ -8228,7 +8341,15 @@
       "copyJson": "Copy the MCP client configuration",
       "copyGitInstall": "Copy the source install command",
       "copyToolName": "Copy the tool name",
-      "dismissCallout": "Dismiss the connect-agent prompt"
+      "dismissCallout": "Dismiss the connect-agent prompt",
+      "remote": {
+        "copyUrl": "Copy the Backplane MCP URL",
+        "copyCodexAdd": "Copy the command to add Backplane to Codex",
+        "copyCodexLogin": "Copy the Codex sign-in command",
+        "copyClaudeCodeAdd": "Copy the command to add Backplane to Claude Code",
+        "copyClaudeCodeMcp": "Copy the Claude Code sign-in command",
+        "copyCheck": "Copy the check for your agent"
+      }
     }
   },
   "observer": {
@@ -8902,7 +9023,78 @@
     "verifyRecoveryMissingTools": "For missing native tools, use the exact returned restart_env when available, preserving every enabled group, including custom groups. Keep all allowlists intact. Preset configuration is an example for a fresh connection, not a replacement for existing configuration.\n\nFor local stdio, apply it to the MCP server launch environment, even if the Backplane API is remote. For remote MCP HTTP, ask the operator to apply it to the remote server environment; local client environment changes cannot configure that service.\n\nRestart the MCP server/connection, then start a fresh agent session and rerun the check. A new chat alone can reuse a stale catalog; repeating enable_toolsets alone may not refresh it.",
     "verifyRecoveryAuth": "Check the configured API key and authorized workspace access with the operator. Confirm the credential is active and has the required permissions; toolset selection cannot grant access. Do not paste credentials into the check or remove authorization restrictions.",
     "verifyRecoveryNetwork": "Check network connectivity and the configured URL or endpoint. For local stdio, check that the MCP process can reach the Backplane API; for remote HTTP, check that the client can reach the MCP service and the service can reach Backplane. Ask the operator to inspect service availability.",
-    "verifyRecoveryVersionAllowlist": "Compare the installed MCP server version with the documented tools, and ask the operator to inspect configured toolsets and allowlists. A selected preset cannot bypass an allowlist; preserve it and resolve any version or authorized configuration mismatch before restarting the server/connection and rerunning the check."
+    "verifyRecoveryVersionAllowlist": "Compare the installed MCP server version with the documented tools, and ask the operator to inspect configured toolsets and allowlists. A selected preset cannot bypass an allowlist; preserve it and resolve any version or authorized configuration mismatch before restarting the server/connection and rerunning the check.",
+    "remote": {
+      "unnamedAgent": "Unnamed agent",
+      "loading": "Loading your agent connections…",
+      "calloutHeadline": "Let your coding agent read your boards",
+      "calloutBody": "Connect Claude, Codex or your own agent over MCP. It can read the boards you choose and, if you allow it, leave notes on cards. You sign in from the agent, with no API key or install.",
+      "connectIntro": "Your agent connects to Backplane over HTTPS, and you sign in from it. No API key, install or configuration file is needed.",
+      "urlLabel": "Backplane MCP URL",
+      "terminalLabel": "In a terminal",
+      "claudeCodeLabel": "In Claude Code",
+      "agentHeading": "Which agent are you connecting?",
+      "agents": {
+        "codex-cli": {
+          "label": "Codex CLI",
+          "add": "In a terminal, add Backplane to Codex:",
+          "signIn": "Adding it opens your browser to sign in to Backplane. If that sign-in is interrupted, run:"
+        },
+        "codex-app": {
+          "label": "Codex app",
+          "openSettings": "Open the Codex app settings and find its MCP servers.",
+          "addServer": "Add your own MCP server named backplane, with the URL above.",
+          "signIn": "The app starts the sign-in to Backplane in your browser on its own."
+        },
+        "claude-code": {
+          "label": "Claude Code",
+          "add": "In a terminal, add Backplane to Claude Code:",
+          "signIn": "Start Claude Code, run this, then choose backplane and sign in:"
+        },
+        "claude-apps": {
+          "label": "Claude (web and desktop)",
+          "openConnectors": "In Claude, open Customize, then Connectors.",
+          "addCustom": "Choose + Add, then Add custom connector.",
+          "pasteUrl": "Paste the URL above and choose Continue.",
+          "oauth": "Check that the sign-in method is OAuth, then choose Add.",
+          "connect": "Choose Connect and sign in to Backplane on the page that opens."
+        },
+        "claude-mobile": {
+          "label": "Claude on a phone",
+          "addOnce": "Add the connector once on claude.ai or in Claude Desktop, signed in with the same Claude account. The Claude (web and desktop) steps show how.",
+          "available": "It is then available in the Claude mobile app too, even with this computer off."
+        }
+      },
+      "claudeTeam": "On a Claude Team or Enterprise plan, an owner of your organization may have to add the connector or allow custom connectors first. After that, you choose Connect to sign in.",
+      "claudeReach": "Claude reaches Backplane from Anthropic's servers, so the URL must be reachable from the internet.",
+      "nextHeading": "What happens next",
+      "nextBody": "Your agent opens a Backplane page in your browser. There you choose the boards it may read and whether it may leave notes on cards. Nothing is shared until you choose.",
+      "verify": {
+        "waitingTitle": "Waiting for your agent",
+        "waitingBody": "Finish the steps in your agent and allow access on the Backplane page it opens. This page follows along and updates on its own.",
+        "didThis": "I did this",
+        "hintsTitle": "Nothing has reached Backplane yet. Check these:",
+        "hintUrl": "Your agent has exactly this URL: {{url}}",
+        "hintSignIn": "If no Backplane page opened in your browser, start the sign-in from your agent: run codex mcp login backplane in Codex CLI, or /mcp in Claude Code.",
+        "hintAllow": "If the Backplane page opened, choose at least one board and select Allow.",
+        "hintClaudeTeam": "On a Claude Team or Enterprise plan, an owner may have to add the connector or allow custom connectors first.",
+        "checkAgain": "Check again",
+        "authorizedTitle": "Access allowed for {{agent}}",
+        "authorizedBody": "{{agent}} has not finished connecting yet. Go back to it: it should say it is connected to Backplane. If it shows an error, start the sign-in again from your agent.",
+        "connectedTitle": "{{agent}} is connected",
+        "connectedBody": "To finish, ask it to read a board you chose. Paste this into your agent. This page confirms as soon as it reads a board.",
+        "checkLabel": "Read-only check for your agent",
+        "verifiedTitle": "Verified",
+        "verifiedBody": "{{agent}} read a board in {{workspace}} on {{date}}. It can reach these boards:",
+        "verifiedChange": "To change which boards it reaches, open Connected agents in your account menu.",
+        "expiredTitle": "The connection expired",
+        "expiredBody": "{{agent}} stopped using its connection and it lapsed. Sign in again from your agent: run codex mcp login backplane in Codex CLI or /mcp in Claude Code, or choose Connect on the connector in Claude.",
+        "revokedTitle": "The connection was revoked",
+        "revokedBody": "{{agent}} can no longer reach Backplane. Connect again to give an agent access.",
+        "requestError": "Could not check your agent connections. Check your network connection and session, then retry.",
+        "retry": "Retry check"
+      }
+    }
   },
   "mergeQueue": {
     "title": "Merge Queue",
@@ -10040,6 +10232,83 @@
       "invalid": {
         "title": "Code not recognized",
         "body": "Check the code the companion shows and enter it again."
+      }
+    }
+  },
+  "mcpConnect": {
+    "title": "Connect an agent to Backplane",
+    "subtitle": "An agent is asking to reach some of your workspaces and boards. You choose which ones.",
+    "loading": "Loading the request…",
+    "agent": "Agent",
+    "unnamedAgent": "Unnamed agent",
+    "clientId": "Client ID",
+    "website": "Website",
+    "signedInAs": "Signed in as",
+    "unverified": "The agent provides its own name and website. Backplane does not verify them.",
+    "returnsTo": "After you decide, your browser returns to {{host}}.",
+    "warning": "Only allow this if you just started connecting from your own agent.",
+    "workspaces": "Workspaces",
+    "chooseWorkspaces": "Choose the workspaces this agent may use. In each one, choose some boards or All boards.",
+    "noWorkspaces": "You are not a member of any workspace, so there is nothing to connect. Cancel to let the agent know.",
+    "readOnlyHere": "Read only here",
+    "allBoards": "All boards in {{workspace}}, including future ones",
+    "allBoardsHelp": "The agent reaches every board in {{workspace}}.",
+    "allBoardsWarning": "The agent will also reach boards created here later, without asking you again. You can turn this off under Connected agents in your account menu.",
+    "noBoards": "This workspace has no boards yet.",
+    "chooseAWorkspace": "Choose at least one workspace.",
+    "chooseBoardsIn": "Choose at least one board in {{workspace}}, or All boards.",
+    "permissions": "Permissions",
+    "readBoards": "Read the selected boards and their cards and notes",
+    "leaveNotes": "Leave notes on cards",
+    "changeCards": "Create, edit and move cards, and add you to cards",
+    "readResolution": "Read your resolution center: the asks you track and the approvals waiting for you, in the workspaces and boards you choose here",
+    "notesNeedWorkspace": "Choose a workspace first.",
+    "notesNotAllowed": "Your role in the chosen workspaces cannot leave notes.",
+    "cardsNotAllowed": "Your role in the chosen workspaces cannot change cards.",
+    "writesOnlyWhereAllowed": "Only where your role allows changes. Read only in: {{workspaces}}.",
+    "staysConnected": "The connection stays active until you revoke it in Backplane or it goes unused for 30 days.",
+    "allow": "Allow",
+    "cancel": "Cancel",
+    "accountChanged": "You are now signed in as {{email}}, a different account. Nothing was allowed. Review the request again.",
+    "decisionErrors": {
+      "selectionNotAllowed": "One of the selected workspaces or boards is no longer available to you. Review your choice and try again.",
+      "selectionRequired": "Choose at least one workspace and, in each one, a board or All boards. Then try again.",
+      "selectionAmbiguous": "Backplane could not read your choice. Reload this page and try again.",
+      "notesNotAllowed": "Your role in the chosen workspaces cannot leave notes. Clear Leave notes on cards and try again.",
+      "cardsNotAllowed": "Your role in the chosen workspaces cannot change cards. Clear Create, edit and move cards and try again.",
+      "scopesNotAccepted": "The selected permissions could not be granted. Review them and try again.",
+      "failed": "Your decision could not be sent. Try again."
+    },
+    "loadFailed": "The request could not be loaded. Try again.",
+    "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+    "tryAgain": "Try again",
+    "signInBody": "Sign in to review this request.",
+    "signIn": "Sign in",
+    "errorCode": "Error code",
+    "outcome": {
+      "remoteMcpOff": {
+        "title": "Agent connections are not available",
+        "body": "This Backplane server does not accept agent connections. Ask your administrator to turn them on."
+      },
+      "refused": {
+        "title": "The agent's request was refused",
+        "body": "Backplane could not accept the request from your agent, so there is nothing to decide here. Start connecting again from your agent."
+      },
+      "invalid": {
+        "title": "This request is no longer valid",
+        "body": "Start connecting again from your agent."
+      },
+      "expired": {
+        "title": "This request expired",
+        "body": "A request stays open for 10 minutes. Start connecting again from your agent."
+      },
+      "approved": {
+        "title": "Access allowed",
+        "body": "Returning you to {{host}}…"
+      },
+      "denied": {
+        "title": "Request cancelled",
+        "body": "Returning you to {{host}}…"
       }
     }
   },
