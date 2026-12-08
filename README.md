@@ -38,12 +38,12 @@ your team works, ready to reuse across projects.
 > APIs and workflows may evolve. **Runners are experimental**; review the
 > [known limitations](#known-limitations) before planning a deployment.
 
-[Platform 0.1.4-preview.6](CHANGELOG.md#platform-v0.1.4-preview.6)
-adds browser skill search, GitHub import and draft review, upstream update
-checks, and dashboard activity trends. For managed and binary skills, use
-[runner 0.8.11](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11)
-and [MCP server 0.10.1](https://pypi.org/project/backplane-mcp/0.10.1/).
-Upgrade the platform before enabling those features on existing clients.
+[Platform 0.1.4-preview.7](CHANGELOG.md#platform-v0.1.4-preview.7)
+adds time-window briefings, private mention tracking and a Resolution center
+on Home and in workspace navigation. Personal agents can use these features
+with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
+Self-hosters can also enable scoped remote MCP connections over HTTPS with
+the [Compose overlay](docker-compose.remote-mcp.yml).
 
 Runner 0.8.11 setup generates `uvx backplane-mcp==0.10.1`. Existing custom
 MCP configurations are preserved. After upgrading to a backend with the

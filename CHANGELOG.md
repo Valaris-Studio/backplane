@@ -5,7 +5,7 @@ version lines:
 
 | Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.6](#platform-v0.1.4-preview.6) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.7](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
 | **MCP server** | Connects any MCP client to your boards | [0.10.3](#mcp-server-v0.10.3) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
@@ -33,13 +33,6 @@ keeps its own detailed per-tool history in
 
 Merged changes that are not yet part of a published release.
 
-### Platform
-
-#### Security
-
-- Update DOMPurify to 3.5.0 for HTML sanitization in the frontend and Mermaid.
-  Frontend tooling now uses cross-spawn 7.1.1 and minimatch 11.0.10.
-
 ### Companion desktop 0.1.1-preview.4
 
 `companion` `planned beta`
@@ -58,6 +51,46 @@ Merged changes that are not yet part of a published release.
   Linux and Windows desktop packages remain source builds.
 - Capture remains optional. Scope, pause, revocation and policy-expiry checks
   still apply; installing an update does not enable capture.
+
+---
+
+<a id="platform-v0.1.4-preview.7"></a>
+
+## Platform 0.1.4-preview.7 — 2026-12-08
+
+#### Added
+
+- Ask a personal agent for a briefing across accessible workspaces or within one
+  workspace. It returns delivered mentions, workspace changes and pending shared
+  approvals. The caller chooses the time window for mentions and changes.
+- Keep track of an ask from a delivered mention and reopen or close it from the
+  Resolution center. You can open the center from Home or the workspace sidebar.
+  Tracking is private to the person who selected the ask.
+- Self-hosters can enable remote MCP over HTTPS with the Compose overlay.
+  People consent to workspaces and boards for each connection, including the
+  option to include future boards in a selected workspace. Separate permissions
+  allow card changes and read-only access to the person's Resolution center.
+  People can review or revoke connections in their account settings.
+
+#### Fixed
+
+- When a capture record creates a session, a repeated event ID now uses its
+  first occurrence for the session start and last-event times.
+
+#### Security
+
+- Update DOMPurify to 3.5.0 for HTML sanitization in the frontend and Mermaid.
+  Frontend tooling now uses cross-spawn 7.1.1 and minimatch 11.0.10.
+
+#### Upgrade notes
+
+- The platform applies additive database migrations 140 through 144 on upgrade
+  from preview.6. Remote MCP requires an HTTPS origin and explicit setup. See
+  the in-app installation guide for the remote MCP overlay.
+- Personal agents use the separately published MCP server 0.10.3 for private
+  tracking and the Resolution center. Remote connectors need the person's
+  consent to read the center and can see only the workspaces and boards granted
+  to that connection.
 
 ---
 
