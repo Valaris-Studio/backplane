@@ -12,6 +12,12 @@ import uuid
 
 FRONTEND = Path(__file__).resolve().parents[1]
 
+FRONTEND_NGINX = (
+    '-v', f'{FRONTEND}/nginx.conf:/etc/nginx/nginx.conf.template:ro',
+    '-v', f'{FRONTEND}/scripts/start-frontend.sh:/usr/local/bin/start-frontend.sh:ro',
+    'nginx:alpine', 'sh', '/usr/local/bin/start-frontend.sh',
+)
+
 
 def http_get(port, path, headers=None):
     connection = http.client.HTTPConnection('127.0.0.1', port, timeout=5)
@@ -39,10 +45,8 @@ class NginxTests(unittest.TestCase):
         (root / 'html/.asset-history/assets/Page-imageonly.js').write_text('export const page = "image history";')
         (root / 'html/.asset-history/.asset-retention.json').write_text('private history manifest')
         (root / 'html/.asset-history/.asset-retention.lock').write_text('')
-        config = (FRONTEND / 'nginx.conf').read_text().replace('${BACKEND_URL}', 'http://127.0.0.1:8000').replace('${EDGE_PROXY_SECRET}', '')
-        (root / 'nginx.conf').write_text(config)
         cls.name = 'backplane-assets-test-' + uuid.uuid4().hex[:8]
-        subprocess.run(['docker', 'run', '-d', '--name', cls.name, '-p', '127.0.0.1::8080', '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/retained:/var/lib/backplane/frontend:ro', '-v', f'{root}/nginx.conf:/etc/nginx/conf.d/default.conf:ro', 'nginx:alpine'], check=True, capture_output=True)
+        subprocess.run(['docker', 'run', '-d', '--name', cls.name, '-p', '127.0.0.1::8080', '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/retained:/var/lib/backplane/frontend:ro', '-e', 'BACKEND_URL=http://127.0.0.1:8000', '-e', 'RETAIN_ASSETS_TO_VOLUME=false', *FRONTEND_NGINX], check=True, capture_output=True)
         cls.addClassCleanup(lambda: subprocess.run(['docker', 'rm', '-f', cls.name], check=True, capture_output=True))
         port = subprocess.check_output(['docker', 'port', cls.name, '8080/tcp'], text=True)
         cls.port = int(port.strip().rsplit(':', 1)[1])
@@ -190,12 +194,7 @@ class EdgeHeaderTests(unittest.TestCase):
         env = ['-e', 'BACKEND_URL=http://127.0.0.1:8081']
         if secret is not None:
             env += ['-e', f'EDGE_PROXY_SECRET={secret}']
-        render_and_run = (
-            "envsubst '${BACKEND_URL} ${EDGE_PROXY_SECRET}' "
-            '< /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf '
-            "&& nginx -t && exec nginx -g 'daemon off;'"
-        )
-        subprocess.run(['docker', 'run', '-d', '--name', name, '-p', '127.0.0.1::8080', *env, '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/echo.conf:/etc/nginx/conf.d/echo.conf:ro', '-v', f'{root}/nginx.conf.template:/etc/nginx/nginx.conf.template:ro', 'nginx:alpine', 'sh', '-c', render_and_run], check=True, capture_output=True)
+        subprocess.run(['docker', 'run', '-d', '--name', name, '-p', '127.0.0.1::8080', *env, '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/echo.conf:/etc/nginx/conf.d/echo.conf:ro', *FRONTEND_NGINX], check=True, capture_output=True)
         cls.addClassCleanup(lambda: subprocess.run(['docker', 'rm', '-f', name], check=True, capture_output=True))
         port = int(subprocess.check_output(['docker', 'port', name, '8080/tcp'], text=True).strip().rsplit(':', 1)[1])
         for attempt in range(50):
@@ -379,14 +378,8 @@ class ProxyBufferingTests(unittest.TestCase):
         (root / 'srv').mkdir()
         (root / 'srv/large.bin').write_bytes(b'x' * LARGE_RESPONSE_BYTES)
         (root / 'upstream.conf').write_text(UPSTREAM_FOR_BUFFERING)
-        (root / 'nginx.conf.template').write_text((FRONTEND / 'nginx.conf').read_text())
-        render_and_run = (
-            "envsubst '${BACKEND_URL} ${EDGE_PROXY_SECRET}' "
-            '< /etc/nginx/nginx.conf.template > /etc/nginx/conf.d/default.conf '
-            "&& exec nginx -g 'daemon off;'"
-        )
         cls.name = 'backplane-buffering-test-' + uuid.uuid4().hex[:8]
-        cls.port = run_detached(cls.name, '-e', 'BACKEND_URL=http://127.0.0.1:8081', '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/srv:/srv:ro', '-v', f'{root}/upstream.conf:/etc/nginx/conf.d/upstream.conf:ro', '-v', f'{root}/nginx.conf.template:/etc/nginx/nginx.conf.template:ro', 'nginx:alpine', 'sh', '-c', render_and_run)
+        cls.port = run_detached(cls.name, '-e', 'BACKEND_URL=http://127.0.0.1:8081', '-v', f'{root}/html:/usr/share/nginx/html:ro', '-v', f'{root}/srv:/srv:ro', '-v', f'{root}/upstream.conf:/etc/nginx/conf.d/upstream.conf:ro', *FRONTEND_NGINX)
         cls.addClassCleanup(lambda: subprocess.run(['docker', 'rm', '-f', cls.name], check=True, capture_output=True))
         wait_until_serving(cls.port, cls.name)
 
