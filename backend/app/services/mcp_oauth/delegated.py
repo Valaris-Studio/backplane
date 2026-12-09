@@ -195,7 +195,7 @@ class DelegatedService:
     ) -> list[DelegatedCard] | list[DelegatedCardSummary]:
         board_id = await self._granted_board_id(board_identifier)
         cards = await CardService(self.db).search_cards(
-            board_id, self.workspace_id, include_active_work=False, **filters
+            board_id, self.workspace_id, **filters
         )
         await self._board_was_read()
         shape = DelegatedCardSummary if summary_only else DelegatedCard
