@@ -2044,7 +2044,10 @@
               "enum": [
                 "watches",
                 "approvals",
-                "questions"
+                "questions",
+                "paused_questions",
+                "sent_questions",
+                "question_history"
               ],
               "type": "string"
             },
@@ -2052,7 +2055,7 @@
               "type": "null"
             }
           ],
-          "description": "Narrow or continue one section."
+          "description": "Use questions for actionable requests, paused_questions for frozen boards, sent_questions for open requests I sent, or question_history for closed decisions."
         },
         "status": {
           "default": "active",
