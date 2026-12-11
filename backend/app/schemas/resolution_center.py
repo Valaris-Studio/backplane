@@ -36,10 +36,6 @@ class CenterQuery(BaseModel):
         return self
 
 
-class DelegatedCenterQuery(CenterQuery):
-    section: Literal["watches", "approvals", "questions"] | None = None
-
-
 class UnsupportedQuestions(BaseModel):
     status: Literal["unsupported"] = "unsupported"
 

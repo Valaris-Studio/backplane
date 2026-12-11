@@ -129,7 +129,7 @@ async def get_skill(
     diff_from: int | None = None,
     ctx: Context = None,
 ) -> str:
-    """Fetch a skill version's files verbatim and its declared toolsets, or its history or a diff; file_path returns one long file whole. See docs.
+    """Fetch a skill version's files verbatim and declared toolsets, its history or a diff. See docs.
 
     Args:
         slug: Skill slug.
@@ -254,7 +254,7 @@ async def save_skill(
         slug: Skill slug to create or version.
         files: [{"path", "content" or "content_base64", "executable"?}] to add or replace, verbatim.
         reason: Why the skill changed; shown in its history.
-        base_version: Version this change was made on, from get_skill; omit for a new skill.
+        base_version: From get_skill; omit for a new skill.
         delete_paths: Paths to drop from base_version.
         board_id: Board UUID; a runner must pass it.
     """

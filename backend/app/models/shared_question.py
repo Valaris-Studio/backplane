@@ -4,10 +4,14 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
+
+
+PERSON_ORIGIN = "person"
+AGENT_ORIGIN = "agent"
 
 
 class SharedQuestion(Base, UUIDMixin, TimestampMixin):
@@ -20,6 +24,9 @@ class SharedQuestion(Base, UUIDMixin, TimestampMixin):
             "board_id IS NOT NULL OR source_type = 'note'",
             name="ck_shared_questions_workspace_note",
         ),
+        # Deleting a key or a connection clears its mark here.
+        Index("ix_questions_via_api_key", "via_api_key_id"),
+        Index("ix_questions_via_mcp_grant", "via_mcp_grant_id"),
     )
     sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     responder_id: Mapped[UUID] = mapped_column(
@@ -44,6 +51,37 @@ class SharedQuestion(Base, UUIDMixin, TimestampMixin):
     outcome: Mapped[str | None] = mapped_column(String(16))
     answer: Mapped[str | None] = mapped_column(Text)
     responded_at: Mapped[datetime | None]
+    # "person": reviewed and confirmed in the app. "agent": sent by the sender's
+    # own agent, with no confirmation anyone clicked.
+    origin: Mapped[str] = mapped_column(
+        String(16), default=PERSON_ORIGIN, server_default=text("'person'")
+    )
+    # The key or connection an agent sent through, as activity names it. Kept
+    # as text so it still reads after that key or connection is gone.
+    requested_via: Mapped[str | None] = mapped_column(String(255))
+    via_api_key_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("api_keys.id", ondelete="SET NULL")
+    )
+    via_mcp_grant_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("mcp_grants.id", ondelete="SET NULL")
+    )
+
+
+class DecisionSendReceipt(Base):
+    """An agent's retry key and the request it stands for: one it sent, or one
+    already open that its send was answered with. Contains no shared text."""
+
+    __tablename__ = "decision_send_receipts"
+    __table_args__ = (Index("ix_send_receipts_question", "question_id"),)
+    sender_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    client_request_id: Mapped[UUID] = mapped_column(primary_key=True)
+    question_id: Mapped[UUID] = mapped_column(
+        ForeignKey("shared_questions.id", ondelete="CASCADE")
+    )
+    # What was asked, of whom and about what, as the agent sent it.
+    fingerprint: Mapped[str] = mapped_column(String(64))
 
 
 class DecisionDelivery(Base):

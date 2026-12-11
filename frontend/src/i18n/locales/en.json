@@ -101,6 +101,12 @@
     "reviewAgain": "Review the request and try again.",
     "send": "Send request",
     "fromTo": "{{from}} asked {{to}}",
+    "agentAsked": "Asked by {{from}}'s agent via {{via}}, for {{to}}",
+    "agentAskedNoVia": "Asked by {{from}}'s agent, for {{to}}",
+    "yourAgentAsked": "Your agent asked {{to}} via {{via}}",
+    "yourAgentAskedNoVia": "Your agent asked {{to}}",
+    "yourAgentAskedYou": "Your agent asked you via {{via}}",
+    "yourAgentAskedYouNoVia": "Your agent asked you",
     "openSource": "Open source",
     "declined": "Declined",
     "yourAnswer": "Your answer",
@@ -337,6 +343,9 @@
       "readResolution": "Read your resolution center: the asks you track and the approvals waiting for you, in the workspaces and boards this connection reaches",
       "notesPaused": "Your role in {{workspaces}} cannot leave notes, so this is paused there.",
       "cardsPaused": "Your role in {{workspaces}} cannot change cards, so this is paused there.",
+      "requestDecisions": "Ask for decisions as you",
+      "requestDecisionsDetail": "The agent can ask a workspace member for a decision, as you and with no confirmation in Backplane, and read the decision requests you sent or received, on cards and on notes on cards in the boards this connection reaches; only the person asked can answer.",
+      "decisionsPaused": "Your role in {{workspaces}} cannot send decision requests, so there the agent only reads them.",
       "staysConnected": "Stay connected without signing in again",
       "lastUsed": "Last used",
       "neverUsed": "Never",
@@ -3357,6 +3366,12 @@
       },
       "get_my_resolution_center": {
         "summary": "Read my private watches and eligible shared approvals."
+      },
+      "request_decision": {
+        "summary": "Ask a workspace member to decide on a card or note."
+      },
+      "get_decision_request": {
+        "summary": "Read a decision request and its outcome."
       },
       "create_personal_watch": {
         "summary": "Track one selected ask privately."
@@ -8964,7 +8979,7 @@
         "title": "Approval {{decisionLabel}}",
         "body": "Your request on {{card}} was {{decisionLabel}}."
       },
-      "decision_requested": {"title": "Decision requested", "body": "A member needs your answer."},
+      "decision_requested": {"title": "Decision requested", "body": "A member needs your answer.", "bodyFromAgent": "An agent acting for a member needs your answer."},
       "mention": {
         "title": "{{actor}} mentioned you",
         "body": "You were mentioned on {{card}}.",
@@ -10412,6 +10427,9 @@
     "leaveNotes": "Leave notes on cards",
     "changeCards": "Create, edit and move cards, and add you to cards",
     "readResolution": "Read your resolution center: the asks you track and the approvals waiting for you, in the workspaces and boards you choose here",
+    "requestDecisions": "Ask for decisions as you",
+    "requestDecisionsDetail": "The agent can ask a workspace member for a decision, as you and with no confirmation in Backplane, and read the decision requests you sent or received, on cards and on notes on cards; only the person asked can answer.",
+    "decisionsOnlyReadIn": "Sends only where your role allows changes. Only reads in: {{workspaces}}.",
     "notesNeedWorkspace": "Choose a workspace first.",
     "notesNotAllowed": "Your role in the chosen workspaces cannot leave notes.",
     "cardsNotAllowed": "Your role in the chosen workspaces cannot change cards.",

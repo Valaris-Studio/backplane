@@ -7,6 +7,7 @@ import { ChevronRight } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { PageControls, PageStatus, useCenterPage } from "./CenterPage";
 import {
+  agentAttribution,
   decisionLink,
   decisionOrigin,
   outcomeAttribution,
@@ -133,9 +134,10 @@ function QuestionSummary({
       </Link>
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
         <span>
-          {item.sender_id === owner
-            ? t("decision.toPerson", { name: item.responder_name })
-            : t("decision.fromPerson", { name: item.sender_name })}
+          {agentAttribution(item, owner, t) ??
+            (item.sender_id === owner
+              ? t("decision.toPerson", { name: item.responder_name })
+              : t("decision.fromPerson", { name: item.sender_name }))}
         </span>
         <span aria-hidden>·</span>
         <Link

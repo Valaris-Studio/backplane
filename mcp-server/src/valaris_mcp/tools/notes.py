@@ -58,18 +58,18 @@ async def list_notes(
     offset: int = 0,
     ctx: Context = None,
 ) -> str:
-    """Browse a bounded page of notes; returns notes, total, has_more and next_offset.
+    """Browse a bounded page of notes; returns notes, total, has_more and next_offset. See docs.
 
     Args:
-        workspace_slug: Workspace slug (without board_id, workspace-level notes only).
+        workspace_slug: Without board_id, workspace notes only.
         board_id: Board UUID if board-scoped.
-        card_id: Only notes linked to this card on this board (needs board_id).
+        card_id: Only notes linked to this card (needs board_id).
         summary_only: Omit bodies.
-        q: Case-insensitive search in title and body, before paging.
+        q: Search title and body.
         pinned_only: Only pinned notes.
-        kinds: Match any listed note kind (e.g. plan, review_verdict).
+        kinds: Any of these note kinds (e.g. plan).
         limit: Page size, 1–100.
-        offset: Zero-based offset; follow next_offset with the same filters.
+        offset: Follow next_offset with the same filters.
     """
     if not 1 <= limit <= 100 or offset < 0:
         return _note_error("limit must be 1–100 and offset must be non-negative")
@@ -167,11 +167,10 @@ async def create_note(
     """Create a note in a workspace or board, optionally linked to a card. See docs.
 
     Args:
-        title: Note title.
-        content: Markdown (HTML, plain text or ProseMirror JSON accepted).
-        pinned: Pin the note to the top. Agent keys are refused; pinning is a human act.
+        content: Markdown, HTML, plain text or ProseMirror JSON.
+        pinned: Pin to the top. Human keys only.
         board_id: Board UUID if board-scoped.
-        card_id: Card to link; needs board_id and a card on this board.
+        card_id: Card to link; needs board_id.
         kind: user_note or a structural kind (plan, review_verdict, ...).
         return_content: Echo the stored body in the receipt.
         client_request_id: Excerpt save retry key (UUID); pairs with excerpt_source.
@@ -265,21 +264,21 @@ async def update_note(
     client_request_id: str | None = None,
     ctx: Context = None,
 ) -> str:
-    """Update a note atomically; only provided fields change. mode: "replace" (default), "append" (additive unless retried with the same client_request_id) or "section" (rewrites the anchor_heading section; idempotent). See docs.
+    """Update a note atomically; only provided fields change. mode append adds to the end (a retry with the same client_request_id replays); section rewrites the anchor_heading section. See docs.
 
     Args:
         note_id: Note UUID.
-        content: Markdown (HTML, text or ProseMirror JSON accepted); required for mode="append".
-        mode: "replace", "append" or "section".
-        anchor_heading: mode="section" only: heading text without # marks (trimmed, case-insensitive).
+        content: Markdown, HTML, text or ProseMirror JSON; required for append.
+        mode: replace, append or section.
+        anchor_heading: For section: heading text without # marks.
         pinned: Pin state. Agent keys cannot pin, unpin or edit a pinned note.
         board_id: Board UUID if board-scoped.
-        card_id: Card to link (on the note's board); omit to keep the link.
+        card_id: Card to link; omit to keep the link.
         detach_card: Clear the card link; wins over card_id.
         return_content: Echo the stored body in the receipt.
         expected_revision: Reject unless the note is still at this history_revision.
         expected_digest: Reject unless the note still has this revision_digest.
-        client_request_id: Retry key (UUID): a resent identical edit replays instead of applying twice.
+        client_request_id: Retry UUID: a resent identical edit replays.
     """
     if mode not in NOTE_WRITE_MODES:
         return _note_error(f"mode must be one of {', '.join(NOTE_WRITE_MODES)}; got {mode!r}")

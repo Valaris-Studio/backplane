@@ -5,9 +5,9 @@ version lines:
 
 | Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.7](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.8](#platform-v0.1.4-preview.8) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
-| **MCP server** | Connects any MCP client to your boards | [0.10.3](#mcp-server-v0.10.3) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
+| **MCP server** | Connects any MCP client to your boards | [0.10.4](#mcp-server-v0.10.4) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
 
 A platform release never republishes the runner or MCP server; each entry
@@ -33,22 +33,6 @@ keeps its own detailed per-tool history in
 
 Merged changes that are not yet part of a published release.
 
-### MCP server 0.10.4
-
-`mcp` · Release candidate
-
-#### Added
-
-- In a personal MCP connection, page through received, paused and sent decision
-  requests and their history. Filter by workspace to narrow the results.
-- Set a name and choose signed generic JSON, Slack or Microsoft Teams Workflows
-  when creating or updating a webhook.
-
-#### Security
-
-- The MCP client omits webhook tool arguments, results and error text from
-  invocation summaries. It still records the tool name and outcome.
-
 ### Companion desktop 0.1.1-preview.4
 
 `companion` `planned beta`
@@ -67,6 +51,74 @@ Merged changes that are not yet part of a published release.
   Linux and Windows desktop packages remain source builds.
 - Capture remains optional. Scope, pause, revocation and policy-expiry checks
   still apply; installing an update does not enable capture.
+
+---
+
+<a id="platform-v0.1.4-preview.8"></a>
+
+## Platform 0.1.4-preview.8 — 2026-12-11
+
+`platform` `preview` · [Source archive and checksums](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.8)
+
+#### Added
+
+- A person's agent can request a decision for them in one call, with no
+  confirmation in the app: through their personal API key, or through a remote
+  MCP connection they allowed to **Ask for decisions as you**
+  (`decisions:request`). The request is sent as the person and shows that their
+  agent asked and through which key or connection. A person's own agent can ask
+  that same person. Only the person asked answers, signed in to Backplane.
+- Existing remote connections get the new permission under Connected agents,
+  with **Edit access**. A connection with `resolution:read` alone keeps reading
+  tracked asks and approvals, without decision requests.
+
+#### Upgrade notes
+
+- Back up PostgreSQL before upgrading from preview.7. The platform applies
+  migration 148, which adds columns and one table. A preview.7 backend runs
+  unchanged on that schema, so you can return to the earlier application
+  without touching the database.
+- Once an agent has sent a decision request, the database refuses the
+  downgrade to revision 147: without the new columns that request would read
+  as one its person confirmed by hand.
+- Personal agents need the separately published MCP server 0.10.4 for
+  `request_decision`. For remote connections, rebuild the remote MCP service
+  from this release (the Compose overlay builds it), then allow the new
+  permission for each connection that should ask for decisions.
+
+---
+
+<a id="mcp-server-v0.10.4"></a>
+
+## MCP server 0.10.4 — 2026-12-11
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.4/)
+
+#### Added
+
+- In a personal MCP connection, page through received, paused and sent decision
+  requests and their history. Filter by workspace to narrow the results.
+- Set a name and choose signed generic JSON, Slack or Microsoft Teams Workflows
+  when creating or updating a webhook.
+- Ask a workspace member to decide on a card or note in one call with
+  `request_decision`, sent as the person, and read the outcome with
+  `get_decision_request`. Backplane records that an agent sent the request and
+  through which key or connection; only the responder answers, signed in to
+  Backplane. Remote connections get both tools when the person allows the new
+  `decisions:request` permission. Requires a backend serving
+  `POST /api/workspaces/{slug}/boards/{board_id}/decision-requests`.
+
+#### Changed
+
+- The default interactive toolset no longer carries `delete_resource`. Enable
+  the `resources` toolset to get it back. `get_decision_request` is in the
+  `activity` toolset, outside the default one; `get_my_resolution_center`
+  already shows each outcome.
+
+#### Security
+
+- The MCP client omits webhook tool arguments, results and error text from
+  invocation summaries. It still records the tool name and outcome.
 
 ---
 

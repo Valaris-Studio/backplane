@@ -20,7 +20,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Annotated, Any, Literal
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote, urlencode, urlsplit
 
 import httpx
 from mcp.server.auth.middleware.auth_context import get_access_token
@@ -35,8 +35,9 @@ from pydantic import Field
 # half-built registry, and the process does not start.
 import valaris_mcp.server  # noqa: F401
 from valaris_mcp.catalog import TOOL_META
-from valaris_mcp.errors import handle_api_errors
+from valaris_mcp.errors import api_error_payload, handle_api_errors
 from valaris_mcp.tools import boards, notes, search, workspaces
+from valaris_mcp.tools.resolution_center import RESPONDER_REFUSAL_HINTS
 
 logger = logging.getLogger("valaris_mcp.remote")
 
@@ -45,6 +46,10 @@ DELEGATION_HEADER = "X-Backplane-Delegation"
 NOTE_TOOL = "create_note"
 CARD_TOOLS = frozenset({"create_card", "update_card", "move_card", "add_card_participant"})
 RESOLUTION_TOOL = "get_my_resolution_center"
+DECISION_TOOL = "request_decision"
+DECISION_TOOLS = frozenset({DECISION_TOOL, "get_decision_request"})
+DECISIONS_SCOPE = "decisions:request"
+QUESTION_SECTIONS = ("questions", "paused_questions", "sent_questions", "question_history")
 _FULL_UUID_LENGTH = 36
 _GATE_INSTALLED = "_backplane_grant_gate_installed"
 
@@ -134,6 +139,25 @@ section, call it again with that section, its next_cursor as cursor, and the \
 same workspace_slug and status.\
 """
 
+DECISION_INSTRUCTIONS = """\
+
+
+request_decision asks a workspace member to decide on a card, or on a note on \
+a card, as the person, in one call: Backplane sends it at once, records that \
+an agent sent it through this connection, and returns its id and a link. It \
+needs a member, admin or owner role in that workspace; a viewer cannot send \
+one. Name the responder by user id, email or name. When several members \
+match, nothing is sent and the error lists them: ask the person which one \
+they mean, then call again with that user_id or email. Always send \
+client_request_id: a UUID you generate once for that request. If you are \
+unsure a call went through, call again with the same client_request_id and \
+you get the same request back, with no second notification. Use a new \
+client_request_id for every new request. Only the responder answers, signed \
+in to Backplane; no tool here answers, declines or closes a request, and \
+sending one approves or runs nothing. Read the outcome with \
+get_decision_request.\
+"""
+
 RESOLUTION_HINT = (
     "Read only: nothing here changes in Backplane. To read more of a section, call "
     "get_my_resolution_center again with that section, its next_cursor as cursor, "
@@ -143,6 +167,13 @@ RESOLUTION_HINT = (
 ROLE_REFUSAL = (
     "Your role in this workspace does not allow changing cards or notes. "
     "Work in a workspace where list_workspaces shows the permission."
+)
+# Any role may hold decisions:request to read the requests it received; only
+# sending needs a role above viewer, so list_workspaces cannot tell them apart.
+DECISION_ROLE_REFUSAL = (
+    "Asking people to decide needs a member, admin or owner role in this workspace. "
+    "This connection can still read the person's decision requests here. Ask in a "
+    "workspace where the person holds such a role."
 )
 
 NOTE_REFUSAL = (
@@ -157,12 +188,21 @@ RESOLUTION_REFUSAL = (
     "This connection cannot read the person's resolution center. They can "
     "allow it in Backplane, under their connected agents."
 )
+DECISION_REFUSAL = (
+    "This connection cannot ask people to decide. The person can allow "
+    "decision requests for it in Backplane, under their connected agents."
+)
+DECISIONS_NOT_ALLOWED = (
+    "Decision requests are not allowed for this connection. The person can "
+    "allow them in Backplane, under their connected agents."
+)
 # Told whether the catalog withheld the tool, or the backend refused it because
 # the person removed the permission after this caller listed the tools.
 SCOPE_REFUSALS = {
     "notes:write": NOTE_REFUSAL,
     "cards:write": CARD_REFUSAL,
     "resolution:read": RESOLUTION_REFUSAL,
+    DECISIONS_SCOPE: DECISION_REFUSAL,
 }
 
 
@@ -276,6 +316,7 @@ def instructions_for(offered: frozenset[str]) -> str:
         + (NOTE_INSTRUCTIONS if NOTE_TOOL in offered else "")
         + (CARD_INSTRUCTIONS if offered & CARD_TOOLS else "")
         + (RESOLUTION_INSTRUCTIONS if RESOLUTION_TOOL in offered else "")
+        + (DECISION_INSTRUCTIONS if DECISION_TOOL in offered else "")
     )
 
 
@@ -340,6 +381,8 @@ def _refusal(name: str, tool_names: frozenset[str]) -> dict[str, Any]:
         message = CARD_REFUSAL
     elif name == RESOLUTION_TOOL:
         message = RESOLUTION_REFUSAL
+    elif name in DECISION_TOOLS:
+        message = DECISION_REFUSAL
     elif name in tool_names:
         message = "This connection is not allowed to use this tool."
     else:
@@ -388,7 +431,11 @@ def _for_remote(text: str, ctx: Context) -> str:
             # The grant allows the write, but the person's role in this one
             # workspace does not; other workspaces of the grant may.
             if refusal_params.get("reason") == "role":
-                payload["message"] = ROLE_REFUSAL
+                payload["message"] = (
+                    DECISION_ROLE_REFUSAL
+                    if refusal_params.get("scope") == DECISIONS_SCOPE
+                    else ROLE_REFUSAL
+                )
             elif payload.get("error_code") == "insufficient_scope" and scope_refusal:
                 payload["message"] = scope_refusal
         return json.dumps(payload, indent=2, default=str)
@@ -544,11 +591,64 @@ def _compact_approvals(public_url: str, section: dict[str, Any]) -> dict[str, An
     }
 
 
+def _decision_url(public_url: str, decision: dict[str, Any]) -> str:
+    """The request in the person's Resolution center, linked as the backend
+    links it. A note on the workspace has no board."""
+    workspace_slug = decision["workspace"]
+    where = (
+        {"board": decision["board_id"]}
+        if decision.get("board_id")
+        else {"source_scope": "workspace"}
+    )
+    query = urlencode(
+        {"workspace": workspace_slug, **where, "question": decision["id"], "scope": workspace_slug}
+    )
+    return f"{public_url}/-/resolution-center?{query}"
+
+
+def _compact_decision(public_url: str, decision: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": decision["id"],
+        "workspace": decision["workspace"],
+        "board_id": decision.get("board_id"),
+        "question": decision.get("question"),
+        "sender_name": decision.get("sender_name"),
+        "responder_name": decision.get("responder_name"),
+        "origin": decision.get("origin"),
+        "requested_via": decision.get("requested_via"),
+        "source_type": decision.get("source_type"),
+        "source_title": decision.get("source_title"),
+        "sent_at": decision.get("sent_at"),
+        "outcome": decision.get("outcome"),
+        "answer": decision.get("answer"),
+        "resolution_note": decision.get("resolution_note"),
+        "responded_at": decision.get("responded_at"),
+        "url": _decision_url(public_url, decision),
+    }
+
+
+def _compact_questions(public_url: str, section: dict[str, Any]) -> dict[str, Any]:
+    # A connection without decisions:request is told how to get them.
+    if section.get("status") == "unsupported":
+        return {"status": "unsupported", "_hint": DECISIONS_NOT_ALLOWED}
+    if section.get("status") == "unavailable":
+        return section
+    return {
+        "status": section.get("status"),
+        "total": section.get("total"),
+        "next_cursor": section.get("next_cursor"),
+        "items": [_compact_decision(public_url, item) for item in section.get("items", [])],
+    }
+
+
 def _compact_center(public_url: str, center: dict[str, Any]) -> dict[str, Any]:
     """The resolution center as an agent reads it: each item's words and a
-    Backplane page, without the backend's routes, revisions or the questions
-    section it does not serve yet. A section the backend left out stays out."""
+    Backplane page, without the backend's routes or revisions. A section the
+    backend left out stays out."""
     compact: dict[str, Any] = {"checked_at": center.get("checked_at")}
+    for name in QUESTION_SECTIONS:
+        if name in center:
+            compact[name] = _compact_questions(public_url, center[name])
     if "watches" in center:
         compact["watches"] = _compact_watches(public_url, center["watches"])
     if "approvals" in center:
@@ -752,8 +852,22 @@ def register_tools(server: FastMCP, public_url: str) -> frozenset[str]:
             Field(description="Tracked asks still open (active) or closed."),
         ] = "active",
         section: Annotated[
-            Literal["watches", "approvals"] | None,
-            Field(description="Only this section. Required with cursor."),
+            Literal[
+                "watches",
+                "approvals",
+                "questions",
+                "paused_questions",
+                "sent_questions",
+                "question_history",
+            ]
+            | None,
+            Field(
+                description=(
+                    "Only this section. Required with cursor. questions wait for the "
+                    "person's answer, paused_questions are on frozen boards, "
+                    "sent_questions are theirs still open, question_history is closed."
+                )
+            ),
         ] = None,
         cursor: Annotated[
             str | None, Field(description="A section's next_cursor, to read its next page.")
@@ -762,14 +876,13 @@ def register_tools(server: FastMCP, public_url: str) -> frozenset[str]:
             int, Field(description="Items per section, 1 to 100.", ge=1, le=100)
         ] = 20,
     ) -> str:
-        """The person's resolution center: the asks they track from mentions
-        and the approvals waiting in their workspaces. Read only."""
+        """The person's resolution center: the asks they track from mentions,
+        the approvals waiting in their workspaces and, when this connection may
+        ask people to decide, the decision requests they received or sent. Read
+        only."""
         if cursor is not None and section is None:
             return _for_remote(
-                _invalid_argument(
-                    "section", "watches or approvals, the section the cursor continues"
-                ),
-                ctx,
+                _invalid_argument("section", "the section the cursor continues"), ctx
             )
         if workspace_slug is not None and (refused := _check_where(ctx, workspace_slug)):
             return _for_remote(refused, ctx)
@@ -783,6 +896,139 @@ def register_tools(server: FastMCP, public_url: str) -> frozenset[str]:
                 **_given(workspace=workspace_slug, section=section, cursor=cursor),
             )
             return json.dumps(_compact_center(public_url, center), indent=2, default=str)
+
+        return _for_remote(await read(), ctx)
+
+    @tool("Request decision", WRITE_ONCE)
+    async def request_decision(
+        workspace_slug: WorkspaceSlug,
+        board_id: BoardId,
+        source_type: Annotated[
+            Literal["card", "note"],
+            Field(description="What the person decides on: a card, or a note on a card."),
+        ],
+        source_id: Annotated[
+            str, Field(description="UUID of the card or note, from get_board or list_notes.")
+        ],
+        responder: Annotated[
+            str,
+            Field(
+                description="Who decides: a workspace member's user id, email or name.",
+                min_length=1,
+                max_length=320,
+            ),
+        ],
+        question: Annotated[
+            str,
+            Field(
+                description="What they decide, up to 4000 characters.",
+                min_length=1,
+                max_length=4000,
+            ),
+        ],
+        client_request_id: Annotated[
+            str,
+            Field(
+                description=(
+                    "A UUID you generate once for this request. If you retry, send the "
+                    "same value: you get the same request back and no one is notified again."
+                )
+            ),
+        ],
+        ctx: Context,
+    ) -> str:
+        """Ask a workspace member to decide on a card or a note on it, as the
+        person, in one call. Only the responder answers, signed in to
+        Backplane; sending approves or runs nothing."""
+        if refused := (
+            _check_where(ctx, workspace_slug, board_id)
+            or _check_id("source_id", source_id)
+            or _check_id("client_request_id", client_request_id)
+        ):
+            return _for_remote(refused, ctx)
+
+        @handle_api_errors
+        async def send() -> str:
+            client = _client(ctx)
+            try:
+                response = await client.request_raw(
+                    "POST",
+                    f"{client.board(workspace_slug, board_id)}/decision-requests",
+                    json={
+                        "source_type": source_type,
+                        "source_id": source_id,
+                        "responder": responder,
+                        "question": question,
+                        "client_request_id": client_request_id,
+                    },
+                )
+            except httpx.HTTPStatusError as error:
+                refusal = api_error_payload(error)
+                hint = RESPONDER_REFUSAL_HINTS.get(refusal.get("error_code"))
+                if hint is None:
+                    raise
+                refusal["_hint"] = hint
+                return json.dumps(refusal, indent=2, default=str)
+            decision = response.json()
+            responder_name = decision.get("responder_name") or "the responder"
+            already_sent = decision.get("delivery") == "already_sent"
+            return json.dumps(
+                {
+                    "id": decision["id"],
+                    "question": decision.get("question"),
+                    "responder_name": decision.get("responder_name"),
+                    "sender_name": decision.get("sender_name"),
+                    "requested_via": decision.get("requested_via"),
+                    "source_type": decision.get("source_type"),
+                    "source_title": decision.get("source_title"),
+                    "outcome": decision.get("outcome"),
+                    "delivery": decision.get("delivery"),
+                    "url": _decision_url(public_url, decision),
+                    "_hint": (
+                        f"This request was already sent to {responder_name}: nothing new "
+                        "was sent and no one was notified again. Read the outcome with "
+                        f"get_decision_request, request_id {decision['id']}."
+                        if already_sent
+                        else f"Sent to {responder_name}, as the person. Only they can "
+                        "answer, signed in to Backplane at url. Read the outcome later "
+                        f"with get_decision_request, request_id {decision['id']}."
+                    ),
+                },
+                indent=2,
+                default=str,
+            )
+
+        return _for_remote(await send(), ctx)
+
+    @tool("Get decision request")
+    async def get_decision_request(
+        workspace_slug: WorkspaceSlug,
+        board_id: BoardId,
+        request_id: Annotated[
+            str, Field(description="Decision request UUID, as request_decision returned it.")
+        ],
+        ctx: Context,
+    ) -> str:
+        """One decision request the person sent or received on this board, with
+        its outcome and answer once given. Read only."""
+        if refused := _check_where(ctx, workspace_slug, board_id) or _check_id(
+            "request_id", request_id
+        ):
+            return _for_remote(refused, ctx)
+
+        @handle_api_errors
+        async def read() -> str:
+            client = _client(ctx)
+            decision = await client.get(
+                f"{client.board(workspace_slug, board_id)}/decision-requests/"
+                f"{path_segment(request_id)}"
+            )
+            compact = _compact_decision(public_url, decision)
+            if compact["outcome"] is None:
+                compact["_hint"] = (
+                    "Not answered yet. Only the responder answers, signed in to Backplane."
+                )
+            return json.dumps(compact, indent=2, default=str)
 
         return _for_remote(await read(), ctx)
 

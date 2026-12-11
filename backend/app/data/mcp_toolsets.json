@@ -5,9 +5,11 @@
       "create_workspace": "low use; left to make room for save_skill",
       "delete_board": "destroys a board and every card on it",
       "delete_column": "cascade-deletes every card in the column",
+      "delete_resource": "destroys a stored file; left to make room for decision requests",
       "delete_workspace": "destroys the whole workspace",
       "freeze_board": "workspace admin",
       "get_card_verdict": "low use; left to make room for save_skill",
+      "get_decision_request": "low use; the resolution center's sent_questions and question_history carry the outcome",
       "get_upload_url": "low use; left to make room for save_skill",
       "next_assignment": "runner-only pickup path; interactive sessions claim by move_card",
       "remove_workspace_member": "workspace admin",
@@ -41,7 +43,6 @@
       "delete_card",
       "delete_note",
       "delete_personal_watch",
-      "delete_resource",
       "enable_toolsets",
       "get_board",
       "get_board_health",
@@ -75,6 +76,7 @@
       "read_documentation",
       "remove_card_dependency",
       "remove_card_participant",
+      "request_decision",
       "save_skill",
       "search_cards",
       "set_board_loop",
@@ -90,7 +92,7 @@
       "whoami"
     ]
   },
-  "tool_count": 151,
+  "tool_count": 153,
   "toolsets": [
     {
       "group": "Start here",
@@ -167,6 +169,7 @@
         "delete_note",
         "delete_personal_watch",
         "delete_resource",
+        "get_decision_request",
         "get_definition",
         "get_download_url",
         "get_my_briefing",
@@ -177,6 +180,7 @@
         "list_activity",
         "list_notes",
         "list_resources",
+        "request_decision",
         "update_definition",
         "update_note",
         "update_personal_watch",
@@ -465,9 +469,11 @@
       "tools": [
         "create_personal_watch",
         "delete_personal_watch",
+        "get_decision_request",
         "get_my_briefing",
         "get_my_resolution_center",
         "list_activity",
+        "request_decision",
         "update_personal_watch"
       ]
     },

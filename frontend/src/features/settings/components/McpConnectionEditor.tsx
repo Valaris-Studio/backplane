@@ -10,6 +10,7 @@ import { WorkspaceAccessPicker } from "@/features/mcp-connect/components/Workspa
 import {
   BOARDS_READ,
   CARDS_WRITE,
+  DECISIONS_REQUEST,
   NOTES_WRITE,
   OFFLINE_ACCESS,
   RESOLUTION_READ,
@@ -88,6 +89,7 @@ export function McpConnectionEditor({
     () => heldWritesUsable && connection.scopes.includes(CARDS_WRITE),
   );
   const [readsResolution, setReadsResolution] = useState(() => connection.scopes.includes(RESOLUTION_READ));
+  const [requestsDecisions, setRequestsDecisions] = useState(() => connection.scopes.includes(DECISIONS_REQUEST));
 
   // The Edit button that opened this form is gone, so focus starts here.
   useEffect(() => formRef.current?.focus(), []);
@@ -104,6 +106,7 @@ export function McpConnectionEditor({
     ...(notesChosen ? [NOTES_WRITE] : []),
     ...(cardsChosen ? [CARDS_WRITE] : []),
     ...(readsResolution ? [RESOLUTION_READ] : []),
+    ...(requestsDecisions ? [DECISIONS_REQUEST] : []),
   ];
   const busy = update.isPending;
 
@@ -202,6 +205,28 @@ export function McpConnectionEditor({
             onCheckedChange={setReadsResolution}
             disabled={busy}
             label={t("settings.mcpConnections.readResolution")}
+          />
+          {/* Any role may hold it: where the role cannot change anything, it only reads. */}
+          <Checkbox
+            checked={requestsDecisions}
+            onCheckedChange={setRequestsDecisions}
+            disabled={busy}
+            label={t("settings.mcpConnections.requestDecisions")}
+            description={
+              <>
+                <span className="block">{t("settings.mcpConnections.requestDecisionsDetail")}</span>
+                {requestsDecisions && readOnlyNames.length > 0 ? (
+                  <>
+                    {" "}
+                    <span className="block">
+                      {t("settings.mcpConnections.decisionsPaused", {
+                        workspaces: joinNames(readOnlyNames, i18n.resolvedLanguage),
+                      })}
+                    </span>
+                  </>
+                ) : null}
+              </>
+            }
           />
           <Checkbox
             checked={notesChosen}

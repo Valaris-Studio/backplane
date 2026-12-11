@@ -105,7 +105,6 @@ async def create_resource(
     """Create a file or folder resource; for uploads PUT first, then pass gcs_path (type and size come from the stored object). See docs.
 
     Args:
-        name: Resource name.
         resource_type: file|folder.
         parent_id: Parent folder UUID.
         metadata: Metadata dict.

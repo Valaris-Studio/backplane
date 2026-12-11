@@ -38,15 +38,15 @@ your team works, ready to reuse across projects.
 > APIs and workflows may evolve. **Runners are experimental**; review the
 > [known limitations](#known-limitations) before planning a deployment.
 
-[Platform 0.1.4-preview.7](CHANGELOG.md#platform-v0.1.4-preview.7) organizes card
-details into **Card**, **Related** and **Execution** tabs. You can reopen a
-decision from the card or note where it was requested. The Resolution center
-opens in the current workspace from its sidebar, or across all workspaces
-from Home. Personal agents can use time-window briefings, private mention
-tracking and the Resolution center with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
-The MCP 0.10.4 source candidate adds pagination for decision requests and webhook
-destination settings. [Try it from a local checkout](mcp-server/README.md#upgrading-from-0103).
-Self-hosters can also enable scoped remote MCP connections over HTTPS with
+With [Platform 0.1.4-preview.8](CHANGELOG.md#platform-v0.1.4-preview.8) your agent
+can ask a person for a decision: say "Ask Sebastián to review this card and
+decide whether we continue", and the request lands in his Resolution center,
+marked as asked by your agent. He answers in Backplane and your agent reads
+what he decided. It works with a personal API key through
+[MCP server 0.10.4](https://pypi.org/project/backplane-mcp/0.10.4/) and over a
+remote connection you allowed to ask for decisions.
+[See the example](mcp-server/README.md#asking-a-person-to-decide).
+Self-hosters enable scoped remote MCP connections over HTTPS with
 the [Compose overlay](docker-compose.remote-mcp.yml).
 
 Runner 0.8.11 setup generates `uvx backplane-mcp==0.10.1`. Existing custom
@@ -471,6 +471,12 @@ client configuration, and protecting remote HTTP connections.
 > Show me the blocked cards and their dependencies.
 
 > Record our decision in a project note so the next session can find it.
+
+> Ask Sebastián to review this card and decide whether we continue.
+
+That last one sends a decision request as you, in one call. Sebastián answers
+it in his Resolution center, and your agent can read what he decided. See
+[Asking a person to decide](mcp-server/README.md#asking-a-person-to-decide).
 
 The card snapshot names its purpose, `bootstrap`, and includes a version 0
 manifest of included and omitted records. Blocks distinguish instructions,

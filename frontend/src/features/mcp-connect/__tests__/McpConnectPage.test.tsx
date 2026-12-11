@@ -259,6 +259,7 @@ describe("McpConnectPage", () => {
     expect(screen.queryByRole("checkbox", { name: /leave notes on cards/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /create, edit and move cards/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: /resolution center/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: /ask for decisions/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/stays active until you revoke it/i)).not.toBeInTheDocument();
     await userEvent.click(allowButton());
 
@@ -489,6 +490,71 @@ describe("McpConnectPage", () => {
     await userEvent.click(allowButton());
     await waitFor(() => expect(navigatedTo).toHaveBeenCalled());
     expect(decisions).toEqual([expect.objectContaining({ scopes: ["boards:read", "resolution:read"] })]);
+  });
+
+  it("offers asking for decisions only when the agent asked for it, unticked, says who answers, and grants it when ticked", async () => {
+    consentReturns({ requested_scopes: ["boards:read", "resolution:read", "decisions:request", "offline_access"] });
+    const decisions = decisionAnswers(() => HttpResponse.json({ redirect_to: AGENT_CALLBACK }));
+    renderPage();
+
+    const asking = await screen.findByRole("checkbox", { name: /^Ask for decisions as you/ });
+    expect(asking).not.toBeChecked();
+    expect(asking).toBeEnabled();
+    expect(asking).toHaveAccessibleDescription(
+      "The agent can ask a workspace member for a decision, as you and with no confirmation in Backplane, and read the decision requests you sent or received, on cards and on notes on cards; only the person asked can answer. decisions:request",
+    );
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Roadmap" }));
+    await userEvent.click(asking);
+    await userEvent.click(allowButton());
+
+    await waitFor(() => expect(navigatedTo).toHaveBeenCalled());
+    expect(decisions).toEqual([
+      expect.objectContaining({ scopes: ["boards:read", "decisions:request", "offline_access"] }),
+    ]);
+  });
+
+  it("leaves asking for decisions out when the person does not tick it", async () => {
+    consentReturns({ requested_scopes: ["boards:read", "resolution:read", "decisions:request"] });
+    const decisions = decisionAnswers(() => HttpResponse.json({ redirect_to: AGENT_CALLBACK }));
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Roadmap" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: /read your resolution center/i }));
+    await userEvent.click(allowButton());
+
+    await waitFor(() => expect(navigatedTo).toHaveBeenCalled());
+    expect(decisions).toEqual([expect.objectContaining({ scopes: ["boards:read", "resolution:read"] })]);
+  });
+
+  it("lets a person who can only read grant asking for decisions, saying it only reads there, and keeps it when writes are cleared", async () => {
+    consentReturns({
+      workspaces: [DEFAULT_WORKSPACE, OPERATIONS_WORKSPACE],
+      requested_scopes: ["boards:read", "notes:write", "decisions:request"],
+    });
+    const decisions = decisionAnswers(() => HttpResponse.json({ redirect_to: AGENT_CALLBACK }));
+    renderPage();
+
+    const asking = await screen.findByRole("checkbox", { name: /ask for decisions as you/i });
+    await userEvent.click(screen.getByRole("checkbox", { name: "Default" }));
+    expect(asking).not.toHaveAccessibleDescription(/only reads in/i);
+    await userEvent.click(screen.getByRole("checkbox", { name: /leave notes on cards/i }));
+    await userEvent.click(asking);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Operations" }));
+    expect(asking).toHaveAccessibleDescription(
+      /Sends only where your role allows changes\. Only reads in: Operations\. decisions:request$/,
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Default" }));
+
+    expect(screen.getByRole("checkbox", { name: /leave notes on cards/i })).not.toBeChecked();
+    expect(asking).toBeChecked();
+    expect(asking).toBeEnabled();
+    expect(asking).toHaveAccessibleDescription(/Only reads in: Operations\. decisions:request$/);
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Incidents" }));
+    await userEvent.click(allowButton());
+    await waitFor(() => expect(navigatedTo).toHaveBeenCalled());
+    expect(decisions).toEqual([expect.objectContaining({ scopes: ["boards:read", "decisions:request"] })]);
   });
 
   it("disables every write where the person's role cannot write in any chosen workspace", async () => {

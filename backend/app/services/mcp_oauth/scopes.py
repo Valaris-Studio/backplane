@@ -12,13 +12,24 @@ BOARDS_READ = "boards:read"
 # the granted boards. Consented to apart from reading boards: it is about the
 # person, not about a board. Any role may hold it.
 RESOLUTION_READ = "resolution:read"
+# Asking a workspace member for a decision as the person, and reading the
+# decision requests the person sent or received. Consented to apart from the
+# resolution center, whose grants predate it. Any role may hold it: reading
+# follows the grant, sending also needs a writing role, checked at each send.
+DECISIONS_REQUEST = "decisions:request"
 NOTES_WRITE = "notes:write"
 CARDS_WRITE = "cards:write"
 OFFLINE_ACCESS = "offline_access"
 
 # What the /mcp resource asks for. offline_access is the issuer's to offer:
 # MCP has resources leave it out of their metadata and challenges.
-RESOURCE_SCOPES = (BOARDS_READ, RESOLUTION_READ, NOTES_WRITE, CARDS_WRITE)
+RESOURCE_SCOPES = (
+    BOARDS_READ,
+    RESOLUTION_READ,
+    DECISIONS_REQUEST,
+    NOTES_WRITE,
+    CARDS_WRITE,
+)
 ISSUER_SCOPES = (*RESOURCE_SCOPES, OFFLINE_ACCESS)
 
 # Reading is the floor of every connection: no other scope stands without it.

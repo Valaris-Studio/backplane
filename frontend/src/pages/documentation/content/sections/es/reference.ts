@@ -2,6 +2,46 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const ES_MCP_TOOL_CATALOG = {
+  "Ask a workspace member to decide on a card or note, sent as you in one call. Only that person answers, signed in to Backplane.":
+    "Pide a un miembro del espacio de trabajo que decida sobre una tarjeta o una nota, en tu nombre y en una sola llamada. Solo esa persona responde, con su sesión iniciada en Backplane.",
+  "Workspace of the card or note.":
+    "Espacio de trabajo de la tarjeta o la nota.",
+  "What the decision is about: a card or a note.":
+    "Sobre qué trata la decisión: una tarjeta o una nota.",
+  "UUID of the card or note.":
+    "UUID de la tarjeta o la nota.",
+  "Who decides: a workspace member's user id, email or name. A name matches regardless of case and accents, and every word given must be a word of their name.":
+    "Quién decide: el id de usuario, el correo o el nombre de un miembro del espacio de trabajo. El nombre coincide sin importar mayúsculas ni acentos, y cada palabra que indiques debe ser una palabra de su nombre.",
+  "What they decide, from 1 to 4,000 characters.":
+    "Lo que debe decidir, de 1 a 4000 caracteres.",
+  "Board UUID of the card or board note. Omit it only for a workspace note.":
+    "UUID del tablero de la tarjeta o de la nota del tablero. Omítelo solo para una nota del espacio de trabajo.",
+  "Optional with a personal key: a UUID you generate once per request. A retry with the same value returns the same request, even after it was answered.":
+    "Opcional con una clave personal: un UUID que generas una sola vez por solicitud. Un reintento con el mismo valor devuelve la misma solicitud, aunque ya tenga respuesta.",
+  "The request is sent as you. Backplane records that an agent sent it and through which key or connection, and shows that name to the person asked. Your own agent may ask you.":
+    "La solicitud se envía en tu nombre. Backplane registra que la envió un agente y con qué clave o conexión, y muestra ese nombre a la persona a la que se pregunta. Tu propio agente puede pedirte una decisión a ti.",
+  "When several members match responder, nothing is sent and the error lists the candidates. Ask which one is meant, then call again with that user_id or email.":
+    "Si varios miembros coinciden con responder, no se envía nada y el error enumera los candidatos. Pregunta a quién se refiere y vuelve a llamar con su user_id o su correo.",
+  "With a personal key, the same open question to the same person about the same source is never sent twice. Without client_request_id, a retry after the request was answered asks again. Remote connections always send client_request_id.":
+    "Con una clave personal, la misma pregunta abierta a la misma persona sobre el mismo origen nunca se envía dos veces. Sin client_request_id, un reintento después de la respuesta vuelve a preguntar. Las conexiones remotas siempre envían client_request_id.",
+  "Only the named responder answers, signed in to the Backplane web app. No MCP tool answers, declines or closes a decision request, and sending one approves or runs nothing.":
+    "Solo responde el destinatario indicado, con su sesión iniciada en la aplicación web de Backplane. Ninguna herramienta MCP responde, declina ni cierra una solicitud de decisión, y enviarla no aprueba ni ejecuta nada.",
+  "Use request_approval instead when an agent needs approval before a high-impact action.":
+    "Usa request_approval cuando un agente necesite una aprobación antes de una acción de alto impacto.",
+  "Viewers and runner keys cannot send decision requests. A remote connection needs the decisions:request permission and reaches only cards, and notes on cards, of its boards.":
+    "Los miembros con rol viewer y las claves de runner no pueden enviar solicitudes de decisión. Una conexión remota necesita el permiso decisions:request y solo llega a las tarjetas de sus tableros y a las notas de esas tarjetas.",
+  "Read one decision request you sent or received, with its outcome, answer and resolution note once the responder has answered.":
+    "Consulta una solicitud de decisión que enviaste o recibiste, con su resultado, su respuesta y su nota de cierre cuando el destinatario ya respondió.",
+  "Workspace of the request.":
+    "Espacio de trabajo de la solicitud.",
+  "Request UUID from request_decision or get_my_resolution_center.":
+    "UUID de la solicitud devuelto por request_decision o get_my_resolution_center.",
+  "Board UUID the request was sent on. Omit it only for a workspace note.":
+    "UUID del tablero en el que se envió la solicitud. Omítelo solo para una nota del espacio de trabajo.",
+  "outcome stays null while the request is open. The responder sets answered or declined; resolved means the person who asked closed the request.":
+    "outcome vale null mientras la solicitud está abierta. El destinatario fija answered o declined; resolved significa que quien preguntó cerró la solicitud.",
+  "Reading changes nothing. get_my_resolution_center lists every request you sent or received.":
+    "Consultarla no cambia nada. get_my_resolution_center enumera todas las solicitudes que enviaste o recibiste.",
   "Destination display name.": "Nombre del destino.",
   "Message format. Choose generic, slack, or teams.": "Formato del mensaje. Elige generic, slack o teams.",
   "Signing secret for generic JSON.": "Secreto de firma para JSON genérico.",
@@ -2381,6 +2421,10 @@ const ES_MCP_TOOLSETS = {
     "informes de solo lectura que usa el flujo de standup",
   "low use; left to make room for save_skill":
     "poco uso; salió para dejar espacio a save_skill",
+  "destroys a stored file; left to make room for decision requests":
+    "destruye un archivo guardado; salió para dejar espacio a las solicitudes de decisión",
+  "low use; the resolution center's sent_questions and question_history carry the outcome":
+    "poco uso; las secciones sent_questions y question_history del centro de resolución ya muestran el resultado",
   "non-destructive write; interactive agents save skills from a conversation":
     "escritura no destructiva; los agentes interactivos guardan skills a partir de una conversación",
   "Pulled into it from groups the default hand does not load:":

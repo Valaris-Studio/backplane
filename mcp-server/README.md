@@ -215,14 +215,24 @@ intersection; `enabled_tools` is the hand after it.
 
 ### Upgrading from 0.10.3
 
-The 0.10.4 source candidate adds four decision sections to
+0.10.4 adds four decision sections to
 `get_my_resolution_center`, including sent requests and history. It also
 supports naming outgoing webhooks and selecting generic, Slack or Teams
 payloads. Use a backend with those features enabled. Webhook calls record the
 tool name and outcome while omitting argument, result and error summaries.
 
-To try this candidate from its checkout, start a separate local connection with
-`uvx --from ./mcp-server backplane-mcp` from the repository root.
+On a backend serving `POST /api/workspaces/{slug}/boards/{board_id}/decision-requests`,
+`request_decision` asks a workspace member to decide on a card or note and
+`get_decision_request` reads the outcome, as described in
+[Asking a person to decide](#asking-a-person-to-decide). The responder answers
+in the Backplane web app. `delete_resource` left the default hand to make
+room: add the `resources` toolset (for example
+`VALARIS_MCP_TOOLSETS=default,resources`) or call
+`enable_toolsets(toolset_ids=["resources"])` if your sessions use it.
+`get_decision_request` is in the `activity` toolset, outside the default hand;
+enable that toolset the same way to read a request by id.
+
+Install `backplane-mcp==0.10.4` and restart the personal connection.
 Deprecated alias removal remains postponed to 0.11.0.
 
 ### Upgrading from 0.10.2
@@ -423,6 +433,59 @@ atomically reserves one card with its bundled context. Interactive agents and
 humans claim by moving the card into the column resolved by `column_type` and
 adding themselves as a participant.
 
+## Asking a person to decide
+
+Tell your agent, for example:
+
+> Ask Sebastián to review this card and decide whether we continue.
+
+The agent identifies the card (or note) and the person, then sends the request
+in one call. Nobody confirms it in the web app first:
+
+```text
+request_decision(workspace_slug="acme", board_id="<board UUID>", source_type="card", source_id="<card UUID>", responder="Sebastián", question="Review this proposal and decide whether we continue.", client_request_id="<a UUID generated once for this request>")
+```
+
+It gets back the request `id`, a `url` that opens it in the Resolution center,
+and `delivery`: `sent`, or `already_sent` when the same request had already
+been sent.
+Pass `board_id` for a card or a board note; leave it out only for a note that
+belongs to the workspace.
+
+- **Sender.** The request is sent as you. Backplane records that an agent sent
+  it and through which API key or connection, and the person asked sees both:
+  their Resolution center shows the request as asked by your agent, with the
+  name of that key or connection. Your own agent may ask you.
+- **Who answers.** Only the named responder, signed in to the Backplane web
+  app. No MCP tool answers, declines or closes a decision request, and sending
+  one approves or runs nothing. `request_approval` is a different tool: an
+  agent asks for approval before a high-impact action.
+- **Naming the responder.** Use a member's user id, email or name. A name
+  matches regardless of case and accents, and every word you give must be a
+  word of their name. When several members match, nothing is sent: the error
+  (`decision_responder_ambiguous`) lists the candidates, and the agent asks you
+  which one before calling again with that `user_id` or email.
+- **Retries.** With a personal API key, the same open question to the same
+  person about the same source is never sent twice, and `client_request_id`
+  is optional. Send it (a UUID generated once per request) to keep a retry
+  from asking again after the request was answered: without it, a retry after
+  the answer sends a new request. A remote connection always sends
+  `client_request_id`, so its retry returns the same request with no second
+  notification.
+- **The outcome.** `get_my_resolution_center` lists your open requests under
+  `sent_questions` and closed ones under `question_history`, with the answer
+  and `outcome`: `answered` or `declined` by the responder, or `resolved` when
+  you closed your own request.
+  `get_decision_request` reads one request by id; it is in the `activity`
+  toolset, outside the default hand, so call
+  `enable_toolsets(toolset_ids=["activity"])` first.
+
+Viewers and runner keys cannot send decision requests. A remote connection
+(HTTPS with OAuth) offers `request_decision` and `get_decision_request` only
+when the person allowed its `decisions:request` permission in Backplane, under
+their connected agents, and it reaches only cards, and notes on cards, of the
+boards that connection was given.
+
 ## Development
 
 ```bash
@@ -477,7 +540,9 @@ idempotent: retrying a successful batch creates duplicates.
 ## Invocation records
 
 Every tool call is recorded as one private invocation outcome
-(`POST /api/me/mcp-invocations`) owned by the authenticated key. Recording
+(`POST /api/me/mcp-invocations`) owned by the authenticated key, except the
+personal Resolution center tools (watches and decision requests), which leave
+no record that could show their content beyond the people involved. Recording
 never delays the tool response: the outcome is queued in process and posted by
 a background task, at most twice, within a short deadline. The queue is
 bounded; when it is full, the backend rejects the endpoint (404/405) or the

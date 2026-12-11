@@ -152,6 +152,7 @@ def test_changing_cards_is_a_scope_a_person_can_consent_to():
     assert scopes.RESOURCE_SCOPES == (
         "boards:read",
         "resolution:read",
+        "decisions:request",
         "notes:write",
         "cards:write",
     )

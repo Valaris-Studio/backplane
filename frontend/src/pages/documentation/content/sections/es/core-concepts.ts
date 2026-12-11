@@ -939,6 +939,28 @@ export const ES_CORE_CONCEPTS = {
       "Desde una tarjeta, una nota de tablero o una nota de espacio puedes volver a abrir una solicitud que enviaste o recibiste. Si tienes acceso a varias, elige la pregunta en la lista.",
     "Open the Resolution center from a workspace to see decisions in that workspace. From the global menu it opens in All workspaces. You can change the workspace filter in the center. The number at the entrance counts only requests you can answer now. Sent requests and closed decisions have their own views.":
       "Abre el Centro de resolución desde un espacio para ver las decisiones de ese espacio. Desde el menú global se abre en Todos los espacios. Puedes cambiar el filtro dentro del Centro. El número junto al acceso cuenta solo las solicitudes que puedes responder ahora. Las enviadas y las cerradas tienen sus propias vistas.",
+    "Ask through your agent":
+      "Pedir a través de tu agente",
+    "Your agent can send the same request for you in one call, without a confirmation in Backplane. It needs your personal API key, through the local MCP server, or a remote connection that holds":
+      "Tu agente puede enviar la misma solicitud por ti en una sola llamada, sin confirmación en Backplane. Necesita tu clave de API personal, mediante el servidor MCP local, o una conexión remota que tenga",
+    ". Backplane sends the request as you and records that your agent sent it and through which key or connection. The person asked sees that too: the request shows that your agent asked and the name of the API key or connection it used.":
+      ". Backplane envía la solicitud en tu nombre y registra que la envió tu agente y mediante qué clave o conexión. La persona a la que se pregunta también lo ve: la solicitud muestra que preguntó tu agente y el nombre de la clave de API o la conexión que usó.",
+    "Ask your agent":
+      "Pídeselo a tu agente",
+    "Your agent may also ask you. Only the person asked can answer, signed in to Backplane: no API key or connection answers, declines or closes a request. Sending a request approves nothing and starts no work. In a workspace where your role only lets you read, your agent can read your requests but cannot send one.":
+      "Tu agente también puede preguntarte a ti. Solo puede responder la persona a la que se pregunta, con su sesión iniciada en Backplane: ninguna clave de API ni conexión responde, rechaza ni cierra una solicitud. Enviar una solicitud no aprueba nada ni inicia ningún trabajo. En un espacio de trabajo donde tu rol solo te permite leer, tu agente puede leer tus solicitudes, pero no enviar ninguna.",
+    "Over a remote connection every request carries a":
+      "Mediante una conexión remota, cada solicitud lleva un",
+    ", so a retry returns the same request and the person is notified once. With a personal API key, the same open question to the same person about the same source is never sent twice, and sending ":
+      ", así que un reintento devuelve la misma solicitud y la persona recibe una sola notificación. Con una clave de API personal, la misma pregunta abierta a la misma persona sobre el mismo origen nunca se envía dos veces, y enviar ",
+    " keeps a retry from asking again after the request was answered.":
+      " evita que un reintento vuelva a preguntar después de que se respondió la solicitud.",
+    "A remote connection gets this permission only when you allow it: on the consent page, or later under Connected agents in the account menu, with Edit access. It asks only about cards, and notes on a card, of the boards it reaches; ask about other notes from the app or with your API key. A connection with ":
+      "Una conexión remota obtiene este permiso solo cuando lo permites: en la página de consentimiento o, más tarde, en Agentes conectados, dentro del menú de la cuenta, con Editar acceso. Solo pregunta sobre tarjetas, y notas vinculadas a una tarjeta, de los tableros a los que llega; para otras notas, pregunta desde la aplicación o con tu clave de API. Una conexión que solo tiene ",
+    " alone keeps reading your Resolution center without decision requests. See":
+      " sigue leyendo tu Centro de resolución sin solicitudes de decisión. Consulta",
+    "What a connection can do":
+      "Qué puede hacer una conexión",
     "Save the note, select the question in the editor and choose Request a decision. Choose one workspace member, review the question and confirm. The recipient can answer or decline from their Resolution center. You can find the request in your sent list, and both participants can find its outcome in History while they have access to the source.": "Guarda la nota, selecciona la pregunta en el editor y elige Solicitar una decisión. Elige a una persona del espacio, revisa la pregunta y confirma el envío. Quien la recibe puede responder o declinar desde su Centro de resolución. Puedes encontrar la solicitud entre tus enviadas. Ambos participantes pueden consultar el resultado en el historial mientras tengan acceso al origen.",
     "Checking a published handoff":
       "Comprobar una nota de traspaso publicada",

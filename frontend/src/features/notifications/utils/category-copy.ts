@@ -75,9 +75,14 @@ export function notificationCopy(
   const vars = interpolationParams(notification, t);
   const titleKey = `notifications.category.${notification.category}.title`;
   const bodyKey = `notifications.category.${notification.category}.body`;
+  // What an agent sent for a person uses the category's bodyFromAgent, when it has one.
+  const bodyKeys =
+    notification.params.origin === "agent"
+      ? [`notifications.category.${notification.category}.bodyFromAgent`, bodyKey]
+      : bodyKey;
   return {
     title: t(titleKey, { ...vars, defaultValue: humanizeKey(notification.category) }),
-    body: t(bodyKey, { ...vars, defaultValue: "" }),
+    body: t(bodyKeys, { ...vars, defaultValue: "" }),
   };
 }
 

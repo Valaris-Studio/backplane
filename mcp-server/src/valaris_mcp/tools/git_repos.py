@@ -54,7 +54,6 @@ async def create_git_repo(
         url: Repository URL.
         provider: github|gitlab|bitbucket|gitea|other.
         default_branch: Default branch name.
-        description: Optional description.
         require_branch_protection: Arm branch protection at first clone.
         slug: Per-card git_repo_slug selector; derived from name.
     """

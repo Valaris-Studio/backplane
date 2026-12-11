@@ -20,18 +20,21 @@ import json
 import logging
 import math
 import uuid
+from dataclasses import dataclass
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions import (
     ConflictError,
+    ForbiddenError,
     GoneError,
     ResourceNotFoundError,
     ValidationError,
 )
 from app.models.notes.kinds import USER_NOTE
 from app.models.user import User
+from app.models.workspace import Workspace
 from app.repositories.kanban.board import BoardRepository
 from app.repositories.kanban.card import CardRepository
 from app.repositories.mcp_card_receipts import McpCardReceiptRepository
@@ -48,6 +51,8 @@ from app.schemas.mcp_delegated import (
     DelegatedCardMoved,
     DelegatedCardSummary,
     DelegatedCardUpdate,
+    DelegatedDecision,
+    DelegatedDecisionReceipt,
     DelegatedIdentity,
     DelegatedNote,
     DelegatedNoteCreate,
@@ -57,7 +62,8 @@ from app.schemas.mcp_delegated import (
     DelegatedWorkspace,
 )
 from app.schemas.notes.note import NoteCreate
-from app.schemas.resolution_center import DelegatedCenterQuery, ResolutionCenter
+from app.schemas.resolution_center import CenterQuery, ResolutionCenter
+from app.schemas.shared_question import DecisionRead, DecisionSend
 from app.services.kanban.board import BoardService
 from app.services.kanban.card import CardService
 from app.services.kanban.freeze_guard import assert_board_not_frozen
@@ -67,6 +73,11 @@ from app.services.mcp_oauth.grants import LiveGrant, LiveWorkspace
 from app.services.notes.content_text import build_preview
 from app.services.notes.note import NoteService
 from app.services.resolution_center import ResolutionCenterService
+from app.services.shared_questions import (
+    AgentChannel,
+    SharedQuestionService,
+    decision_url,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -117,6 +128,14 @@ def card_fingerprint(board_id: uuid.UUID, data: DelegatedCardCreate) -> str:
     )
 
 
+@dataclass(frozen=True)
+class _ActingIn:
+    """The person behind the grant, in one granted workspace."""
+
+    workspace: Workspace
+    user: User
+
+
 class DelegatedService:
     def __init__(
         self,
@@ -149,18 +168,98 @@ class DelegatedService:
             for here in self.live.workspaces
         ]
 
-    async def resolution_center(self, query: DelegatedCenterQuery) -> ResolutionCenter:
+    async def resolution_center(self, query: CenterQuery) -> ResolutionCenter:
         """The person's own watches and the approvals waiting on them, in the
-        granted workspaces and there on the granted boards. A continuation
+        granted workspaces and there on the granted boards. Decision requests
+        too, where the person allowed them for this connection. A continuation
         belongs to this connection alone."""
+        deciding = self._reach(
+            query.workspace, scopes.RESOLUTION_READ, scopes.DECISIONS_REQUEST
+        )
+        return await ResolutionCenterService(self.db).read_authorized(
+            self._reach(query.workspace, scopes.RESOLUTION_READ),
+            query,
+            cursor_binding=("mcp-grant", str(self.live.grant.id)),
+            question_sources=deciding if deciding.granted_workspace_ids else None,
+        )
+
+    async def request_decision(
+        self, board_identifier: str, data: DecisionSend
+    ) -> tuple[DelegatedDecisionReceipt, bool]:
+        """(receipt, sent): the person's agent asks a member of this workspace
+        for a decision on a card or note this connection can read. False when
+        a retry found the request it had already sent."""
+        if self.workspace.role not in scopes.WRITING_ROLES:
+            raise ForbiddenError(
+                "Your role in this workspace does not allow request_decision.",
+                error_code="insufficient_scope",
+                error_params={"scope": scopes.DECISIONS_REQUEST, "reason": "role"},
+            )
+        # A remote client may repeat a call it never saw answered. Only a key
+        # keeps that from asking again once the request was answered.
+        if data.client_request_id is None:
+            raise ValidationError(
+                "Send client_request_id: a UUID you generate once for this "
+                "decision request and send again unchanged if you retry, so a "
+                "retry never asks the person twice.",
+                error_code="mcp_decision_request_id_required",
+            )
+        board_id = await self._granted_board_id(board_identifier)
+        if data.source_type == "card":
+            await CardService(self.db).get_card(data.source_id, board_id)
+        else:
+            self._delegable(
+                await NoteService(self.db).get_note_read(
+                    data.source_id, self.workspace_id
+                ),
+                board_id,
+            )
+        request, sent = await self._decisions(board_id).send_from_agent(
+            data,
+            AgentChannel(label=self.live.channel, mcp_grant_id=self.live.grant.id),
+        )
+        return (
+            DelegatedDecisionReceipt(
+                **self._delegable_decision(request).model_dump(),
+                delivery="sent" if sent else "already_sent",
+            ),
+            sent,
+        )
+
+    async def decision_request(
+        self, board_identifier: str, question_id: uuid.UUID
+    ) -> DelegatedDecision:
+        """One request the person sent or was asked on a granted board."""
+        board_id = await self._granted_board_id(board_identifier)
+        return self._delegable_decision(
+            await self._decisions(board_id).read_visible(question_id)
+        )
+
+    def _decisions(self, board_id: uuid.UUID) -> SharedQuestionService:
+        slug = self.workspace.workspace.slug
+        return SharedQuestionService(
+            self.db,
+            _ActingIn(workspace=self.workspace.workspace, user=self.user),
+            board_id,
+            sources=self._reach(slug, scopes.DECISIONS_REQUEST),
+        )
+
+    @staticmethod
+    def _delegable_decision(decision: DecisionRead) -> DelegatedDecision:
+        return DelegatedDecision(
+            **decision.model_dump(exclude={"can_resolve", "source_scope"}),
+            url=decision_url(decision.workspace, decision.board_id, decision.id),
+        )
+
+    def _reach(self, workspace_slug: str | None, *needed: str) -> GrantScopedSources:
+        """The person's own items in the granted workspaces whose scopes
+        include every one of `needed`, and there on the granted boards."""
         reached = [
-            here
-            for here in self.live.workspaces
-            if scopes.RESOLUTION_READ in here.scopes
+            here for here in self.live.workspaces if set(needed) <= set(here.scopes)
         ]
-        sources = GrantScopedSources(
+        return GrantScopedSources(
             user_id=self.user.id,
-            workspace=query.workspace,
+            workspace=workspace_slug,
             granted_workspace_ids=frozenset(here.workspace.id for here in reached),
             all_boards_workspace_ids=frozenset(
                 here.workspace.id for here in reached if here.all_boards
@@ -171,9 +270,6 @@ class DelegatedService:
                 if not here.all_boards
                 for board_id in here.board_ids
             ),
-        )
-        return await ResolutionCenterService(self.db).read_authorized(
-            sources, query, cursor_binding=("mcp-grant", str(self.live.grant.id))
         )
 
     async def boards(self) -> list[DelegatedBoard]:

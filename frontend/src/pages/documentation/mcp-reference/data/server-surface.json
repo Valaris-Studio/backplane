@@ -5,9 +5,11 @@
       "create_workspace": "low use; left to make room for save_skill",
       "delete_board": "destroys a board and every card on it",
       "delete_column": "cascade-deletes every card in the column",
+      "delete_resource": "destroys a stored file; left to make room for decision requests",
       "delete_workspace": "destroys the whole workspace",
       "freeze_board": "workspace admin",
       "get_card_verdict": "low use; left to make room for save_skill",
+      "get_decision_request": "low use; the resolution center's sent_questions and question_history carry the outcome",
       "get_upload_url": "low use; left to make room for save_skill",
       "next_assignment": "runner-only pickup path; interactive sessions claim by move_card",
       "remove_workspace_member": "workspace admin",
@@ -41,7 +43,6 @@
       "delete_card",
       "delete_note",
       "delete_personal_watch",
-      "delete_resource",
       "enable_toolsets",
       "get_board",
       "get_board_health",
@@ -75,6 +76,7 @@
       "read_documentation",
       "remove_card_dependency",
       "remove_card_participant",
+      "request_decision",
       "save_skill",
       "search_cards",
       "set_board_loop",
@@ -148,8 +150,8 @@
       "replacement": "update_note(mode='section')"
     }
   },
-  "listing_bytes": 99531,
-  "tool_count": 151,
+  "listing_bytes": 99902,
+  "tool_count": 153,
   "tools": {
     "activate_catalog_skill": {
       "annotations": {
@@ -190,12 +192,12 @@
         "readOnlyHint": false
       },
       "category": "cards",
-      "description": "Add a participant to a card. Idempotent; a NULL pipeline_role on an existing row is backfilled. See docs.",
+      "description": "Add a participant to a card. Idempotent. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID.",
         "card_id": "Card UUID or id prefix.",
-        "pipeline_role": "Stage role (planner, implementer, reviewer, ... or custom; max 64 chars).",
+        "pipeline_role": "Stage role, built in or custom (max 64 chars).",
         "role": "hero (responsible)|viewer|stakeholder|helper.",
         "user_id": "User UUID.",
         "workspace_slug": null
@@ -398,7 +400,7 @@
         "board_id": "Board UUID.",
         "card_type": "task|issue|feature|bug.",
         "column_id": "Target column UUID.",
-        "description": "Card description.",
+        "description": null,
         "due_date": "YYYY-MM-DD.",
         "git_repo_slug": "Repo slug on multi-repo boards; omit for the primary.",
         "labels": "Label strings.",
@@ -458,7 +460,7 @@
       "params": {
         "board_id": "Board UUID.",
         "default_branch": "Default branch name.",
-        "description": "Optional description.",
+        "description": null,
         "name": null,
         "provider": "github|gitlab|bitbucket|gitea|other.",
         "require_branch_protection": "Arm branch protection at first clone.",
@@ -497,14 +499,14 @@
       "kind": "write",
       "params": {
         "board_id": "Board UUID if board-scoped.",
-        "card_id": "Card to link; needs board_id and a card on this board.",
+        "card_id": "Card to link; needs board_id.",
         "client_request_id": "Excerpt save retry key (UUID); pairs with excerpt_source.",
-        "content": "Markdown (HTML, plain text or ProseMirror JSON accepted).",
+        "content": "Markdown, HTML, plain text or ProseMirror JSON.",
         "excerpt_source": "Your session's {workspace_id, session_id, items:[{content_id, sha256}]}.",
         "kind": "user_note or a structural kind (plan, review_verdict, ...).",
-        "pinned": "Pin the note to the top. Agent keys are refused; pinning is a human act.",
+        "pinned": "Pin to the top. Human keys only.",
         "return_content": "Echo the stored body in the receipt.",
-        "title": "Note title.",
+        "title": null,
         "workspace_slug": null
       },
       "title": "Create note"
@@ -564,7 +566,7 @@
         "description": null,
         "gcs_path": "Storage path from get_upload_url (uploaded files).",
         "metadata": "Metadata dict.",
-        "name": "Resource name.",
+        "name": null,
         "parent_id": "Parent folder UUID.",
         "resource_type": "file|folder.",
         "workspace_slug": null
@@ -583,7 +585,7 @@
       "params": {
         "board_id": "Board UUID to scope the team to.",
         "description": "What it does.",
-        "name": "Team name.",
+        "name": null,
         "workspace_slug": null
       },
       "title": "Create team"
@@ -982,7 +984,7 @@
       "params": {
         "board_id": "Board UUID.",
         "summary_only": "Per-column counts and breakdowns only.",
-        "titles_only": "Slim cards to id/column_id/title/status/priority/card_type/labels plus agent_presence/active_execution_id.",
+        "titles_only": "Cards slimmed to their key fields.",
         "workspace_slug": null
       },
       "title": "Get board"
@@ -1009,7 +1011,7 @@
         "readOnlyHint": true
       },
       "category": "boards",
-      "description": "Read a board's effective loop config, incl. version, disabled_reason and template (null for raw prompts); 404 until configured. See docs.",
+      "description": "Read a board's effective loop config with its version; 404 until configured. See docs.",
       "kind": "read",
       "params": {
         "board_id": "Board UUID or slug.",
@@ -1113,6 +1115,22 @@
       },
       "title": "Get completion status"
     },
+    "get_decision_request": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true
+      },
+      "category": "activity",
+      "description": "Read a decision request I sent or received, with its outcome once answered.",
+      "kind": "read",
+      "params": {
+        "board_id": "Omit only for a workspace note.",
+        "request_id": "Request UUID.",
+        "workspace_slug": null
+      },
+      "title": "Get decision request"
+    },
     "get_definition": {
       "annotations": {
         "destructiveHint": false,
@@ -1214,7 +1232,7 @@
         "cursor": "Continue with the original filters.",
         "limit": "Page size, 1–100.",
         "notification_id": "Source mode. Pass only the delivered mention UUID.",
-        "section": "Use questions for actionable requests, paused_questions for frozen boards, sent_questions for open requests I sent, or question_history for closed decisions.",
+        "section": "One section; paused_questions are on frozen boards.",
         "status": "Watch lifecycle filter.",
         "workspace": "Filter by workspace slug."
       },
@@ -1316,7 +1334,7 @@
         "readOnlyHint": true
       },
       "category": "skills",
-      "description": "Fetch a skill version's files verbatim and its declared toolsets, or its history or a diff; file_path returns one long file whole. See docs.",
+      "description": "Fetch a skill version's files verbatim and declared toolsets, its history or a diff. See docs.",
       "kind": "read",
       "params": {
         "before_version": "Next history page.",
@@ -1695,18 +1713,18 @@
         "readOnlyHint": true
       },
       "category": "notes",
-      "description": "Browse a bounded page of notes; returns notes, total, has_more and next_offset.",
+      "description": "Browse a bounded page of notes; returns notes, total, has_more and next_offset. See docs.",
       "kind": "read",
       "params": {
         "board_id": "Board UUID if board-scoped.",
-        "card_id": "Only notes linked to this card on this board (needs board_id).",
-        "kinds": "Match any listed note kind (e.g. plan, review_verdict).",
+        "card_id": "Only notes linked to this card (needs board_id).",
+        "kinds": "Any of these note kinds (e.g. plan).",
         "limit": "Page size, 1–100.",
-        "offset": "Zero-based offset; follow next_offset with the same filters.",
+        "offset": "Follow next_offset with the same filters.",
         "pinned_only": "Only pinned notes.",
-        "q": "Case-insensitive search in title and body, before paging.",
+        "q": "Search title and body.",
         "summary_only": "Omit bodies.",
-        "workspace_slug": "Workspace slug (without board_id, workspace-level notes only)."
+        "workspace_slug": "Without board_id, workspace notes only."
       },
       "title": "List notes"
     },
@@ -1995,7 +2013,7 @@
         "locale": "Registered documentation locale (en, es, pt-BR).",
         "offset": "Character offset for continuing a section.",
         "slug": "Section slug from list_documentation; \"<slug>#<anchor>\" reads one subsection. A tool's \"See docs.\" means \"mcp-tool-catalog#tool-<name>\".",
-        "version": "Version from list_documentation; mismatches fail explicitly."
+        "version": "From list_documentation; a mismatch fails."
       },
       "title": "Read product documentation"
     },
@@ -2023,13 +2041,13 @@
         "readOnlyHint": false
       },
       "category": "cards",
-      "description": "Remove one participant by user_id, or every holder of a pipeline_role (pass exactly one). Idempotent. See docs.",
+      "description": "Remove one participant by user_id, or by pipeline_role (pass exactly one). Idempotent. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID.",
         "card_id": "Card UUID or id prefix.",
-        "pipeline_role": "Stage role whose holders are all removed (planner, implementer, ... or custom); instead of user_id.",
-        "user_id": "Participant's user UUID (one person).",
+        "pipeline_role": "Remove every holder of this stage role, instead of user_id.",
+        "user_id": "User UUID.",
         "workspace_slug": null
       },
       "title": "Remove card participant"
@@ -2115,6 +2133,26 @@
         "workspace_slug": null
       },
       "title": "Request approval"
+    },
+    "request_decision": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "activity",
+      "description": "Ask a member to decide on a card or note, sent as me at once. Only they answer, in Backplane. To approve an agent's action, use request_approval.",
+      "kind": "write",
+      "params": {
+        "board_id": "Omit only for a workspace note.",
+        "client_request_id": "Retry UUID.",
+        "question": "Up to 4000 characters.",
+        "responder": "Member user id, email or name.",
+        "source_id": "Card or note UUID.",
+        "source_type": "What source_id is.",
+        "workspace_slug": null
+      },
+      "title": "Request decision"
     },
     "request_landing": {
       "annotations": {
@@ -2247,7 +2285,7 @@
       "description": "Create a skill or save a new version of one. With skill rights it publishes directly; a runner's save waits for approval. See docs.",
       "kind": "write",
       "params": {
-        "base_version": "Version this change was made on, from get_skill; omit for a new skill.",
+        "base_version": "From get_skill; omit for a new skill.",
         "board_id": "Board UUID; a runner must pass it.",
         "delete_paths": "Paths to drop from base_version.",
         "files": "[{\"path\", \"content\" or \"content_base64\", \"executable\"?}] to add or replace, verbatim.",
@@ -2409,7 +2447,7 @@
         "readOnlyHint": false
       },
       "category": "boards",
-      "description": "Update a board's name, description, tags or done_merge_gate; omitted fields are unchanged. Human keys only. See docs.",
+      "description": "Update board fields; omitted fields are unchanged. Human keys only. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID.",
@@ -2435,7 +2473,7 @@
         "branch_name": "Branch the work landed on.",
         "card_id": "Card UUID or id prefix.",
         "card_type": "task|issue|feature|bug.",
-        "clear_fields": "Nullable fields to null: due_date, status, labels, pr_url, branch_name, git_repo_slug.",
+        "clear_fields": "Fields to set to null.",
         "description": null,
         "due_date": "YYYY-MM-DD.",
         "git_repo_slug": "Target repo slug on multi-repo boards.",
@@ -2564,18 +2602,18 @@
         "readOnlyHint": false
       },
       "category": "notes",
-      "description": "Update a note atomically; only provided fields change. mode: \"replace\" (default), \"append\" (additive unless retried with the same client_request_id) or \"section\" (rewrites the anchor_heading section; idempotent). See docs.",
+      "description": "Update a note atomically; only provided fields change. mode append adds to the end (a retry with the same client_request_id replays); section rewrites the anchor_heading section. See docs.",
       "kind": "write",
       "params": {
-        "anchor_heading": "mode=\"section\" only: heading text without # marks (trimmed, case-insensitive).",
+        "anchor_heading": "For section: heading text without # marks.",
         "board_id": "Board UUID if board-scoped.",
-        "card_id": "Card to link (on the note's board); omit to keep the link.",
-        "client_request_id": "Retry key (UUID): a resent identical edit replays instead of applying twice.",
-        "content": "Markdown (HTML, text or ProseMirror JSON accepted); required for mode=\"append\".",
+        "card_id": "Card to link; omit to keep the link.",
+        "client_request_id": "Retry UUID: a resent identical edit replays.",
+        "content": "Markdown, HTML, text or ProseMirror JSON; required for append.",
         "detach_card": "Clear the card link; wins over card_id.",
         "expected_digest": "Reject unless the note still has this revision_digest.",
         "expected_revision": "Reject unless the note is still at this history_revision.",
-        "mode": "\"replace\", \"append\" or \"section\".",
+        "mode": "replace, append or section.",
         "note_id": "Note UUID.",
         "pinned": "Pin state. Agent keys cannot pin, unpin or edit a pinned note.",
         "return_content": "Echo the stored body in the receipt.",
@@ -2847,6 +2885,7 @@
         "delete_note",
         "delete_personal_watch",
         "delete_resource",
+        "get_decision_request",
         "get_definition",
         "get_download_url",
         "get_my_briefing",
@@ -2857,6 +2896,7 @@
         "list_activity",
         "list_notes",
         "list_resources",
+        "request_decision",
         "update_definition",
         "update_note",
         "update_personal_watch",
@@ -3145,9 +3185,11 @@
       "tools": [
         "create_personal_watch",
         "delete_personal_watch",
+        "get_decision_request",
         "get_my_briefing",
         "get_my_resolution_center",
         "list_activity",
+        "request_decision",
         "update_personal_watch"
       ]
     },

@@ -11,6 +11,7 @@ from app.core.json_response import UTCModel
 
 
 DecisionOutcome = Literal["answered", "declined", "resolved"]
+DecisionOrigin = Literal["person", "agent"]
 
 
 class DecisionInput(UTCModel):
@@ -21,6 +22,18 @@ class DecisionInput(UTCModel):
     question: str = Field(min_length=1, max_length=4000)
     selection: str | None = Field(default=None, min_length=1, max_length=4000)
     occurrence: int = Field(default=0, ge=0)
+
+
+class DecisionSend(UTCModel):
+    """What a person's agent sends in one call, with no review to confirm."""
+
+    model_config = ConfigDict(extra="forbid")
+    source_type: Literal["card", "note"]
+    source_id: UUID
+    # A member's user id, email or name; anything but exactly one match is refused.
+    responder: str = Field(min_length=1, max_length=320)
+    question: str = Field(min_length=1, max_length=4000)
+    client_request_id: UUID | None = None
 
 
 class DecisionPreview(DecisionInput):
@@ -53,11 +66,18 @@ class DecisionRead(UTCModel):
     responded_at: datetime | None
     sender_name: str
     responder_name: str
+    origin: DecisionOrigin = "person"
+    requested_via: str | None = None
 
     @computed_field
     @property
     def source_scope(self) -> Literal["board", "workspace"]:
         return "board" if self.board_id is not None else "workspace"
+
+
+class DecisionReceipt(DecisionRead):
+    url: str
+    delivery: Literal["sent", "already_sent"]
 
 
 class DecisionPage(BaseModel):

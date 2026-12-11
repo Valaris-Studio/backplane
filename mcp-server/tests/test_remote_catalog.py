@@ -37,6 +37,7 @@ READS = [
 ]
 CARD_TOOLS = ["create_card", "update_card", "move_card", "add_card_participant"]
 RESOLUTION_TOOL = "get_my_resolution_center"
+DECISION_TOOLS = ["request_decision", "get_decision_request"]
 BOARD_ID = "0b0a2d00-0000-4000-8000-000000000001"
 BOARD_SLUG = "pilot"
 CARD_ID = "0c0a2d00-0000-4000-8000-000000000002"
@@ -73,6 +74,7 @@ class Caller:
             + (["notes:write"] if "create_note" in self.operations else [])
             + (["cards:write"] if set(CARD_TOOLS) & set(self.operations) else [])
             + (["resolution:read"] if RESOLUTION_TOOL in self.operations else [])
+            + (["decisions:request"] if "request_decision" in self.operations else [])
         )
         described = {
             "active": True,
@@ -115,7 +117,11 @@ LEGACY = Caller("legacy", READS, slug="Legacy_Space")
 INES = Caller("ines", READS, slug="north-space", more_slugs=("South_Legacy",))
 OTTO = Caller("otto", READS, slug="Otto_Legacy", older_backend=True)
 RITA = Caller("rita", [*READS, RESOLUTION_TOOL], more_slugs=("south-space",))
-CALLERS = (ADA, GRACE, CARLA, DANA, LEGACY, INES, OTTO, RITA)
+# Asks people to decide, and reads the decision sections of the center.
+NORA = Caller("nora", [*READS, RESOLUTION_TOOL, *DECISION_TOOLS])
+# Asks people to decide without reading the center.
+PAZ = Caller("paz", [*READS, *DECISION_TOOLS])
+CALLERS = (ADA, GRACE, CARLA, DANA, LEGACY, INES, OTTO, RITA, NORA, PAZ)
 
 CHECKED_AT = "2026-12-08T10:00:00Z"
 WATCH_ON_CARD_ID = "1a0a2d00-0000-4000-8000-000000000006"
@@ -123,6 +129,10 @@ WATCH_ON_BOARD_NOTE_ID = "1a0a2d00-0000-4000-8000-000000000007"
 WATCH_ON_WORKSPACE_NOTE_ID = "1a0a2d00-0000-4000-8000-000000000008"
 WORKSPACE_NOTE_ID = "0d0a2d00-0000-4000-8000-000000000009"
 APPROVAL_ID = "2a0a2d00-0000-4000-8000-00000000000a"
+DECISION_ID = "4a0a2d00-0000-4000-8000-00000000000c"
+SENT_DECISION_ID = "4a0a2d00-0000-4000-8000-00000000000d"
+ANSWERED_DECISION_ID = "4a0a2d00-0000-4000-8000-00000000000e"
+CONNECTION_NAME = "Example CLI Agent (remote MCP)"
 
 
 def watch_read(
@@ -170,11 +180,73 @@ def pending_approval(workspace: str) -> dict:
     }
 
 
+def decision_read(decision_id: str, workspace: str, board_id: str | None = BOARD_ID, **shown) -> dict:
+    """A DecisionRead as the backend serializes it."""
+    return {
+        "id": decision_id,
+        "sender_id": "user-nora",
+        "sender_name": "Nora",
+        "responder_id": "user-sebastian",
+        "responder_name": "Sebastián Rojas",
+        "workspace": workspace,
+        "board_id": board_id,
+        "board_frozen": False,
+        "source_type": "card",
+        "source_id": CARD_ID,
+        "source_title": "Vendor proposal",
+        "source_scope": "board" if board_id else "workspace",
+        "sent_at": "2026-12-11T09:00:00Z",
+        "question": "Do we continue with this proposal?",
+        "outcome": None,
+        "answer": None,
+        "resolution_note": None,
+        "responded_at": None,
+        "can_resolve": False,
+        "origin": "agent",
+        "requested_via": CONNECTION_NAME,
+        **shown,
+    }
+
+
+def answered(decision_id: str, workspace: str) -> dict:
+    return decision_read(
+        decision_id,
+        workspace,
+        outcome="answered",
+        answer="Yes, continue with the vendor.",
+        responded_at="2026-12-11T11:00:00Z",
+    )
+
+
+def question_sections_of(caller: Caller) -> dict:
+    if "request_decision" not in caller.operations:
+        return {"questions": {"status": "unsupported"}}
+    return {
+        "questions": {
+            "status": "complete",
+            "total": 1,
+            "items": [decision_read(DECISION_ID, caller.slug, sender_name="Ana", responder_name="Nora")],
+        },
+        "paused_questions": {"status": "complete", "total": 0, "items": []},
+        "sent_questions": {
+            "status": "truncated",
+            "total": 4,
+            "items": [decision_read(SENT_DECISION_ID, caller.slug)],
+            "next_cursor": "sent-page-2",
+        },
+        "question_history": {
+            "status": "complete",
+            "total": 1,
+            "items": [answered(ANSWERED_DECISION_ID, caller.slug)],
+        },
+    }
+
+
 def resolution_center_of(caller: Caller) -> dict:
     south = caller.slugs[-1]
     return {
         "checked_at": CHECKED_AT,
-        "questions": {"status": "unsupported"},
+        **question_sections_of(caller),
         "watches": {
             "status": "truncated",
             "items": [
@@ -239,6 +311,8 @@ class FakeBackend:
         self.participation_without_board = False
         # Replaces the canned resolution center answer.
         self.resolution_center: dict | None = None
+        # Replaces the canned decision request read.
+        self.decision: dict | None = None
 
     @property
     def delegated_requests(self) -> list[httpx.Request]:
@@ -321,6 +395,18 @@ class FakeBackend:
                 return httpx.Response(200, json=[note], headers={"X-Total-Count": "1"})
             if path in (f"{board}/notes/{NOTE_ID}", f"{board}/notes/resolve"):
                 return httpx.Response(200, json=note)
+            if path == f"{board}/decision-requests/{DECISION_ID}":
+                return httpx.Response(
+                    200, json=self.decision or decision_read(DECISION_ID, caller.slug)
+                )
+        if request.method == "POST" and path == f"{board}/decision-requests":
+            sent = json.loads(request.content)
+            receipt = {
+                **decision_read(DECISION_ID, caller.slug, question=sent["question"]),
+                "url": "https://backend.internal/-/resolution-center",
+                "delivery": "already_sent" if self.replays else "sent",
+            }
+            return httpx.Response(200 if self.replays else 201, json=receipt)
         if request.method == "POST" and path == f"{board}/notes":
             sent = json.loads(request.content)
             return httpx.Response(201, json={**note, "id": NOTE_ID, "title": sent["title"], "content": sent["content"], "card_id": sent["card_id"]})
@@ -1512,6 +1598,10 @@ async def test_a_cookie_the_backend_sets_for_one_caller_never_reaches_another(re
 
 
 RESOLUTION_CENTER_PATH = "/api/delegated/me/resolution-center"
+DECISIONS_NOT_ALLOWED = (
+    "Decision requests are not allowed for this connection. The person can allow them in "
+    "Backplane, under their connected agents."
+)
 RESOLUTION_RULES = (
     "get_my_resolution_center reads the person's resolution center: the asks they track from "
     "mentions, and approvals waiting in their workspaces, limited to the workspaces and boards "
@@ -1537,7 +1627,14 @@ async def test_resolution_center_schema_lists_its_filters_and_reads_only(remote)
     assert set(schema.get("required", [])) == set()
     assert allowed_values(properties["status"]) == {"active", "closed"}
     assert properties["status"]["default"] == "active"
-    assert allowed_values(properties["section"]) == {"watches", "approvals"}
+    assert allowed_values(properties["section"]) == {
+        "watches",
+        "approvals",
+        "questions",
+        "paused_questions",
+        "sent_questions",
+        "question_history",
+    }
     assert properties["limit"] | {"description": None} == {
         "default": 20,
         "minimum": 1,
@@ -1604,6 +1701,7 @@ async def test_resolution_center_answers_with_a_compact_page_and_where_each_item
 
     assert center == {
         "checked_at": CHECKED_AT,
+        "questions": {"status": "unsupported", "_hint": DECISIONS_NOT_ALLOWED},
         "watches": {
             "status": "truncated",
             "total": 7,
@@ -1707,7 +1805,9 @@ async def test_resolution_center_keeps_an_unavailable_section_and_omits_one_not_
 
     assert center["watches"] == {"status": "unavailable"}
     assert "approvals" not in center
-    assert "questions" not in center
+    assert center["questions"] == {"status": "unsupported", "_hint": DECISIONS_NOT_ALLOWED}
+    for section in ("paused_questions", "sent_questions", "question_history"):
+        assert section not in center
 
 
 async def test_resolution_center_passes_on_where_approvals_continue(remote, backend):
@@ -1739,7 +1839,6 @@ async def test_resolution_center_leaves_out_what_only_the_backend_can_use(remote
         "/api/",
         "source_revision",
         "occurrence",
-        "questions",
         "notification_id",
         "updated_at",
         "workspace_id",
@@ -1861,4 +1960,434 @@ async def test_resolution_center_calls_leave_a_record_without_arguments_or_resul
         RITA.delegation,
         SERVICE_SECRET,
     ):
+        assert private not in everything, private
+
+
+# ---------- decision requests ----------
+
+NORA_BOARD = f"/api/delegated/workspaces/{NORA.slug}/boards/{BOARD_ID}"
+NORA_WHERE = {"workspace_slug": NORA.slug, "board_id": BOARD_ID}
+ASK = "Do we continue with this proposal?"
+DECISION_REFUSAL = (
+    "This connection cannot ask people to decide. The person can allow decision requests "
+    "for it in Backplane, under their connected agents."
+)
+DECISION_ROLE_REFUSAL = (
+    "Asking people to decide needs a member, admin or owner role in this workspace. This "
+    "connection can still read the person's decision requests here. Ask in a workspace where "
+    "the person holds such a role."
+)
+DECISION_RULES = (
+    "request_decision asks a workspace member to decide on a card, or on a note on a card, as "
+    "the person, in one call: Backplane sends it at once, records that an agent sent it through "
+    "this connection, and returns its id and a link. It needs a member, admin or owner role in "
+    "that workspace; a viewer cannot send one. Name the responder by user id, email or name. "
+    "When several members match, nothing is sent and the error lists them: ask the person which "
+    "one they mean, then call again with that user_id or email. Always send client_request_id: "
+    "a UUID you generate once for that request. If you are unsure a call went through, call "
+    "again with the same client_request_id and you get the same request back, with no second "
+    "notification. Use a new client_request_id for every new request. Only the responder "
+    "answers, signed in to Backplane; no "
+    "tool here answers, declines or closes a request, and sending one approves or runs nothing. "
+    "Read the outcome with get_decision_request."
+)
+
+
+def decision_url(workspace: str, decision_id: str, board_id: str = BOARD_ID) -> str:
+    return (
+        f"{PUBLIC_URL}/-/resolution-center?workspace={workspace}&board={board_id}"
+        f"&question={decision_id}&scope={workspace}"
+    )
+
+
+def ask_arguments(**overrides) -> dict:
+    return {
+        **NORA_WHERE,
+        "source_type": "card",
+        "source_id": CARD_ID,
+        "responder": "Sebastián",
+        "question": ASK,
+        "client_request_id": str(uuid.uuid4()),
+        **overrides,
+    }
+
+
+async def test_decision_tools_are_offered_only_to_grants_that_allow_them(remote):
+    assert list(await tools_of(remote, NORA)) == [*READS, RESOLUTION_TOOL, *DECISION_TOOLS]
+    assert list(await tools_of(remote, PAZ)) == [*READS, *DECISION_TOOLS]
+    for caller in (ADA, GRACE, CARLA, DANA, RITA):
+        assert not set(DECISION_TOOLS) & set(await tools_of(remote, caller)), caller.name
+
+
+async def test_decision_tool_schemas_list_their_arguments_and_what_they_change(remote):
+    tools = await tools_of(remote, NORA)
+    sending, reading = tools["request_decision"], tools["get_decision_request"]
+
+    assert set(sending["inputSchema"]["properties"]) == {
+        "workspace_slug", "board_id", "source_type", "source_id", "responder", "question",
+        "client_request_id",
+    }
+    assert set(sending["inputSchema"]["required"]) == {
+        "workspace_slug", "board_id", "source_type", "source_id", "responder", "question",
+        "client_request_id",
+    }
+    assert allowed_values(sending["inputSchema"]["properties"]["source_type"]) == {"card", "note"}
+    responder = sending["inputSchema"]["properties"]["responder"]
+    assert (responder["minLength"], responder["maxLength"]) == (1, 320)
+    request_id_help = sending["inputSchema"]["properties"]["client_request_id"]["description"]
+    assert "UUID" in request_id_help and "retry" in request_id_help
+    assert set(reading["inputSchema"]["properties"]) == {"workspace_slug", "board_id", "request_id"}
+    assert set(reading["inputSchema"]["required"]) == {"workspace_slug", "board_id", "request_id"}
+    hints = ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint")
+    assert {key: sending["annotations"][key] for key in hints} == {
+        "readOnlyHint": False, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False,
+    }
+    assert {key: reading["annotations"][key] for key in hints} == {
+        "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False,
+    }
+    for tool in (sending, reading):
+        assert tool["description"] and tool["title"]
+        assert "outputSchema" not in tool
+        assert "—" not in json.dumps(tool) and "–" not in json.dumps(tool)
+
+
+async def test_request_decision_sends_once_and_returns_a_compact_receipt(remote, backend):
+    retry_key = str(uuid.uuid4())
+
+    result = await call(remote, NORA, "request_decision", ask_arguments(client_request_id=retry_key))
+
+    assert result.get("isError") is not True
+    assert backend.writes == [
+        (
+            "POST",
+            f"{NORA_BOARD}/decision-requests",
+            {
+                "source_type": "card",
+                "source_id": CARD_ID,
+                "responder": "Sebastián",
+                "question": ASK,
+                "client_request_id": retry_key,
+            },
+        )
+    ]
+    receipt = text_of(result)
+    hint = receipt.pop("_hint")
+    assert receipt == {
+        "id": DECISION_ID,
+        "question": ASK,
+        "responder_name": "Sebastián Rojas",
+        "sender_name": "Nora",
+        "requested_via": CONNECTION_NAME,
+        "source_type": "card",
+        "source_title": "Vendor proposal",
+        "outcome": None,
+        "delivery": "sent",
+        "url": decision_url(NORA.slug, DECISION_ID),
+    }
+    assert "Sebastián Rojas" in hint and "Backplane" in hint
+    assert "get_decision_request" in hint
+
+
+async def test_request_decision_on_a_note_sends_its_request_id(remote, backend):
+    retry_key = str(uuid.uuid4())
+
+    await call(
+        remote,
+        NORA,
+        "request_decision",
+        ask_arguments(source_type="note", source_id=NOTE_ID, client_request_id=retry_key),
+    )
+
+    [(_, _, sent)] = backend.writes
+    assert sent == {
+        "source_type": "note",
+        "source_id": NOTE_ID,
+        "responder": "Sebastián",
+        "question": ASK,
+        "client_request_id": retry_key,
+    }
+
+
+async def test_request_decision_without_a_request_id_is_refused_before_any_write(remote, backend):
+    arguments = ask_arguments()
+    del arguments["client_request_id"]
+
+    answer = await rpc(remote, NORA, "tools/call", {"name": "request_decision", "arguments": arguments})
+
+    result = answer.get("result", {})
+    assert "error" in answer or result.get("isError") is True
+    assert "client_request_id" in json.dumps(answer)
+    assert backend.writes == []
+
+
+async def test_request_decision_with_a_request_id_that_is_no_uuid_is_refused(remote, backend):
+    payload = text_of(
+        await call(remote, NORA, "request_decision", ask_arguments(client_request_id="retry-1"))
+    )
+
+    assert payload["error_code"] == "invalid_argument"
+    assert payload["argument"] == "client_request_id"
+    assert backend.tool_requests == []
+
+
+async def test_request_decision_retried_says_nothing_new_was_sent(remote, backend):
+    backend.replays = True
+
+    receipt = text_of(await call(remote, NORA, "request_decision", ask_arguments()))
+
+    assert receipt["id"] == DECISION_ID
+    assert receipt["delivery"] == "already_sent"
+    assert "nothing new was sent" in receipt["_hint"]
+
+
+async def test_request_decision_ambiguous_responder_lists_who_to_ask_about(remote, backend):
+    candidates = [
+        {"user_id": "user-1", "name": "Sebastián Rojas", "email": "sebastian.r@example.test"},
+        {"user_id": "user-2", "name": "Sebastian Mena", "email": "sebastian.m@example.test"},
+    ]
+    backend.delegated_status = 409
+    backend.delegated_error = {
+        "detail": "More than one member matches this responder.",
+        "error_code": "decision_responder_ambiguous",
+        "error_params": {"candidates": candidates},
+    }
+
+    payload = text_of(await call(remote, NORA, "request_decision", ask_arguments(responder="Sebastian")))
+
+    assert payload["error"] is True
+    assert payload["status"] == 409
+    assert payload["error_code"] == "decision_responder_ambiguous"
+    assert payload["error_params"] == {"candidates": candidates}
+    assert "Nothing was sent" in payload["_hint"]
+    assert "user_id" in payload["_hint"] and "email" in payload["_hint"]
+
+
+async def test_request_decision_unknown_responder_says_nothing_was_sent(remote, backend):
+    backend.delegated_status = 422
+    backend.delegated_error = {
+        "detail": "No member of this workspace matches this responder.",
+        "error_code": "decision_responder_not_found",
+    }
+
+    payload = text_of(await call(remote, NORA, "request_decision", ask_arguments(responder="Nobody")))
+
+    assert payload["error_code"] == "decision_responder_not_found"
+    assert "Nothing was sent" in payload["_hint"]
+
+
+async def test_get_decision_request_reads_the_outcome_and_where_it_is(remote, backend):
+    backend.decision = answered(DECISION_ID, NORA.slug)
+
+    decision = text_of(
+        await call(remote, NORA, "get_decision_request", {**NORA_WHERE, "request_id": DECISION_ID})
+    )
+
+    [request] = backend.tool_requests
+    assert (request.method, request.url.path) == ("GET", f"{NORA_BOARD}/decision-requests/{DECISION_ID}")
+    assert decision == {
+        "id": DECISION_ID,
+        "workspace": NORA.slug,
+        "board_id": BOARD_ID,
+        "question": ASK,
+        "sender_name": "Nora",
+        "responder_name": "Sebastián Rojas",
+        "origin": "agent",
+        "requested_via": CONNECTION_NAME,
+        "source_type": "card",
+        "source_title": "Vendor proposal",
+        "sent_at": "2026-12-11T09:00:00Z",
+        "outcome": "answered",
+        "answer": "Yes, continue with the vendor.",
+        "resolution_note": None,
+        "responded_at": "2026-12-11T11:00:00Z",
+        "url": decision_url(NORA.slug, DECISION_ID),
+    }
+
+
+async def test_get_decision_request_says_an_open_request_waits_for_the_responder(remote):
+    decision = text_of(
+        await call(remote, PAZ, "get_decision_request", {"workspace_slug": PAZ.slug, "board_id": BOARD_ID, "request_id": DECISION_ID})
+    )
+
+    assert decision["outcome"] is None
+    assert "Not answered yet" in decision["_hint"]
+
+
+@pytest.mark.parametrize("name", DECISION_TOOLS)
+async def test_decision_tools_outside_the_grant_say_how_the_person_allows_them(remote, backend, name):
+    arguments = ask_arguments() if name == "request_decision" else {**NORA_WHERE, "request_id": DECISION_ID}
+
+    answer = await rpc(remote, RITA, "tools/call", {"name": name, "arguments": arguments})
+
+    result = answer.get("result", {})
+    assert "error" in answer or result.get("isError") is True
+    assert DECISION_REFUSAL in json.dumps(answer)
+    assert backend.delegated_requests == []
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments"),
+    [
+        ("request_decision", ask_arguments()),
+        ("get_decision_request", {**NORA_WHERE, "request_id": DECISION_ID}),
+    ],
+    ids=DECISION_TOOLS,
+)
+async def test_a_decision_permission_removed_since_the_listing_says_how_to_allow_it(
+    remote, backend, name, arguments
+):
+    backend.delegated_status = 403
+    backend.delegated_error = {
+        "detail": f"This connection is not allowed to {name}.",
+        "error_code": "insufficient_scope",
+        "error_params": {"scope": "decisions:request"},
+    }
+
+    payload = text_of(await call(remote, NORA, name, arguments))
+
+    assert payload["status"] == 403
+    assert payload["error_params"] == {"scope": "decisions:request"}
+    assert payload["message"] == DECISION_REFUSAL
+
+
+async def test_a_viewer_is_told_their_role_does_not_allow_asking(remote, backend):
+    backend.delegated_status = 403
+    backend.delegated_error = {
+        "detail": "Your role in this workspace does not allow request_decision.",
+        "error_code": "insufficient_scope",
+        "error_params": {"scope": "decisions:request", "reason": "role"},
+    }
+
+    payload = text_of(await call(remote, NORA, "request_decision", ask_arguments()))
+
+    assert payload["error_code"] == "insufficient_scope"
+    assert payload["message"] == DECISION_ROLE_REFUSAL
+
+
+@pytest.mark.parametrize(
+    ("tool", "argument", "value"),
+    [
+        ("request_decision", "source_id", TRAVERSAL),
+        ("request_decision", "source_id", CARD_ID[:8]),
+        ("request_decision", "board_id", "../../other/boards/x"),
+        ("request_decision", "workspace_slug", "other%2Fboards"),
+        ("get_decision_request", "request_id", TRAVERSAL),
+        ("get_decision_request", "request_id", f"{DECISION_ID}?x=1"),
+        ("get_decision_request", "request_id", DECISION_ID[:8]),
+        ("get_decision_request", "board_id", ".."),
+    ],
+)
+async def test_decision_ids_that_could_leave_their_route_are_refused_before_any_call(
+    remote, backend, tool, argument, value
+):
+    base = ask_arguments() if tool == "request_decision" else {**NORA_WHERE, "request_id": DECISION_ID}
+
+    payload = text_of(await call(remote, NORA, tool, {**base, argument: value}))
+
+    assert payload["error_code"] == "invalid_argument"
+    assert payload["argument"] == argument
+    assert backend.tool_requests == []
+
+
+async def test_resolution_center_compacts_each_decision_section_with_where_it_is(remote):
+    center = text_of(await call(remote, NORA, RESOLUTION_TOOL))
+
+    def compact(decision: dict) -> dict:
+        return {
+            "id": decision["id"],
+            "workspace": NORA.slug,
+            "board_id": BOARD_ID,
+            "question": decision["question"],
+            "sender_name": decision["sender_name"],
+            "responder_name": decision["responder_name"],
+            "origin": "agent",
+            "requested_via": CONNECTION_NAME,
+            "source_type": "card",
+            "source_title": "Vendor proposal",
+            "sent_at": "2026-12-11T09:00:00Z",
+            "outcome": decision["outcome"],
+            "answer": decision["answer"],
+            "resolution_note": None,
+            "responded_at": decision["responded_at"],
+            "url": decision_url(NORA.slug, decision["id"]),
+        }
+
+    sections = question_sections_of(NORA)
+    assert center["questions"] == {
+        "status": "complete", "total": 1, "next_cursor": None,
+        "items": [compact(sections["questions"]["items"][0])],
+    }
+    assert center["paused_questions"] == {"status": "complete", "total": 0, "next_cursor": None, "items": []}
+    assert center["sent_questions"] == {
+        "status": "truncated", "total": 4, "next_cursor": "sent-page-2",
+        "items": [compact(sections["sent_questions"]["items"][0])],
+    }
+    assert center["question_history"]["items"] == [compact(answered(ANSWERED_DECISION_ID, NORA.slug))]
+    said = json.dumps(center)
+    for backend_only in ("sender_id", "responder_id", "source_id", "can_resolve", "board_frozen", "source_scope"):
+        assert backend_only not in said, backend_only
+
+
+async def test_resolution_center_links_a_workspace_note_decision_without_a_board(remote, backend):
+    on_workspace_note = decision_read(DECISION_ID, "south-space", board_id=None, source_type="note")
+    backend.resolution_center = {
+        "checked_at": CHECKED_AT,
+        "questions": {"status": "complete", "total": 1, "items": [on_workspace_note]},
+    }
+
+    center = text_of(await call(remote, NORA, RESOLUTION_TOOL, {"section": "questions"}))
+
+    [item] = center["questions"]["items"]
+    assert item["board_id"] is None
+    assert item["url"] == (
+        f"{PUBLIC_URL}/-/resolution-center?workspace=south-space&source_scope=workspace"
+        f"&question={DECISION_ID}&scope=south-space"
+    )
+
+
+async def test_resolution_center_continues_a_decision_section(remote, backend):
+    await call(
+        remote,
+        NORA,
+        RESOLUTION_TOOL,
+        {"workspace_slug": NORA.slug, "section": "sent_questions", "cursor": "sent-page-2"},
+    )
+
+    [request] = backend.tool_requests
+    assert dict(request.url.params) == {
+        "workspace": NORA.slug,
+        "status": "active",
+        "limit": "20",
+        "section": "sent_questions",
+        "cursor": "sent-page-2",
+    }
+
+
+async def test_handshake_explains_decision_requests_only_when_offered(remote):
+    asking = (await initialize(remote, NORA))["instructions"]
+    asking_only = (await initialize(remote, PAZ))["instructions"]
+
+    assert DECISION_RULES in flowing(asking)
+    assert DECISION_RULES in flowing(asking_only)
+    assert "—" not in asking and "–" not in asking
+    # Without the resolution center, nothing points at it.
+    assert RESOLUTION_TOOL not in asking_only
+    for caller in (ADA, GRACE, CARLA, DANA, RITA):
+        told = (await initialize(remote, caller))["instructions"]
+        assert "request_decision" not in told, caller.name
+        assert "get_decision_request" not in told, caller.name
+
+
+async def test_decision_calls_leave_a_record_without_arguments_or_results(remote, caplog):
+    with caplog.at_level(logging.INFO, logger="valaris_mcp.remote"):
+        sent = await call(remote, NORA, "request_decision", ask_arguments())
+        read = await call(remote, NORA, "get_decision_request", {**NORA_WHERE, "request_id": DECISION_ID})
+        assert sent.get("isError") is not True and read.get("isError") is not True
+
+    lines = [r.getMessage() for r in caplog.records if r.name == "valaris_mcp.remote"]
+    for name in DECISION_TOOLS:
+        record = next(line for line in lines if f"tool={name} " in line)
+        assert "grant=grant-of-nora" in record and "outcome=ok" in record
+    everything = "\n".join(lines)
+    for private in (ASK, "Sebastián", "Vendor proposal", DECISION_ID, CARD_ID, NORA.slug, NORA.delegation):
         assert private not in everything, private

@@ -76,6 +76,44 @@ describe("McpConnectionList: what each connection is and may do", () => {
     expect(card).not.toHaveTextContent(/leave notes/i);
     expect(card).not.toHaveTextContent(/stay connected/i);
     expect(card).not.toHaveTextContent(/resolution center/i);
+    expect(card).not.toHaveTextContent(/ask for decisions/i);
+  });
+
+  it("shows that it can ask for decisions, and where the person's role lets it only read them", async () => {
+    mockMcpConnections([
+      mcpConnection({
+        scopes: ["boards:read", "decisions:request"],
+        workspaces: [
+          {
+            id: "ws-1",
+            slug: "acme",
+            name: "Acme",
+            all_boards: false,
+            boards: [{ id: "board-1", name: "Pilot Board" }],
+            can_write: true,
+          },
+          { id: "ws-2", slug: "beta", name: "Beta", all_boards: true, boards: [], can_write: false },
+        ],
+      }),
+    ]);
+    renderWithProviders(<McpConnectionList />);
+
+    const card = await connectionCard("Codex");
+    expect(within(card).getByText("Ask for decisions as you")).toBeInTheDocument();
+    expect(card).toHaveTextContent(
+      "Your role in Beta cannot send decision requests, so there the agent only reads them.",
+    );
+    expect(card).not.toHaveTextContent(/resolution center/i);
+    expect(card).not.toHaveTextContent(/settings\.mcpConnections\./);
+  });
+
+  it("shows asking for decisions without a reading-only note where every role can send", async () => {
+    mockMcpConnections([mcpConnection({ scopes: ["boards:read", "decisions:request", "offline_access"] })]);
+    renderWithProviders(<McpConnectionList />);
+
+    const card = await connectionCard("Codex");
+    expect(within(card).getByText("Ask for decisions as you")).toBeInTheDocument();
+    expect(card).not.toHaveTextContent(/only reads them/i);
   });
 
   it("shows that it can read the resolution center, without pausing it where the person can only read", async () => {

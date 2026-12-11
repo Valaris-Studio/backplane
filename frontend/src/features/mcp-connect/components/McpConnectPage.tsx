@@ -18,7 +18,14 @@ import {
   type McpConsentDecision,
   type McpConsentRequest,
 } from "../api/use-mcp-consent";
-import { BOARDS_READ, CARDS_WRITE, NOTES_WRITE, OFFLINE_ACCESS, RESOLUTION_READ } from "../scopes";
+import {
+  BOARDS_READ,
+  CARDS_WRITE,
+  DECISIONS_REQUEST,
+  NOTES_WRITE,
+  OFFLINE_ACCESS,
+  RESOLUTION_READ,
+} from "../scopes";
 import {
   accessibleWorkspace,
   chosenWorkspaces,
@@ -237,6 +244,7 @@ function ConsentReview({
   const [leavesNotes, setLeavesNotes] = useState(false);
   const [changesCards, setChangesCards] = useState(false);
   const [readsResolution, setReadsResolution] = useState(false);
+  const [requestsDecisions, setRequestsDecisions] = useState(false);
 
   const chosen = chosenWorkspaces(workspaces, selection);
   const writableSomewhere = chosen.some(({ canWrite }) => canWrite);
@@ -245,6 +253,7 @@ function ConsentReview({
   const notesRequested = consent.requested_scopes.includes(NOTES_WRITE);
   const cardsRequested = consent.requested_scopes.includes(CARDS_WRITE);
   const resolutionRequested = consent.requested_scopes.includes(RESOLUTION_READ);
+  const decisionsRequested = consent.requested_scopes.includes(DECISIONS_REQUEST);
   const offlineRequested = consent.requested_scopes.includes(OFFLINE_ACCESS);
   const website = httpsWebsite(client.uri);
   const grantedScopes = [
@@ -252,6 +261,7 @@ function ConsentReview({
     ...(leavesNotes ? [NOTES_WRITE] : []),
     ...(changesCards ? [CARDS_WRITE] : []),
     ...(readsResolution ? [RESOLUTION_READ] : []),
+    ...(requestsDecisions ? [DECISIONS_REQUEST] : []),
     ...(offlineRequested ? [OFFLINE_ACCESS] : []),
   ];
 
@@ -375,6 +385,30 @@ function ConsentReview({
             disabled={busy}
             label={t("mcpConnect.readResolution")}
             description={<code className="font-mono">{RESOLUTION_READ}</code>}
+          />
+        )}
+        {/* Any role may grant it: where the role cannot change anything, it only reads. */}
+        {decisionsRequested && (
+          <Checkbox
+            checked={requestsDecisions}
+            onCheckedChange={setRequestsDecisions}
+            disabled={busy}
+            label={t("mcpConnect.requestDecisions")}
+            description={
+              <>
+                <span className="block">{t("mcpConnect.requestDecisionsDetail")}</span>{" "}
+                {readOnlyNames.length > 0 && (
+                  <>
+                    <span className="block">
+                      {t("mcpConnect.decisionsOnlyReadIn", {
+                        workspaces: joinNames(readOnlyNames, i18n.resolvedLanguage),
+                      })}
+                    </span>{" "}
+                  </>
+                )}
+                <code className="font-mono">{DECISIONS_REQUEST}</code>
+              </>
+            }
           />
         )}
         {notesRequested && (

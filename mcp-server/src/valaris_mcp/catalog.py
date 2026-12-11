@@ -236,6 +236,10 @@ TOOL_META: dict[str, ToolMeta] = {
         "loop-templates", "read", deprecated_for="get_loop_template(view='lint')"
     ),
     "get_my_resolution_center": ToolMeta("activity", "read", private=True),
+    # A retry returns the request already sent. Private: a shared invocation
+    # receipt would show the question or answer beyond its two people.
+    "request_decision": ToolMeta("activity", "write", idempotent=True, private=True),
+    "get_decision_request": ToolMeta("activity", "read", private=True),
     "create_personal_watch": ToolMeta("activity", "write", idempotent=True, private=True),
     "update_personal_watch": ToolMeta("activity", "write", idempotent=True, private=True),
     "delete_personal_watch": ToolMeta("activity", "write", destructive=True, idempotent=True, private=True),

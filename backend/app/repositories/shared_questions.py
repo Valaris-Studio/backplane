@@ -2,12 +2,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 from sqlalchemy import and_, case, delete, func, or_, select, true, tuple_
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import aliased
 
 from app.models.kanban.board import Board
 from app.models.kanban.card import Card
 from app.models.notes.note import Note
-from app.models.shared_question import DecisionDelivery
+from app.models.shared_question import DecisionDelivery, DecisionSendReceipt
 from app.models.shared_question import SharedQuestion as Q
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
@@ -59,6 +60,7 @@ def visible_questions(sources: PersonalSources):
             Q.workspace_id.in_(sources.workspace_ids()),
             sources.board_scope(Q.workspace_id, Q.board_id),
             or_(Card.id.is_not(None), Note.id.is_not(None)),
+            sources.decision_source_scope(Q.source_type, Note.card_id, Note.kind),
         )
     )
 
@@ -82,6 +84,8 @@ def question_rows(query):
             case((Q.outcome == "answered", Q.answer)).label("answer"),
             case((Q.outcome == "resolved", Q.answer)).label("resolution_note"),
             Q.responded_at,
+            Q.origin,
+            Q.requested_via,
             Workspace.slug.label("workspace"),
             sender.name.label("sender_name"),
             responder.name.label("responder_name"),
@@ -269,6 +273,44 @@ class SharedQuestionRepository:
                 )
             ).all()
         )
+
+    async def members(self, workspace):
+        return (
+            await self.db.execute(
+                select(User.id, User.name, User.email)
+                .join(WorkspaceMember, WorkspaceMember.user_id == User.id)
+                .where(WorkspaceMember.workspace_id == workspace)
+                .order_by(User.name, User.id)
+            )
+        ).all()
+
+    async def add_request(self, request):
+        self.db.add(request)
+        await self.db.flush()
+
+    async def send_receipt(self, sender, client_request_id):
+        return await self.db.get(DecisionSendReceipt, (sender, client_request_id))
+
+    async def bind_send_receipt(self, sender, client_request_id, question_id, fingerprint):
+        """False when the key was taken while this send was under way."""
+        try:
+            # A savepoint: the refusal must not poison the caller's transaction.
+            async with self.db.begin_nested():
+                self.db.add(
+                    DecisionSendReceipt(
+                        sender_id=sender,
+                        client_request_id=client_request_id,
+                        question_id=question_id,
+                        fingerprint=fingerprint,
+                    )
+                )
+                await self.db.flush()
+        except IntegrityError:
+            # Only a taken key is the caller's to hear about.
+            if await self.send_receipt(sender, client_request_id) is None:
+                raise
+            return False
+        return True
 
     async def lock_recipient(self, user_id):
         # One lock across all workspaces; released by the owning transaction.

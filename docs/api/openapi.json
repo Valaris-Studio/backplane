@@ -6100,6 +6100,77 @@
       }
     },
     "/api/workspaces/{slug}/boards/{board_id}/decision-requests": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Send From Agent",
+        "description": "A person's agent sends with their API key, in one call. A retry\nanswers 200 with the request already sent.",
+        "operationId": "send_from_agent_api_workspaces__slug__boards__board_id__decision_requests_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Board Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
       "get": {
         "tags": [
           "shared questions"
@@ -6577,6 +6648,68 @@
       }
     },
     "/api/workspaces/{slug}/decision-requests": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Send From Agent",
+        "description": "A person's agent sends with their API key, in one call. A retry\nanswers 200 with the request already sent.",
+        "operationId": "send_from_agent_api_workspaces__slug__decision_requests_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionSend"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
+                }
+              }
+            }
+          },
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionReceipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      },
       "get": {
         "tags": [
           "shared questions"
@@ -31279,6 +31412,26 @@
             "type": "string",
             "title": "Responder Name"
           },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "title": "Origin",
+            "default": "person"
+          },
+          "requested_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Via"
+          },
           "source_scope": {
             "type": "string",
             "enum": [
@@ -35870,6 +36023,26 @@
             "type": "string",
             "title": "Responder Name"
           },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "title": "Origin",
+            "default": "person"
+          },
+          "requested_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Via"
+          },
           "source_scope": {
             "type": "string",
             "enum": [
@@ -35903,6 +36076,199 @@
         ],
         "title": "DecisionRead"
       },
+      "DecisionReceipt": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sender Id"
+          },
+          "responder_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Responder Id"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
+          },
+          "board_frozen": {
+            "type": "boolean",
+            "title": "Board Frozen"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "card",
+              "note"
+            ],
+            "title": "Source Type"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "answered",
+                  "declined",
+                  "resolved"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "can_resolve": {
+            "type": "boolean",
+            "title": "Can Resolve",
+            "default": false
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "responded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded At"
+          },
+          "sender_name": {
+            "type": "string",
+            "title": "Sender Name"
+          },
+          "responder_name": {
+            "type": "string",
+            "title": "Responder Name"
+          },
+          "origin": {
+            "type": "string",
+            "enum": [
+              "person",
+              "agent"
+            ],
+            "title": "Origin",
+            "default": "person"
+          },
+          "requested_via": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requested Via"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "delivery": {
+            "type": "string",
+            "enum": [
+              "sent",
+              "already_sent"
+            ],
+            "title": "Delivery"
+          },
+          "source_scope": {
+            "type": "string",
+            "enum": [
+              "board",
+              "workspace"
+            ],
+            "title": "Source Scope",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sender_id",
+          "responder_id",
+          "workspace",
+          "board_id",
+          "board_frozen",
+          "source_type",
+          "source_id",
+          "source_title",
+          "sent_at",
+          "question",
+          "outcome",
+          "resolution_note",
+          "answer",
+          "responded_at",
+          "sender_name",
+          "responder_name",
+          "url",
+          "delivery",
+          "source_scope"
+        ],
+        "title": "DecisionReceipt"
+      },
       "DecisionResponse": {
         "properties": {
           "outcome": {
@@ -35932,6 +36298,57 @@
           "outcome"
         ],
         "title": "DecisionResponse"
+      },
+      "DecisionSend": {
+        "properties": {
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "card",
+              "note"
+            ],
+            "title": "Source Type"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "responder": {
+            "type": "string",
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Responder"
+          },
+          "question": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "client_request_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Request Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "source_type",
+          "source_id",
+          "responder",
+          "question"
+        ],
+        "title": "DecisionSend",
+        "description": "What a person's agent sends in one call, with no review to confirm."
       },
       "DefinitionRead": {
         "properties": {

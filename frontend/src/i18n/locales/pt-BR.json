@@ -104,6 +104,12 @@
     "reviewAgain": "Revise a solicitação e tente novamente.",
     "send": "Enviar solicitação",
     "fromTo": "{{from}} perguntou a {{to}}",
+    "agentAsked": "O agente de {{from}} perguntou a {{to}} via {{via}}",
+    "agentAskedNoVia": "O agente de {{from}} perguntou a {{to}}",
+    "yourAgentAsked": "Seu agente perguntou a {{to}} via {{via}}",
+    "yourAgentAskedNoVia": "Seu agente perguntou a {{to}}",
+    "yourAgentAskedYou": "Seu agente perguntou a você via {{via}}",
+    "yourAgentAskedYouNoVia": "Seu agente perguntou a você",
     "openSource": "Abrir origem",
     "declined": "Recusada",
     "yourAnswer": "Sua resposta",
@@ -341,6 +347,9 @@
       "readResolution": "Ler sua central de resolução: os pedidos que você acompanha e as aprovações que esperam por você, nos espaços de trabalho e quadros que esta conexão alcança",
       "notesPaused": "Sua função em {{workspaces}} não permite deixar notas, então esta permissão está pausada lá.",
       "cardsPaused": "Sua função em {{workspaces}} não permite alterar cartões, então esta permissão está pausada lá.",
+      "requestDecisions": "Pedir decisões em seu nome",
+      "requestDecisionsDetail": "O agente pode pedir a um membro do espaço de trabalho uma decisão, em seu nome e sem confirmação no Backplane, e ler as solicitações de decisão que você enviou ou recebeu, em cartões e em notas de cartões dos quadros que esta conexão alcança; só a pessoa consultada pode responder.",
+      "decisionsPaused": "Sua função em {{workspaces}} não permite enviar solicitações de decisão, então lá o agente só as lê.",
       "staysConnected": "Continuar conectado sem entrar de novo",
       "lastUsed": "Último uso",
       "neverUsed": "Nunca",
@@ -3401,6 +3410,12 @@
       },
       "get_my_resolution_center": {
         "summary": "Consultar meus acompanhamentos privados e as aprovações compartilhadas que posso decidir."
+      },
+      "request_decision": {
+        "summary": "Pedir a um membro do espaço de trabalho que decida sobre um cartão ou uma nota."
+      },
+      "get_decision_request": {
+        "summary": "Consultar uma solicitação de decisão e seu resultado."
       },
       "create_personal_watch": {
         "summary": "Acompanhar em particular uma solicitação específica."
@@ -9023,7 +9038,7 @@
         "title": "Aprovação {{decisionLabel}}",
         "body": "Sua solicitação em {{card}} foi {{decisionLabel}}."
       },
-      "decision_requested": {"title": "Decisão solicitada", "body": "Um membro precisa da sua resposta."},
+      "decision_requested": {"title": "Decisão solicitada", "body": "Um membro precisa da sua resposta.", "bodyFromAgent": "Um agente que atua em nome de um membro precisa da sua resposta."},
       "mention": {
         "title": "{{actor}} mencionou você",
         "body": "Você foi mencionado em {{card}}.",
@@ -10484,6 +10499,9 @@
     "leaveNotes": "Deixar notas nos cartões",
     "changeCards": "Criar, editar e mover cartões, e adicionar você a cartões",
     "readResolution": "Ler sua central de resolução: os pedidos que você acompanha e as aprovações que esperam por você, nos espaços de trabalho e quadros que você escolher aqui",
+    "requestDecisions": "Pedir decisões em seu nome",
+    "requestDecisionsDetail": "O agente pode pedir a um membro do espaço de trabalho uma decisão, em seu nome e sem confirmação no Backplane, e ler as solicitações de decisão que você enviou ou recebeu, em cartões e em notas de cartões; só a pessoa consultada pode responder.",
+    "decisionsOnlyReadIn": "Só envia onde sua função permite alterações. Só lê em: {{workspaces}}.",
     "notesNeedWorkspace": "Escolha um espaço de trabalho primeiro.",
     "notesNotAllowed": "Sua função nos espaços de trabalho escolhidos não permite deixar notas.",
     "cardsNotAllowed": "Sua função nos espaços de trabalho escolhidos não permite alterar cartões.",

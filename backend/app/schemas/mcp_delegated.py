@@ -235,3 +235,33 @@ class DelegatedParticipation(UTCModel):
     # The role the person holds now: an earlier participation keeps its own.
     role: str
     added: bool
+
+
+class DelegatedDecision(UTCModel):
+    """A decision request the person sent or was asked, as their connection
+    reads it. `url` opens it in the app, where alone it can be answered."""
+
+    id: uuid.UUID
+    workspace: str
+    board_id: uuid.UUID
+    board_frozen: bool
+    source_type: Literal["card", "note"]
+    source_id: uuid.UUID
+    source_title: str
+    sent_at: datetime
+    question: str
+    outcome: Literal["answered", "declined", "resolved"] | None
+    answer: str | None
+    resolution_note: str | None
+    responded_at: datetime | None
+    sender_id: uuid.UUID
+    sender_name: str
+    responder_id: uuid.UUID
+    responder_name: str
+    origin: Literal["person", "agent"]
+    requested_via: str | None
+    url: str
+
+
+class DelegatedDecisionReceipt(DelegatedDecision):
+    delivery: Literal["sent", "already_sent"]

@@ -2,6 +2,46 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const PT_BR_MCP_TOOL_CATALOG = {
+  "Ask a workspace member to decide on a card or note, sent as you in one call. Only that person answers, signed in to Backplane.":
+    "Peça a um membro do espaço de trabalho que decida sobre um cartão ou uma nota, em seu nome e em uma única chamada. Só essa pessoa responde, conectada ao Backplane.",
+  "Workspace of the card or note.":
+    "Espaço de trabalho do cartão ou da nota.",
+  "What the decision is about: a card or a note.":
+    "Sobre o que é a decisão: um cartão ou uma nota.",
+  "UUID of the card or note.":
+    "UUID do cartão ou da nota.",
+  "Who decides: a workspace member's user id, email or name. A name matches regardless of case and accents, and every word given must be a word of their name.":
+    "Quem decide: o id de usuário, o e-mail ou o nome de um membro do espaço de trabalho. O nome corresponde sem diferenciar maiúsculas nem acentos, e cada palavra informada precisa ser uma palavra do nome da pessoa.",
+  "What they decide, from 1 to 4,000 characters.":
+    "O que a pessoa decide, de 1 a 4.000 caracteres.",
+  "Board UUID of the card or board note. Omit it only for a workspace note.":
+    "UUID do quadro do cartão ou da nota do quadro. Omita apenas para uma nota do espaço de trabalho.",
+  "Optional with a personal key: a UUID you generate once per request. A retry with the same value returns the same request, even after it was answered.":
+    "Opcional com uma chave pessoal: um UUID que você gera uma única vez por solicitação. Uma nova tentativa com o mesmo valor devolve a mesma solicitação, mesmo depois de respondida.",
+  "The request is sent as you. Backplane records that an agent sent it and through which key or connection, and shows that name to the person asked. Your own agent may ask you.":
+    "A solicitação é enviada em seu nome. O Backplane registra que um agente a enviou e por qual chave ou conexão, e mostra esse nome à pessoa consultada. Seu próprio agente pode pedir uma decisão a você.",
+  "When several members match responder, nothing is sent and the error lists the candidates. Ask which one is meant, then call again with that user_id or email.":
+    "Quando vários membros correspondem a responder, nada é enviado e o erro lista os candidatos. Pergunte a quem a pessoa se refere e chame de novo com o user_id ou o e-mail dele.",
+  "With a personal key, the same open question to the same person about the same source is never sent twice. Without client_request_id, a retry after the request was answered asks again. Remote connections always send client_request_id.":
+    "Com uma chave pessoal, a mesma pergunta aberta para a mesma pessoa sobre a mesma origem nunca é enviada duas vezes. Sem client_request_id, uma nova tentativa depois da resposta pergunta de novo. Conexões remotas sempre enviam client_request_id.",
+  "Only the named responder answers, signed in to the Backplane web app. No MCP tool answers, declines or closes a decision request, and sending one approves or runs nothing.":
+    "Só o destinatário indicado responde, conectado ao aplicativo web do Backplane. Nenhuma ferramenta MCP responde, recusa ou encerra uma solicitação de decisão, e enviá-la não aprova nem executa nada.",
+  "Use request_approval instead when an agent needs approval before a high-impact action.":
+    "Use request_approval quando um agente precisar de aprovação antes de uma ação de alto impacto.",
+  "Viewers and runner keys cannot send decision requests. A remote connection needs the decisions:request permission and reaches only cards, and notes on cards, of its boards.":
+    "Membros com a função viewer e chaves de runner não podem enviar solicitações de decisão. Uma conexão remota precisa da permissão decisions:request e só alcança os cartões dos seus quadros e as notas desses cartões.",
+  "Read one decision request you sent or received, with its outcome, answer and resolution note once the responder has answered.":
+    "Consulte uma solicitação de decisão que você enviou ou recebeu, com o resultado, a resposta e a nota de encerramento depois que o destinatário responder.",
+  "Workspace of the request.":
+    "Espaço de trabalho da solicitação.",
+  "Request UUID from request_decision or get_my_resolution_center.":
+    "UUID da solicitação retornado por request_decision ou get_my_resolution_center.",
+  "Board UUID the request was sent on. Omit it only for a workspace note.":
+    "UUID do quadro em que a solicitação foi enviada. Omita apenas para uma nota do espaço de trabalho.",
+  "outcome stays null while the request is open. The responder sets answered or declined; resolved means the person who asked closed the request.":
+    "outcome fica null enquanto a solicitação está aberta. O destinatário define answered ou declined; resolved significa que quem perguntou encerrou a solicitação.",
+  "Reading changes nothing. get_my_resolution_center lists every request you sent or received.":
+    "Consultar não altera nada. get_my_resolution_center lista todas as solicitações que você enviou ou recebeu.",
   "Destination display name.": "Nome do destino.",
   "Message format. Choose generic, slack, or teams.": "Formato da mensagem. Escolha generic, slack ou teams.",
   "Signing secret for generic JSON.": "Segredo de assinatura para JSON genérico.",
@@ -1987,6 +2027,10 @@ const PT_BR_MCP_TOOLSETS = {
     "relatórios somente leitura usados pelo fluxo de standup",
   "low use; left to make room for save_skill":
     "pouco uso; saiu para abrir espaço para save_skill",
+  "destroys a stored file; left to make room for decision requests":
+    "destrói um arquivo armazenado; saiu para abrir espaço para as solicitações de decisão",
+  "low use; the resolution center's sent_questions and question_history carry the outcome":
+    "pouco uso; as seções sent_questions e question_history da central de resolução já mostram o resultado",
   "non-destructive write; interactive agents save skills from a conversation":
     "escrita não destrutiva; agentes interativos salvam skills a partir de uma conversa",
   "Pulled into it from groups the default hand does not load:":

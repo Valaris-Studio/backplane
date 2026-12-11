@@ -52,9 +52,8 @@ class ResolutionCenterService:
 
     async def read(self, user: User, query: CenterQuery) -> ResolutionCenter:
         require_personal_connection()
-        return await self.read_authorized(
-            PersonalSources(user.id, query.workspace), query, include_questions=True
-        )
+        sources = PersonalSources(user.id, query.workspace)
+        return await self.read_authorized(sources, query, question_sources=sources)
 
     async def read_authorized(
         self,
@@ -62,16 +61,20 @@ class ResolutionCenterService:
         query: CenterQuery,
         *,
         cursor_binding: tuple[str, ...] = (),
-        include_questions: bool = False,
+        question_sources: PersonalSources | None = None,
     ) -> ResolutionCenter:
         """The caller has already established it may read `sources`, which
         decide whose items these are and how far they reach.
-        `cursor_binding` ties continuations to that caller."""
+        `cursor_binding` ties continuations to that caller.
+        `question_sources` is how far its decision requests reach; None for a
+        caller that was never allowed them."""
         await self._check_membership(sources)
 
         center = ResolutionCenter(checked_at=datetime.now(UTC))
-        if not include_questions:
-            # Hosted grants were issued for watches and approvals only.
+        if question_sources is None:
+            # A remote grant reads decision requests only once its person
+            # allowed them: reading the center alone was consented to as
+            # watches and approvals.
             center.questions = UnsupportedQuestions()
         else:
             for section in get_args(QuestionSection):
@@ -79,7 +82,7 @@ class ResolutionCenterService:
                     page = UnavailableSection()
                     async with optional_personal_section(self.db, section):
                         page = await self._questions(
-                            sources, query, cursor_binding, section
+                            question_sources, query, cursor_binding, section
                         )
                     setattr(center, section, page)
         if query.section in (None, "watches"):
