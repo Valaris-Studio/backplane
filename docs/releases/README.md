@@ -10,6 +10,8 @@ Backplane versions its distributions independently:
 
 The root `VERSION` identifies the platform distribution. Package metadata inside the monorepo describes individual packages and need not share that version. A platform release does not automatically republish runner or MCP packages.
 
+Advance the runner’s generated `uvx` pin in a separate PR after a clean installation of the published MCP package from PyPI succeeds. Update the qualified runner version in the MCP release test in that PR.
+
 Platform bundles contain the exact tracked source at a public commit. The manifest records that commit, its tree, and the archive's SHA-256. Production Compose builds the frontend and backend from this source. No prebuilt platform container images are implied by the source release.
 
 To prepare an archive from a clean public checkout, using Python 3.12 or later:
