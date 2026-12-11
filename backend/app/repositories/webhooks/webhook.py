@@ -7,6 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.webhooks.webhook import Webhook
+from app.repositories.dialect_insert import conflict_aware_insert
 from app.utils import utcnow
 
 
@@ -14,18 +15,26 @@ class WebhookRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create(self, **kwargs) -> Webhook:
-        webhook = Webhook(**kwargs)
-        self.db.add(webhook)
-        await self.db.flush()
-        await self.db.refresh(webhook)
-        return webhook
-
-    async def get_by_id(self, webhook_id: uuid.UUID) -> Webhook | None:
-        result = await self.db.execute(
-            select(Webhook).where(Webhook.id == webhook_id)
+    async def create(
+        self, *, id: uuid.UUID, workspace_id: uuid.UUID, created_by_id: uuid.UUID, **values
+    ) -> Webhook | None:
+        return await self.db.scalar(
+            conflict_aware_insert(self.db, Webhook)
+            .values(id=id, workspace_id=workspace_id, created_by_id=created_by_id, **values)
+            .on_conflict_do_nothing(index_elements=["id"])
+            .returning(Webhook)
         )
-        return result.scalar_one_or_none()
+
+    async def get_by_id(
+        self, webhook_id: uuid.UUID, workspace_id: uuid.UUID | None = None,
+        *, for_update: bool = False,
+    ) -> Webhook | None:
+        stmt = select(Webhook).where(Webhook.id == webhook_id)
+        if workspace_id is not None:
+            stmt = stmt.where(Webhook.workspace_id == workspace_id)
+        if for_update:
+            stmt = stmt.with_for_update().execution_options(populate_existing=True)
+        return await self.db.scalar(stmt)
 
     async def list_by_workspace(
         self, workspace_id: uuid.UUID, is_active: bool | None = None
@@ -68,21 +77,17 @@ class WebhookRepository:
         await self.db.flush()
 
     async def record_delivery(
-        self, webhook_id: uuid.UUID, success: bool
-    ) -> None:
+        self, webhook_id: uuid.UUID, *, success: bool, failure_limit: int,
+    ) -> int | None:
+        stmt = update(Webhook).where(Webhook.id == webhook_id)
         if success:
-            await self.db.execute(
-                update(Webhook)
-                .where(Webhook.id == webhook_id)
-                .values(
-                    last_delivered_at=utcnow(),
-                    failure_count=0,
-                )
-            )
+            stmt = stmt.values(last_delivered_at=utcnow(), failure_count=0)
         else:
-            await self.db.execute(
-                update(Webhook)
-                .where(Webhook.id == webhook_id)
-                .values(failure_count=Webhook.failure_count + 1)
+            # Concurrent deliveries may have loaded the same counter. Decide
+            # whether to pause from the locked row as part of its increment.
+            next_count = Webhook.failure_count + 1
+            stmt = stmt.values(
+                failure_count=next_count,
+                is_active=Webhook.is_active & (next_count < failure_limit),
             )
-        await self.db.flush()
+        return await self.db.scalar(stmt.returning(Webhook.failure_count))

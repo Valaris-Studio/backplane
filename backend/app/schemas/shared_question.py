@@ -5,9 +5,12 @@ from datetime import datetime
 from typing import Literal, Self
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from app.core.json_response import UTCModel
+
+
+DecisionOutcome = Literal["answered", "declined", "resolved"]
 
 
 class DecisionInput(UTCModel):
@@ -24,7 +27,7 @@ class DecisionPreview(DecisionInput):
     model_config = ConfigDict(from_attributes=True)
     id: UUID
     sender_id: UUID
-    board_id: UUID
+    board_id: UUID | None
     source_title: str = ""
     expires_at: datetime
     source_revision: str
@@ -36,18 +39,25 @@ class DecisionRead(UTCModel):
     sender_id: UUID
     responder_id: UUID
     workspace: str
-    board_id: UUID
+    board_id: UUID | None
     board_frozen: bool
     source_type: Literal["card", "note"]
     source_id: UUID
+    source_title: str
+    sent_at: datetime
     question: str
-    outcome: Literal["answered", "declined", "resolved"] | None
+    outcome: DecisionOutcome | None
     can_resolve: bool = False
     resolution_note: str | None
     answer: str | None
     responded_at: datetime | None
     sender_name: str
     responder_name: str
+
+    @computed_field
+    @property
+    def source_scope(self) -> Literal["board", "workspace"]:
+        return "board" if self.board_id is not None else "workspace"
 
 
 class DecisionResponse(BaseModel):

@@ -13,6 +13,12 @@ from sqlalchemy.types import JSON
 from app.models.base import Base, TimestampMixin, UUIDMixin
 
 
+class WebhookPayloadFormat(str, enum.Enum):
+    generic = "generic"
+    slack = "slack"
+    teams = "teams"
+
+
 class WebhookEvent(str, enum.Enum):
     # Bridge events (DEPRECATED): kept for backward compatibility while
     # subscribers migrate to the activity.* namespace. Sunset in a follow-up.
@@ -78,6 +84,10 @@ class Webhook(Base, UUIDMixin, TimestampMixin):
 
     workspace_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE")
+    )
+    name: Mapped[str | None] = mapped_column(String(255))
+    payload_format: Mapped[str] = mapped_column(
+        String(16), default=WebhookPayloadFormat.generic.value, server_default="generic"
     )
     url: Mapped[str] = mapped_column(String(2048))
     events: Mapped[list] = mapped_column(JSON, default=list)

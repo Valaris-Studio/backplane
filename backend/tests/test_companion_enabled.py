@@ -29,9 +29,9 @@ def companion_off(monkeypatch):
 
 
 @pytest.fixture
-async def anonymous(db_session):
+async def anonymous(http_app_factory, db_session):
     """No identity at all: what the public internet sees."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

@@ -71,14 +71,20 @@ Merged changes that are not yet part of a published release.
   option to include future boards in a selected workspace. Separate permissions
   allow card changes and read-only access to the person's Resolution center.
   People can review or revoke connections in their account settings.
-- Select text in a saved card or board note to request a decision from a
-  workspace member. The requester can mark the request resolved. Both people
-  can see who closed it, and it leaves the recipient’s pending queue.
+- Select a question in a saved card, board note or workspace note and request
+  a decision from another workspace member. The Resolution center groups
+  received, sent and paused requests and shows both participants who closed
+  each request. Each participant can return to its source while they have access.
+- Workspace administrators can configure outgoing webhooks in Settings, select
+  events and test deliveries. Destinations support signed generic JSON, Slack
+  and Microsoft Teams Workflows.
 
 #### Changed
 
 - Saving a board note keeps its editor open. Choose **Save & close** to leave
   the editor after saving.
+- Backend tests reuse HTTP applications and SQLite schemas within each test
+  worker while isolating application settings and database state between tests.
 
 #### Fixed
 
@@ -92,12 +98,17 @@ Merged changes that are not yet part of a published release.
 
 - Update DOMPurify to 3.5.0 for HTML sanitization in the frontend and Mermaid.
   Frontend tooling now uses cross-spawn 7.1.1 and minimatch 11.0.10.
+- Webhook tool receipts omit destination URLs and message content from
+  invocation and execution summaries.
 
 #### Upgrade notes
 
-- The platform applies additive database migrations 140 through 145 on upgrade
+- The platform applies database migrations 140 through 147 on upgrade
   from preview.6. Remote MCP requires an HTTPS origin and explicit setup. See
   the in-app installation guide for the remote MCP overlay.
+- Workspace-note decision requests require revision 147. After a workspace
+  note request has been created, a rollback needs a backend compatible with
+  that revision to preserve existing requests.
 - Personal agents use the separately published MCP server 0.10.3 for private
   tracking and the Resolution center. Remote connectors need the person's
   consent to read the center and can see only the workspaces and boards granted

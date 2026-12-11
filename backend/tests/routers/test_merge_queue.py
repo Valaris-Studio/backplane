@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import secrets
 import uuid
 from datetime import datetime, timedelta
 
@@ -16,7 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.auth import get_current_user
 from app.database import get_db
 from app.main import create_app
+from app.models.agents.agent import Agent, AgentType
 from app.models.agents.merge_queue import _MERGE_QUEUE_STATES, MergeQueueEntry
+from app.models.api_key import ApiKey
 from app.models.git.git_repo import GitProvider, GitRepo
 from app.models.kanban.board import Board
 from app.models.kanban.card import Card
@@ -24,6 +28,7 @@ from app.models.kanban.column import Column
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 from app.routers.merge_queue import MERGED_LOOKBACK_MAX_HOURS
+from app.services.loop_config_validation import LOOP_CONFIG_DEFAULTS
 from app.utils import utcnow
 
 
@@ -490,14 +495,6 @@ async def test_enqueue_uses_repo_integration_branch_when_omitted(
 # boards) are untouched — their enqueue paths are already operator-gated
 # (merge_via_queue / an explicit lifecycle step). Humans are never gated.
 
-import hashlib
-import secrets
-
-from app.models.agents.agent import Agent, AgentType
-from app.models.api_key import ApiKey
-from app.services.loop_config_validation import LOOP_CONFIG_DEFAULTS
-
-
 def _loop_config(landing: str) -> dict:
     return {
         **LOOP_CONFIG_DEFAULTS,
@@ -533,9 +530,9 @@ async def _mint_agent_key(db: AsyncSession, user: User, name: str) -> str:
 
 
 @pytest.fixture
-async def raw_client(db_session: AsyncSession) -> AsyncClient:
+async def raw_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override — the Bearer vlr_ agent path runs for real."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

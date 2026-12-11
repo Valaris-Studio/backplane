@@ -23,7 +23,6 @@ from app.config import settings as app_settings
 from app.core.auth import get_current_user
 from app.core.password import MIN_PASSWORD_LENGTH, hash_password
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity, ActivityEntityType
 from app.models.notifications.notification import Notification
 from app.models.user import User
@@ -57,8 +56,10 @@ async def workspace_with_member(
 
 
 @pytest_asyncio.fixture
-async def member_client(db_session: AsyncSession, member_user: User) -> AsyncClient:
-    app = create_app()
+async def member_client(
+    http_app_factory, db_session: AsyncSession, member_user: User
+) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

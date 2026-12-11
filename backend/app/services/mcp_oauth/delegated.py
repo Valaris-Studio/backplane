@@ -57,7 +57,7 @@ from app.schemas.mcp_delegated import (
     DelegatedWorkspace,
 )
 from app.schemas.notes.note import NoteCreate
-from app.schemas.resolution_center import CenterQuery, ResolutionCenter
+from app.schemas.resolution_center import DelegatedCenterQuery, ResolutionCenter
 from app.services.kanban.board import BoardService
 from app.services.kanban.card import CardService
 from app.services.kanban.freeze_guard import assert_board_not_frozen
@@ -149,7 +149,7 @@ class DelegatedService:
             for here in self.live.workspaces
         ]
 
-    async def resolution_center(self, query: CenterQuery) -> ResolutionCenter:
+    async def resolution_center(self, query: DelegatedCenterQuery) -> ResolutionCenter:
         """The person's own watches and the approvals waiting on them, in the
         granted workspaces and there on the granted boards. A continuation
         belongs to this connection alone."""

@@ -337,13 +337,12 @@ async def test_preview_board_non_member_403(
 
 
 @pytest_asyncio.fixture
-async def role_client(db_session: AsyncSession) -> AsyncClient:
+async def role_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override, so the real X-User-Email path runs and the
     ROLE gate decides. The default `client` authenticates as an owner and could
     never show a member/admin distinction."""
-    from app.main import create_app
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -825,7 +825,15 @@ async def test_a_connection_to_every_board_matches_the_web_for_its_consented_sec
         assert remote.pop("questions") == {"status": "unsupported"}
         own_questions = expected.pop("questions")
         assert [q["id"] for q in own_questions["items"]] == ([] if "workspace" in params else [sent.json()["id"]])
+        for section in ("sent_questions", "paused_questions", "question_history"):
+            assert section not in remote
+            assert expected.pop(section)["total"] == 0
         assert remote == expected
+
+    for section in ("sent_questions", "paused_questions", "question_history"):
+        refused = await oauth_http.get(CENTER, headers=headers, params={"section": section})
+        assert refused.status_code == 422
+        assert sent.json()["question"] not in refused.text
 
 
 async def test_the_web_center_keeps_its_continuations(

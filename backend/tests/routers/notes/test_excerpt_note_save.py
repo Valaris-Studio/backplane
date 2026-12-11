@@ -77,9 +77,9 @@ def board_notes(workspace, board) -> str:
 
 
 @asynccontextmanager
-async def as_principal(db_session, user):
+async def as_principal(db_session, user, *, app_factory=create_app):
     """A client for `user` whose requests roll back on error, like `get_db`."""
-    app = create_app()
+    app = app_factory()
 
     async def request_transaction():
         savepoint = await db_session.begin_nested()
@@ -206,8 +206,8 @@ async def mention_count(db_session, user) -> int:
 
 
 @pytest.fixture
-async def owner(db_session, test_user):
-    async with as_principal(db_session, test_user) as principal:
+async def owner(http_app_factory, db_session, test_user):
+    async with as_principal(db_session, test_user, app_factory=http_app_factory) as principal:
         yield principal
 
 

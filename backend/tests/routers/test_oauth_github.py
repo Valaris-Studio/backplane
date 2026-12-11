@@ -115,9 +115,10 @@ async def workspace_with_member(
 
 @pytest_asyncio.fixture
 async def member_client(
+    http_app_factory,
     db_session: AsyncSession, member_user_only: User
 ) -> AsyncClient:
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

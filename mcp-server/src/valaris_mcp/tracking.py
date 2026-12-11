@@ -50,6 +50,10 @@ _SIGNED_URL_PARAM = re.compile(
 REDACTED = "[redacted]"
 # Tools whose success result carries a credential (a once-only raw_api_key, a
 # signed URL): their outcome keeps its status but never a result summary.
+# Complete receiver URLs carry credentials even when no field is named "secret".
+WEBHOOK_TOOLS = frozenset({
+    "create_webhook", "get_webhook", "list_webhooks", "update_webhook", "delete_webhook",
+})
 CREDENTIAL_RESULT_TOOLS = frozenset(
     {"create_agent", "rotate_agent_key", "get_download_url", "get_upload_url"}
 )
@@ -159,10 +163,12 @@ class InvocationRecorder:
 
     def begin(self, name: str, arguments: dict | None) -> InvocationCall:
         arguments = arguments or {}
-        try:
-            summary = json.dumps(_redacted(arguments), default=str)[:MAX_ARGS_SUMMARY]
-        except (TypeError, ValueError):
-            summary = None
+        summary = None
+        if name not in WEBHOOK_TOOLS:
+            try:
+                summary = json.dumps(_redacted(arguments), default=str)[:MAX_ARGS_SUMMARY]
+            except (TypeError, ValueError):
+                pass
         workspace = arguments.get("workspace_slug")
         return InvocationCall(
             id=str(uuid.uuid4()),
@@ -184,6 +190,7 @@ class InvocationRecorder:
             reason = str(error) or type(error).__name__
         elif isinstance(result, CallToolResult) and result.isError:
             status, reason = "failed", reason or payload or "Tool call failed"
+        webhook = call.tool_name in WEBHOOK_TOOLS
         outcome = {
             "id": call.id,
             "tool_name": call.tool_name,
@@ -194,10 +201,10 @@ class InvocationRecorder:
             "duration_seconds": round(max(0, time.monotonic() - call.start_mono), 3),
             "status": status,
             "result_summary": None
-            if call.tool_name in CREDENTIAL_RESULT_TOOLS
+            if webhook or call.tool_name in CREDENTIAL_RESULT_TOOLS
             else _bounded_summary(_redacted_text(payload), MAX_RESULT_SUMMARY),
             "error_message": _bounded_summary(_redacted_text(reason), MAX_RESULT_SUMMARY)
-            if reason
+            if reason and not webhook
             else None,
             "server_instance_id": self._server_instance_id,
             **call.native_context,

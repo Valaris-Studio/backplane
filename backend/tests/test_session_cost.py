@@ -13,7 +13,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select, update
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agent_session import (
     AgentSession,
     AgentSessionEvent,
@@ -35,8 +34,8 @@ AT = "2026-09-24T02:21:29Z"
 
 
 @pytest.fixture
-async def device_client(db_session):
-    app = create_app()
+async def device_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

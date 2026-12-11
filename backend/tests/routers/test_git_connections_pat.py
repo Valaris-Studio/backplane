@@ -68,9 +68,10 @@ async def probe() -> FakeProbe:
 
 @pytest_asyncio.fixture
 async def pat_client(
+    http_app_factory,
     db_session: AsyncSession, test_user: User, probe: FakeProbe
 ) -> AsyncClient:
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

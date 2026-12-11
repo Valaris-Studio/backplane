@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test, type Page } from "@playwright/test";
+import en from "../src/i18n/locales/en.json" with { type: "json" };
+import es from "../src/i18n/locales/es.json" with { type: "json" };
+import pt from "../src/i18n/locales/pt-BR.json" with { type: "json" };
 
 const ask = "Choose one version for each firewall.";
 const privateLabel = "Check the two pilot versions";
@@ -176,6 +179,9 @@ test("two people read the same ask and only the tracker sees the private entry",
   await expect(owner.getByText(privateLabel)).toHaveCount(0);
   ownerIdentity = "peer";
   await owner.context().setOffline(false);
+  await owner
+    .getByRole("link", { name: en.resolution.tracking, exact: true })
+    .click();
   await expect(owner.getByText("No active watches.")).toBeVisible();
   await expect(owner.getByText(privateLabel)).toHaveCount(0);
   expect(readWrites).toEqual([]);
@@ -271,6 +277,12 @@ for (const variant of [
     await expect(
       page.getByRole("heading", { name: variant.title, exact: true }),
     ).toBeVisible();
+    const copy = { en, es, "pt-BR": pt }[
+      variant.locale as "en" | "es" | "pt-BR"
+    ];
+    await page
+      .getByRole("link", { name: copy.resolution.approvals, exact: true })
+      .click();
     const link = page.getByRole("link", { name: approval.description });
     await expect(link).toHaveAttribute(
       "href",

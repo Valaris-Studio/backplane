@@ -18,18 +18,27 @@ from valaris_mcp.server import mcp
 async def get_my_resolution_center(
     workspace: str | None = None,
     status: Literal["active", "closed"] = "active",
-    section: Literal["watches", "approvals", "questions"] | None = None,
+    section: Literal[
+        "watches",
+        "approvals",
+        "questions",
+        "paused_questions",
+        "sent_questions",
+        "question_history",
+    ]
+    | None = None,
     cursor: str | None = None,
     limit: int = 20,
     notification_id: UUID | None = None,
     ctx: Context = None,
 ) -> str:
-    """Read my watches, actionable questions and approvals, or one delivered mention for selection.
+    """Read my received and sent decisions, decision history, private watches and eligible approvals.
 
     Args:
         workspace: Filter by workspace slug.
         status: Watch lifecycle filter.
-        section: Narrow or continue one section.
+        section: Use questions for actionable requests, paused_questions for frozen boards,
+            sent_questions for open requests I sent, or question_history for closed decisions.
         cursor: Continue with the original filters.
         limit: Page size, 1–100.
         notification_id: Source mode. Pass only the delivered mention UUID.

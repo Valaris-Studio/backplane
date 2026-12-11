@@ -123,7 +123,7 @@ def _refused_by(response, refusal: str) -> bool:
 
 
 @pytest.fixture
-async def agent_key_client(db_session, test_user):
+async def agent_key_client(http_app_factory, db_session, test_user):
     raw_key = "vlr_" + secrets.token_urlsafe(32)
     key = ApiKey(
         user_id=test_user.id,
@@ -143,7 +143,7 @@ async def agent_key_client(db_session, test_user):
         )
     )
     await db_session.flush()
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

@@ -34,7 +34,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.api_key import ApiKey
 from app.models.kanban.board import Board
@@ -432,10 +431,10 @@ async def test_readiness_nonexistent_board_404(client: AsyncClient):
 
 
 @pytest_asyncio.fixture
-async def raw_client(db_session: AsyncSession) -> AsyncClient:
+async def raw_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override: dev-tier X-User-Email and the real
     Bearer vlr_ agent path both run through app.core.auth as in prod."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -932,6 +932,8 @@ export const PT_BR_CORE_CONCEPTS = {
       "O editor do navegador grava arquivos de texto e mantém ou remove os arquivos binários que uma versão já tem. Arquivos binários só podem chegar por uma importação ou pelo save_skill de um agente. Runners e clientes MCP lançados antes dos arquivos binários são recusados em qualquer habilidade que contenha um, e precisam ser atualizados antes de poder recebê-la.",
   },
   notes: {
+    "Request a decision from a note": "Pedir uma decisão a partir de uma nota",
+    "Save the note, select the question in the editor and choose Request a decision. Choose one workspace member, review the question and confirm. The recipient can answer or decline from their Resolution center. You can find the request in your sent list, and both participants can find its outcome in History while they have access to the source.": "Salve a nota, selecione a pergunta no editor e escolha Solicitar uma decisão. Escolha uma pessoa do espaço de trabalho, revise a pergunta e confirme o envio. Quem recebe pode responder ou recusar na Central de resolução. Você encontra o pedido entre os enviados. Os dois participantes podem consultar o resultado no histórico enquanto tiverem acesso à origem.",
     "Checking a published handoff":
       "Verificar uma nota de passagem publicada",
     "If you published a board note from a captured session, open Publication revision in its editor to compare the saved note with the revision recorded at publication. This check is private to the publisher and leaves unsaved edits untouched. Details shows the recorded time, version and digests.":

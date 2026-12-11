@@ -9,6 +9,7 @@ import { meKeys, ownerSessionKeys } from "@/lib/query-keys";
 
 export interface CurrentUser {
   decision_requests_available?: boolean;
+  workspace_note_decision_requests_available?: boolean;
   id: string;
   email: string;
   name: string;

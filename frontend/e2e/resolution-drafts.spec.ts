@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test, type Page } from "@playwright/test";
+import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 const source = {
   workspace_id: "w",
@@ -134,6 +135,9 @@ test("editing a label preserves another client's annotation and protects overlap
 }) => {
   const state = await fixture(page, baseURL!);
   await page.goto("/-/resolution-center");
+  await page
+    .getByRole("link", { name: en.resolution.tracking, exact: true })
+    .click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   const label = page.getByLabel("Private label");
   await label.fill("Browser label");

@@ -1,19 +1,6 @@
 # Copyright (c) 2026 Valaris Studio
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Write-time SSRF guard for user-supplied delivery URLs.
-
-Webhook URLs are fetched server-side on every matching event, so an
-attacker who registers one against an internal address (cloud metadata,
-loopback, RFC-1918) gains a server-side request primitive. Validate at
-registration so a bad URL never reaches the emitter.
-
-DNS is resolved once here and every returned address is checked; a
-hostname that resolves to a mix of public and private A-records is still
-rejected. This does NOT close a rebind-after-write / redirect-to-internal
-window at delivery time — see the emitter follow-up note.
-"""
-
 import ipaddress
 import socket
 from urllib.parse import urlsplit
@@ -23,45 +10,60 @@ from app.exceptions import BadRequestError
 
 
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    # is_global is False for private/loopback/link-local/reserved/multicast/
-    # unspecified — the union we want to reject. IPv4-mapped IPv6 (::ffff:a.b.c.d)
-    # is unwrapped first so an embedded private v4 can't slip through.
     if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
-    return not ip.is_global
+    return not ip.is_global or ip.is_multicast
 
 
-def validate_delivery_url(url: str) -> None:
-    """Raise BadRequestError if ``url`` is unsafe to fetch server-side."""
-    parts = urlsplit(url)
-    scheme = parts.scheme.lower()
+def _resolve_delivery_address(url: str) -> str | None:
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname
+        port = parts.port
+    except ValueError as exc:
+        raise BadRequestError(
+            "Invalid webhook URL", error_code="invalid_webhook_url"
+        ) from exc
 
     allowed_schemes = {"https", "http"} if settings.is_development else {"https"}
-    if scheme not in allowed_schemes:
+    if parts.scheme.lower() not in allowed_schemes:
         raise BadRequestError(
             "Webhook URL must use https"
             + (" or http (development only)" if settings.is_development else ""),
             error_code="invalid_webhook_url",
         )
-
-    host = parts.hostname
     if not host:
         raise BadRequestError(
             "Webhook URL must include a host", error_code="invalid_webhook_url"
         )
 
     try:
-        resolved = socket.getaddrinfo(host, parts.port or None, proto=socket.IPPROTO_TCP)
+        resolved = socket.getaddrinfo(host, port, proto=socket.IPPROTO_TCP)
     except socket.gaierror:
-        # A host that doesn't resolve is not an internal SSRF target — there is
-        # nothing to reach. Delivery will simply fail later. Don't couple
-        # registration to live DNS for the un-resolvable case.
-        return
+        # A receiver may be provisioned after registration. Delivery must resolve it.
+        return None
+    except (UnicodeError, ValueError) as exc:
+        raise BadRequestError(
+            "Invalid webhook host", error_code="invalid_webhook_url"
+        ) from exc
 
-    for _family, _type, _proto, _canon, sockaddr in resolved:
-        ip = ipaddress.ip_address(sockaddr[0])
-        if _is_blocked_ip(ip):
-            raise BadRequestError(
-                f"Webhook URL resolves to a disallowed address: {ip}",
-                error_code="invalid_webhook_url",
-            )
+    addresses = [sockaddr[0] for *_, sockaddr in resolved]
+    if any(_is_blocked_ip(ipaddress.ip_address(address)) for address in addresses):
+        raise BadRequestError(
+            "Webhook URL resolves to a disallowed address",
+            error_code="invalid_webhook_url",
+        )
+    return addresses[0] if addresses else None
+
+
+def validate_delivery_url(url: str) -> None:
+    _resolve_delivery_address(url)
+
+
+def public_delivery_address(url: str) -> str:
+    address = _resolve_delivery_address(url)
+    if address is None:
+        raise BadRequestError(
+            "Webhook host did not resolve", error_code="invalid_webhook_url"
+        )
+    return address

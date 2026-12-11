@@ -5793,8 +5793,16 @@
                 {
                   "enum": [
                     "watches",
-                    "approvals",
-                    "questions"
+                    "approvals"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "enum": [
+                    "questions",
+                    "sent_questions",
+                    "paused_questions",
+                    "question_history"
                   ],
                   "type": "string"
                 },
@@ -5868,12 +5876,43 @@
         ],
         "summary": "Question Count",
         "operationId": "question_count_api_me_resolution_center_question_count_get",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Workspace"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionCount"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -5943,61 +5982,6 @@
         "x-surface": "public"
       }
     },
-    "/api/workspaces/{slug}/boards/{board_id}/decision-requests/previews/{preview_id}": {
-      "delete": {
-        "tags": [
-          "shared questions"
-        ],
-        "summary": "Cancel",
-        "operationId": "cancel_api_workspaces__slug__boards__board_id__decision_requests_previews__preview_id__delete",
-        "parameters": [
-          {
-            "name": "preview_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Preview Id"
-            }
-          },
-          {
-            "name": "slug",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Slug"
-            }
-          },
-          {
-            "name": "board_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Board Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        },
-        "x-surface": "public"
-      }
-    },
     "/api/workspaces/{slug}/boards/{board_id}/decision-requests/previews/{preview_id}/confirm": {
       "post": {
         "tags": [
@@ -6045,6 +6029,61 @@
                 }
               }
             }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/boards/{board_id}/decision-requests/previews/{preview_id}": {
+      "delete": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Cancel",
+        "operationId": "cancel_api_workspaces__slug__boards__board_id__decision_requests_previews__preview_id__delete",
+        "parameters": [
+          {
+            "name": "preview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preview Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "board_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Board Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
           },
           "422": {
             "description": "Validation Error",
@@ -6336,6 +6375,436 @@
             "schema": {
               "type": "string",
               "title": "Board Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequesterResolution"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/previews": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Prepare",
+        "operationId": "prepare_api_workspaces__slug__decision_requests_previews_post",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/previews/{preview_id}/confirm": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Confirm",
+        "operationId": "confirm_api_workspaces__slug__decision_requests_previews__preview_id__confirm_post",
+        "parameters": [
+          {
+            "name": "preview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preview Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/previews/{preview_id}": {
+      "delete": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Cancel",
+        "operationId": "cancel_api_workspaces__slug__decision_requests_previews__preview_id__delete",
+        "parameters": [
+          {
+            "name": "preview_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Preview Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests": {
+      "get": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "List Questions",
+        "operationId": "list_questions_api_workspaces__slug__decision_requests_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "source_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Id"
+            }
+          },
+          {
+            "name": "source_type",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "card",
+                    "note"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Type"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/DecisionRead"
+                    }
+                  },
+                  "title": "Response List Questions Api Workspaces  Slug  Decision Requests Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/{question_id}": {
+      "get": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Get Question",
+        "operationId": "get_question_api_workspaces__slug__decision_requests__question_id__get",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/{question_id}/response": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Respond",
+        "operationId": "respond_api_workspaces__slug__decision_requests__question_id__response_post",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecisionResponse"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DecisionRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/decision-requests/{question_id}/resolve": {
+      "post": {
+        "tags": [
+          "shared questions"
+        ],
+        "summary": "Resolve",
+        "operationId": "resolve_api_workspaces__slug__decision_requests__question_id__resolve_post",
+        "parameters": [
+          {
+            "name": "question_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Question Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
             }
           }
         ],
@@ -21785,6 +22254,53 @@
         "x-surface": "public"
       }
     },
+    "/api/workspaces/{slug}/webhooks/events": {
+      "get": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "List Webhook Events",
+        "operationId": "list_webhook_events_api_workspaces__slug__webhooks_events_get",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WebhookEvent"
+                  },
+                  "title": "Response List Webhook Events Api Workspaces  Slug  Webhooks Events Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
     "/api/workspaces/{slug}/webhooks/{webhook_id}": {
       "get": {
         "tags": [
@@ -21928,6 +22444,59 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/workspaces/{slug}/webhooks/{webhook_id}/test": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Test Webhook Destination",
+        "operationId": "test_webhook_destination_api_workspaces__slug__webhooks__webhook_id__test_post",
+        "parameters": [
+          {
+            "name": "webhook_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Webhook Id"
+            }
+          },
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Slug"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestResult"
+                }
+              }
+            }
           },
           "422": {
             "description": "Validation Error",
@@ -30562,6 +31131,160 @@
         ],
         "title": "CardVerdictRead"
       },
+      "CenterDecision": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "sender_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Sender Id"
+          },
+          "responder_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Responder Id"
+          },
+          "workspace": {
+            "type": "string",
+            "title": "Workspace"
+          },
+          "board_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Board Id"
+          },
+          "board_frozen": {
+            "type": "boolean",
+            "title": "Board Frozen"
+          },
+          "source_type": {
+            "type": "string",
+            "enum": [
+              "card",
+              "note"
+            ],
+            "title": "Source Type"
+          },
+          "source_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Source Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
+          },
+          "question": {
+            "type": "string",
+            "title": "Question"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "answered",
+                  "declined",
+                  "resolved"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outcome"
+          },
+          "can_resolve": {
+            "type": "boolean",
+            "title": "Can Resolve",
+            "default": false
+          },
+          "resolution_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution Note"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "responded_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Responded At"
+          },
+          "sender_name": {
+            "type": "string",
+            "title": "Sender Name"
+          },
+          "responder_name": {
+            "type": "string",
+            "title": "Responder Name"
+          },
+          "source_scope": {
+            "type": "string",
+            "enum": [
+              "board",
+              "workspace"
+            ],
+            "title": "Source Scope",
+            "readOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "sender_id",
+          "responder_id",
+          "workspace",
+          "board_frozen",
+          "source_type",
+          "source_id",
+          "source_title",
+          "sent_at",
+          "question",
+          "sender_name",
+          "responder_name",
+          "source_scope"
+        ],
+        "title": "CenterDecision"
+      },
       "CenterWatchPage": {
         "properties": {
           "items": {
@@ -34931,8 +35654,15 @@
             "title": "Sender Id"
           },
           "board_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Board Id"
           },
           "source_title": {
@@ -34987,8 +35717,15 @@
             "title": "Workspace"
           },
           "board_id": {
-            "type": "string",
-            "format": "uuid",
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
             "title": "Board Id"
           },
           "board_frozen": {
@@ -35007,6 +35744,15 @@
             "type": "string",
             "format": "uuid",
             "title": "Source Id"
+          },
+          "source_title": {
+            "type": "string",
+            "title": "Source Title"
+          },
+          "sent_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Sent At"
           },
           "question": {
             "type": "string",
@@ -35074,6 +35820,15 @@
           "responder_name": {
             "type": "string",
             "title": "Responder Name"
+          },
+          "source_scope": {
+            "type": "string",
+            "enum": [
+              "board",
+              "workspace"
+            ],
+            "title": "Source Scope",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -35086,13 +35841,16 @@
           "board_frozen",
           "source_type",
           "source_id",
+          "source_title",
+          "sent_at",
           "question",
           "outcome",
           "resolution_note",
           "answer",
           "responded_at",
           "sender_name",
-          "responder_name"
+          "responder_name",
+          "source_scope"
         ],
         "title": "DecisionRead"
       },
@@ -42366,6 +43124,11 @@
             "type": "boolean",
             "title": "Decision Requests Available",
             "default": true
+          },
+          "workspace_note_decision_requests_available": {
+            "type": "boolean",
+            "title": "Workspace Note Decision Requests Available",
+            "default": false
           }
         },
         "type": "object",
@@ -45522,6 +46285,30 @@
         "type": "object",
         "title": "QualityRead"
       },
+      "QuestionCount": {
+        "properties": {
+          "count": {
+            "type": "integer",
+            "title": "Count"
+          },
+          "workspace": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "count"
+        ],
+        "title": "QuestionCount"
+      },
       "QuestionPage": {
         "properties": {
           "status": {
@@ -45534,7 +46321,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/DecisionRead"
+              "$ref": "#/components/schemas/CenterDecision"
             },
             "type": "array",
             "title": "Items"
@@ -45945,6 +46732,48 @@
               }
             ],
             "title": "Questions"
+          },
+          "sent_questions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionPage"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sent Questions"
+          },
+          "paused_questions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionPage"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Questions"
+          },
+          "question_history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionPage"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableSection"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Question History"
           },
           "watches": {
             "anyOf": [
@@ -51955,6 +52784,35 @@
       },
       "WebhookCreate": {
         "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id",
+            "description": "Optional UUID to reuse when retrying this same configuration."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "payload_format": {
+            "$ref": "#/components/schemas/WebhookPayloadFormat",
+            "default": "generic"
+          },
           "url": {
             "type": "string",
             "maxLength": 2048,
@@ -51965,19 +52823,28 @@
               "$ref": "#/components/schemas/WebhookEvent"
             },
             "type": "array",
+            "minItems": 1,
             "title": "Events"
           },
           "secret": {
-            "type": "string",
-            "maxLength": 255,
-            "title": "Secret"
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Secret",
+            "description": "Required for generic JSON. Never returned in responses."
           }
         },
         "type": "object",
         "required": [
           "url",
-          "events",
-          "secret"
+          "events"
         ],
         "title": "WebhookCreate"
       },
@@ -52032,6 +52899,15 @@
         ],
         "title": "WebhookEvent"
       },
+      "WebhookPayloadFormat": {
+        "type": "string",
+        "enum": [
+          "generic",
+          "slack",
+          "teams"
+        ],
+        "title": "WebhookPayloadFormat"
+      },
       "WebhookRead": {
         "properties": {
           "id": {
@@ -52043,6 +52919,20 @@
             "type": "string",
             "format": "uuid",
             "title": "Workspace Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "payload_format": {
+            "$ref": "#/components/schemas/WebhookPayloadFormat"
           },
           "url": {
             "type": "string",
@@ -52095,6 +52985,8 @@
         "required": [
           "id",
           "workspace_id",
+          "name",
+          "payload_format",
           "url",
           "events",
           "is_active",
@@ -52106,8 +52998,55 @@
         ],
         "title": "WebhookRead"
       },
+      "WebhookTestResult": {
+        "properties": {
+          "delivered": {
+            "type": "boolean",
+            "title": "Delivered"
+          },
+          "status_code": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "delivered",
+          "status_code"
+        ],
+        "title": "WebhookTestResult"
+      },
       "WebhookUpdate": {
         "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "payload_format": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WebhookPayloadFormat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "url": {
             "anyOf": [
               {
@@ -52126,7 +53065,8 @@
                 "items": {
                   "$ref": "#/components/schemas/WebhookEvent"
                 },
-                "type": "array"
+                "type": "array",
+                "minItems": 1
               },
               {
                 "type": "null"
@@ -52138,7 +53078,8 @@
             "anyOf": [
               {
                 "type": "string",
-                "maxLength": 255
+                "maxLength": 255,
+                "minLength": 1
               },
               {
                 "type": "null"

@@ -59,6 +59,21 @@ async def test_freezing_pauses_an_open_request_until_its_board_is_unfrozen(
     frozen = await scope_client.post(board_path + "/freeze", headers=owner)
     assert frozen.status_code == 200, frozen.text
     await check_actionable([])
+    for headers, section in (
+        (owner, "sent_questions"),
+        (responder, "paused_questions"),
+    ):
+        listing = await scope_client.get(
+            center, headers=headers, params={"section": section}
+        )
+        page = listing.json()[section]
+        assert page["total"] == 1
+        (paused,) = page["items"]
+        assert (
+            paused["id"] == question_id
+            and paused["board_frozen"]
+            and not paused["can_resolve"]
+        )
     for headers in (owner, responder):
         history = await scope_client.get(
             decisions,
@@ -78,6 +93,10 @@ async def test_freezing_pauses_an_open_request_until_its_board_is_unfrozen(
     unfrozen = await scope_client.post(board_path + "/unfreeze", headers=owner)
     assert unfrozen.status_code == 200, unfrozen.text
     await check_actionable([question_id])
+    paused = await scope_client.get(
+        center, headers=responder, params={"section": "paused_questions"}
+    )
+    assert paused.json()["paused_questions"]["total"] == 0
     assert (await scope_client.get(detail, headers=responder)).json()[
         "board_frozen"
     ] is False

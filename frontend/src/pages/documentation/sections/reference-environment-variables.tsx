@@ -44,6 +44,11 @@ export function ReferenceEnvironmentVariables() {
           </thead>
           <tbody>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED</code></td>
+              <td className="py-3 pr-4"><code>true</code></td>
+              <td className="py-3 pr-4">Allow new decision requests from workspace notes. When disabled, participants can still read and close existing requests, and board requests remain available.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4"><code>DECISION_PAIR_LIMIT</code></td>
               <td className="py-3 pr-4"><code>3</code></td>
               <td className="py-3 pr-4">Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.</td>

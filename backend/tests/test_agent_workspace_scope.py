@@ -27,16 +27,13 @@ Using conftest's `agent_client` (which sets the ContextVar via a
 
 import hashlib
 import secrets
-import uuid
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.api_key import ApiKey
 from app.models.user import User
@@ -95,9 +92,9 @@ async def _make_agent_with_key(
 
 
 @pytest_asyncio.fixture
-async def raw_key_client(db_session: AsyncSession) -> AsyncClient:
+async def raw_key_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """Client with NO auth override — exercises the real Bearer vlr_ code path."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

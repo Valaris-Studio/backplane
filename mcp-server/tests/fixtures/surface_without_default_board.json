@@ -1127,9 +1127,35 @@
           },
           "type": "array"
         },
+        "name": {
+          "description": "Destination display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payload_format": {
+          "anyOf": [
+            {
+              "enum": [
+                "generic",
+                "slack",
+                "teams"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "generic (signed JSON), slack, or teams (Workflows)."
+        },
         "secret": {
-          "description": "HMAC signing secret.",
-          "type": "string"
+          "description": "HMAC signing secret. Required for generic JSON.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "url": {
           "description": "Delivery URL (https-only outside development).",
@@ -1142,8 +1168,7 @@
       "required": [
         "workspace_slug",
         "url",
-        "events",
-        "secret"
+        "events"
       ],
       "type": "object"
     },
@@ -5205,8 +5230,31 @@
             "null"
           ]
         },
+        "name": {
+          "description": "Destination display name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payload_format": {
+          "anyOf": [
+            {
+              "enum": [
+                "generic",
+                "slack",
+                "teams"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "generic (signed JSON), slack, or teams (Workflows)."
+        },
         "secret": {
-          "description": "New HMAC secret.",
+          "description": "New HMAC secret. Required when switching to generic JSON.",
           "type": [
             "string",
             "null"

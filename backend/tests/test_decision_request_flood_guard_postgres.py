@@ -577,3 +577,9 @@ async def test_requester_resolution_and_recipient_answer_compete_for_one_termina
     )
     assert (row["outcome"], row["answer"]) == expected
     assert row["resolution_note"] is None
+    for headers in (owner, responder):
+        center = (await client.get("/api/me/resolution-center", headers=headers)).json()
+        assert center["questions"]["total"] == center["sent_questions"]["total"] == 0
+        assert center["question_history"]["total"] == 1
+        (closed,) = center["question_history"]["items"]
+        assert closed == {key: value for key, value in row.items() if value is not None}

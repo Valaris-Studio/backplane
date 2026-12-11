@@ -16,14 +16,13 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 
-from app.main import create_app
 
 OBJECT_ID = "7b779090-29c6-4d37-953f-3edebda2b310"
 
 
 @pytest_asyncio.fixture
-async def anonymous_client():
-    app = create_app()
+async def anonymous_client(http_app_factory, ):
+    app = http_app_factory()
     with patch("app.core.auth.settings") as auth_settings:
         auth_settings.is_development = False
         auth_settings.IAP_AUDIENCE = ""

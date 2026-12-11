@@ -37,8 +37,10 @@ def _fresh_signed_url_cache():
     signed_url_cache.clear()
 
 
-def _client_for(db_session: AsyncSession, user: User, agent: Agent | None = None):
-    app = create_app()
+def _client_for(
+    db_session: AsyncSession, user: User, agent: Agent | None = None, *, app_factory=create_app
+):
+    app = app_factory()
 
     async def override_get_db():
         yield db_session
@@ -54,15 +56,15 @@ def _client_for(db_session: AsyncSession, user: User, agent: Agent | None = None
 
 
 @pytest_asyncio.fixture
-async def outsider_client(db_session: AsyncSession):
+async def outsider_client(http_app_factory, db_session: AsyncSession):
     outsider = User(email="outsider@example.com", name="Outsider")
     db_session.add(outsider)
     await db_session.flush()
-    async with _client_for(db_session, outsider) as ac:
+    async with _client_for(db_session, outsider, app_factory=http_app_factory) as ac:
         yield ac
 
 
-async def _agent_client(db_session, test_user, allowed: list[str]):
+async def _agent_client(http_app_factory, db_session, test_user, allowed: list[str]):
     agent = Agent(
         name=f"media-agent-{uuid.uuid4().hex[:6]}",
         agent_type=AgentType.coding,
@@ -73,18 +75,18 @@ async def _agent_client(db_session, test_user, allowed: list[str]):
     )
     db_session.add(agent)
     await db_session.flush()
-    return _client_for(db_session, test_user, agent)
+    return _client_for(db_session, test_user, agent, app_factory=http_app_factory)
 
 
 @pytest_asyncio.fixture
-async def scoped_out_agent_client(db_session: AsyncSession, test_user: User):
-    async with await _agent_client(db_session, test_user, ["elsewhere"]) as ac:
+async def scoped_out_agent_client(http_app_factory, db_session: AsyncSession, test_user: User):
+    async with await _agent_client(http_app_factory, db_session, test_user, ["elsewhere"]) as ac:
         yield ac
 
 
 @pytest_asyncio.fixture
-async def scoped_in_agent_client(db_session: AsyncSession, test_user: User):
-    async with await _agent_client(db_session, test_user, ["default"]) as ac:
+async def scoped_in_agent_client(http_app_factory, db_session: AsyncSession, test_user: User):
+    async with await _agent_client(http_app_factory, db_session, test_user, ["default"]) as ac:
         yield ac
 
 

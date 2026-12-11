@@ -16,7 +16,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.database import get_db
-from app.main import create_app
 from app.models.kanban.board import Board
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
@@ -89,6 +88,7 @@ def remote_mcp_enabled(monkeypatch):
 
 @pytest_asyncio.fixture
 async def oauth_http(
+    http_app_factory,
     db_session: AsyncSession, remote_mcp_enabled, metadata_fetcher
 ) -> AsyncClient:
     """The real app with the real auth chain: people are told apart by the
@@ -96,7 +96,7 @@ async def oauth_http(
     simulates sign-in."""
     from app.services.mcp_oauth.client_metadata import get_client_metadata_fetcher
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

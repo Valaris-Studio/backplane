@@ -4,19 +4,21 @@
 import hashlib
 import os
 import secrets
+import sqlite3
 import uuid
+from contextlib import closing
+from functools import partial
 
 import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import event
+from sqlalchemy import URL
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app import database
 from app.core.auth import current_agent_id, get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType  # noqa: F401
 from app.models.agents.execution import AgentExecution  # noqa: F401
 from app.models.agents.prompt_config import AgentPromptConfig  # noqa: F401
@@ -34,7 +36,7 @@ from app.models.companion import CompanionInstallation
 from app.models.git.git_repo import GitProvider, GitRepo
 from app.models.definitions.definition import Definition
 from app.models.kanban.board import Board
-from app.models.kanban.card import Card, CardParticipant
+from app.models.kanban.card import Card
 from app.models.kanban.column import Column
 from app.models.notes.note import Note
 from app.models.notifications.notification import Notification  # noqa: F401
@@ -43,6 +45,7 @@ from app.models.resources.resource import Resource, ResourceType
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 from app.models.workspace_config import WorkspaceConfig  # noqa: F401
+from tests.http_app_pool import HttpAppPool
 
 TEST_DB_URL = "sqlite+aiosqlite:///:memory:"
 
@@ -99,51 +102,59 @@ def anyio_backend():
     return "asyncio"
 
 
-@pytest_asyncio.fixture
-async def db_engine(monkeypatch):
-    # One PRIVATE engine (= one private :memory: DB) per test, disposed at
-    # teardown. The previous design shared a single module-level StaticPool
-    # engine across every test in the worker process: the lone aiosqlite
-    # connection (and its writer thread) outlived each test's event loop, so a
-    # straggling/cancelled operation from test N could land after test N+1's
-    # create_all — leaking rows into "empty DB" assertions and flaking the
-    # `-n auto` deploy gate (order-dependent, never reproducible serially).
-    # A per-test engine makes cross-test bleed structurally impossible and
-    # drop_all unnecessary (dispose() closes the only connection; the
-    # in-memory DB vanishes with it).
-    #
-    # An aiosqlite `:memory:` DB is PRIVATE to each physical connection, so
-    # StaticPool is still required WITHIN the test: it forces every checkout
-    # (create_all + all sessions) onto the same connection / same DB;
-    # check_same_thread=False lets that connection cross asyncio task
-    # boundaries.
-    engine = create_async_engine(
+def _connect_schema_copy(template_uri, *args, **kwargs):
+    # sqlite3 calls its connection factory on aiosqlite's writer thread,
+    # before SQLAlchemy can check out the new private connection.
+    with closing(sqlite3.connect(template_uri, uri=True)) as template:
+        connection = sqlite3.Connection(*args, **kwargs)
+        try:
+            template.backup(connection)
+            # Foreign-key enforcement belongs to the connection, not the image.
+            connection.execute("PRAGMA foreign_keys=ON").close()
+        except BaseException:
+            connection.close()
+            raise
+        return connection
+
+
+@pytest_asyncio.fixture(scope="session", loop_scope="session")
+async def sqlite_engine_factory(tmp_path_factory):
+    path = tmp_path_factory.mktemp("sqlite-schema") / "template.sqlite"
+    builder = create_async_engine(URL.create("sqlite+aiosqlite", database=str(path)))
+    try:
+        async with builder.begin() as connection:
+            await connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            await connection.run_sync(Base.metadata.create_all)
+    finally:
+        await builder.dispose()
+
+    connection_factory = partial(_connect_schema_copy, path.as_uri() + "?mode=ro")
+    return partial(
+        create_async_engine,
         TEST_DB_URL,
-        echo=False,
         poolclass=StaticPool,
-        connect_args={"check_same_thread": False},
+        connect_args={"check_same_thread": False, "factory": connection_factory},
     )
 
-    # SQLite ships with FK enforcement OFF — without this pragma, deletes that
-    # would violate NOT NULL FKs on Postgres (prod) silently pass in tests.
-    @event.listens_for(engine.sync_engine, "connect")
-    def _enable_sqlite_fk(dbapi_connection, _connection_record):
-        cursor = dbapi_connection.cursor()
-        cursor.execute("PRAGMA foreign_keys=ON")
-        cursor.close()
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    # Work that opens its own sessions after a response (the post-commit
-    # search indexer) must reach this database too, never the process
-    # default. monkeypatch restores the original, after any test's own patch.
-    monkeypatch.setattr(
-        database,
-        "async_session",
-        async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
-    )
-    yield engine
-    await engine.dispose()
+@pytest_asyncio.fixture
+async def db_engine(monkeypatch, sqlite_engine_factory):
+    # An earlier worker-wide StaticPool let late writes from one event loop
+    # land in the next test. Each test owns its engine, connection and thread.
+    engine = sqlite_engine_factory()
+    try:
+        # Materialize the private database during fixture setup. StaticPool
+        # keeps this connection for all request and post-commit sessions.
+        connection = await engine.connect()
+        await connection.close()
+        monkeypatch.setattr(
+            database,
+            "async_session",
+            async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False),
+        )
+        yield engine
+    finally:
+        await engine.dispose()
 
 
 @pytest_asyncio.fixture
@@ -221,9 +232,24 @@ async def test_card(
     return card
 
 
+@pytest.fixture(scope="session")
+def _http_app_pool():
+    return HttpAppPool()
+
+
+@pytest.fixture
+def http_app_factory(_http_app_pool):
+    """Lease distinct apps for this test's HTTP clients. Lifespan tests use create_app."""
+    factory = _http_app_pool.new_test()
+    try:
+        yield factory
+    finally:
+        factory.close()
+
+
 @pytest_asyncio.fixture
-async def client(db_session: AsyncSession, test_user: User) -> AsyncClient:
-    app = create_app()
+async def client(http_app_factory, db_session: AsyncSession, test_user: User) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -341,8 +367,10 @@ async def test_agent(db_session: AsyncSession, test_user: User) -> Agent:
 
 
 @pytest_asyncio.fixture
-async def agent_client(db_session: AsyncSession, test_user: User, test_agent: Agent) -> AsyncClient:
-    app = create_app()
+async def agent_client(
+    http_app_factory, db_session: AsyncSession, test_user: User, test_agent: Agent
+) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -359,11 +387,11 @@ async def agent_client(db_session: AsyncSession, test_user: User, test_agent: Ag
         yield ac
 
 
-async def _api_key_client(db_session: AsyncSession, key: ApiKey, raw_key: str):
+async def _api_key_client(http_app_factory, db_session: AsyncSession, key: ApiKey, raw_key: str):
     """No get_current_user override — the Bearer vlr_ verifier runs for real."""
     db_session.add(key)
     await db_session.flush()
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -390,7 +418,9 @@ def _raw_api_key(user: User, name: str, installation_id: uuid.UUID | None = None
 
 
 @pytest_asyncio.fixture
-async def installation_key_client(db_session: AsyncSession, test_user: User) -> AsyncClient:
+async def installation_key_client(
+    http_app_factory, db_session: AsyncSession, test_user: User
+) -> AsyncClient:
     """The key a companion installation hands the agents it launches: no linked
     Agent row. Its person's full reach, except managing credentials."""
     installation = CompanionInstallation(
@@ -403,22 +433,24 @@ async def installation_key_client(db_session: AsyncSession, test_user: User) -> 
     db_session.add(installation)
     await db_session.flush()
     key, raw_key = _raw_api_key(test_user, "Companion · Laptop · agents", installation.id)
-    async with await _api_key_client(db_session, key, raw_key) as ac:
+    async with await _api_key_client(http_app_factory, db_session, key, raw_key) as ac:
         yield ac
 
 
 @pytest_asyncio.fixture
-async def plain_key_client(db_session: AsyncSession, test_user: User) -> AsyncClient:
+async def plain_key_client(
+    http_app_factory, db_session: AsyncSession, test_user: User
+) -> AsyncClient:
     """A person's own API key: no Agent, no installation — a human caller."""
     key, raw_key = _raw_api_key(test_user, "personal")
-    async with await _api_key_client(db_session, key, raw_key) as ac:
+    async with await _api_key_client(http_app_factory, db_session, key, raw_key) as ac:
         yield ac
 
 
 @pytest_asyncio.fixture
-async def device_client(db_session: AsyncSession) -> AsyncClient:
+async def device_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No credential override: device tokens and API keys are checked for real."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

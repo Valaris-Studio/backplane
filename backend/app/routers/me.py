@@ -3,7 +3,7 @@
 
 import uuid
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import forbid_credential_management, get_current_user
@@ -19,8 +19,12 @@ router = APIRouter(prefix="/api/me", tags=["me"])
 
 
 @router.get("", response_model=MyProfile)
-async def get_me(user: User = Depends(get_current_user)):
-    return user
+async def get_me(request: Request, user: User = Depends(get_current_user)):
+    profile = MyProfile.model_validate(user)
+    profile.workspace_note_decision_requests_available = (
+        request.app.state.workspace_note_decision_requests_available
+    )
+    return profile
 
 
 @router.get(

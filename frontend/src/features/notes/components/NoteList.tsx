@@ -563,6 +563,7 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
         <NoteEditor
           note={editorNote}
           isBodyAuthoritative={isSelectedBodyLoaded}
+          isFrozen={isFrozen}
           slug={slug}
           boardId={boardId}
           open={editorOpen}

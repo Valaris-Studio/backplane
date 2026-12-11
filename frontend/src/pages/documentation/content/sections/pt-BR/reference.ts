@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const PT_BR_MCP_TOOL_CATALOG = {
-  "Read your private watches, questions awaiting your answer and eligible shared approvals across accessible workspaces.": "Consulte seus acompanhamentos privados, as perguntas que aguardam sua resposta e as aprovações compartilhadas que você pode decidir nos espaços de trabalho acessíveis.",
+  "Destination display name.": "Nome do destino.",
+  "Message format. Choose generic, slack, or teams.": "Formato da mensagem. Escolha generic, slack ou teams.",
+  "Signing secret for generic JSON.": "Segredo de assinatura para JSON genérico.",
+  "Read decisions you received or sent, their history, private watches and eligible shared approvals across accessible workspaces.": "Consulte as decisões que você recebeu ou enviou, seu histórico, seus acompanhamentos privados e as aprovações compartilhadas que pode decidir nos espaços aos quais tem acesso.",
   "Workspace slug. Omit to include all accessible workspaces.": "Slug do espaço de trabalho. Omita para incluir todos os espaços aos quais você tem acesso.",
   "Watch lifecycle to list: active (default) or closed.": "Estado dos acompanhamentos a consultar: active (padrão) ou closed.",
-  "Continue questions, watches or approvals independently. Omit to read the overview.": "Continue cada seção separadamente com questions, watches ou approvals. Omita o parâmetro para ver o resumo.",
+  "Choose questions, paused_questions, sent_questions, question_history, watches or approvals. Omit for the overview.": "Escolha questions, paused_questions, sent_questions, question_history, watches ou approvals. Omita o parâmetro para ver o resumo.",
   "Opaque continuation for the same section, workspace and status.": "Cursor de continuação para a mesma seção, o mesmo espaço de trabalho e o mesmo estado.",
   "Maximum results per section, 1–100. Defaults to 20.": "Máximo de resultados por seção, de 1 a 100. O padrão é 20.",
   "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection.": "UUID de entrega retornado por get_my_briefing. Envie somente esse parâmetro para ler a fonte e selecionar o trecho exato.",
@@ -1104,7 +1107,6 @@ const PT_BR_MCP_TOOL_CATALOG = {
     "URL de entrega dos payloads de webhook (https em produção).",
   "Events to subscribe to: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed, plus the activity.* namespace (activity.card.moved, activity.note.updated, ...). Bare card.*/column.* names still work but are deprecated aliases of activity.card.*/activity.column.*.":
     "Eventos a assinar: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed, além do namespace activity.* (activity.card.moved, activity.note.updated, ...). Nomes simples card.*/column.* ainda funcionam, mas são aliases obsoletos de activity.card.*/activity.column.*.",
-  "HMAC signing secret used to sign every delivery.": "Secret HMAC usado para assinar cada entrega.",
   "Payloads are signed HMAC-SHA256 with your secret: the X-Webhook-Signature-256 header carries sha256=<hex> and X-Webhook-Event names the event — verify on the receiver.":
     "Payloads são assinados com HMAC-SHA256 usando seu secret: o header X-Webhook-Signature-256 contém sha256=<hex> e X-Webhook-Event informa o evento. Verifique no receptor.",
   "The URL is SSRF-guarded at registration: https-only outside development, and hosts resolving to private/internal addresses are rejected.":
@@ -2218,6 +2220,7 @@ export const PT_BR_REFERENCE = {
       ". Um usuário que digitar a forma com hífen em um host que exija correspondência exata com os nomes MCP registrados não encontrará resultados. Use os identificadores com sublinhado exibidos neste catálogo; o servidor não registra aliases com hífen.",
   },
   "event-taxonomy": {
+    "An empty signal prompts workspace admins to refresh the destination list after a configuration change or delivery.": "Um sinal vazio indica aos administradores que devem atualizar a lista de destinos após uma mudança de configuração ou uma entrega.",
     "Every relevant mutation publishes through the event-bus interface selected by ":
       "Toda mutação relevante é publicada pela interface do barramento de eventos selecionada por ",
     " delivers only to subscribers in the same process; ":
@@ -2579,6 +2582,7 @@ export const PT_BR_REFERENCE = {
       " é exibida uma vez na caixa de diálogo “API key created” e nunca mais. O backend armazena apenas o prefixo e um hash. Se uma chave for perdida, não há recuperação: revogue-a e emita outra. Não compartilhe chaves por chat, não faça commit delas em repositórios e não as incorpore em arquivos de configuração do runner que serão versionados. Trate uma chave vazada como incidente: primeiro revogue, depois investigue.",
   },
   "environment-variables": {
+    "Allow new decision requests from workspace notes. When disabled, participants can still read and close existing requests, and board requests remain available.": "Permite enviar pedidos de decisão a partir de notas do espaço de trabalho. Quando desativada, os participantes ainda podem consultar e encerrar pedidos existentes, e os pedidos nos quadros continuam disponíveis.",
     "Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode enviar ao mesmo destinatário nas últimas 24 horas, somando todos os espaços de trabalho.",
     "Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode receber nas últimas 24 horas, somando todos os remetentes e espaços de trabalho.",
     "Protect the HTTP endpoint": "Proteja o endpoint HTTP",

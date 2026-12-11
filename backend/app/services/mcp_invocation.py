@@ -8,11 +8,23 @@ from datetime import datetime, timezone
 from pydantic import ValidationError as SchemaValidationError
 
 from app.core.auth import current_agent_id
+from app.core.webhook_receipts import is_webhook_tool
 from app.exceptions import ConflictError, ResourceNotFoundError, ValidationError
+from app.models.mcp_invocation import MCPInvocation
 from app.repositories.mcp_invocation import MCPInvocationRepository
-from app.schemas.mcp_invocation import MCPInvocationCreate
+from app.schemas.mcp_invocation import MCPInvocationCreate, MCPInvocationRead
 from app.services.session_events import queue_after_commit
 from app.services.session_work_link import SessionWorkLinkService
+
+
+_PRIVATE_SUMMARIES = {"arguments_summary": None, "result_summary": None, "error_message": None}
+
+
+def _receipt(row: MCPInvocation) -> MCPInvocationRead:
+    receipt = MCPInvocationRead.model_validate(row)
+    if is_webhook_tool(receipt.tool_name):
+        return receipt.model_copy(update=_PRIVATE_SUMMARIES)
+    return receipt
 
 
 class MCPInvocationService:
@@ -50,7 +62,7 @@ class MCPInvocationService:
     async def get(self, owner_id, invocation_id):
         agent = await self._principal(owner_id)
         row = await self.repo.get(invocation_id, owner_id, agent.id if agent else None)
-        return await self._visible(row, owner_id, agent)
+        return _receipt(await self._visible(row, owner_id, agent))
 
     async def record(self, owner_id, data: MCPInvocationCreate):
         try:
@@ -74,9 +86,14 @@ class MCPInvocationService:
                 if data.workspace_slug
                 else None
             )
+            # Hash the original canonical envelope above. Old retries must still
+            # match their stored digest even when their text is now withheld.
+            values = data.model_dump()
+            if is_webhook_tool(data.tool_name):
+                values.update(_PRIVATE_SUMMARIES)
             inserted = await self.repo.insert(
                 {
-                    **data.model_dump(),
+                    **values,
                     "owner_id": owner_id,
                     "agent_id": agent_id,
                     "workspace_id": workspace.id if workspace else None,
@@ -100,4 +117,4 @@ class MCPInvocationService:
                 queue_after_commit(self.db, refreshes)
         if existing.payload_hash != digest:
             raise ConflictError("Invocation ID already has a different outcome")
-        return existing
+        return _receipt(existing)

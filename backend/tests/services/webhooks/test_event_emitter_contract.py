@@ -1,24 +1,7 @@
 # Copyright (c) 2026 Valaris Studio
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
-"""Tier-1 contract tests for webhook delivery — keyless, CI-safe.
-
-These close the mock-blindness in the legacy delivery tests. Those patched
-``httpx.AsyncClient`` wholesale and asserted on the *kwargs we handed a fake*
-(``mock_client.post.call_args``), so they never proved the signed request was
-actually built or that ``X-Webhook-Signature-256`` reached the wire.
-
-Here we inject an ``httpx.MockTransport`` into the real ``httpx.AsyncClient``
-(mirroring the git-adapter precedent — ``GitHubAdapter(async_transport=...)``
-in tests/integrations/git/adapters/test_github_adapter.py). A real request is
-constructed and serialized; the handler inspects the real ``httpx.Request``
-and we assert the exact signed body bytes, the signature header, and that a
-receiver re-hashing the received body reproduces our signature. Response-shape
-branching (2xx / non-2xx / timeout / connection-error) is exercised through
-the same real seam.
-
-No network, no credentials — a keyless clone runs these in CI and stays green.
-"""
+"""Wire contract for signed webhook requests using an injected HTTPX transport."""
 
 from __future__ import annotations
 
@@ -241,3 +224,117 @@ async def test_fanout_signs_each_subscriber_with_its_own_secret(
     # Same body, different secret → different signature. Proves per-webhook
     # signing (not one shared signature blasted to all subscribers).
     assert seen["https://a.example/hook"] != seen["https://b.example/hook"]
+
+
+@pytest.mark.parametrize("payload_format", ["slack", "teams"])
+async def test_chat_notification_uses_receiver_format_and_activity_summary(
+    db_session, test_user, test_workspace, payload_format, caplog
+):
+    webhook = await _seed_webhook(
+        db_session, test_workspace, test_user, url="https://example.com/hook/private-token"
+    )
+    webhook.payload_format = payload_format
+    captured = {}
+    caplog.set_level("INFO")
+    await EventEmitter(db_session).emit(
+        test_workspace.id,
+        "card.created",
+        {"summary": "Created card Launch <!channel>", "changes": {"body": "internal draft"}},
+        transport=_capturing_handler(captured),
+    )
+
+    body = json.loads(captured["body"])
+    if payload_format == "slack":
+        assert "Backplane" in body["text"]
+        assert "Created card Launch &lt;!channel&gt;" in body["text"]
+        assert body["mrkdwn"] is False
+    else:
+        assert body["type"] == "message"
+        attachment, = body["attachments"]
+        assert attachment["contentUrl"] is None
+        assert attachment["contentType"] == "application/vnd.microsoft.card.adaptive"
+        card = attachment["content"]
+        assert card["type"] == "AdaptiveCard"
+        assert "Created card Launch <!channel>" in json.dumps(card["body"])
+    assert "internal draft" not in captured["body"].decode()
+    assert "private-token" not in caplog.text
+
+
+@pytest.mark.parametrize("status", [202, 302, 503])
+async def test_manual_test_targets_one_paused_hook_and_preserves_health(
+    db_session, test_user, test_workspace, status
+):
+    selected = await _seed_webhook(db_session, test_workspace, test_user)
+    selected.is_active = False
+    selected.failure_count = 9
+    selected.payload_format = "teams"
+    await db_session.flush()
+    await _seed_webhook(db_session, test_workspace, test_user, url="https://other.example/hook")
+    received = []
+
+    def receiver(request):
+        received.append(request)
+        return httpx.Response(status, headers={"Location": "https://other.example/follow"})
+
+    result = await EventEmitter(db_session).send_test(selected, transport=httpx.MockTransport(receiver))
+
+    assert result == {"delivered": status == 202, "status_code": status}
+    request, = received
+    assert str(request.url) == selected.url
+    assert request.headers["X-Webhook-Event"] == "webhook.test"
+    assert "Backplane" in json.loads(request.content)["attachments"][0]["content"]["body"][0]["text"]
+    await db_session.refresh(selected)
+    assert selected.failure_count == 9
+    assert selected.last_delivered_at is None
+    assert selected.is_active is False
+
+
+async def test_delivery_connects_to_checked_address_and_keeps_tls_hostname(
+    db_session, test_user, test_workspace, monkeypatch
+):
+    import socket
+
+    webhook = await _seed_webhook(db_session, test_workspace, test_user)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *args, **kw: [
+        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))
+    ])
+    sent = []
+
+    async def accept(self, request):
+        sent.append(request)
+        return httpx.Response(204)
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", accept)
+    result = await EventEmitter(db_session).send_test(webhook)
+
+    assert result["delivered"] is True
+    request, = sent
+    assert request.url.host == "93.184.216.34"
+    assert request.headers["Host"] == "example.com"
+    assert request.extensions["sni_hostname"] == "example.com"
+
+
+async def test_delivery_health_announced_once_after_fanout_commits(
+    db_session, test_user, test_workspace, monkeypatch
+):
+    import asyncio
+    from unittest.mock import AsyncMock
+
+    from app.core.event_bus import event_bus
+
+    await _seed_webhook(db_session, test_workspace, test_user)
+    await _seed_webhook(db_session, test_workspace, test_user, url="https://other.example/hook")
+    await db_session.commit()
+    await asyncio.sleep(0)
+    publish = AsyncMock()
+    monkeypatch.setattr(event_bus, "publish", publish)
+
+    await EventEmitter(db_session).emit(
+        test_workspace.id, "card.created", {}, transport=_capturing_handler({})
+    )
+    publish.assert_not_awaited()
+    await db_session.commit()
+    await asyncio.sleep(0)
+    publish.assert_awaited_once()
+    assert publish.await_args.kwargs["event_type"] == "webhook.changed"
+    assert publish.await_args.kwargs["workspace_id"] == test_workspace.id

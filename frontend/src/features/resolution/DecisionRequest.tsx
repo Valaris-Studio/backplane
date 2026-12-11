@@ -13,17 +13,18 @@ import { useMembers } from "@/features/members/api/use-members";
 import {
   decisionLink,
   decisionPath,
-  useDecisionRequestOwner,
+  useDecisionRequestProfile,
   privateFreshness,
   type Decision,
 } from "./api";
+import { decisionRowBoard } from "./decision-links";
 import { resolutionKeys } from "@/lib/query-keys";
 import { api } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 
 interface Source {
   slug: string;
-  board: string;
+  board: string | null;
   kind: "card" | "note";
   id: string;
   title: string;
@@ -77,23 +78,47 @@ interface RequestProps {
 }
 
 export function RequestDecision(props: RequestProps) {
-  const owner = useDecisionRequestOwner();
+  const profile = useDecisionRequestProfile();
   const { slug, board, kind, id } = props.source;
-  return owner ? (
+  if (
+    !profile ||
+    (board === null &&
+      (kind !== "note" ||
+        profile.workspace_note_decision_requests_available === undefined))
+  )
+    return null;
+  return (
     <SourceRequest
-      key={JSON.stringify([owner, slug, board, kind, id])}
-      owner={owner}
+      key={JSON.stringify([profile.id, slug, board, kind, id])}
+      owner={profile.id}
+      writer={
+        board !== null ||
+        profile.workspace_note_decision_requests_available === true
+      }
       {...props}
     />
-  ) : null;
+  );
 }
 
 function SourceRequest({
   source,
   disabled,
   owner,
-}: RequestProps & { owner: string }) {
+  writer,
+}: RequestProps & { owner: string; writer: boolean }) {
   const { t } = useTranslation();
+  const workspaceNote = source.board === null;
+  const members = useMembers(source.slug, { enabled: workspaceNote && writer });
+  const canStart =
+    writer &&
+    (!workspaceNote ||
+      (members.isSuccess &&
+        members.data.some(
+          (member) =>
+            member.user_id === owner &&
+            !!member.role &&
+            member.role !== "viewer",
+        )));
   const button = useRef<HTMLButtonElement>(null);
   const saved = useRef({ question: "", person: "", occurrence: 0 });
   const [draft, setDraft] = useState<typeof saved.current | null>(null);
@@ -117,7 +142,16 @@ function SourceRequest({
       ).data.items,
   });
   const historyItems =
-    history.isSuccess && history.isFetchedAfterMount ? history.data : [];
+    history.isSuccess && history.isFetchedAfterMount
+      ? history.data.filter(
+          (row) =>
+            row.workspace === source.slug &&
+            decisionRowBoard(row) === source.board &&
+            row.source_type === source.kind &&
+            row.source_id === source.id &&
+            (row.sender_id === owner || row.responder_id === owner),
+        )
+      : [];
   // A replay can confirm a question older than the first page of source history.
   // Re-read that receipt in its own authorization scope before exposing the link.
   const receipt = useQuery({
@@ -140,7 +174,7 @@ function SourceRequest({
           return data.id === confirmed.id &&
             data.sender_id === owner &&
             data.workspace === source.slug &&
-            data.board_id === source.board &&
+            decisionRowBoard(data) === source.board &&
             data.source_type === source.kind &&
             data.source_id === source.id
             ? data
@@ -170,20 +204,22 @@ function SourceRequest({
   }, []);
   return (
     <>
-      <Button
-        ref={button}
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onPointerDown={(e) => {
-          const current = selectedAsk(e.currentTarget);
-          if (current.question) saved.current = current;
-        }}
-        onClick={() => setDraft({ ...saved.current })}
-      >
-        {t("decision.request")}
-      </Button>
+      {canStart && (
+        <Button
+          ref={button}
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          onPointerDown={(e) => {
+            const current = selectedAsk(e.currentTarget);
+            if (current.question) saved.current = current;
+          }}
+          onClick={() => setDraft({ ...saved.current })}
+        >
+          {t("decision.request")}
+        </Button>
+      )}
       {target && (
         <Link
           className="underline"
@@ -192,7 +228,10 @@ function SourceRequest({
           {t("decision.view")}
         </Link>
       )}
-      {draft && (
+      {(!canStart || disabled) && (
+        <RequestHistory source={source} history={historyItems} />
+      )}
+      {draft && canStart && !disabled && (
         <Review
           source={source}
           initial={draft}
@@ -307,27 +346,32 @@ function Review({
         if (!open && !busy) cancel.mutate();
       }}
     >
-      <DialogContent>
+      <DialogContent className="grid-cols-1 [overflow-wrap:anywhere]">
         <DialogTitle>{t("decision.request")}</DialogTitle>
         <p>
-          {t("decision.source", {
-            title: preview.data?.source_title ?? source.title,
-          })}
+          {t(
+            source.board === null
+              ? "decision.workspaceNoteSource"
+              : "decision.source",
+            {
+              title: preview.data?.source_title ?? source.title,
+            },
+          )}
         </p>
-        <label className="grid gap-1">
+        <label className="grid min-w-0 grid-cols-1 gap-1">
           {t("decision.question")}
           <textarea
             value={question}
             maxLength={4000}
             disabled={busy}
-            className="rounded-md border bg-background p-2"
+            className="w-full min-w-0 rounded-md border bg-background p-2"
             onChange={(e) => setQuestion(e.target.value)}
           />
         </label>
-        <label className="grid gap-1">
+        <label className="grid min-w-0 grid-cols-1 gap-1">
           {t("decision.recipient")}
           <select
-            className="rounded-md border bg-background p-2"
+            className="w-full min-w-0 rounded-md border bg-background p-2"
             value={person}
             disabled={busy}
             onChange={(e) => setPerson(e.target.value)}
@@ -354,7 +398,7 @@ function Review({
             )}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
           <Button
             variant="ghost"
             disabled={busy}
@@ -371,24 +415,36 @@ function Review({
             {t("decision.send")}
           </Button>
         </div>
-        {history.length > 0 && (
-          <details>
-            <summary>{t("decision.history")}</summary>
-            <ul>
-              {history.map((row) => (
-                <li key={row.id}>
-                  <Link
-                    className="underline"
-                    to={decisionLink(source.slug, source.board, row.id)}
-                  >
-                    {row.question}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        <RequestHistory source={source} history={history} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RequestHistory({
+  source,
+  history,
+}: {
+  source: Source;
+  history: Decision[];
+}) {
+  const { t } = useTranslation();
+  if (!history.length) return null;
+  return (
+    <details>
+      <summary>{t("decision.history")}</summary>
+      <ul>
+        {history.map((row) => (
+          <li key={row.id}>
+            <Link
+              className="underline"
+              to={decisionLink(source.slug, source.board, row.id)}
+            >
+              {row.question}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

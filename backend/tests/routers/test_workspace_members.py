@@ -3,7 +3,6 @@
 
 import uuid
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
@@ -11,7 +10,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
 from app.models.notifications.notification import Notification
 from app.models.user import User
@@ -45,11 +43,12 @@ async def workspace_with_member(
 
 @pytest_asyncio.fixture
 async def member_client(
+    http_app_factory,
     db_session: AsyncSession,
     member_user: User,
 ) -> AsyncClient:
     """Client authenticated as member_user (member role, not admin/owner)."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -334,11 +333,12 @@ async def workspace_with_admin(
 
 @pytest_asyncio.fixture
 async def admin_client(
+    http_app_factory,
     db_session: AsyncSession,
     admin_user: User,
 ) -> AsyncClient:
     """Client authenticated as admin_user (admin role, not owner)."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

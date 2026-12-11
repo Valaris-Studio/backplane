@@ -2,10 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const ES_MCP_TOOL_CATALOG = {
-  "Read your private watches, questions awaiting your answer and eligible shared approvals across accessible workspaces.": "Consulta tus seguimientos privados, las preguntas pendientes de tu respuesta y las aprobaciones compartidas que puedes decidir en tus espacios de trabajo.",
+  "Destination display name.": "Nombre del destino.",
+  "Message format. Choose generic, slack, or teams.": "Formato del mensaje. Elige generic, slack o teams.",
+  "Signing secret for generic JSON.": "Secreto de firma para JSON genérico.",
+  "Read decisions you received or sent, their history, private watches and eligible shared approvals across accessible workspaces.": "Consulta las decisiones que recibiste o enviaste, su historial, tus seguimientos privados y las aprobaciones compartidas que puedes decidir en los espacios a los que tienes acceso.",
   "Workspace slug. Omit to include all accessible workspaces.": "Slug del espacio de trabajo. Omítelo para incluir todos los espacios a los que tienes acceso.",
   "Watch lifecycle to list: active (default) or closed.": "Estado de los seguimientos que quieres consultar: active (predeterminado) o closed.",
-  "Continue questions, watches or approvals independently. Omit to read the overview.": "Continúa cada sección por separado con questions, watches o approvals. Omite el parámetro para ver el resumen.",
+  "Choose questions, paused_questions, sent_questions, question_history, watches or approvals. Omit for the overview.": "Elige questions, paused_questions, sent_questions, question_history, watches o approvals. Omite el parámetro para ver el resumen.",
   "Opaque continuation for the same section, workspace and status.": "Cursor de continuación para la misma sección, el mismo espacio de trabajo y el mismo estado.",
   "Maximum results per section, 1–100. Defaults to 20.": "Máximo de resultados por sección, de 1 a 100. El valor predeterminado es 20.",
   "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection.": "UUID de entrega que devuelve get_my_briefing. Envía solo este parámetro para leer la fuente y seleccionar el fragmento exacto.",
@@ -1084,7 +1087,6 @@ const ES_MCP_TOOL_CATALOG = {
   "Delivery URL for webhook payloads (https in production).": "URL de entrega; https en producción.",
   "Events to subscribe to: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed, plus the activity.* namespace (activity.card.moved, activity.note.updated, ...). Bare card.*/column.* names still work but are deprecated aliases of activity.card.*/activity.column.*.":
     "Eventos a los que puedes suscribirte: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed y el namespace activity.* (activity.card.moved, activity.note.updated, ...). Los nombres sin prefijo card.*/column.* todavía funcionan, pero son alias obsoletos de activity.card.*/activity.column.*.",
-  "HMAC signing secret used to sign every delivery.": "Secret HMAC para firmar entregas.",
   "Payloads are signed HMAC-SHA256 with your secret: the X-Webhook-Signature-256 header carries sha256=<hex> and X-Webhook-Event names the event — verify on the receiver.":
     "Los payloads se firman con HMAC-SHA256 usando tu secret: el header X-Webhook-Signature-256 contiene sha256=<hex> y X-Webhook-Event identifica el evento. Verifica la firma en el receptor.",
   "The URL is SSRF-guarded at registration: https-only outside development, and hosts resolving to private/internal addresses are rejected.":
@@ -1913,6 +1915,7 @@ const ES_MCP_PROMPT_CATALOG = {
 } as const;
 
 const ES_EVENT_TAXONOMY = {
+  "An empty signal prompts workspace admins to refresh the destination list after a configuration change or delivery.": "Una señal vacía indica a los administradores que deben actualizar la lista de destinos tras un cambio de configuración o una entrega.",
   "Every relevant mutation publishes through the event-bus interface selected by ": "Toda mutación relevante se publica mediante la interfaz del bus de eventos seleccionada por ",
   " delivers only to subscribers in the same process; ": " solo entrega a suscriptores del mismo proceso; ",
   " preserves that local fan-out and adds cross-instance delivery through Postgres LISTEN/NOTIFY. Both feed WebSocket connections and the origin instance's external-webhook subscriber. Events carry a": " conserva esa distribución local y añade entrega entre instancias mediante Postgres LISTEN/NOTIFY. Ambos alimentan las conexiones WebSocket y el suscriptor de webhooks externos de la instancia de origen. Los eventos incluyen un",
@@ -2157,6 +2160,7 @@ const ES_API_AUTHENTICATION_MODES = {
 } as const;
 
 const ES_ENVIRONMENT_VARIABLES = {
+  "Allow new decision requests from workspace notes. When disabled, participants can still read and close existing requests, and board requests remain available.": "Permite enviar solicitudes de decisión desde notas de espacio. Si se desactiva, los participantes pueden seguir consultando y cerrando las solicitudes existentes y las solicitudes de tablero siguen disponibles.",
   "Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.": "Número máximo de solicitudes de decisión que una persona puede enviar al mismo destinatario en las últimas 24 horas, sumando todos los espacios de trabajo.",
   "Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.": "Número máximo de solicitudes de decisión que una persona puede recibir en las últimas 24 horas, sumando todos los remitentes y espacios de trabajo.",
     "Protect the HTTP endpoint": "Protege el endpoint HTTP",

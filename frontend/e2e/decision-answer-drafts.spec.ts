@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test, type Page } from "@playwright/test";
+import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 async function tabHidden(page: Page, hidden: boolean) {
   await page.evaluate((isHidden) => {
@@ -18,7 +19,7 @@ async function tabHidden(page: Page, hidden: boolean) {
 }
 
 for (const view of ["list", "detail"]) {
-  test(`decision answer draft in the ${view} survives tab changes only with fresh access`, async ({
+  test(`decision answer draft opened from the ${view} survives tab changes only with fresh access`, async ({
     page,
     baseURL,
   }) => {
@@ -28,11 +29,14 @@ for (const view of ["list", "detail"]) {
       board_id: "board",
       source_type: "card",
       source_id: "card",
+      source_title: "Release",
       question: "Release today?",
+      sender_id: "sender",
       sender_name: "Sender",
       responder_id: "responder",
       responder_name: "Responder",
       board_frozen: false,
+      sent_at: "2026-12-10T11:00:00Z",
     };
     const other = { ...source, id: "question-two", question: "Which version?" };
     const detailPath =
@@ -53,10 +57,14 @@ for (const view of ["list", "detail"]) {
       if (path === "/workspaces")
         return route.fulfill({ json: [{ id: "w", slug: "lab", name: "Lab" }] });
       const allowed = hasAccess && source.responder_id === identity;
-      if (path === detailPath) {
+      const selected = [source, other].find(
+        (q) =>
+          path === `/workspaces/lab/boards/board/decision-requests/${q.id}`,
+      );
+      if (selected) {
         await pauseReads;
         return allowed
-          ? route.fulfill({ json: source })
+          ? route.fulfill({ json: selected })
           : route.fulfill({ status: 404, json: {} });
       }
       if (path === "/me/resolution-center") {
@@ -66,10 +74,23 @@ for (const view of ["list", "detail"]) {
             checked_at: "2026-12-10T12:00:00Z",
             watches: { status: "complete", items: [] },
             approvals: { status: "complete", items: [] },
+            sent_questions: { status: "complete", items: [], total: 0 },
+            paused_questions: {
+              status: "complete",
+              items: allowed && source.board_frozen ? [source] : [],
+            },
+            question_history: { status: "complete", items: [], total: 0 },
             questions:
               view === "detail"
                 ? { status: "truncated", items: [], next_cursor: "more" }
-                : { status: "complete", items: allowed ? [source, other] : [] },
+                : {
+                    status: "complete",
+                    items: allowed
+                      ? source.board_frozen
+                        ? [other]
+                        : [source, other]
+                      : [],
+                  },
           },
         });
       }
@@ -87,6 +108,11 @@ for (const view of ["list", "detail"]) {
           ? "?question=question-one&workspace=lab&board=board"
           : ""),
     );
+    const openQuestion = (name: string) =>
+      page.getByRole("link", { name, exact: true }).click();
+    const backToList = () =>
+      page.getByRole("link", { name: en.resolution.backToDecisions }).click();
+    if (view === "list") await openQuestion(source.question);
     const field = (question: string) =>
       page
         .getByRole("article")
@@ -102,9 +128,7 @@ for (const view of ["list", "detail"]) {
       release = resolve;
     });
     const rechecking = page.waitForRequest(
-      (r) =>
-        new URL(r.url()).pathname ===
-        "/api" + (view === "list" ? "/me/resolution-center" : detailPath),
+      (r) => new URL(r.url()).pathname === "/api" + detailPath,
     );
     await tabHidden(page, false);
     await rechecking;
@@ -112,23 +136,43 @@ for (const view of ["list", "detail"]) {
     pauseReads = undefined;
     release();
     await expect(input).toHaveValue(draft);
-    if (view === "list") await expect(field(other.question)).toHaveValue("");
+    if (view === "list") {
+      await backToList();
+      await openQuestion(other.question);
+      await expect(field(other.question)).toHaveValue("");
+      await backToList();
+      await openQuestion(source.question);
+      await expect(input).toHaveValue(draft);
+    }
+
+    if (view === "list") {
+      source.board_frozen = true;
+      await backToList();
+      await expect(
+        page.getByRole("heading", { name: en.resolution.pausedQuestions }),
+      ).toBeVisible();
+      await openQuestion(source.question);
+      await expect(
+        page.getByText(en.decision.frozen, { exact: true }),
+      ).toBeVisible();
+      await expect(input).toHaveCount(0);
+      source.board_frozen = false;
+      await backToList();
+      await openQuestion(source.question);
+      await expect(input).toHaveValue(draft);
+    }
 
     await tabHidden(page, true);
     await expect(input).toHaveCount(0);
     hasAccess = false;
-    const sourceCheck =
-      view === "detail"
-        ? page.waitForResponse(
-            (r) =>
-              new URL(r.url()).pathname === "/api" + detailPath &&
-              r.status() === 404,
-          )
-        : undefined;
+    const sourceCheck = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api" + detailPath && r.status() === 404,
+    );
     await tabHidden(page, false);
     await sourceCheck;
     await expect(
-      page.getByText("No decisions need your answer."),
+      page.getByText(en.resolution.accessUnavailable, { exact: true }),
     ).toBeVisible();
     await expect(input).toHaveCount(0);
     hasAccess = true;
@@ -139,15 +183,18 @@ for (const view of ["list", "detail"]) {
     await tabHidden(page, true);
     await expect(input).toHaveCount(0);
     identity = "second-account";
+    const secondAccount = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === "/api" + detailPath && r.status() === 404,
+    );
     await tabHidden(page, false);
+    await secondAccount;
     await expect(
-      page.getByText("No decisions need your answer."),
+      page.getByText(en.resolution.accessUnavailable, { exact: true }),
     ).toBeVisible();
     await expect(input).toHaveCount(0);
     await tabHidden(page, true);
-    await expect(page.getByText("No decisions need your answer.")).toHaveCount(
-      0,
-    );
+    await expect(page.getByRole("article")).toHaveCount(0);
     identity = "responder";
     await tabHidden(page, false);
     await expect(input).toHaveValue("");

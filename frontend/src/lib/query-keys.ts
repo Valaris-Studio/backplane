@@ -103,6 +103,11 @@ export const definitionKeys = {
     [...definitionKeys.byBoard(slug, boardId), { configured }] as const,
 };
 
+export const webhookKeys = {
+  list: (slug: string) => ["webhooks", slug, "list"] as const,
+  events: (slug: string) => ["webhooks", slug, "events"] as const,
+};
+
 export const channelKeys = {
   byWorkspace: (slug: string) => ["channels", slug] as const,
 };
@@ -466,8 +471,9 @@ export const completionKeys = {
 };
 
 export const resolutionKeys = {
-  count: (owner: string) => [...resolutionKeys.owner(owner), "count"] as const,
-  decision: (owner: string, slug: string, board: string, id: string) =>
+  count: (owner: string, workspace?: string, membership?: string[]) =>
+    [...resolutionKeys.owner(owner), "count", workspace, membership] as const,
+  decision: (owner: string, slug: string, board: string | null, id: string) =>
     [...resolutionKeys.owner(owner), "question", slug, board, id] as const,
   owner: (owner: string) => ["personal-resolution", owner] as const,
   center: (owner: string, workspace: string, status: string, section?: string, cursor?: string) =>

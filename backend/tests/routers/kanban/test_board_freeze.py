@@ -25,7 +25,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
 from app.models.kanban.board import Board
 from app.models.user import User
@@ -38,8 +37,8 @@ BASE_URL = "/api/workspaces/default/boards"
 # --- role-scoped clients (mirrors tests/routers/test_workspace_members.py) ---
 
 
-def _client_app(db_session: AsyncSession, user: User):
-    app = create_app()
+def _client_app(http_app_factory, db_session: AsyncSession, user: User):
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -66,31 +65,37 @@ async def _add_role_user(
 
 
 @pytest_asyncio.fixture
-async def admin_client(db_session: AsyncSession, test_workspace: Workspace) -> AsyncClient:
+async def admin_client(
+    http_app_factory, db_session: AsyncSession, test_workspace: Workspace
+) -> AsyncClient:
     user = await _add_role_user(
         db_session, test_workspace, "freeze-admin@valaris.dev", WorkspaceRole.admin
     )
-    transport = ASGITransport(app=_client_app(db_session, user))
+    transport = ASGITransport(app=_client_app(http_app_factory, db_session, user))
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
 
 @pytest_asyncio.fixture
-async def member_client(db_session: AsyncSession, test_workspace: Workspace) -> AsyncClient:
+async def member_client(
+    http_app_factory, db_session: AsyncSession, test_workspace: Workspace
+) -> AsyncClient:
     user = await _add_role_user(
         db_session, test_workspace, "freeze-member@valaris.dev", WorkspaceRole.member
     )
-    transport = ASGITransport(app=_client_app(db_session, user))
+    transport = ASGITransport(app=_client_app(http_app_factory, db_session, user))
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 
 
 @pytest_asyncio.fixture
-async def viewer_client(db_session: AsyncSession, test_workspace: Workspace) -> AsyncClient:
+async def viewer_client(
+    http_app_factory, db_session: AsyncSession, test_workspace: Workspace
+) -> AsyncClient:
     user = await _add_role_user(
         db_session, test_workspace, "freeze-viewer@valaris.dev", WorkspaceRole.viewer
     )
-    transport = ASGITransport(app=_client_app(db_session, user))
+    transport = ASGITransport(app=_client_app(http_app_factory, db_session, user))
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
 

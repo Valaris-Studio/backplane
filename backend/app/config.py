@@ -60,6 +60,7 @@ class ContextBudgetCeilings(BaseModel):
 
 
 class Settings(BaseSettings):
+    WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED: bool = True
     DECISION_RECIPIENT_LIMIT: int = Field(12, ge=0)
     DECISION_PAIR_LIMIT: int = Field(3, ge=0)
     # 5433 is the host port dev compose publishes Postgres on

@@ -148,7 +148,7 @@
       "replacement": "update_note(mode='section')"
     }
   },
-  "listing_bytes": 98812,
+  "listing_bytes": 99531,
   "tool_count": 151,
   "tools": {
     "activate_catalog_skill": {
@@ -595,11 +595,13 @@
         "readOnlyHint": false
       },
       "category": "webhooks",
-      "description": "Create a webhook delivering workspace events to a URL, HMAC-SHA256 signed with the secret.",
+      "description": "Create an outgoing workspace webhook. Requires a workspace owner or admin.",
       "kind": "write",
       "params": {
         "events": "Event names; see ENUMS in the server instructions.",
-        "secret": "HMAC signing secret.",
+        "name": "Destination display name.",
+        "payload_format": "generic (signed JSON), slack, or teams (Workflows).",
+        "secret": "HMAC signing secret. Required for generic JSON.",
         "url": "Delivery URL (https-only outside development).",
         "workspace_slug": null
       },
@@ -1206,13 +1208,13 @@
         "readOnlyHint": true
       },
       "category": "activity",
-      "description": "Read my watches, actionable questions and approvals, or one delivered mention for selection.",
+      "description": "Read my received and sent decisions, decision history, private watches and eligible approvals.",
       "kind": "read",
       "params": {
         "cursor": "Continue with the original filters.",
         "limit": "Page size, 1–100.",
         "notification_id": "Source mode. Pass only the delivered mention UUID.",
-        "section": "Narrow or continue one section.",
+        "section": "Use questions for actionable requests, paused_questions for frozen boards, sent_questions for open requests I sent, or question_history for closed decisions.",
         "status": "Watch lifecycle filter.",
         "workspace": "Filter by workspace slug."
       },
@@ -2672,7 +2674,9 @@
         "delete": "True removes it permanently; alone. Pause with is_active=false instead.",
         "events": "REPLACES the whole subscription list.",
         "is_active": "false pauses deliveries, true resumes.",
-        "secret": "New HMAC secret.",
+        "name": "Destination display name.",
+        "payload_format": "generic (signed JSON), slack, or teams (Workflows).",
+        "secret": "New HMAC secret. Required when switching to generic JSON.",
         "url": "New delivery URL.",
         "webhook_id": "Webhook UUID.",
         "workspace_slug": null

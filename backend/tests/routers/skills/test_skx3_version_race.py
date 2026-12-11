@@ -32,7 +32,6 @@ from httpx import ASGITransport, AsyncClient, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.user import User
 from app.models.workspace import Workspace
 from app.repositories.skills.skill import SkillVersionRepository
@@ -65,8 +64,8 @@ PATCH_NOT_REACHED = (
 
 
 @pytest_asyncio.fixture
-async def http_client(db_session: AsyncSession) -> AsyncClient:
-    app = create_app()
+async def http_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

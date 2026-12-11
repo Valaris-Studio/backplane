@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
 from datetime import UTC, datetime
+from typing import get_args
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,6 +20,7 @@ from app.schemas.resolution_center import (
     CenterQuery,
     CenterWatchPage,
     QuestionPage,
+    QuestionSection,
     ResolutionCenter,
     UnsupportedQuestions,
 )
@@ -29,17 +31,24 @@ from app.services.personal_briefing import (
     require_personal_connection,
 )
 from app.services.personal_watches import PersonalWatchService
+from app.services.shared_questions import decision_for_viewer
 
 
 class ResolutionCenterService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def question_count(self, user):
+    async def _check_membership(self, sources: PersonalSources):
+        membership = await self.db.scalar(sources.workspace_ids().limit(1))
+        if sources.workspace is not None and membership is None:
+            raise ResourceNotFoundError("Workspace not found")
+
+    async def question_count(self, user: User, workspace: str | None = None):
         require_personal_connection()
-        return await SharedQuestionRepository(self.db).pending_count(
-            PersonalSources(user.id)
-        )
+        sources = PersonalSources(user.id, workspace)
+        if workspace is not None:
+            await self._check_membership(sources)
+        return await SharedQuestionRepository(self.db).pending_count(sources)
 
     async def read(self, user: User, query: CenterQuery) -> ResolutionCenter:
         require_personal_connection()
@@ -58,18 +67,21 @@ class ResolutionCenterService:
         """The caller has already established it may read `sources`, which
         decide whose items these are and how far they reach.
         `cursor_binding` ties continuations to that caller."""
-        membership = await self.db.scalar(sources.workspace_ids().limit(1))
-        if query.workspace is not None and membership is None:
-            raise ResourceNotFoundError("Workspace not found")
+        await self._check_membership(sources)
 
         center = ResolutionCenter(checked_at=datetime.now(UTC))
         if not include_questions:
             # Hosted grants were issued for watches and approvals only.
             center.questions = UnsupportedQuestions()
-        elif query.section in (None, "questions"):
-            center.questions = UnavailableSection()
-            async with optional_personal_section(self.db, "questions"):
-                center.questions = await self._questions(sources, query, cursor_binding)
+        else:
+            for section in get_args(QuestionSection):
+                if query.section in (None, section):
+                    page = UnavailableSection()
+                    async with optional_personal_section(self.db, section):
+                        page = await self._questions(
+                            sources, query, cursor_binding, section
+                        )
+                    setattr(center, section, page)
         if query.section in (None, "watches"):
             center.watches = UnavailableSection()
             async with optional_personal_section(self.db, "watches"):
@@ -90,22 +102,24 @@ class ResolutionCenterService:
                 center.approvals = await self._approvals(sources, query, cursor_binding)
         return center
 
-    async def _questions(self, sources, query, binding):
+    async def _questions(self, sources, query, binding, section: QuestionSection):
         cursor = ScopedCursor(
-            ["center-questions-v1", str(sources.user_id), query.workspace, *binding]
+            [f"center-{section}-v1", str(sources.user_id), query.workspace, *binding]
         )
         position = cursor.decode(query.cursor) if query.cursor else None
-        total, rows = await SharedQuestionRepository(self.db).pending_page(
-            sources, position, query.limit
+        total, rows = await SharedQuestionRepository(self.db).question_page(
+            sources, section, position, query.limit
         )
         next_cursor = None
         if len(rows) > query.limit:
             last = rows[query.limit - 1]
-            next_cursor = cursor.encode(last.sent_at, last.id)
+            next_cursor = cursor.encode(last.position_at, last.id)
         return QuestionPage(
             status="truncated" if next_cursor else "complete",
             total=total,
-            items=rows[: query.limit],
+            items=[
+                decision_for_viewer(row, sources.user_id) for row in rows[: query.limit]
+            ],
             next_cursor=next_cursor,
         )
 

@@ -16,7 +16,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, inspect, select, update
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agent_session import AgentSession, AgentSessionCapture
 from app.schemas.beacon import REDACTIONS_KEY, for_content_level
 from tests.test_agent_sessions import FIXTURE_EVENTS, ME, SESSIONS, record, upload
@@ -26,8 +25,8 @@ PROMPT_TEXT = "Inspect synthetic fixture"
 
 
 @pytest.fixture
-async def device_client(db_session):
-    app = create_app()
+async def device_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

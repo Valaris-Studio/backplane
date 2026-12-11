@@ -557,11 +557,11 @@ export const AGENTS_OBSERVABILITY_TOOL_DOCS: ToolDoc[] = [
     name: "get_my_resolution_center",
     category: "activity",
     kind: "read",
-    description: "Read your private watches, questions awaiting your answer and eligible shared approvals across accessible workspaces.",
+    description: "Read decisions you received or sent, their history, private watches and eligible shared approvals across accessible workspaces.",
     params: [
       { name: "workspace", required: false, description: "Workspace slug. Omit to include all accessible workspaces." },
       { name: "status", required: false, description: "Watch lifecycle to list: active (default) or closed." },
-      { name: "section", required: false, description: "Continue questions, watches or approvals independently. Omit to read the overview." },
+      { name: "section", required: false, description: "Choose questions, paused_questions, sent_questions, question_history, watches or approvals. Omit for the overview." },
       { name: "cursor", required: false, description: "Opaque continuation for the same section, workspace and status." },
       { name: "limit", required: false, description: "Maximum results per section, 1–100. Defaults to 20." },
       { name: "notification_id", required: false, description: "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection." },

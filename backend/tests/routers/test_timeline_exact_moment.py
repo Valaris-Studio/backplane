@@ -12,7 +12,6 @@ from sqlalchemy import delete, func, select, update
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.kanban.board import Board
 from app.models.timeline import (
     TimelineCheckpoint,
@@ -32,8 +31,8 @@ FIRST = 2**53 + 10_000
 
 
 @pytest_asyncio.fixture
-async def exact_client(history_factory, test_user):  # noqa: F811 — imported pytest fixture injection
-    app = create_app()
+async def exact_client(http_app_factory, history_factory, test_user):  # noqa: F811 — imported pytest fixture injection
+    app = http_app_factory()
 
     async def request_db():
         # Successful window requests must actually commit any queued work. A

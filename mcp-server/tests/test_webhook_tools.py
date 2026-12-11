@@ -130,3 +130,30 @@ async def test_get_webhook_reads_the_workspace_scoped_path(mock_client, ctx):
 
     mock_client.get.assert_called_once_with("/workspaces/acme/webhooks/wh-1")
     assert json.loads(result)["id"] == "wh-1"
+
+
+@pytest.mark.anyio
+async def test_create_slack_webhook_without_signing_secret(mock_client, ctx):
+    from valaris_mcp.tools.webhooks import create_webhook
+
+    mock_client.post.return_value = {"id": "wh-1"}
+    result = await create_webhook(
+        "acme", "https://example.org/slack", ["approval.created"],
+        name="Reviews", payload_format="slack", ctx=ctx,
+    )
+    mock_client.post.assert_called_once_with("/workspaces/acme/webhooks", {
+        "name": "Reviews", "payload_format": "slack",
+        "url": "https://example.org/slack", "events": ["approval.created"],
+    })
+    assert "secret you provided" not in json.loads(result)["_hint"]
+
+
+@pytest.mark.anyio
+async def test_update_destination_format_and_name(mock_client, ctx):
+    from valaris_mcp.tools.webhooks import update_webhook
+
+    mock_client.patch.return_value = {"id": "wh-1"}
+    await update_webhook("acme", "wh-1", name="Ops", payload_format="teams", ctx=ctx)
+    mock_client.patch.assert_called_once_with(
+        "/workspaces/acme/webhooks/wh-1", {"name": "Ops", "payload_format": "teams"},
+    )

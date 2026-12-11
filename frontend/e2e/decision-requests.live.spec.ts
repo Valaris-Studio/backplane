@@ -5,7 +5,11 @@ import { readFileSync } from "node:fs";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import es from "../src/i18n/locales/es.json" with { type: "json" };
 import pt from "../src/i18n/locales/pt-BR.json" with { type: "json" };
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+import { openDecisionPerson } from "./fixtures/decision-person";
+
+test.use({ trace: "off" });
 
 test("request one decision from a saved card or note", async ({
   browser,
@@ -16,28 +20,37 @@ test("request one decision from a saved card or note", async ({
   const data = JSON.parse(readFileSync(file!, "utf8"));
   test.skip(!data.recipient, "Requires decision fixtures");
   const copy = { en, es, "pt-BR": pt }[data.locale as "en" | "es" | "pt-BR"];
-  const origin = new URL(baseURL!);
-  expect(["localhost", "127.0.0.1"]).toContain(origin.hostname);
-  async function person(email: string, narrow = false) {
-    const context = await browser.newContext({
-      baseURL,
-      hasTouch: narrow,
-      viewport: narrow ? { width: 390, height: 844 } : undefined,
+  const sender = await openDecisionPerson(
+    browser,
+    baseURL!,
+    data.sender,
+    data.locale,
+  );
+  const responder = await openDecisionPerson(
+    browser,
+    baseURL!,
+    data.recipient,
+    data.locale,
+    true,
+  );
+  const peer = await openDecisionPerson(
+    browser,
+    baseURL!,
+    data.peer,
+    data.locale,
+  );
+  const center = "/-/resolution-center";
+  const historyLink = (page: Page) =>
+    page.getByRole("link", {
+      name: copy.resolution.decisionHistory,
+      exact: true,
     });
-    await context.addInitScript(
-      (locale) => localStorage.setItem("i18n-lang", locale),
-      data.locale,
-    );
-    await context.route(origin.origin + "/api/**", (route) =>
-      route.continue({
-        headers: { ...route.request().headers(), "x-user-email": email },
-      }),
-    );
-    return context.newPage();
+  const goBack = (page: Page) =>
+    page.getByRole("link", { name: copy.resolution.backToDecisions }).click();
+  async function viewHistory(page: Page) {
+    await page.goto(center);
+    await historyLink(page).click();
   }
-  const sender = await person(data.sender);
-  const responder = await person(data.recipient, true);
-  const peer = await person(data.peer);
   for (const kind of ["card", "note"]) {
     const tab = kind === "card" ? "kanban" : "notes";
     await sender.goto(
@@ -93,17 +106,63 @@ test("request one decision from a saved card or note", async ({
     await expect(
       sender.getByRole("link", { name: copy.decision.view }),
     ).toBeVisible();
+    const sourceUrl = sender.url();
+    await sender.goto("/-/resolution-center");
+    await sender.reload();
+    await expect(
+      sender.getByRole("combobox", { name: copy.resolution.workspace }),
+    ).toHaveValue("");
+    const question = `Ship the ${kind}?`;
+    const sent = sender.getByRole("region", {
+      name: copy.resolution.sentQuestions,
+    });
+    const received = responder.getByRole("region", {
+      name: copy.resolution.questions,
+    });
+    await expect(
+      sent.getByRole("link").filter({ hasText: question }),
+    ).toBeVisible();
+    await expect(
+      sender.getByText(copy.decision.empty, { exact: true }),
+    ).toBeVisible();
+    if (kind === "card") {
+      const scope = sender.getByRole("combobox", {
+        name: copy.resolution.workspace,
+      });
+      await scope.selectOption(data.slug);
+      await sent.getByRole("link").filter({ hasText: question }).click();
+      await goBack(sender);
+      await expect(scope).toHaveValue(data.slug);
+      await expect(
+        sent.getByRole("link").filter({ hasText: question }),
+      ).toBeVisible();
+      await sender.screenshot({
+        path: test.info().outputPath("sent-desktop.png"),
+      });
+    }
     await responder.goto("/");
     const badgeLink = responder
       .locator('a[href="/-/resolution-center"]')
       .first();
     await expect(badgeLink).toContainText("1");
     await badgeLink.click();
-    await expect(
-      responder.getByText(`Ship the ${kind}?`, { exact: false }).first(),
-    ).toBeVisible();
+    if (kind === "card") {
+      await expect(
+        received.getByRole("link").filter({ hasText: question }),
+      ).toBeVisible();
+      expect(
+        await responder.evaluate(
+          () => document.documentElement.scrollWidth - innerWidth,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await responder.screenshot({
+        path: test.info().outputPath("received-mobile.png"),
+      });
+    }
+    await received.getByRole("link").filter({ hasText: question }).click();
     await peer.goto("/-/resolution-center");
     await expect(peer.getByText(copy.decision.empty)).toBeVisible();
+    await expect(peer.getByText(question, { exact: false })).toHaveCount(0);
     if (kind === "card") {
       await responder
         .getByLabel(copy.decision.yourAnswer)
@@ -116,14 +175,41 @@ test("request one decision from a saved card or note", async ({
         .getByRole("button", { name: copy.decision.decline, exact: true })
         .tap();
     }
+    const outcome = (
+      kind === "card" ? copy.decision.answeredBy : copy.decision.declinedBy
+    ).replace("{{name}}", "recipient");
+    await expect(responder.getByText(outcome, { exact: true })).toBeVisible();
+    await goBack(responder);
     await expect(responder.getByText(copy.decision.empty)).toBeVisible();
-    await sender.reload();
+    for (const participant of [sender, responder]) {
+      await viewHistory(participant);
+      await expect(
+        participant.getByText(outcome, { exact: true }),
+      ).toBeVisible();
+      await participant.getByRole("link").filter({ hasText: question }).click();
+      await expect(
+        participant.getByText(outcome, { exact: true }),
+      ).toBeVisible();
+      if (kind === "card")
+        await expect(
+          participant.getByText("Yes, ship it.", { exact: true }),
+        ).toBeVisible();
+      await goBack(participant);
+      await expect(
+        participant.getByText(outcome, { exact: true }),
+      ).toBeVisible();
+    }
+    await viewHistory(peer);
+    await expect(
+      peer.getByText(copy.resolution.emptyHistory, { exact: true }),
+    ).toBeVisible();
+    await expect(peer.getByText(question, { exact: false })).toHaveCount(0);
+    await sender.goto(sourceUrl);
     await sender.getByRole("link", { name: copy.decision.view }).click();
     await expect(
-      sender.getByText(
-        kind === "card" ? "Yes, ship it." : copy.decision.declined,
-        { exact: true },
-      ),
+      sender.getByText(kind === "card" ? "Yes, ship it." : outcome, {
+        exact: true,
+      }),
     ).toBeVisible();
 
     if (kind === "card") {
@@ -132,13 +218,18 @@ test("request one decision from a saved card or note", async ({
       );
       await openReview(0);
       const sent = sender.waitForResponse(
-        (response) => response.url().endsWith("/confirm") && response.request().method() === "POST",
+        (response) =>
+          response.url().endsWith("/confirm") &&
+          response.request().method() === "POST",
       );
       await sender.getByRole("button", { name: copy.decision.send }).click();
       const confirmation = await sent;
       expect(confirmation.status()).toBe(201);
       const receipt = sender.getByRole("link", { name: copy.decision.view });
-      await expect(receipt).toHaveAttribute("href", new RegExp((await confirmation.json()).id + "$"));
+      await expect(receipt).toHaveAttribute(
+        "href",
+        new RegExp((await confirmation.json()).id + "$"),
+      );
       await receipt.click();
       await sender
         .getByRole("button", { name: copy.decision.resolveRequest })
@@ -160,7 +251,20 @@ test("request one decision from a saved card or note", async ({
       await expect(
         responder.getByText("The dates were agreed in planning."),
       ).toBeVisible();
+      await goBack(responder);
       await expect(responder.getByText(copy.decision.empty)).toBeVisible();
+      for (const participant of [sender, responder]) {
+        await viewHistory(participant);
+        await expect(
+          participant.getByText(attribution, { exact: true }),
+        ).toBeVisible();
+        await expect(
+          participant.getByRole("link").filter({ hasText: question }),
+        ).toHaveCount(2);
+      }
     }
   }
+  await Promise.all(
+    [sender, responder, peer].map((page) => page.context().close()),
+  );
 });

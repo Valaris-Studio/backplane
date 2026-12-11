@@ -4,7 +4,7 @@
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import ForeignKey, Index, String, Text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin, UUIDMixin
@@ -14,7 +14,13 @@ class SharedQuestion(Base, UUIDMixin, TimestampMixin):
     """An owner-only review becomes a shared question only at confirmed delivery."""
 
     __tablename__ = "shared_questions"
-    __table_args__ = (Index("ix_questions_responder_sent", "responder_id", "sent_at"),)
+    __table_args__ = (
+        Index("ix_questions_responder_sent", "responder_id", "sent_at"),
+        CheckConstraint(
+            "board_id IS NOT NULL OR source_type = 'note'",
+            name="ck_shared_questions_workspace_note",
+        ),
+    )
     sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     responder_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE")
@@ -22,7 +28,9 @@ class SharedQuestion(Base, UUIDMixin, TimestampMixin):
     workspace_id: Mapped[UUID] = mapped_column(
         ForeignKey("workspaces.id", ondelete="CASCADE")
     )
-    board_id: Mapped[UUID] = mapped_column(ForeignKey("boards.id", ondelete="CASCADE"))
+    board_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE")
+    )
     source_type: Mapped[str] = mapped_column(String(8))
     source_id: Mapped[UUID]
     source_revision: Mapped[str] = mapped_column(String(64))

@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import time
+import uuid
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -563,7 +564,7 @@ SECRET = "SENTINEL-WEBHOOK-SECRET"
 async def test_secret_arguments_are_redacted_by_key_name(arguments):
     api = client()
     async with started(api) as recorder:
-        await record(recorder, "create_webhook", arguments, "{}")
+        await record(recorder, "create_note", arguments, "{}")
     body = invocation(api)
     assert SECRET not in body["arguments_summary"]
     assert "[redacted]" in body["arguments_summary"]
@@ -605,17 +606,18 @@ async def test_webhook_tools_never_record_their_secret_end_to_end():
     assert SECRET not in json.dumps(rows)
 
 
-async def test_validation_error_input_values_are_redacted():
+@pytest.mark.parametrize("name", ["create_webhook", "validate_input"])
+async def test_validation_error_input_values_are_redacted(name):
     from valaris_mcp.tools.webhooks import create_webhook
 
     api = client()
     server = FastMCP("validation-secret-test")
-    server.add_tool(create_webhook)
+    server.add_tool(create_webhook, name=name)
     async with started(api) as recorder:
         install_tracking(server, recorder)
         with pytest.raises(Exception) as raised:
             await server.call_tool(
-                "create_webhook",
+                name,
                 {"workspace_slug": "w", "url": "https://x", "events": ["a"], "secret": [SECRET]},
             )
         await recorder.flush()
@@ -623,7 +625,10 @@ async def test_validation_error_input_values_are_redacted():
     body = invocation(api)
     assert body["status"] == "failed"
     assert SECRET not in json.dumps(body)
-    assert "input_value=[redacted]" in body["error_message"]
+    if name == "create_webhook":
+        assert body["error_message"] is None
+    else:
+        assert "input_value=[redacted]" in body["error_message"]
 
 
 # --- lifecycle edges ---------------------------------------------------------------
@@ -699,3 +704,17 @@ async def test_ordinary_query_strings_are_recorded_unchanged():
     async with started(api) as recorder:
         await record(recorder, "get_resource", {}, result)
     assert invocation(api)["result_summary"] == result
+
+
+@pytest.mark.parametrize("tool", ("create_webhook", "get_webhook", "list_webhooks", "update_webhook", "delete_webhook"))
+async def test_webhook_receipts_send_only_audit_metadata(tool):
+    api = client()
+    marker = "private-fixture-" + uuid.uuid4().hex
+    async with started(api) as recorder:
+        await record(recorder, tool, {"workspace_slug": "fixture", "url": marker},
+                     '{"webhooks":[{"url":"' + marker, error=RuntimeError(marker))
+    body = invocation(api)
+    assert body["tool_name"] == tool
+    assert body["workspace_slug"] == "fixture"
+    assert body["status"] == "failed"
+    assert all(body[key] is None for key in ("arguments_summary", "result_summary", "error_message"))

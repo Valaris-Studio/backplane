@@ -15,7 +15,6 @@ from httpx import ASGITransport, AsyncClient
 from app.core import rate_limit
 from app.core.rate_limit import UNAUTHENTICATED_LIMIT
 from app.database import get_db
-from app.main import create_app
 from tests.test_companion import device, enroll
 
 POLICY = "/api/companion/policy"
@@ -24,9 +23,9 @@ COMPANION = Path(__file__).parents[2] / "companion"
 
 
 @pytest.fixture
-async def office(db_session):
+async def office(http_app_factory, db_session):
     """Real auth and one shared client IP, as devices behind one NAT."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

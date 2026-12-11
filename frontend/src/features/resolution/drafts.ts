@@ -30,9 +30,13 @@ export class ResolutionDrafts {
   readonly edits = new Map<string, EditDraft>();
   readonly answers = new Map<
     string,
-    { workspace: string; text: string; requesterNote: boolean }
+    {
+      workspace: string;
+      board: string | null;
+      text: string;
+      requesterNote: boolean;
+    }
   >();
-  workspace = "";
   status: WatchStatus = "active";
 
   revokeMissingWorkspaces(visible: Set<string>) {

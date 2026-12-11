@@ -5,74 +5,109 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
+import { ApiError } from "@/lib/api-error";
 import { resolutionKeys } from "@/lib/query-keys";
 import { useDomainSync } from "@/hooks/useDomainSync";
 import { Button } from "@/components/ui/button";
+import { decisionRowBoard } from "./decision-links";
+import { PageStatus } from "./CenterPage";
 import { accessLost, useResolutionDrafts } from "./drafts";
 import {
   decisionPath,
+  decisionOrigin,
+  outcomeAttribution,
   privateFreshness,
   useBoardFreezeRefresh,
   useDecisionRequestOwner,
   type Decision,
 } from "./api";
 
-export function DecisionBadge() {
+export function DecisionBadge({
+  workspace,
+  membership,
+}: {
+  workspace?: string;
+  membership?: string[];
+}) {
   const owner = useDecisionRequestOwner();
-  const key = resolutionKeys.count(owner ?? "");
+  const key = resolutionKeys.count(owner ?? "", workspace, membership);
   useDomainSync("notification", key, { event: "notification.created" });
   useBoardFreezeRefresh(key);
   const count = useQuery({
     ...privateFreshness,
     queryKey: key,
     enabled: !!owner,
-    queryFn: async ({ signal }) =>
-      (
-        await api.get<{ count: number }>(
-          "/me/resolution-center/question-count",
-          { signal },
-        )
-      ).data.count,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<{ count: number; workspace?: string }>(
+        "/me/resolution-center/question-count",
+        { signal, params: { workspace: workspace || undefined } },
+      );
+      // A reader predating the workspace filter can return a global count.
+      return workspace && data.workspace !== workspace ? 0 : data.count;
+    },
   });
-  return owner && count.isSuccess && count.data > 0 ? (
+  return owner &&
+    count.isSuccess &&
+    count.isFetchedAfterMount &&
+    count.data > 0 ? (
     <span className="rounded-full bg-secondary px-2 text-xs">{count.data}</span>
   ) : null;
 }
 
-export function DecisionDetail({
-  owner,
-  workspace,
-  board,
-  id,
-}: {
+type DecisionLocation = {
   owner: string;
   workspace: string;
-  board: string;
+  board: string | null;
   id: string;
-}) {
-  const { t } = useTranslation();
+};
+
+function useDecisionDetail({ owner, workspace, board, id }: DecisionLocation) {
   const drafts = useResolutionDrafts();
   const detail = useQuery({
     ...privateFreshness,
     queryKey: resolutionKeys.decision(owner, workspace, board, id),
-    queryFn: async ({ signal }) =>
-      (
-        await api.get<Decision>(
-          decisionPath(workspace, board) + "/" + encodeURIComponent(id),
-          { signal },
-        )
-      ).data,
+    queryFn: async ({ signal }) => {
+      const { data } = await api.get<Decision>(
+        decisionPath(workspace, board) + "/" + encodeURIComponent(id),
+        { signal },
+      );
+      if (
+        data.id !== id ||
+        data.workspace !== workspace ||
+        decisionRowBoard(data) !== board ||
+        (owner !== data.sender_id && owner !== data.responder_id)
+      ) {
+        throw new ApiError("Decision unavailable", 404);
+      }
+      return data;
+    },
   });
   useEffect(() => {
-    if (accessLost(detail.error) || detail.data?.outcome)
+    const draft = drafts.answers.get(id);
+    if (
+      draft?.workspace === workspace &&
+      draft.board === board &&
+      (accessLost(detail.error) || detail.data?.outcome)
+    ) {
       drafts.answers.delete(id);
-  }, [detail.error, detail.data?.outcome, drafts, id]);
+    }
+  }, [detail.error, detail.data?.outcome, drafts, workspace, board, id]);
+  return detail;
+}
+
+// A draft can move between actionable and paused queues, or fall outside a page.
+// Only the authorized decision itself can establish that the draft has expired.
+export function DecisionDraftAccess(location: DecisionLocation) {
+  useDecisionDetail(location);
+  return null;
+}
+
+export function DecisionDetail(location: DecisionLocation) {
+  const detail = useDecisionDetail(location);
   return detail.isSuccess && detail.isFetchedAfterMount ? (
-    <DecisionRow owner={owner} item={detail.data} />
+    <DecisionRow owner={location.owner} item={detail.data} />
   ) : (
-    <p role="status">
-      {t(detail.isPending ? "common.loading" : "resolution.unavailable")}
-    </p>
+    <PageStatus loading={detail.isPending} error={detail.error} />
   );
 }
 
@@ -82,6 +117,20 @@ export function DecisionRow({
 }: {
   owner: string;
   item: Decision;
+}) {
+  const board = decisionRowBoard(item);
+  if (board === undefined) return <PageStatus loading={false} />;
+  return <AuthorizedDecision owner={owner} item={item} board={board} />;
+}
+
+function AuthorizedDecision({
+  owner,
+  item,
+  board,
+}: {
+  owner: string;
+  item: Decision;
+  board: string | null;
 }) {
   const { t } = useTranslation();
   const drafts = useResolutionDrafts();
@@ -96,6 +145,7 @@ export function DecisionRow({
     if (value)
       drafts.answers.set(item.id, {
         workspace: item.workspace,
+        board,
         text: value,
         requesterNote: requester,
       });
@@ -106,7 +156,7 @@ export function DecisionRow({
   const respond = useMutation({
     gcTime: 0,
     mutationFn: async (outcome: "answered" | "declined" | "resolved") => {
-      const path = decisionPath(item.workspace, item.board_id) + "/" + item.id;
+      const path = decisionPath(item.workspace, board) + "/" + item.id;
       if (outcome === "resolved")
         return api.post(path + "/resolve", { note: text.trim() ? text : null });
       return api.post(
@@ -124,16 +174,9 @@ export function DecisionRow({
     onSettled: () =>
       client.invalidateQueries({ queryKey: resolutionKeys.owner(owner) }),
   });
-  const dest =
-    "/" +
-    encodeURIComponent(item.workspace) +
-    "/boards/" +
-    item.board_id +
-    (item.source_type === "card" ? "/kanban?card=" : "/notes?note=") +
-    item.source_id;
   return (
     <article className="grid gap-2 rounded-lg border p-3">
-      <p className="whitespace-pre-wrap break-words font-medium">
+      <p className="whitespace-pre-wrap [overflow-wrap:anywhere] font-medium">
         {item.question}
       </p>
       <p className="text-sm text-muted-foreground">
@@ -142,23 +185,19 @@ export function DecisionRow({
           to: item.responder_name,
         })}{" "}
         ·{" "}
-        <Link className="underline" to={dest}>
-          {t("decision.openSource")}
+        <Link className="underline" to={decisionOrigin(item, board)}>
+          {item.source_title || t("decision.openSource")}
         </Link>
       </p>
-      {item.outcome === "resolved" ? (
+      {item.outcome ? (
         <>
-          <p>{t("decision.resolvedBy", { name: item.sender_name })}</p>
-          {item.resolution_note && (
-            <p className="whitespace-pre-wrap break-words">
-              {item.resolution_note}
+          <p>{outcomeAttribution(item, t)}</p>
+          {(item.resolution_note || item.answer) && (
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+              {item.outcome === "resolved" ? item.resolution_note : item.answer}
             </p>
           )}
         </>
-      ) : item.outcome ? (
-        <p className="whitespace-pre-wrap break-words">
-          {item.outcome === "declined" ? t("decision.declined") : item.answer}
-        </p>
       ) : item.board_frozen ? (
         <p>{t("decision.frozen")}</p>
       ) : owner === item.responder_id ? (

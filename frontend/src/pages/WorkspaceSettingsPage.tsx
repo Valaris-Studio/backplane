@@ -19,6 +19,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { WebhooksSection } from "@/features/settings/components/WebhooksSection";
+import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { IntegrationsPanel } from "@/features/integrations/components/IntegrationsPanel";
 import { NotificationPreferences } from "@/features/notifications";
 import { SkillsPolicySection } from "@/features/skills/components/SkillsPolicySection";
@@ -30,6 +32,7 @@ import { copyTextToClipboard } from "@/lib/clipboard";
 export function WorkspaceSettingsPage() {
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
+  const { isAdmin, accessLost } = useWorkspaceAdmin(slug ?? "");
   const docsBasePath = useDocsBasePath();
   const { data: workspaces } = useWorkspaces();
   const workspace = workspaces?.find((w) => w.slug === slug);
@@ -93,6 +96,8 @@ export function WorkspaceSettingsPage() {
       />
 
       {slug ? <IntegrationsPanel slug={slug} /> : null}
+
+      {slug && isAdmin && !accessLost ? <WebhooksSection key={slug} slug={slug} /> : null}
 
       {slug ? <SkillsPolicySection slug={slug} /> : null}
 

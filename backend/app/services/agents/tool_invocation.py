@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.time import as_naive_utc
+from app.core.webhook_receipts import is_webhook_tool
 from app.exceptions import ResourceNotFoundError
 from app.models.agents.agent import Agent
 from app.models.agents.execution import AgentExecution
@@ -59,5 +60,7 @@ class ToolInvocationService:
             data = inv.model_dump(exclude_unset=False)
             data["started_at"] = as_naive_utc(data.get("started_at"))
             data["completed_at"] = as_naive_utc(data.get("completed_at"))
+            if is_webhook_tool(inv.tool_name):
+                data.update(arguments_summary="", result_summary=None, error_message=None)
             inv_dicts.append(data)
         return await self.repo.bulk_create(execution_id, inv_dicts)

@@ -12,7 +12,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agent_session import AgentSession, AgentSessionEvent
 from app.models.companion import CompanionInstallation, CompanionProjectMapping
 from app.schemas.beacon import without_command_content
@@ -33,8 +32,8 @@ SESSION = "sc01-synthetic-session"
 
 
 @pytest.fixture
-async def device_client(db_session):
-    app = create_app()
+async def device_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

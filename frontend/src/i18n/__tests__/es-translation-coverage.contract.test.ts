@@ -91,6 +91,8 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "Bitbucket",
   "Gitea",
   "OAuth",
+  "Slack", // webhook destination products
+  "Teams",
   "Kanban",
   "Codex CLI", // third-party agent names in the remote MCP wizard
   "Claude Code",
@@ -109,6 +111,7 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "Loops",
   "Backlog", // columns.type.backlog is deliberately "Backlog" in es
   "Slug",
+  "Webhooks", // Spanish also uses webhook for this protocol
   "Token",
   "Tokens",
   "Tokens (7d)",

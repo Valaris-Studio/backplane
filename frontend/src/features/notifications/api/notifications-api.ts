@@ -27,6 +27,7 @@ export type NotificationCategory =
 export interface NotificationLink {
   kind: string;
   question_id?: string;
+  source_scope?: "workspace";
   workspace_slug?: string;
   board_id?: string | null;
   card_id?: string | null;

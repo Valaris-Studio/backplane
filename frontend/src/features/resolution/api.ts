@@ -8,6 +8,7 @@ import {
   useQueryClient,
   useMutation,
 } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
 import { meKeys, resolutionKeys } from "@/lib/query-keys";
 import type { CurrentUser } from "@/features/notifications/api/use-current-user";
@@ -17,10 +18,14 @@ export type WatchStatus = "active" | "closed";
 export interface Decision {
   id: string;
   workspace: string;
-  board_id: string;
+  board_id?: string | null;
+  source_scope?: "board" | "workspace";
   board_frozen: boolean;
   source_id: string;
   source_type: "card" | "note";
+  source_title?: string;
+  sent_at?: string;
+  responded_at?: string | null;
   sender_id: string;
   responder_id: string;
   sender_name: string;
@@ -34,27 +39,36 @@ export interface Decision {
 
 // Observe the profile already fetched by the app shell. Older servers omit
 // the capability and an authorization error closes owner-scoped controls.
-export function useDecisionRequestOwner() {
+export function useDecisionRequestProfile() {
   const profile = useQuery<CurrentUser>({
     queryKey: meKeys.me(),
     queryFn: skipToken,
   });
   return profile.isSuccess && profile.data.decision_requests_available
-    ? profile.data.id
+    ? profile.data
     : null;
 }
 
-export function decisionPath(slug: string, board: string) {
-  return `/workspaces/${encodeURIComponent(slug)}/boards/${encodeURIComponent(board)}/decision-requests`;
+export function useDecisionRequestOwner() {
+  return useDecisionRequestProfile()?.id ?? null;
 }
-export function decisionLink(slug: string, board: string, id: string) {
-  return (
-    "/-/resolution-center?" +
-    new URLSearchParams({ workspace: slug, board, question: id })
+
+export { decisionPath, decisionLink, decisionOrigin } from "./decision-links";
+
+export function outcomeAttribution(item: Decision, t: TFunction) {
+  if (item.outcome === "resolved")
+    return t("decision.resolvedBy", { name: item.sender_name });
+  return t(
+    item.outcome === "answered" ? "decision.answeredBy" : "decision.declinedBy",
+    {
+      name: item.responder_name,
+    },
   );
 }
 
-export type SectionName = "watches" | "approvals" | "questions";
+export type QuestionSection =
+  "questions" | "sent_questions" | "paused_questions" | "question_history";
+export type SectionName = "watches" | "approvals" | QuestionSection;
 
 interface SourceRef {
   workspace_id: string;
@@ -103,12 +117,13 @@ export type Section<T> =
   | { status: "truncated"; items: T[]; next_cursor: string; total?: number }
   | { status: "unavailable" };
 
-interface Center {
+type Center = Partial<
+  Record<QuestionSection, Section<Decision> | { status: "unsupported" }>
+> & {
   checked_at: string;
   watches?: Section<Watch>;
   approvals?: Section<Approval>;
-  questions?: Section<Decision> | { status: "unsupported" };
-}
+};
 
 // This global route has no single workspace socket. Revalidate while visible
 // so another client’s edits and membership loss reach an open private view.
@@ -125,13 +140,12 @@ export function useCenter(
   owner: string,
   workspace: string,
   status: WatchStatus,
-  section?: SectionName,
+  section: SectionName,
   cursor?: string,
 ) {
   return useQuery({
     ...privateFreshness,
     queryKey: resolutionKeys.center(owner, workspace, status, section, cursor),
-    enabled: !section || !!cursor,
     queryFn: async ({ signal }) =>
       (
         await api.get<Center>("/me/resolution-center", {

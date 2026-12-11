@@ -8,7 +8,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, func, select
 
 from app.database import get_db
-from app.main import create_app
 from app.models.workspace import WorkspaceMember
 from tests.routers.test_personal_briefing import personal_key
 from tests.services.test_personal_briefing import delivered_mention
@@ -20,8 +19,8 @@ SECOND_ASK = "Validate withdrawals."
 
 
 @pytest.fixture
-async def watch_client(db_session):
-    app = create_app()
+async def watch_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

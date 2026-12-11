@@ -42,7 +42,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.api_key import ApiKey
 from app.models.channels.channel import Channel, ChannelType
@@ -60,10 +59,10 @@ from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 
 
 @pytest_asyncio.fixture
-async def role_client(db_session: AsyncSession) -> AsyncClient:
+async def role_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """Client with NO get_current_user override: dev-tier X-User-Email and the
     real Bearer vlr_ agent path both run through app.core.auth as in prod."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

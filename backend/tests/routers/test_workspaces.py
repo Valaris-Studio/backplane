@@ -3,10 +3,12 @@
 
 from datetime import datetime, timedelta, timezone
 
-from httpx import AsyncClient
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.database import get_db
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
 from app.models.agents.agent import Agent
 from app.models.agents.execution import AgentExecution
@@ -309,18 +311,11 @@ async def test_remove_member(
 # response-shape assertions, not these.
 
 
-import pytest_asyncio
-from httpx import ASGITransport
-
-from app.database import get_db
-from app.main import create_app
-
-
 @pytest_asyncio.fixture
-async def header_auth_client(db_session: AsyncSession) -> AsyncClient:
+async def header_auth_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override: dev-tier X-User-Email picks the caller,
     so one test can act as different users."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

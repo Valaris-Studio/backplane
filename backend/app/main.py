@@ -338,7 +338,22 @@ def create_app() -> FastAPI:
     application.include_router(personal_briefing_router.router)
     application.include_router(personal_watches.router)
     application.include_router(resolution_center.router)
-    application.include_router(shared_questions.router)
+    workspace_note_requests = settings.WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED
+    application.state.workspace_note_decision_requests_available = workspace_note_requests
+    application.include_router(
+        shared_questions.scoped_router(
+            "/api/workspaces/{slug}/boards/{board_id}/decision-requests",
+            shared_questions.board_service,
+            accept_new=True,
+        )
+    )
+    application.include_router(
+        shared_questions.scoped_router(
+            "/api/workspaces/{slug}/decision-requests",
+            shared_questions.workspace_service,
+            accept_new=workspace_note_requests,
+        )
+    )
     application.include_router(agents_router.router)
     application.include_router(assignments_router.router)
     application.include_router(executions_router.router)

@@ -26,7 +26,6 @@ from app.core.rate_limit import (
     RateLimitMiddleware,
 )
 from app.database import get_db
-from app.main import create_app
 from app.models.api_key import ApiKey
 from app.models.companion import CompanionInstallation
 from app.repositories.api_key import ApiKeyRepository
@@ -37,9 +36,9 @@ MIGRATION = Path(__file__).parents[1] / "alembic/versions/113_api_key_installati
 
 
 @pytest.fixture
-async def normal_client(db_session):
+async def normal_client(http_app_factory, db_session):
     """Real auth dependencies, so device and API-key credentials are checked."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

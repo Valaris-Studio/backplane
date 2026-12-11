@@ -64,7 +64,7 @@ from app.schemas.mcp_delegated import (
     DelegatedWorkspace,
 )
 from app.schemas.notes.note import NoteFormat
-from app.schemas.resolution_center import CenterQuery, ResolutionCenter
+from app.schemas.resolution_center import DelegatedCenterQuery, ResolutionCenter
 from app.services.mcp_oauth import policy
 from app.services.mcp_oauth.delegated import DelegatedService
 from app.services.mcp_oauth.grants import load_live_grant
@@ -430,7 +430,7 @@ async def add_card_participant(
 
 
 async def get_my_resolution_center(
-    query: Annotated[CenterQuery, Query()],
+    query: Annotated[DelegatedCenterQuery, Query()],
     service: DelegatedService = Depends(acting(policy.GET_MY_RESOLUTION_CENTER)),
 ):
     return await service.resolution_center(query)

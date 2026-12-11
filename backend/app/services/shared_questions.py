@@ -47,6 +47,17 @@ def require_human():
         raise ForbiddenError("Human confirmation is required")
 
 
+def decision_for_viewer(row, viewer_id) -> DecisionRead:
+    decision = DecisionRead.model_validate(row)
+    decision.can_resolve = (
+        is_human_session()
+        and decision.sender_id == viewer_id
+        and decision.outcome is None
+        and not decision.board_frozen
+    )
+    return decision
+
+
 class SharedQuestionService:
     def __init__(self, db, ctx, board):
         self.db = db
@@ -68,11 +79,14 @@ class SharedQuestionService:
             roles[self.actor] == "viewer" or data.responder_id == self.actor
         ):
             raise ForbiddenError()
-        frozen = await self.repo.board_frozen(workspace, self.board)
-        if frozen is None:
+        if self.board is not None:
+            frozen = await self.repo.board_frozen(workspace, self.board)
+            if frozen is None:
+                raise ResourceNotFoundError()
+            if frozen:
+                raise BoardFrozenError()
+        elif data.source_type != "note":
             raise ResourceNotFoundError()
-        if frozen:
-            raise BoardFrozenError()
         row = await self.repo.source(
             workspace, self.board, data.source_type, data.source_id
         )
@@ -122,22 +136,12 @@ class SharedQuestionService:
             }
         )
 
-    def for_viewer(self, row) -> DecisionRead:
-        decision = DecisionRead.model_validate(row)
-        decision.can_resolve = (
-            is_human_session()
-            and decision.sender_id == self.actor
-            and decision.outcome is None
-            and not decision.board_frozen
-        )
-        return decision
-
     async def read(self, question_id):
         require_personal_connection()
         row = await self.repo.get(self.sources(), self.board, question_id)
         if row is None:
             raise ResourceNotFoundError()
-        return self.for_viewer(row)
+        return decision_for_viewer(row, self.actor)
 
     async def cancel(self, preview_id):
         require_human()
@@ -184,7 +188,11 @@ class SharedQuestionService:
             link={
                 "kind": "decision",
                 "workspace_slug": self.ctx.workspace.slug,
-                "board_id": str(self.board),
+                **(
+                    {"board_id": str(self.board)}
+                    if self.board is not None
+                    else {"source_scope": "workspace"}
+                ),
                 "question_id": str(preview.id),
             },
         )
@@ -197,7 +205,7 @@ class SharedQuestionService:
         rows = await self.repo.list(
             self.sources(), self.board, limit, source_id, source_type
         )
-        return {"items": [self.for_viewer(row) for row in rows]}
+        return {"items": [decision_for_viewer(row, self.actor) for row in rows]}
 
     async def record_outcome(self, question_id, outcome, text):
         require_human()

@@ -6,6 +6,7 @@ import logging
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core.event_bus import Event, EventBus
+from app.core.events import WEBHOOK_CHANGED
 from app.services.webhooks.event_emitter import EventEmitter
 
 logger = logging.getLogger(__name__)
@@ -31,7 +32,7 @@ class WebhookSubscriber:
         # Webhook delivery is origin-only: a remote event was already delivered
         # by the instance that published it. Without this guard every worker in
         # the fleet re-POSTs the same external webhook once per NOTIFY.
-        if event.remote:
+        if event.remote or event.event_type == WEBHOOK_CHANGED:
             return
         try:
             async with self._session_factory() as session:

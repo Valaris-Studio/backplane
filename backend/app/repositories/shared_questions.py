@@ -12,46 +12,53 @@ from app.models.shared_question import SharedQuestion as Q
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember
 from app.repositories.personal_briefing import PersonalSources
+from app.schemas.resolution_center import QuestionSection
 
 
 def note_parent_matches():
     return or_(
         Note.card_id.is_(None),
-        select(Card.id)
-        .where(Card.id == Note.card_id, Card.board_id == Note.board_id)
-        .correlate(Note)
-        .exists(),
+        and_(
+            Note.board_id.is_not(None),
+            select(Card.id)
+            .where(Card.id == Note.card_id, Card.board_id == Note.board_id)
+            .correlate(Note)
+            .exists(),
+        ),
     )
 
 
 def visible_questions(sources: PersonalSources):
-    live_card = (
-        select(Card.id)
-        .where(Card.id == Q.source_id, Card.board_id == Q.board_id)
-        .exists()
-    )
-    live_note = (
-        select(Note.id)
-        .where(
-            Note.id == Q.source_id,
-            Note.board_id == Q.board_id,
-            Note.workspace_id == Q.workspace_id,
-            note_parent_matches(),
-        )
-        .exists()
-    )
     return (
         select(Q)
-        .join(Board, and_(Board.id == Q.board_id, Board.workspace_id == Q.workspace_id))
+        .outerjoin(
+            Board, and_(Board.id == Q.board_id, Board.workspace_id == Q.workspace_id)
+        )
+        .outerjoin(
+            Card,
+            and_(
+                Q.source_type == "card",
+                Card.id == Q.source_id,
+                Card.board_id == Q.board_id,
+            ),
+        )
+        .outerjoin(
+            Note,
+            and_(
+                Q.source_type == "note",
+                Note.id == Q.source_id,
+                Note.board_id.is_not_distinct_from(Q.board_id),
+                Note.workspace_id == Q.workspace_id,
+                note_parent_matches(),
+            ),
+        )
         .where(
             Q.sent_at.is_not(None),
+            or_(Q.board_id.is_(None), Board.id.is_not(None)),
             or_(Q.sender_id == sources.user_id, Q.responder_id == sources.user_id),
             Q.workspace_id.in_(sources.workspace_ids()),
             sources.board_scope(Q.workspace_id, Q.board_id),
-            or_(
-                and_(Q.source_type == "card", live_card),
-                and_(Q.source_type == "note", live_note),
-            ),
+            or_(Card.id.is_not(None), Note.id.is_not(None)),
         )
     )
 
@@ -64,9 +71,11 @@ def question_rows(query):
             Q.sender_id,
             Q.responder_id,
             Q.board_id,
-            Board.is_frozen.label("board_frozen"),
+            func.coalesce(Board.is_frozen, False).label("board_frozen"),
             Q.source_type,
             Q.source_id,
+            func.coalesce(Card.title, Note.title).label("source_title"),
+            Q.sent_at,
             Q.question,
             Q.outcome,
             # Each terminal state has one text payload, attributed by its outcome.
@@ -153,7 +162,7 @@ class SharedQuestionRepository:
         return visible_questions(sources).where(
             Q.responder_id == sources.user_id,
             Q.outcome.is_(None),
-            Board.is_frozen.is_(False),
+            Board.is_frozen.is_not(True),
         )
 
     async def pending_count(self, sources):
@@ -161,16 +170,36 @@ class SharedQuestionRepository:
             select(func.count()).select_from(self.pending(sources).subquery())
         )
 
-    async def pending_page(self, sources, position, limit):
-        visible = question_rows(self.pending(sources)).add_columns(Q.sent_at).cte()
-        page = select(visible)
-        if position:
-            page = page.where(
-                tuple_(visible.c.sent_at, visible.c.id) < tuple_(*position)
+    async def question_page(self, sources, section: QuestionSection, position, limit):
+        if section == "questions":
+            query = self.pending(sources)
+        elif section == "sent_questions":
+            query = visible_questions(sources).where(
+                Q.sender_id == sources.user_id, Q.outcome.is_(None)
             )
+        elif section == "paused_questions":
+            query = visible_questions(sources).where(
+                Q.responder_id == sources.user_id,
+                Q.outcome.is_(None),
+                Board.is_frozen.is_(True),
+            )
+        else:
+            query = visible_questions(sources).where(Q.outcome.is_not(None))
+        ordered_at = Q.responded_at if section == "question_history" else Q.sent_at
+        # Count and page narrow keys first. Old answers can be long; read their
+        # text and participant names only for the requested page.
+        visible = query.with_only_columns(Q.id, ordered_at.label("position_at")).cte()
+        ids = select(visible.c.id)
+        if position:
+            ids = ids.where(
+                tuple_(visible.c.position_at, visible.c.id) < tuple_(*position)
+            )
+        ids = ids.order_by(visible.c.position_at.desc(), visible.c.id.desc()).limit(
+            limit + 1
+        )
         page = (
-            page.order_by(visible.c.sent_at.desc(), visible.c.id.desc())
-            .limit(limit + 1)
+            question_rows(query.where(Q.id.in_(ids)))
+            .add_columns(ordered_at.label("position_at"))
             .subquery()
         )
         total = select(func.count().label("total")).select_from(visible).subquery()
@@ -179,7 +208,7 @@ class SharedQuestionRepository:
             select(total.c.total, page)
             .select_from(total)
             .outerjoin(page, true())
-            .order_by(page.c.sent_at.desc(), page.c.id.desc())
+            .order_by(page.c.position_at.desc(), page.c.id.desc())
         )
         rows = (await self.db.execute(query)).all()
         return rows[0].total, [row for row in rows if row.id is not None]
@@ -272,6 +301,7 @@ class SharedQuestionRepository:
             .where(
                 Q.sender_id == preview.sender_id,
                 Q.responder_id == preview.responder_id,
+                Q.workspace_id == preview.workspace_id,
                 Q.board_id == preview.board_id,
                 Q.source_type == preview.source_type,
                 Q.source_id == preview.source_id,
