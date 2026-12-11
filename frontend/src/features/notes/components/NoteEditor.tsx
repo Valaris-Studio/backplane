@@ -1,7 +1,6 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useBoard } from "@/features/kanban/api/use-boards";
 import { RequestDecision } from "@/features/resolution/DecisionRequest";
 import { CompletionContextWarning } from "@/features/kanban/components/CompletionContextWarning";
 
@@ -246,12 +245,11 @@ export function NoteEditor({
           {updateNote.isError && <p role="alert" className="basis-full text-sm text-destructive">{t("notes.saveFailed")}</p>}
           <div className="flex flex-wrap items-center gap-2">
             {(note.board_id || (note.board_id === null && note.card_id === null)) && (
-              <NoteDecision
+              <RequestDecision
                 key={note.id}
-                note={note}
-                slug={slug}
-                boardFrozen={boardId ? isFrozen : undefined}
-                disabled={!isBodyAuthoritative || isDirty || updateNote.isPending}
+                source={{ slug, board: note.board_id, kind: "note", id: note.id, title: note.title }}
+                verifySourceBoard={!!note.board_id && (!boardId || isFrozen === undefined)}
+                disabled={!isBodyAuthoritative || isDirty || updateNote.isPending || (!!boardId && isFrozen)}
               />
             )}
             <Button variant="outline" size="sm" disabled={updateNote.isPending} onClick={handleTogglePin}>
@@ -359,25 +357,5 @@ export function NoteEditor({
       onKeepEditing={guard.dismissGuard}
     />
     </>
-  );
-}
-
-function NoteDecision({
-  note, slug, boardFrozen, disabled,
-}: {
-  note: Note;
-  slug: string;
-  boardFrozen?: boolean;
-  disabled: boolean;
-}) {
-  // A board note can also open through the workspace-wide notes reader.
-  const lookup = note.board_id && boardFrozen === undefined ? note.board_id : "";
-  const board = useBoard(slug, lookup);
-  const frozenOrUnavailable = lookup ? !board.isSuccess || board.data?.is_frozen : boardFrozen;
-  return (
-    <RequestDecision
-      source={{ slug, board: note.board_id, kind: "note", id: note.id, title: note.title }}
-      disabled={disabled || frozenOrUnavailable}
-    />
   );
 }

@@ -3,15 +3,14 @@
 
 import {
   type QueryKey,
-  skipToken,
   useQuery,
   useQueryClient,
   useMutation,
 } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { api } from "@/lib/api";
-import { meKeys, resolutionKeys } from "@/lib/query-keys";
-import type { CurrentUser } from "@/features/notifications/api/use-current-user";
+import { resolutionKeys } from "@/lib/query-keys";
+import { useCachedCurrentUser } from "@/features/notifications/api/use-current-user";
 import { useDomainSync } from "@/hooks/useDomainSync";
 
 export type WatchStatus = "active" | "closed";
@@ -40,13 +39,8 @@ export interface Decision {
 // Observe the profile already fetched by the app shell. Older servers omit
 // the capability and an authorization error closes owner-scoped controls.
 export function useDecisionRequestProfile() {
-  const profile = useQuery<CurrentUser>({
-    queryKey: meKeys.me(),
-    queryFn: skipToken,
-  });
-  return profile.isSuccess && profile.data.decision_requests_available
-    ? profile.data
-    : null;
+  const profile = useCachedCurrentUser();
+  return profile?.decision_requests_available ? profile : null;
 }
 
 export function useDecisionRequestOwner() {

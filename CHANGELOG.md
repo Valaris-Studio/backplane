@@ -5,7 +5,7 @@ version lines:
 
 | Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.7](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.6](#platform-v0.1.4-preview.6) published · [preview.7 candidate](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
 | **MCP server** | Connects any MCP client to your boards | [0.10.3](#mcp-server-v0.10.3) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
@@ -72,7 +72,9 @@ Merged changes that are not yet part of a published release.
 
 <a id="platform-v0.1.4-preview.7"></a>
 
-## Platform 0.1.4-preview.7 — 2026-12-08
+## Platform 0.1.4-preview.7 — 2026-12-11
+
+`platform` `preview` · Source candidate. The date above records preparation of these notes. Public release is pending.
 
 #### Added
 
@@ -119,12 +121,17 @@ Merged changes that are not yet part of a published release.
 
 #### Upgrade notes
 
-- The platform applies database migrations 140 through 147 on upgrade
-  from preview.6. Remote MCP requires an HTTPS origin and explicit setup. See
-  the in-app installation guide for the remote MCP overlay.
-- Workspace-note decision requests require revision 147. After a workspace
-  note request has been created, a rollback needs a backend compatible with
-  that revision to preserve existing requests.
+- Back up PostgreSQL before upgrading from preview.6. The platform applies
+  migrations 140 through 147. If you need to roll back after accepting writes,
+  preserve those changes before restoring an earlier backup.
+- Returning from revision 146 to 145 drops webhook names and payload formats.
+  Returning from 145 to 144 drops decision requests and their delivery records.
+  Keep a copy of these records if you will need to restore them after upgrading again.
+- Revision 147 supports decisions on workspace notes. Once a preview or request
+  for a workspace note exists, the database refuses the downgrade to 146. To keep
+  those records during an application rollback, use a backend compatible with 147.
+- Remote MCP requires an HTTPS origin and explicit setup. See the in-app
+  installation guide for the remote MCP overlay.
 - Personal agents use the separately published MCP server 0.10.3 for private
   tracking and the Resolution center. Remote connectors need the person's
   consent to read the center and can see only the workspaces and boards granted

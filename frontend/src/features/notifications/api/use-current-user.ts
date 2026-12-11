@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useCallback, useSyncExternalStore } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 import { meKeys, ownerSessionKeys } from "@/lib/query-keys";
@@ -16,7 +16,8 @@ export interface CurrentUser {
   avatar_url: string | null;
 }
 
-export function useCurrentUserIdentity() {
+// Passive consumers never register a query function on the router's identity key.
+function useProfileSnapshot<T>(select: (state: QueryState<CurrentUser> | undefined) => T) {
   const client = useQueryClient();
   const subscribe = useCallback((changed: () => void) => client.getQueryCache().subscribe((event) => {
     // Query observers register during render. Only profile state changes may
@@ -24,12 +25,25 @@ export function useCurrentUserIdentity() {
     if (event.query.queryKey.length === 1 && event.query.queryKey[0] === meKeys.me()[0]
       && (event.type === "updated" || event.type === "removed")) changed();
   }), [client]);
-  const readOwner = useCallback(() => {
-    const me = client.getQueryState<CurrentUser>(meKeys.me());
-    const accessLost = isApiError(me?.error) && [401, 403, 404].includes(me.error.status);
-    return accessLost ? null : me?.data?.id ?? null;
-  }, [client]);
-  return useSyncExternalStore(subscribe, readOwner, readOwner);
+  const read = useCallback(() => select(client.getQueryState<CurrentUser>(meKeys.me())), [client, select]);
+  return useSyncExternalStore(subscribe, read, read);
+}
+
+function retainedOwner(me: QueryState<CurrentUser> | undefined) {
+  const accessLost = isApiError(me?.error) && [401, 403, 404].includes(me.error.status);
+  return accessLost ? null : me?.data?.id ?? null;
+}
+
+function confirmedProfile(me: QueryState<CurrentUser> | undefined) {
+  return me?.status === "success" ? me.data : undefined;
+}
+
+export function useCurrentUserIdentity() {
+  return useProfileSnapshot(retainedOwner);
+}
+
+export function useCachedCurrentUser() {
+  return useProfileSnapshot(confirmedProfile);
 }
 
 // Canonical /me hook — the AccountMenu, notification badge, and

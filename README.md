@@ -38,10 +38,11 @@ your team works, ready to reuse across projects.
 > APIs and workflows may evolve. **Runners are experimental**; review the
 > [known limitations](#known-limitations) before planning a deployment.
 
-[Platform 0.1.4-preview.7](CHANGELOG.md#platform-v0.1.4-preview.7)
+The published platform preview is [0.1.4-preview.6](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.6).
+The [0.1.4-preview.7 source candidate](CHANGELOG.md#platform-v0.1.4-preview.7)
 adds time-window briefings, private mention tracking and a Resolution center
-on Home and in workspace navigation. Personal agents can use these features
-with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
+on Home and in workspace navigation. On a compatible backend, personal agents
+can use these features with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
 The MCP 0.10.4 source candidate adds pagination for decision requests and webhook
 destination settings. [Try it from a local checkout](mcp-server/README.md#upgrading-from-0103).
 Self-hosters can also enable scoped remote MCP connections over HTTPS with

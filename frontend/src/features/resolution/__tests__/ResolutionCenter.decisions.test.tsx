@@ -3,7 +3,10 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
+import { meKeys } from "@/lib/query-keys";
 import {
+  act,
+  createTestQueryClient,
   renderWithProviders,
   screen,
   userEvent,
@@ -121,6 +124,53 @@ it("changes the navigation count with the workspace and hides zero even when the
     expect.objectContaining({ params: { workspace: "team" } }),
   );
   expect(within(link).queryByText(/^[0-9]+$/)).not.toBeInTheDocument();
+});
+
+it("rechecks the profile with the badge mounted and clears the previous owner's reply draft", async () => {
+  const client = createTestQueryClient();
+  let owner = "ana";
+  const read = vi.spyOn(api, "get").mockImplementation(async (url) => {
+    if (url === "/me") {
+      return {
+        data: { id: owner, name: owner, decision_requests_available: true },
+      };
+    }
+    if (url === "/workspaces") {
+      const slug = owner === "ana" ? "team" : "another-team";
+      return { data: [{ id: slug, slug, name: slug }] };
+    }
+    if (url.endsWith("/decision-requests/request")) return { data: request };
+    if (url.endsWith("/question-count")) return { data: { count: 1 } };
+    return { data: {} };
+  });
+  renderWithProviders(<ResolutionCenter />, {
+    queryClient: client,
+    routerProps: {
+      initialEntries: ["/-/resolution-center?workspace=team&board=board&question=request"],
+    },
+  });
+  await userEvent
+    .setup()
+    .type(await screen.findByRole("textbox"), "Draft for my review");
+  const decisions = screen.getByRole("link", { name: /Decisions/ });
+  expect(await within(decisions).findByText("1")).toBeVisible();
+
+  async function switchOwner(id: string) {
+    owner = id;
+    read.mockClear();
+    await act(() =>
+      client.refetchQueries({ queryKey: meKeys.me(), exact: true }),
+    );
+    expect(read).toHaveBeenCalledWith("/me");
+  }
+  await switchOwner("blair");
+  expect(
+    await screen.findByRole("option", { name: "another-team" }),
+  ).toBeVisible();
+  expect(screen.queryByText(request.question)).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  await switchOwner("ana");
+  expect(await screen.findByRole("textbox")).toHaveValue("");
 });
 
 it("keeps an authorized reply draft while its board is paused, and drops it after closure", async () => {

@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useBoard } from "@/features/kanban/api/use-boards";
 import { useMembers } from "@/features/members/api/use-members";
 import {
   decisionLink,
@@ -75,6 +76,7 @@ function selectedAsk(button: HTMLElement) {
 interface RequestProps {
   source: Source;
   disabled?: boolean;
+  verifySourceBoard?: boolean;
 }
 
 export function RequestDecision(props: RequestProps) {
@@ -87,25 +89,39 @@ export function RequestDecision(props: RequestProps) {
         profile.workspace_note_decision_requests_available === undefined))
   )
     return null;
+  const request = {
+    ...props,
+    owner: profile.id,
+    writer:
+      board !== null ||
+      profile.workspace_note_decision_requests_available === true,
+  };
+  const key = JSON.stringify([profile.id, slug, board, kind, id]);
+  return props.verifySourceBoard && board ? (
+    <BoardCheckedRequest key={key} {...request} board={board} />
+  ) : (
+    <SourceRequest key={key} {...request} />
+  );
+}
+
+type OwnedRequest = RequestProps & { owner: string; writer: boolean };
+
+// A board note opened from the workspace reader may have no enclosing board
+// state. Only an authorized request entry point needs to load its freeze state.
+function BoardCheckedRequest({
+  board,
+  ...props
+}: OwnedRequest & { board: string }) {
+  const query = useBoard(props.source.slug, board);
   return (
     <SourceRequest
-      key={JSON.stringify([profile.id, slug, board, kind, id])}
-      owner={profile.id}
-      writer={
-        board !== null ||
-        profile.workspace_note_decision_requests_available === true
-      }
       {...props}
+      disabled={props.disabled || !query.isSuccess || query.data.is_frozen}
     />
   );
 }
 
-function SourceRequest({
-  source,
-  disabled,
-  owner,
-  writer,
-}: RequestProps & { owner: string; writer: boolean }) {
+function SourceRequest({ source, disabled, owner, writer }: OwnedRequest) {
   const { t } = useTranslation();
   const workspaceNote = source.board === null;
   const members = useMembers(source.slug, { enabled: workspaceNote && writer });
