@@ -60,6 +60,8 @@ class ContextBudgetCeilings(BaseModel):
 
 
 class Settings(BaseSettings):
+    DECISION_RECIPIENT_LIMIT: int = Field(12, ge=0)
+    DECISION_PAIR_LIMIT: int = Field(3, ge=0)
     # 5433 is the host port dev compose publishes Postgres on
     # (docker-compose.yml maps 5433:5432); containerized deployments always
     # override this via env, so this default exists for native
@@ -226,6 +228,8 @@ class Settings(BaseSettings):
     # App with callback `{API_URL}/api/oauth/github/callback`.
     GITHUB_OAUTH_CLIENT_ID: str = ""
     GITHUB_OAUTH_CLIENT_SECRET: str = ""
+    # Set when browser traffic and agent API traffic use different origins.
+    GITHUB_OAUTH_CALLBACK_URL: str = ""
     # Signing key for the short-lived OAuth state cookie (itsdangerous).
     # Distinct from INTEGRATIONS_TOKEN_KEY because that one is symmetric
     # encryption and this is HMAC signing — different threat models, different

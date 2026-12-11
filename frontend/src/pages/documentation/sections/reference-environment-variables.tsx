@@ -44,6 +44,16 @@ export function ReferenceEnvironmentVariables() {
           </thead>
           <tbody>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>DECISION_PAIR_LIMIT</code></td>
+              <td className="py-3 pr-4"><code>3</code></td>
+              <td className="py-3 pr-4">Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>DECISION_RECIPIENT_LIMIT</code></td>
+              <td className="py-3 pr-4"><code>12</code></td>
+              <td className="py-3 pr-4">Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4">
                 <code>DATABASE_URL</code>
               </td>
@@ -530,6 +540,13 @@ export function ReferenceEnvironmentVariables() {
               <td className="py-3 pr-4">
                 GitHub OAuth App credentials for workspace git integrations.
                 Empty disables the OAuth start endpoint.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>GITHUB_OAUTH_CALLBACK_URL</code></td>
+              <td className="py-3 pr-4"><code>""</code></td>
+              <td className="py-3 pr-4">
+                If the browser uses a different origin from API_URL, set this to the full browser callback URL registered with GitHub. By default the callback uses API_URL.
               </td>
             </tr>
             <tr className="border-b border-border align-top">

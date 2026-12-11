@@ -220,7 +220,8 @@ def _build_http_client() -> httpx.AsyncClient:
 
 
 def _callback_redirect_uri() -> str:
-    return f"{_config.settings.API_URL.rstrip('/')}/api/oauth/github/callback"
+    settings = _config.settings
+    return settings.GITHUB_OAUTH_CALLBACK_URL or f"{settings.API_URL.rstrip('/')}/api/oauth/github/callback"
 
 
 def _success_redirect_uri(workspace_slug: str) -> str:

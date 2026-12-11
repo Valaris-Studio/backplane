@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { noteKeys } from "@/lib/query-keys";
 import { useDomainSync } from "@/hooks/useDomainSync";
 import type { Note, NoteCreate, NoteUpdate } from "@/types/note";
+import { isNewerNote } from "../utils/note-version";
 import { invalidateNotePublicationRevision } from "./use-note-publication-revision";
 
 function getBasePath(slug: string, boardId?: string) {
@@ -94,7 +95,12 @@ export function useUpdateNote(slug: string, boardId?: string) {
       }
       // The editor reads its body from the detail key, which the list
       // invalidation above does not cover.
-      queryClient.invalidateQueries({ queryKey: noteKeys.detail(slug, noteId) });
+      const detailKey = noteKeys.detail(slug, noteId);
+      queryClient.setQueryData<Note>(detailKey, (current) => {
+        if (!current || isNewerNote(current, savedNote)) return current;
+        return savedNote;
+      });
+      queryClient.invalidateQueries({ queryKey: detailKey });
       const publicationBoardId = boardId ?? savedNote.board_id;
       if (publicationBoardId) {
         void invalidateNotePublicationRevision(queryClient, slug, publicationBoardId, noteId);

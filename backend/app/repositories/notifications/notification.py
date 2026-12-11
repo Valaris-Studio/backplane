@@ -4,14 +4,18 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.sql import Insert
 from sqlalchemy.sql.expression import ColumnElement
 
+from app.core.auth import current_agent_id, is_delegated_actor
 from app.models.notifications.notification import Notification
+from app.models.shared_question import SharedQuestion
 from app.repositories.base import BaseRepository
+from app.repositories.personal_briefing import PersonalSources
+from app.repositories.shared_questions import visible_questions
 from app.utils import utcnow
 
 # INV-6 backstop the upsert targets. PG can name the constraint directly; SQLite's
@@ -79,6 +83,27 @@ class NotificationRepository(BaseRepository[Notification]):
         )
         return result.scalar_one_or_none()
 
+    @staticmethod
+    def currently_visible(recipient):
+        if current_agent_id.get() is not None or is_delegated_actor():
+            return Notification.category != "decision_requested"
+        shared = visible_questions(PersonalSources(recipient)).with_only_columns(
+            SharedQuestion.id
+        )
+        return or_(
+            Notification.category != "decision_requested",
+            Notification.entity_id.in_(shared),
+        )
+
+    async def for_recipient(self, recipient, notification_id):
+        return await self.db.scalar(
+            select(Notification).where(
+                Notification.id == notification_id,
+                Notification.recipient_user_id == recipient,
+                self.currently_visible(recipient),
+            )
+        )
+
     async def list_for_recipient(
         self,
         recipient_user_id: uuid.UUID,
@@ -89,7 +114,10 @@ class NotificationRepository(BaseRepository[Notification]):
     ) -> list[Notification]:
         stmt = (
             select(Notification)
-            .where(Notification.recipient_user_id == recipient_user_id)
+            .where(
+                Notification.recipient_user_id == recipient_user_id,
+                self.currently_visible(recipient_user_id),
+            )
             .order_by(Notification.created_at.desc())
             .limit(limit)
         )
@@ -113,6 +141,7 @@ class NotificationRepository(BaseRepository[Notification]):
             .where(
                 Notification.recipient_user_id == recipient_user_id,
                 Notification.read_at.is_(None),
+                self.currently_visible(recipient_user_id),
             )
         )
         if workspace_id is not None:
@@ -136,6 +165,7 @@ class NotificationRepository(BaseRepository[Notification]):
         conditions: list[ColumnElement[bool]] = [
             Notification.recipient_user_id == recipient_user_id,
             Notification.read_at.is_(None),
+            self.currently_visible(recipient_user_id),
         ]
         if workspace_id is not None:
             conditions.append(Notification.workspace_id == workspace_id)

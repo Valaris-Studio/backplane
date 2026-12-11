@@ -11,14 +11,14 @@ from app.database import get_db
 from app.models.user import User
 from app.schemas.api_key import ApiKeyCreate, ApiKeyCreated, ApiKeyRead
 from app.schemas.mcp_oauth import ConnectionChange, ConnectionRead, ConsentWorkspace
-from app.schemas.user import UserRead
+from app.schemas.user import MyProfile
 from app.services.api_key import ApiKeyService
 from app.services.mcp_oauth.connections import ConnectionService
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
 
-@router.get("", response_model=UserRead)
+@router.get("", response_model=MyProfile)
 async def get_me(user: User = Depends(get_current_user)):
     return user
 

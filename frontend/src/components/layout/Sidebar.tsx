@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { DecisionBadge } from "@/features/resolution/DecisionRow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -200,6 +201,7 @@ export function Sidebar({
             <span className={collapsed && !isMobile ? "sr-only" : "truncate"}>
               {t("resolution.title")}
             </span>
+            <DecisionBadge />
           </Link>
           {!collapsed || isMobile ? (
             <div className="mt-2 border-t border-sidebar-border/70 px-2 pt-2">

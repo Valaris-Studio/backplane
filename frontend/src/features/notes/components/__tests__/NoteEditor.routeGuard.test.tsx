@@ -82,7 +82,7 @@ describe("NoteEditor route departure", () => {
     await act(async () => { await router.navigate("/acme/sessions/session-1"); });
     await userEvent.click(screen.getByTestId("unsaved-changes-save"));
     expect(update).toHaveBeenCalledTimes(2);
-    await act(async () => { update.mock.calls[1]![1].onSuccess(); });
+    await act(async () => { update.mock.calls[1]![1].onSuccess({ ...note, title: "Unsaved title" }); });
     expect(router.state.location.pathname).toBe("/acme/sessions/session-1");
   });
 

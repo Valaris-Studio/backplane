@@ -1,13 +1,60 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
+import {
+  type QueryKey,
+  skipToken,
+  useQuery,
+  useQueryClient,
+  useMutation,
+} from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { resolutionKeys } from "@/lib/query-keys";
+import { meKeys, resolutionKeys } from "@/lib/query-keys";
+import type { CurrentUser } from "@/features/notifications/api/use-current-user";
 import { useDomainSync } from "@/hooks/useDomainSync";
 
 export type WatchStatus = "active" | "closed";
-export type SectionName = "watches" | "approvals";
+export interface Decision {
+  id: string;
+  workspace: string;
+  board_id: string;
+  board_frozen: boolean;
+  source_id: string;
+  source_type: "card" | "note";
+  sender_id: string;
+  responder_id: string;
+  sender_name: string;
+  responder_name: string;
+  question: string;
+  can_resolve?: boolean;
+  outcome?: "answered" | "declined" | "resolved" | null;
+  resolution_note?: string | null;
+  answer?: string | null;
+}
+
+// Observe the profile already fetched by the app shell. Older servers omit
+// the capability and an authorization error closes owner-scoped controls.
+export function useDecisionRequestOwner() {
+  const profile = useQuery<CurrentUser>({
+    queryKey: meKeys.me(),
+    queryFn: skipToken,
+  });
+  return profile.isSuccess && profile.data.decision_requests_available
+    ? profile.data.id
+    : null;
+}
+
+export function decisionPath(slug: string, board: string) {
+  return `/workspaces/${encodeURIComponent(slug)}/boards/${encodeURIComponent(board)}/decision-requests`;
+}
+export function decisionLink(slug: string, board: string, id: string) {
+  return (
+    "/-/resolution-center?" +
+    new URLSearchParams({ workspace: slug, board, question: id })
+  );
+}
+
+export type SectionName = "watches" | "approvals" | "questions";
 
 interface SourceRef {
   workspace_id: string;
@@ -60,7 +107,7 @@ interface Center {
   checked_at: string;
   watches?: Section<Watch>;
   approvals?: Section<Approval>;
-  questions?: { status: "unsupported" | "unavailable" };
+  questions?: Section<Decision> | { status: "unsupported" };
 }
 
 // This global route has no single workspace socket. Revalidate while visible
@@ -100,11 +147,22 @@ export function useCenter(
   });
 }
 
+export function useBoardFreezeRefresh(key: QueryKey) {
+  useDomainSync("activity.board", key, {
+    event: "activity.board.updated",
+    filter: ({ payload }) =>
+      payload.message_key === "activity.board.frozen" ||
+      payload.message_key === "activity.board.unfrozen",
+  });
+}
+
 export function useCenterRefresh(owner: string) {
   const client = useQueryClient();
   const key = resolutionKeys.owner(owner);
+  useDomainSync("notification", key, { event: "notification.created" });
   useDomainSync("approval", key);
   useDomainSync("activity.member", key);
+  useBoardFreezeRefresh(key);
   return () => client.invalidateQueries({ queryKey: key });
 }
 

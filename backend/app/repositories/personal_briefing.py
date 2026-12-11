@@ -29,6 +29,9 @@ class PersonalSources:
     user_id: UUID
     workspace: str | None = None
 
+    def board_scope(self, workspace_id, board_id):
+        return True
+
     def workspace_ids(self):
         # A selectable, not a cached list. Every page and aggregate checks
         # membership in the same statement that reads its source rows.
@@ -143,7 +146,7 @@ class GrantScopedSources(PersonalSources):
             .where(WorkspaceMember.workspace_id.in_(sorted(self.granted_workspace_ids)))
         )
 
-    def _on_granted_board(self, workspace_id, board_id):
+    def board_scope(self, workspace_id, board_id):
         # An item on no board belongs to its workspace as a whole: only a
         # connection to every board there reaches it.
         return or_(
@@ -156,7 +159,7 @@ class GrantScopedSources(PersonalSources):
             super()
             .mention_references()
             .where(
-                self._on_granted_board(Notification.workspace_id, Notification.board_id)
+                self.board_scope(Notification.workspace_id, Notification.board_id)
             )
         )
 
@@ -165,7 +168,7 @@ class GrantScopedSources(PersonalSources):
             super()
             .approvals()
             .where(
-                self._on_granted_board(
+                self.board_scope(
                     ApprovalRequest.workspace_id, ApprovalRequest.board_id
                 )
             )

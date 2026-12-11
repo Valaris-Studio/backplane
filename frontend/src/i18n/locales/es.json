@@ -1,4 +1,30 @@
 {
+  "decision": {
+    "resolveRequest": "Resolver solicitud",
+    "markResolved": "Marcar como resuelta",
+    "resolutionNote": "Nota de resolución (opcional)",
+    "resolvedBy": "Resuelta por {{name}}",
+    "history": "Tus solicitudes en este origen",
+    "request": "Solicitar una decisión",
+    "view": "Ver solicitud",
+    "source": "Origen · {{title}}",
+    "question": "Pregunta",
+    "recipient": "Quién responde",
+    "choose": "Elige un miembro",
+    "audience": "Solo tú y la persona que responde podéis ver este intercambio mientras tengáis acceso al origen.",
+    "limit": "No se envió la solicitud. Inténtalo más tarde.",
+    "reviewAgain": "Revisa la solicitud y vuelve a intentarlo.",
+    "send": "Enviar solicitud",
+    "fromTo": "{{from}} preguntó a {{to}}",
+    "openSource": "Abrir origen",
+    "declined": "Rechazada",
+    "yourAnswer": "Tu respuesta",
+    "answer": "Responder",
+    "decline": "Rechazar",
+    "frozen": "Las respuestas están en pausa mientras este tablero esté congelado.",
+    "pending": "Pendiente de respuesta.",
+    "empty": "No tienes decisiones pendientes de respuesta."
+  },
   "resolution": {
     "editConflict": "Otro cliente editó este campo. Vuelve a cargar los valores actuales antes de guardar.",
     "reloadLatest": "Cargar valores actuales",
@@ -1435,6 +1461,9 @@
     }
   },
   "notes": {
+    "saveAndClose": "Guardar y cerrar",
+    "saveFailed": "No se pudo guardar la nota. Vuelve a intentarlo.",
+    "createAndClose": "Crear y cerrar",
     "title": "Notas",
     "workspaceTitle": "Notas del espacio de trabajo",
     "boardTitle": "Notas del tablero",
@@ -8870,6 +8899,7 @@
         "title": "Aprobación {{decisionLabel}}",
         "body": "Tu solicitud sobre {{card}} fue {{decisionLabel}}."
       },
+      "decision_requested": {"title": "Decisión solicitada", "body": "Un miembro necesita tu respuesta."},
       "mention": {
         "title": "{{actor}} te mencionó",
         "body": "Te mencionaron en {{card}}.",

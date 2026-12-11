@@ -28,12 +28,19 @@ export interface EditDraft {
 export class ResolutionDrafts {
   selection?: SelectionDraft;
   readonly edits = new Map<string, EditDraft>();
+  readonly answers = new Map<
+    string,
+    { workspace: string; text: string; requesterNote: boolean }
+  >();
   workspace = "";
   status: WatchStatus = "active";
 
   revokeMissingWorkspaces(visible: Set<string>) {
     if (this.selection && !visible.has(this.selection.workspace))
       this.selection = undefined;
+    for (const [id, answer] of this.answers) {
+      if (!visible.has(answer.workspace)) this.answers.delete(id);
+    }
     for (const [id, edit] of this.edits) {
       if (!visible.has(edit.workspace)) this.edits.delete(id);
     }

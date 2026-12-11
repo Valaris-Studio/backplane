@@ -11,13 +11,14 @@ from app.schemas.personal_briefing import (
     UnavailableSection,
 )
 from app.schemas.personal_watches import WatchPage
+from app.schemas.shared_question import DecisionRead
 
 
 class CenterQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workspace: str | None = Field(None, min_length=1)
     status: Literal["active", "closed"] = "active"
-    section: Literal["watches", "approvals"] | None = None
+    section: Literal["watches", "approvals", "questions"] | None = None
     cursor: str | None = Field(None, min_length=1, max_length=512)
     limit: int = Field(20, ge=1, le=100)
 
@@ -32,12 +33,19 @@ class UnsupportedQuestions(BaseModel):
     status: Literal["unsupported"] = "unsupported"
 
 
+class QuestionPage(BaseModel):
+    status: Literal["complete", "truncated"]
+    items: list[DecisionRead]
+    total: int
+    next_cursor: str | None = None
+
+
 class CenterWatchPage(WatchPage):
     status: Literal["complete", "truncated"]
 
 
 class ResolutionCenter(BaseModel):
     checked_at: AwareDatetime
-    questions: UnsupportedQuestions = Field(default_factory=UnsupportedQuestions)
+    questions: QuestionPage | UnsupportedQuestions | UnavailableSection | None = None
     watches: CenterWatchPage | UnavailableSection | None = None
     approvals: BriefingSection[PendingApproval] | None = None

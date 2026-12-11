@@ -71,8 +71,19 @@ Merged changes that are not yet part of a published release.
   option to include future boards in a selected workspace. Separate permissions
   allow card changes and read-only access to the person's Resolution center.
   People can review or revoke connections in their account settings.
+- Select text in a saved card or board note to request a decision from a
+  workspace member. The requester can mark the request resolved. Both people
+  can see who closed it, and it leaves the recipient’s pending queue.
+
+#### Changed
+
+- Saving a board note keeps its editor open. Choose **Save & close** to leave
+  the editor after saving.
 
 #### Fixed
+
+- Type `@` after a Shift+Enter line break in a card or note to mention a
+  workspace member.
 
 - When a capture record creates a session, a repeated event ID now uses its
   first occurrence for the session start and last-event times.
@@ -84,7 +95,7 @@ Merged changes that are not yet part of a published release.
 
 #### Upgrade notes
 
-- The platform applies additive database migrations 140 through 144 on upgrade
+- The platform applies additive database migrations 140 through 145 on upgrade
   from preview.6. Remote MCP requires an HTTPS origin and explicit setup. See
   the in-app installation guide for the remote MCP overlay.
 - Personal agents use the separately published MCP server 0.10.3 for private

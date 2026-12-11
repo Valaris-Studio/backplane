@@ -26,3 +26,10 @@ async def get_my_resolution_center(
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     return await ResolutionCenterService(db).read(user, query)
+
+
+@router.get("/api/me/resolution-center/question-count")
+async def question_count(
+    user: PersonalUser, db: AsyncSession = Depends(get_db, scope="function")
+):
+    return {"count": await ResolutionCenterService(db).question_count(user)}

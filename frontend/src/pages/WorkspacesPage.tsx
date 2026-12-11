@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { DecisionBadge } from "@/features/resolution/DecisionRow";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -99,7 +100,7 @@ export function WorkspacesPage() {
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
           >
             <Bookmark className="size-4" aria-hidden />
-            {t("resolution.title")}
+            {t("resolution.title")} <DecisionBadge />
           </Link>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <ThemeSwitcher />

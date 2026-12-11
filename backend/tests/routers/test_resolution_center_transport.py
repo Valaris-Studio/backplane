@@ -70,7 +70,7 @@ async def probe(python, url, key, *calls):
     return json.loads(stdout)
 
 
-async def browser_flow(tmp_path, backend_url, fixture):
+async def browser_flow(tmp_path, backend_url, fixture, *, spec="resolution-center.live.spec.ts"):
     frontend = ROOT / "frontend"
     fixture_path = tmp_path / "users.json"
     fixture_path.touch(mode=0o600)
@@ -103,7 +103,7 @@ async def browser_flow(tmp_path, backend_url, fixture):
         playwright = await asyncio.create_subprocess_exec(
             str(frontend / "node_modules/.bin/playwright"),
             "test",
-            "resolution-center.live.spec.ts",
+            spec,
             "--project",
             "chromium",
             "--trace",
@@ -211,7 +211,7 @@ async def test_packaged_personal_sessions_share_only_their_owners_watches(
         )
         assert (
             initial["watches"]["total"] == 0
-            and initial["questions"]["status"] == "unsupported"
+            and initial["questions"]["status"] == "complete"
         )
         assert [m["source"]["entity_id"] for m in briefing["mentions"]["items"]] == [
             str(test_note.id)
@@ -238,7 +238,7 @@ async def test_packaged_personal_sessions_share_only_their_owners_watches(
             str(a.id) for a in approvals[:2]
         }
         assert {a["audience"] for a in overview["approvals"]["items"]} == {"shared"}
-        assert overview["questions"] == {"status": "unsupported"}
+        assert overview["questions"] == {"status": "complete", "items": [], "total": 0}
 
         peer_center, peer_brief, other_cursor = await probe(
             python,

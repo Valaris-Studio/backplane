@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { Route, Routes, useLocation } from "react-router-dom";
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
 import { ApiError } from "@/lib/api-error";
 import type { Note, NoteSummary } from "@/types/note";
 
@@ -49,8 +49,9 @@ const detailQuery = vi.fn((_slug: string, noteId?: string, _boardId?: string) =>
 vi.mock("../../api/use-note-detail", () => ({
   useNote: (...args: [string, string | undefined, string?]) => detailQuery(...args),
 }));
+const create = vi.fn();
 vi.mock("../../api/use-notes", () => ({
-  useCreateNote: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateNote: () => ({ mutate: create, isPending: false }),
   useUpdateNote: () => ({ mutate: vi.fn(), isPending: false }),
   useDeleteNote: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -103,6 +104,25 @@ function renderList(initialEntry: string) {
 }
 
 describe("NoteList — ?note= deep-linking", () => {
+  it.each(["Create", "Create & close"])("respects %s for a workspace note", async (action) => {
+    create.mockReset();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderList("/acme/notes");
+    await user.click(screen.getByText(/^new note$/i, { selector: "button" }));
+    await user.type(screen.getByPlaceholderText("Note title"), "Second note");
+    await user.click(screen.getByText(action, { selector: "button", exact: true }));
+    expect(create).toHaveBeenCalledOnce();
+    act(() => create.mock.calls[0]![1].onSuccess(makeNote("n2", "Second note")));
+    if (action === "Create") {
+      expect(await screen.findByDisplayValue("Second note")).toBeInTheDocument();
+      expect(screen.getByTestId("location")).toHaveTextContent("/acme/notes?note=n2");
+      expect(screen.queryByText("Request a decision", { selector: "button" })).not.toBeInTheDocument();
+    } else {
+      expect(screen.queryByDisplayValue("Second note")).not.toBeInTheDocument();
+      expect(screen.getByTestId("location")).toHaveTextContent(/^\/acme\/notes$/);
+    }
+  });
+
   it("opens the referenced note's editor sheet from a ?note= param", async () => {
     renderList("/acme/notes?note=n2");
     expect(await screen.findByDisplayValue("Second note")).toBeInTheDocument();

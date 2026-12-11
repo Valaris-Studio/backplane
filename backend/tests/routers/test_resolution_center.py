@@ -1,10 +1,12 @@
 # Copyright (c) 2026 Valaris Studio
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+import pytest
+
 from tests.routers.test_personal_briefing import personal_key, scope_client  # noqa: F401
 
 
-async def test_new_center_session_distinguishes_empty_sections_from_unsupported_questions(
+async def test_new_center_session_lists_empty_question_watch_and_approval_sections(
     scope_client,  # noqa: F811
     db_session,
     test_user,
@@ -16,7 +18,7 @@ async def test_new_center_session_distinguishes_empty_sections_from_unsupported_
     data = result.json()
     assert data["watches"]["items"] == [] and data["watches"]["total"] == 0
     assert data["approvals"] == {"status": "complete", "items": []}
-    assert data["questions"] == {"status": "unsupported"}
+    assert data["questions"] == {"status": "complete", "items": [], "total": 0}
 
 
 async def test_personal_watch_routes_reject_unrecognized_bearer(scope_client):  # noqa: F811
@@ -138,3 +140,51 @@ async def test_private_errors_are_uncacheable_and_omit_invalid_annotation(
         assert response.status_code in {404, 422}
         assert response.headers.get("cache-control") == "private, no-store"
         assert marker not in response.text
+
+
+@pytest.mark.parametrize(
+    ("stored", "selected", "expected_status"),
+    [
+        (">= 2 workers?", ">= 2 workers?", 201),
+        ("> 2 workers?", "2 workers?", 201),
+        ("> 2 workers?", "> 2 workers?", 409),
+    ],
+    ids=["literal-comparison", "visible-quote-text", "invisible-quote-marker"],
+)
+async def test_preview_anchors_to_selection_in_a_legacy_saved_card(
+    scope_client,  # noqa: F811
+    db_session,
+    test_workspace,
+    test_board,
+    test_card,
+    test_user,
+    second_user,
+    stored,
+    selected,
+    expected_status,
+):
+    from app.models.workspace import WorkspaceMember
+
+    # Seed the raw description as stored on a legacy card.
+    test_card.description = stored
+    db_session.add(
+        WorkspaceMember(
+            workspace_id=test_workspace.id, user_id=second_user.id, role="member"
+        )
+    )
+    await db_session.flush()
+    decisions = f"/api/workspaces/{test_workspace.slug}/boards/{test_board.id}/decision-requests"
+    result = await scope_client.post(
+        decisions + "/previews",
+        headers={"x-user-email": test_user.email},
+        json={
+            "source_type": "card",
+            "source_id": str(test_card.id),
+            "responder_id": str(second_user.id),
+            "selection": selected,
+            "question": selected,
+        },
+    )
+    assert result.status_code == expected_status, result.text
+    if expected_status == 201:
+        assert result.json()["selection"] == selected

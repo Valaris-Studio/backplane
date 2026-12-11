@@ -1,0 +1,394 @@
+// Copyright (c) 2026 Valaris Studio
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+import { useEffect, useRef, useState } from "react";
+import type { TiptapEditorHTMLElement } from "@tiptap/core";
+import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
+import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { useMembers } from "@/features/members/api/use-members";
+import {
+  decisionLink,
+  decisionPath,
+  useDecisionRequestOwner,
+  privateFreshness,
+  type Decision,
+} from "./api";
+import { resolutionKeys } from "@/lib/query-keys";
+import { api } from "@/lib/api";
+import { isApiError } from "@/lib/api-error";
+
+interface Source {
+  slug: string;
+  board: string;
+  kind: "card" | "note";
+  id: string;
+  title: string;
+}
+
+function inlineText(node: ProseMirrorNode) {
+  if (node.type.name === "mention") {
+    return `@${typeof node.attrs.label === "string" ? node.attrs.label : ""}`;
+  }
+  return node.type.name === "hardBreak" ? "\n" : "";
+}
+
+function selectedAsk(button: HTMLElement) {
+  const selection = window.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  if (
+    !range ||
+    !button.closest('[role="dialog"]')?.contains(range.commonAncestorContainer)
+  )
+    return { question: "", person: "", occurrence: 0 };
+  const start = range.startContainer;
+  const element = start instanceof Element ? start : start.parentElement;
+  const editor =
+    element?.closest<TiptapEditorHTMLElement>(".ProseMirror")?.editor;
+  if (!editor || !editor.view.dom.contains(range.endContainer))
+    return { question: "", person: "", occurrence: 0 };
+  const from = editor.view.posAtDOM(start, range.startOffset);
+  const to = editor.view.posAtDOM(range.endContainer, range.endOffset);
+  const doc = editor.state.doc;
+  const question = doc.textBetween(from, to, "\n", inlineText).trim();
+  const people = new Set<string>();
+  doc.nodesBetween(from, to, (node) => {
+    if (node.type.name === "mention" && typeof node.attrs.id === "string")
+      people.add(node.attrs.id);
+  });
+  const prefix = doc.textBetween(0, from, "\n", inlineText);
+  const selected = question.replace(/\s+/g, " ");
+  const occurrence = selected
+    ? prefix.replace(/\s+/g, " ").split(selected).length - 1
+    : 0;
+  return {
+    occurrence,
+    question,
+    person: people.size === 1 ? ([...people][0] ?? "") : "",
+  };
+}
+
+interface RequestProps {
+  source: Source;
+  disabled?: boolean;
+}
+
+export function RequestDecision(props: RequestProps) {
+  const owner = useDecisionRequestOwner();
+  const { slug, board, kind, id } = props.source;
+  return owner ? (
+    <SourceRequest
+      key={JSON.stringify([owner, slug, board, kind, id])}
+      owner={owner}
+      {...props}
+    />
+  ) : null;
+}
+
+function SourceRequest({
+  source,
+  disabled,
+  owner,
+}: RequestProps & { owner: string }) {
+  const { t } = useTranslation();
+  const button = useRef<HTMLButtonElement>(null);
+  const saved = useRef({ question: "", person: "", occurrence: 0 });
+  const [draft, setDraft] = useState<typeof saved.current | null>(null);
+  const [confirmed, setConfirmed] = useState<{ id: string; preview: string }>();
+  const base = decisionPath(source.slug, source.board);
+  const history = useQuery({
+    ...privateFreshness,
+    queryKey: [
+      ...resolutionKeys.owner(owner),
+      "source-questions",
+      base,
+      source.kind,
+      source.id,
+    ],
+    queryFn: async ({ signal }) =>
+      (
+        await api.get<{ items: Decision[] }>(base, {
+          signal,
+          params: { source_id: source.id, source_type: source.kind },
+        })
+      ).data.items,
+  });
+  const historyItems =
+    history.isSuccess && history.isFetchedAfterMount ? history.data : [];
+  // A replay can confirm a question older than the first page of source history.
+  // Re-read that receipt in its own authorization scope before exposing the link.
+  const receipt = useQuery({
+    ...privateFreshness,
+    queryKey: [
+      ...resolutionKeys.owner(owner),
+      "confirmed-decision",
+      base,
+      source.kind,
+      source.id,
+      confirmed?.id,
+      confirmed?.preview,
+    ],
+    queryFn: confirmed
+      ? async ({ signal }) => {
+          const { data } = await api.get<Decision>(
+            base + "/" + encodeURIComponent(confirmed.id),
+            { signal },
+          );
+          return data.id === confirmed.id &&
+            data.sender_id === owner &&
+            data.workspace === source.slug &&
+            data.board_id === source.board &&
+            data.source_type === source.kind &&
+            data.source_id === source.id
+            ? data
+            : null;
+        }
+      : skipToken,
+  });
+  const target = confirmed
+    ? receipt.isSuccess && receipt.isFetchedAfterMount
+      ? receipt.data
+      : undefined
+    : historyItems[0];
+  useEffect(() => {
+    function remember() {
+      if (!button.current) return;
+      const current = selectedAsk(button.current);
+      if (current.question) saved.current = current;
+      else if (
+        window
+          .getSelection()
+          ?.anchorNode?.parentElement?.closest(".ProseMirror")
+      )
+        saved.current = current;
+    }
+    document.addEventListener("selectionchange", remember);
+    return () => document.removeEventListener("selectionchange", remember);
+  }, []);
+  return (
+    <>
+      <Button
+        ref={button}
+        type="button"
+        variant="outline"
+        size="sm"
+        disabled={disabled}
+        onPointerDown={(e) => {
+          const current = selectedAsk(e.currentTarget);
+          if (current.question) saved.current = current;
+        }}
+        onClick={() => setDraft({ ...saved.current })}
+      >
+        {t("decision.request")}
+      </Button>
+      {target && (
+        <Link
+          className="underline"
+          to={decisionLink(source.slug, source.board, target.id)}
+        >
+          {t("decision.view")}
+        </Link>
+      )}
+      {draft && (
+        <Review
+          source={source}
+          initial={draft}
+          close={() => setDraft(null)}
+          owner={owner}
+          history={historyItems}
+          sent={(id, preview) => {
+            setConfirmed({ id, preview });
+            void history.refetch();
+            setDraft(null);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function Review({
+  source,
+  initial,
+  owner,
+  history,
+  close,
+  sent,
+}: {
+  source: Source;
+  initial: { question: string; person: string; occurrence: number };
+  owner: string;
+  history: Decision[];
+  close: () => void;
+  sent: (id: string, preview: string) => void;
+}) {
+  const { t } = useTranslation();
+  const members = useMembers(source.slug);
+  const [question, setQuestion] = useState(initial.question);
+  const [person, setPerson] = useState(initial.person);
+  const [revision, setRevision] = useState(0);
+  const base = decisionPath(source.slug, source.board);
+  const eligible =
+    members.isSuccess &&
+    members.data.some((m) => m.user_id === person && person !== owner);
+  const [stable, setStable] = useState(question);
+  useEffect(() => {
+    const timer = setTimeout(() => setStable(question), 250);
+    return () => clearTimeout(timer);
+  }, [question]);
+  const preview = useQuery({
+    queryKey: [
+      "decision-preview",
+      owner,
+      base,
+      source.kind,
+      source.id,
+      initial.question,
+      initial.occurrence,
+      person,
+      stable,
+      revision,
+    ],
+    gcTime: 0,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+    enabled: eligible && !!question.trim() && stable === question,
+    queryFn: async ({ signal }) =>
+      (
+        await api.post<{
+          id: string;
+          question: string;
+          responder_id: string;
+          source_title: string;
+        }>(
+          base + "/previews",
+          {
+            source_type: source.kind,
+            source_id: source.id,
+            responder_id: person,
+            question: stable,
+            selection: initial.question || undefined,
+            occurrence: initial.occurrence,
+          },
+          { signal },
+        )
+      ).data,
+  });
+  const send = useMutation({
+    mutationFn: async (id: string) =>
+      (await api.post<{ id: string }>(base + "/previews/" + id + "/confirm"))
+        .data,
+    onSuccess: (decision, preview) => sent(decision.id, preview),
+    onError: (error) => {
+      if (isApiError(error) && [404, 409].includes(error.status))
+        setRevision((n) => n + 1);
+    },
+  });
+  const cancel = useMutation({
+    mutationFn: async () => {
+      if (preview.data) await api.delete(base + "/previews/" + preview.data.id);
+    },
+    onSettled: close,
+  });
+  const busy = send.isPending || cancel.isPending;
+  const ready =
+    eligible &&
+    preview.isSuccess &&
+    preview.data.question === question &&
+    preview.data.responder_id === person;
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open && !busy) cancel.mutate();
+      }}
+    >
+      <DialogContent>
+        <DialogTitle>{t("decision.request")}</DialogTitle>
+        <p>
+          {t("decision.source", {
+            title: preview.data?.source_title ?? source.title,
+          })}
+        </p>
+        <label className="grid gap-1">
+          {t("decision.question")}
+          <textarea
+            value={question}
+            maxLength={4000}
+            disabled={busy}
+            className="rounded-md border bg-background p-2"
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+        </label>
+        <label className="grid gap-1">
+          {t("decision.recipient")}
+          <select
+            className="rounded-md border bg-background p-2"
+            value={person}
+            disabled={busy}
+            onChange={(e) => setPerson(e.target.value)}
+          >
+            <option value="">{t("decision.choose")}</option>
+            {members.data
+              ?.filter((m) => m.user_id !== owner)
+              .map((m) => (
+                <option key={m.user_id} value={m.user_id}>
+                  {m.name} ({m.email})
+                </option>
+              ))}
+          </select>
+        </label>
+        <p className="text-sm text-muted-foreground">
+          {t("decision.audience")}
+        </p>
+        {(send.isError || preview.isError || members.isError) && (
+          <p role="alert">
+            {t(
+              isApiError(send.error) && send.error.status === 429
+                ? "decision.limit"
+                : "decision.reviewAgain",
+            )}
+          </p>
+        )}
+        <div className="flex justify-end gap-2">
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={() => cancel.mutate()}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            disabled={!ready || busy}
+            onClick={() => {
+              if (ready) send.mutate(preview.data.id);
+            }}
+          >
+            {t("decision.send")}
+          </Button>
+        </div>
+        {history.length > 0 && (
+          <details>
+            <summary>{t("decision.history")}</summary>
+            <ul>
+              {history.map((row) => (
+                <li key={row.id}>
+                  <Link
+                    className="underline"
+                    to={decisionLink(source.slug, source.board, row.id)}
+                  >
+                    {row.question}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

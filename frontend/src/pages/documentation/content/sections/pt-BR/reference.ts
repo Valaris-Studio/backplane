@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const PT_BR_MCP_TOOL_CATALOG = {
-  "Read current private watches and the shared approvals you are eligible to decide. The center works across accessible workspaces and has no time window.": "Consulte seus acompanhamentos privados e as aprovações compartilhadas que você pode decidir agora. A central abrange os espaços de trabalho aos quais você tem acesso, sem limite de datas.",
+  "Read your private watches, questions awaiting your answer and eligible shared approvals across accessible workspaces.": "Consulte seus acompanhamentos privados, as perguntas que aguardam sua resposta e as aprovações compartilhadas que você pode decidir nos espaços de trabalho acessíveis.",
   "Workspace slug. Omit to include all accessible workspaces.": "Slug do espaço de trabalho. Omita para incluir todos os espaços aos quais você tem acesso.",
   "Watch lifecycle to list: active (default) or closed.": "Estado dos acompanhamentos a consultar: active (padrão) ou closed.",
-  "Continue watches or approvals independently. Omit to read the overview.": "Continue cada seção separadamente com watches ou approvals. Omita o parâmetro para ver o resumo.",
+  "Continue questions, watches or approvals independently. Omit to read the overview.": "Continue cada seção separadamente com questions, watches ou approvals. Omita o parâmetro para ver o resumo.",
   "Opaque continuation for the same section, workspace and status.": "Cursor de continuação para a mesma seção, o mesmo espaço de trabalho e o mesmo estado.",
   "Maximum results per section, 1–100. Defaults to 20.": "Máximo de resultados por seção, de 1 a 100. O padrão é 20.",
   "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection.": "UUID de entrega retornado por get_my_briefing. Envie somente esse parâmetro para ler a fonte e selecionar o trecho exato.",
@@ -2579,6 +2579,8 @@ export const PT_BR_REFERENCE = {
       " é exibida uma vez na caixa de diálogo “API key created” e nunca mais. O backend armazena apenas o prefixo e um hash. Se uma chave for perdida, não há recuperação: revogue-a e emita outra. Não compartilhe chaves por chat, não faça commit delas em repositórios e não as incorpore em arquivos de configuração do runner que serão versionados. Trate uma chave vazada como incidente: primeiro revogue, depois investigue.",
   },
   "environment-variables": {
+    "Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode enviar ao mesmo destinatário nas últimas 24 horas, somando todos os espaços de trabalho.",
+    "Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode receber nas últimas 24 horas, somando todos os remetentes e espaços de trabalho.",
     "Protect the HTTP endpoint": "Proteja o endpoint HTTP",
     "The HTTP transport has no authentication of its own. Anyone who can reach it can invoke tools with the authority of the server's VALARIS_API_KEY. Run it behind an authenticating reverse proxy or on a trusted private network. MCP_HOST=0.0.0.0 binds all interfaces; it does not restrict access.":
       "O transporte HTTP não tem autenticação própria. Qualquer pessoa que consiga acessá-lo pode invocar ferramentas com as permissões da VALARIS_API_KEY do servidor. Execute-o atrás de um proxy reverso que autentique as solicitações ou somente em uma rede privada confiável. MCP_HOST=0.0.0.0 escuta em todas as interfaces; não restringe o acesso.",
@@ -2714,6 +2716,8 @@ export const PT_BR_REFERENCE = {
       "Objeto JSON com os máximos da instância para os orçamentos de contexto ativados (bytes de corpo de nota, de leitura, de registro, gerenciados e de invocação; número de fontes; entradas e bytes de diagnóstico; profundidade e número de nós JSON). Campos omitidos mantêm seus padrões; valores inválidos impedem a inicialização. Aumentar um máximo não aumenta os padrões do espaço de trabalho.",
     "Base64-encoded 32-byte Fernet key for encrypting the tokens stored by Git Connections. Empty makes token encryption and decryption fail loudly instead of storing plaintext.":
       "Chave Fernet de 32 bytes codificada em Base64 para criptografar os tokens armazenados por Git Connections. Vazia faz a criptografia e a descriptografia falharem explicitamente em vez de armazenar texto simples.",
+    "If the browser uses a different origin from API_URL, set this to the full browser callback URL registered with GitHub. By default the callback uses API_URL.":
+      "Se o navegador usa uma origem diferente de API_URL, informe a URL de retorno completa do navegador registrada no GitHub. Por padrão, o retorno usa API_URL.",
     "GitHub OAuth App credentials for workspace git integrations. Empty disables the OAuth start endpoint.":
       "Credenciais de GitHub OAuth App para integrações git do espaço de trabalho. Vazias desativam o endpoint de início OAuth.",
     "Seconds between server-sent WebSocket heartbeats. Tune only if you know why.":

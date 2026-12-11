@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const ES_MCP_TOOL_CATALOG = {
-  "Read current private watches and the shared approvals you are eligible to decide. The center works across accessible workspaces and has no time window.": "Consulta tus seguimientos privados y las aprobaciones compartidas que puedes decidir ahora. El centro abarca los espacios de trabajo a los que tienes acceso, sin límite de fechas.",
+  "Read your private watches, questions awaiting your answer and eligible shared approvals across accessible workspaces.": "Consulta tus seguimientos privados, las preguntas pendientes de tu respuesta y las aprobaciones compartidas que puedes decidir en tus espacios de trabajo.",
   "Workspace slug. Omit to include all accessible workspaces.": "Slug del espacio de trabajo. Omítelo para incluir todos los espacios a los que tienes acceso.",
   "Watch lifecycle to list: active (default) or closed.": "Estado de los seguimientos que quieres consultar: active (predeterminado) o closed.",
-  "Continue watches or approvals independently. Omit to read the overview.": "Continúa cada sección por separado con watches o approvals. Omite el parámetro para ver el resumen.",
+  "Continue questions, watches or approvals independently. Omit to read the overview.": "Continúa cada sección por separado con questions, watches o approvals. Omite el parámetro para ver el resumen.",
   "Opaque continuation for the same section, workspace and status.": "Cursor de continuación para la misma sección, el mismo espacio de trabajo y el mismo estado.",
   "Maximum results per section, 1–100. Defaults to 20.": "Máximo de resultados por sección, de 1 a 100. El valor predeterminado es 20.",
   "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection.": "UUID de entrega que devuelve get_my_briefing. Envía solo este parámetro para leer la fuente y seleccionar el fragmento exacto.",
@@ -2157,6 +2157,8 @@ const ES_API_AUTHENTICATION_MODES = {
 } as const;
 
 const ES_ENVIRONMENT_VARIABLES = {
+  "Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.": "Número máximo de solicitudes de decisión que una persona puede enviar al mismo destinatario en las últimas 24 horas, sumando todos los espacios de trabajo.",
+  "Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.": "Número máximo de solicitudes de decisión que una persona puede recibir en las últimas 24 horas, sumando todos los remitentes y espacios de trabajo.",
     "Protect the HTTP endpoint": "Protege el endpoint HTTP",
     "The HTTP transport has no authentication of its own. Anyone who can reach it can invoke tools with the authority of the server's VALARIS_API_KEY. Run it behind an authenticating reverse proxy or on a trusted private network. MCP_HOST=0.0.0.0 binds all interfaces; it does not restrict access.":
       "El transporte HTTP no tiene autenticación propia. Cualquier persona que pueda acceder a él puede invocar herramientas con los permisos de la VALARIS_API_KEY del servidor. Ejecútalo detrás de un proxy inverso que autentique las solicitudes o solo en una red privada de confianza. MCP_HOST=0.0.0.0 escucha en todas las interfaces; no restringe el acceso.",
@@ -2238,6 +2240,8 @@ const ES_ENVIRONMENT_VARIABLES = {
   "Age after which board health reports a non-terminal merge-queue entry as stale.": "Antigüedad tras la cual la salud del tablero marca como obsoleta una entrada no terminal de la cola de merge.",
   "JSON object of instance maxima for opted-in context budgets (note body, fetch, record, managed and invocation bytes; source count; diagnostic entries and bytes; JSON depth and node count). Omitted fields keep their defaults; invalid values fail startup. Raising a maximum does not raise workspace defaults.": "Objeto JSON con los máximos de la instancia para los presupuestos de contexto activados (bytes de cuerpo de nota, de lectura, de registro, gestionados y de invocación; número de fuentes; entradas y bytes de diagnóstico; profundidad y número de nodos JSON). Los campos omitidos conservan sus valores por defecto; los valores inválidos impiden el arranque. Aumentar un máximo no aumenta los valores por defecto del espacio de trabajo.",
   "Base64-encoded 32-byte Fernet key for encrypting the tokens stored by Git Connections. Empty makes token encryption and decryption fail loudly instead of storing plaintext.": "Clave Fernet de 32 bytes codificada en Base64 para cifrar los tokens almacenados por Git Connections. Vacía hace fallar explícitamente el cifrado y descifrado en vez de almacenar texto plano.",
+  "If the browser uses a different origin from API_URL, set this to the full browser callback URL registered with GitHub. By default the callback uses API_URL.":
+    "Si el navegador usa un origen distinto al de API_URL, indica la URL de retorno completa del navegador registrada en GitHub. De forma predeterminada se usa API_URL.",
   "GitHub OAuth App credentials for workspace git integrations. Empty disables the OAuth start endpoint.": "Credenciales de GitHub OAuth App para integraciones git del espacio. Vacías desactivan el endpoint de inicio OAuth.",
   "Seconds between server-sent WebSocket heartbeats. Tune only if you know why.": "Segundos entre heartbeats WebSocket.",
   "Seconds to wait for a client pong before dropping the connection.": "Segundos para esperar pong.",

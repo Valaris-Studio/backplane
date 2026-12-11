@@ -2018,7 +2018,8 @@
             {
               "enum": [
                 "watches",
-                "approvals"
+                "approvals",
+                "questions"
               ],
               "type": "string"
             },

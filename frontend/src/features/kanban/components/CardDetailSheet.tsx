@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { RequestDecision } from "@/features/resolution/DecisionRequest";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router-dom";
@@ -1221,6 +1222,7 @@ export function CardDetailSheet({
 
         {saveError !== null ? <p role="alert" className="px-6 py-2 text-sm text-destructive">{resolveApiErrorMessage(saveError, t, i18n)}</p> : null}
         <SheetFooter className="shrink-0 border-t border-border/60 px-6 pb-6 pt-4">
+          <RequestDecision key={card.id} disabled={isFrozen || !isDetailLoaded || isDirty} source={{slug, board:boardId, kind:"card", id:card.id, title:card.title}}/>
           <FrozenActionTooltip frozen={isFrozen} className="mr-auto">
             <Button
               variant="ghost"

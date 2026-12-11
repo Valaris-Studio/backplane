@@ -1,6 +1,7 @@
 # Copyright (c) 2026 Valaris Studio
 # SPDX-License-Identifier: AGPL-3.0-or-later
 
+from app.models.shared_question import DecisionDelivery, SharedQuestion
 from app.models.agent_session import (
     AgentSession,
     AgentSessionCapture,
@@ -158,6 +159,8 @@ __all__ = [
     "Webhook",
     "WebhookEvent",
     "WorkspaceConfig",
+    "SharedQuestion",
+    "DecisionDelivery",
 ]
 
 from app.models.timeline import TimelineGeneration, TimelineCheckpoint, TimelinePreparation

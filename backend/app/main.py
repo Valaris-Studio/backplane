@@ -241,6 +241,7 @@ def create_app() -> FastAPI:
         personal_briefing as personal_briefing_router,
         personal_watches,
         resolution_center,
+        shared_questions,
         sensors as sensors_router,
         workspaces,
     )
@@ -337,6 +338,7 @@ def create_app() -> FastAPI:
     application.include_router(personal_briefing_router.router)
     application.include_router(personal_watches.router)
     application.include_router(resolution_center.router)
+    application.include_router(shared_questions.router)
     application.include_router(agents_router.router)
     application.include_router(assignments_router.router)
     application.include_router(executions_router.router)

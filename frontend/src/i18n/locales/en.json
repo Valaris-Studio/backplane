@@ -1,4 +1,30 @@
 {
+  "decision": {
+    "resolveRequest": "Resolve request",
+    "markResolved": "Mark resolved",
+    "resolutionNote": "Resolution note (optional)",
+    "resolvedBy": "Resolved by {{name}}",
+    "history": "Your requests on this source",
+    "request": "Request a decision",
+    "view": "View request",
+    "source": "Source · {{title}}",
+    "question": "Question",
+    "recipient": "Responder",
+    "choose": "Choose a member",
+    "audience": "Only you and the responder can see this exchange while you have source access.",
+    "limit": "Request wasn’t sent. Try later.",
+    "reviewAgain": "Review the request and try again.",
+    "send": "Send request",
+    "fromTo": "{{from}} asked {{to}}",
+    "openSource": "Open source",
+    "declined": "Declined",
+    "yourAnswer": "Your answer",
+    "answer": "Answer",
+    "decline": "Decline",
+    "frozen": "Responses are paused while this board is frozen.",
+    "pending": "Waiting for an answer.",
+    "empty": "No decisions need your answer."
+  },
   "resolution": {
     "editConflict": "Another client edited this field. Reload the current values before saving.",
     "reloadLatest": "Reload latest",
@@ -1409,6 +1435,9 @@
     }
   },
   "notes": {
+    "saveAndClose": "Save & close",
+    "saveFailed": "Could not save the note. Try again.",
+    "createAndClose": "Create & close",
     "title": "Notes",
     "workspaceTitle": "Workspace notes",
     "boardTitle": "Board notes",
@@ -8815,6 +8844,7 @@
         "title": "Approval {{decisionLabel}}",
         "body": "Your request on {{card}} was {{decisionLabel}}."
       },
+      "decision_requested": {"title": "Decision requested", "body": "A member needs your answer."},
       "mention": {
         "title": "{{actor}} mentioned you",
         "body": "You were mentioned on {{card}}.",

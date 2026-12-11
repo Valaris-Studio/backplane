@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { gsap } from "gsap";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Archive,
@@ -32,6 +32,7 @@ import {
 import { CreateBoardDialog } from "@/features/kanban/components/CreateBoardDialog";
 import { CreateChannelDialog } from "@/features/channels/components/CreateChannelDialog";
 import { CreateNoteDialog } from "@/features/notes/components/CreateNoteDialog";
+import { buildNoteLink } from "@/features/notes/utils/note-link";
 import { useDashboardSummary } from "@/features/dashboard/api/use-dashboard";
 import { BoardStatsPanel } from "@/features/dashboard/components/BoardStatsPanel";
 import { ActivityTrendPanel } from "@/features/dashboard/components/ActivityTrendPanel";
@@ -133,6 +134,7 @@ const STAT_CARDS = [
 export function Dashboard() {
   const { slug } = useParams<{ slug: string }>();
   const location = useLocation();
+  const navigate = useNavigate();
   const returnNavigation = useReturnNavigation();
   const { data: summary, isLoading } = useDashboardSummary(slug!);
   const { data: agents } = useAgentMetrics(slug!);
@@ -579,6 +581,7 @@ export function Dashboard() {
         slug={slug!}
         open={noteDialogOpen}
         onOpenChange={setNoteDialogOpen}
+        onContinue={(saved) => navigate(buildNoteLink({ slug: slug!, noteId: saved.id }))}
       />
       <CreateChannelDialog
         slug={slug!}

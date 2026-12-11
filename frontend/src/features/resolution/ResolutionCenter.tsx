@@ -25,6 +25,7 @@ import {
   ResolutionDrafts,
   useResolutionDrafts,
 } from "./drafts";
+import { DecisionRow, DecisionDetail } from "./DecisionRow";
 import { TrackMention } from "./TrackMention";
 import { WatchRow } from "./WatchRow";
 
@@ -132,6 +133,9 @@ function OwnerCenter({ owner }: { owner: string }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const delivery = params.get("mention");
+  const selectedQuestion = params.get("question");
+  const selectedBoard = params.get("board");
+  const selectedWorkspace = params.get("workspace");
   const drafts = useResolutionDrafts();
   const [workspace, setWorkspace] = useState(drafts.workspace);
   const [status, setStatus] = useState<WatchStatus>(drafts.status);
@@ -153,6 +157,24 @@ function OwnerCenter({ owner }: { owner: string }) {
 
   return (
     <>
+      {selectedQuestion &&
+        (selectedBoard &&
+        selectedWorkspace &&
+        visibleWorkspaces.has(selectedWorkspace) ? (
+          <DecisionDetail
+            key={selectedQuestion}
+            owner={owner}
+            workspace={selectedWorkspace}
+            board={selectedBoard}
+            id={selectedQuestion}
+          />
+        ) : (
+          <p role="status">
+            {t(
+              inventory.isPending ? "common.loading" : "resolution.unavailable",
+            )}
+          </p>
+        ))}
       {delivery && (
         <TrackMention
           key={delivery}
@@ -200,6 +222,7 @@ function OwnerCenter({ owner }: { owner: string }) {
           owner={owner}
           workspace={workspace}
           visibleWorkspaces={visibleWorkspaces}
+          selectedQuestion={selectedQuestion}
           status={status}
           setStatus={(value) => {
             drafts.status = value;
@@ -221,12 +244,14 @@ function CenterSections({
   status,
   setStatus,
   visibleWorkspaces,
+  selectedQuestion,
 }: {
   owner: string;
   workspace: string;
   status: WatchStatus;
   setStatus: (status: WatchStatus) => void;
   visibleWorkspaces: Set<string>;
+  selectedQuestion: string | null;
 }) {
   const { t } = useTranslation();
   const [watchCursor, setWatchCursor] = useState<string>();
@@ -246,6 +271,16 @@ function CenterSections({
     "approvals",
     approvalCursor,
   );
+  const [questionCursor, setQuestionCursor] = useState<string>();
+  const more = useCenter(owner, workspace, status, "questions", questionCursor);
+  const questionQuery = questionCursor ? more : initial;
+  const questions =
+    initial.isSuccess &&
+    initial.isFetchedAfterMount &&
+    questionQuery.isSuccess &&
+    questionQuery.isFetchedAfterMount
+      ? questionQuery.data.questions
+      : undefined;
   const watchQuery = watchCursor ? nextWatches : initial;
   const approvalQuery = approvalCursor ? nextApprovals : initial;
   const watches =
@@ -258,6 +293,30 @@ function CenterSections({
       : undefined;
 
   const drafts = useResolutionDrafts();
+  useEffect(() => {
+    // An absent row can be on another page. Only a complete first page or
+    // an explicit access denial revokes reply drafts in this workspace scope.
+    // Requester notes belong to the source detail, outside the responder inbox.
+    const denied = accessLost(initial.error) || accessLost(questionQuery.error);
+    if (!denied && (questionCursor || questions?.status !== "complete")) return;
+    const pending = new Set(
+      questions?.status === "complete" ? questions.items.map((q) => q.id) : [],
+    );
+    for (const [id, answer] of drafts.answers) {
+      if (
+        (!workspace || answer.workspace === workspace) &&
+        (denied || (!answer.requesterNote && !pending.has(id)))
+      )
+        drafts.answers.delete(id);
+    }
+  }, [
+    drafts,
+    initial.error,
+    questionQuery.error,
+    questions,
+    questionCursor,
+    workspace,
+  ]);
   useEffect(() => {
     if (!watches || watches.status !== "complete" || watchCursor) return;
     const present = new Set(watches.items.map((row) => row.id));
@@ -396,15 +455,39 @@ function CenterSections({
       </section>
       <section className="space-y-2 py-5">
         <h2 className="text-xl font-semibold">{t("resolution.questions")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t(
-            initial.isPending
-              ? "common.loading"
-              : initial.data?.questions?.status === "unsupported"
-                ? "resolution.unsupported"
-                : "resolution.unavailable",
-          )}
-        </p>
+        {questions && "items" in questions ? (
+          <>
+            {questions.items
+              .filter(
+                (q) =>
+                  q.id !== selectedQuestion &&
+                  visibleWorkspaces.has(q.workspace),
+              )
+              .map((q) => (
+                <DecisionRow key={q.id} owner={owner} item={q} />
+              ))}
+            {!questions.items.length && <p>{t("decision.empty")}</p>}
+            <PageControls
+              cursor={questionCursor}
+              next={
+                questions.status === "truncated"
+                  ? questions.next_cursor
+                  : undefined
+              }
+              navigate={setQuestionCursor}
+            />
+          </>
+        ) : (
+          <p>
+            {t(
+              questionQuery.isPending
+                ? "common.loading"
+                : questions?.status === "unsupported"
+                  ? "resolution.unsupported"
+                  : "resolution.unavailable",
+            )}
+          </p>
+        )}
       </section>
     </div>
   );

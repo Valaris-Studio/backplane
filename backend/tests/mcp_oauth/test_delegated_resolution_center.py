@@ -768,10 +768,11 @@ async def test_a_continuation_belongs_to_the_connection_that_was_given_it(
 # --- the same center, and the human route as it was ----------------------
 
 
-async def test_a_connection_to_everything_answers_what_the_web_center_answers(
+async def test_a_connection_to_every_board_matches_the_web_for_its_consented_sections(
     oauth_http,
     db_session,
     test_user,
+    second_user,
     test_agent,
     test_workspace,
     test_board,
@@ -795,6 +796,16 @@ async def test_a_connection_to_everything_answers_what_the_web_center_answers(
     )
     await approval(db_session, test_agent, test_workspace, board=test_board)
     await approval(db_session, test_agent, beta_workspace)
+    from app.models.workspace import WorkspaceMember
+    db_session.add(WorkspaceMember(workspace_id=test_workspace.id,user_id=second_user.id,role="member"))
+    ask_card = await card_on(db_session,test_board,second_user)
+    base=f"/api/workspaces/{test_workspace.slug}/boards/{test_board.id}/decision-requests"
+    preview=await oauth_http.post(base+"/previews",headers=signed_in(second_user),json={
+        "source_type":"card","source_id":str(ask_card.id),"responder_id":str(test_user.id),"question":"Human-only question?"})
+    assert preview.status_code == 201, preview.text
+    sent=await oauth_http.post(base+"/previews/"+preview.json()["id"]+"/confirm",headers=signed_in(second_user))
+    assert sent.status_code == 201, sent.text
+
     headers = await center_reader(
         oauth_http,
         test_user,
@@ -811,6 +822,9 @@ async def test_a_connection_to_everything_answers_what_the_web_center_answers(
         remote.pop("checked_at")
         expected = web.json()
         expected.pop("checked_at")
+        assert remote.pop("questions") == {"status": "unsupported"}
+        own_questions = expected.pop("questions")
+        assert [q["id"] for q in own_questions["items"]] == ([] if "workspace" in params else [sent.json()["id"]])
         assert remote == expected
 
 

@@ -8,6 +8,7 @@ import { isApiError } from "@/lib/api-error";
 import { meKeys, ownerSessionKeys } from "@/lib/query-keys";
 
 export interface CurrentUser {
+  decision_requests_available?: boolean;
   id: string;
   email: string;
   name: string;

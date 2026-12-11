@@ -61,6 +61,9 @@ services:
       FRONTEND_URL: ${BACKPLANE_URL:-http://localhost:8080}
       API_URL: ${BACKPLANE_URL:-http://localhost:8080}
 
+      DECISION_PAIR_LIMIT: ${DECISION_PAIR_LIMIT:-3}
+      DECISION_RECIPIENT_LIMIT: ${DECISION_RECIPIENT_LIMIT:-12}
+
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
       GITLAB_TOKEN: ${GITLAB_TOKEN:-}
@@ -79,6 +82,7 @@ services:
       INTEGRATIONS_TOKEN_KEY: ${INTEGRATIONS_TOKEN_KEY:-}
       GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
       GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CALLBACK_URL: ${GITHUB_OAUTH_CALLBACK_URL:-}
       # Signs login session cookies (local auth + OIDC) as well as OAuth
       # state — without it the first-run admin setup 403s after the form.
       OAUTH_STATE_SIGNING_KEY: ${OAUTH_STATE_SIGNING_KEY:?OAUTH_STATE_SIGNING_KEY is required — generate one with 'openssl rand -hex 32'}

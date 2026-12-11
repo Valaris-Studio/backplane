@@ -26,6 +26,8 @@ export function linkToRoute(
   const workspacePath = `/${encodeURIComponent(slug)}`;
 
   switch (link.kind) {
+    case "decision":
+      return link.board_id && link.question_id ? "/-/resolution-center?" + new URLSearchParams({workspace:slug,board:link.board_id,question:link.question_id}) : null;
     case "card": {
       if (!link.board_id) return null;
       const base = `${workspacePath}/boards/${link.board_id}`;

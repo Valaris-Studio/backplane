@@ -22,6 +22,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import config
 from app.core.auth import get_current_user
 from app.database import get_db
 from app.integrations.git.oauth_state import (
@@ -150,6 +151,24 @@ async def test_oauth_start_redirects_to_github_with_state_cookie(
     cookie_header = response.headers.get("set-cookie", "")
     assert OAUTH_STATE_COOKIE_NAME in cookie_header
     assert "HttpOnly" in cookie_header
+
+
+@pytest.mark.parametrize("override", ["", "https://intern.example/api/oauth/github/callback"])
+async def test_oauth_uses_configured_browser_callback(
+    client: AsyncClient, test_workspace: Workspace, monkeypatch: pytest.MonkeyPatch,
+    override: str,
+):
+    api = "https://backend.example"
+    monkeypatch.setenv("API_URL", api)
+    monkeypatch.setenv("GITHUB_OAUTH_CALLBACK_URL", override)
+    monkeypatch.setattr(config, "settings", config.Settings())
+
+    response = await client.get(
+        "/api/workspaces/default/oauth/github/start", follow_redirects=False
+    )
+    assert response.status_code == 302
+    query = parse_qs(urlsplit(response.headers["location"]).query)
+    assert query["redirect_uri"] == [override or f"{api}/api/oauth/github/callback"]
 
 
 async def test_oauth_start_requires_workspace_admin(

@@ -148,7 +148,7 @@
       "replacement": "update_note(mode='section')"
     }
   },
-  "listing_bytes": 98778,
+  "listing_bytes": 98812,
   "tool_count": 151,
   "tools": {
     "activate_catalog_skill": {
@@ -1206,7 +1206,7 @@
         "readOnlyHint": true
       },
       "category": "activity",
-      "description": "Read my watches and approvals, or one delivered mention for selection.",
+      "description": "Read my watches, actionable questions and approvals, or one delivered mention for selection.",
       "kind": "read",
       "params": {
         "cursor": "Continue with the original filters.",

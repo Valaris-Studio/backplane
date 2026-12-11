@@ -18,13 +18,13 @@ from valaris_mcp.server import mcp
 async def get_my_resolution_center(
     workspace: str | None = None,
     status: Literal["active", "closed"] = "active",
-    section: Literal["watches", "approvals"] | None = None,
+    section: Literal["watches", "approvals", "questions"] | None = None,
     cursor: str | None = None,
     limit: int = 20,
     notification_id: UUID | None = None,
     ctx: Context = None,
 ) -> str:
-    """Read my watches and approvals, or one delivered mention for selection.
+    """Read my watches, actionable questions and approvals, or one delivered mention for selection.
 
     Args:
         workspace: Filter by workspace slug.

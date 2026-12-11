@@ -466,6 +466,9 @@ export const completionKeys = {
 };
 
 export const resolutionKeys = {
+  count: (owner: string) => [...resolutionKeys.owner(owner), "count"] as const,
+  decision: (owner: string, slug: string, board: string, id: string) =>
+    [...resolutionKeys.owner(owner), "question", slug, board, id] as const,
   owner: (owner: string) => ["personal-resolution", owner] as const,
   center: (owner: string, workspace: string, status: string, section?: string, cursor?: string) =>
     [...resolutionKeys.owner(owner), "center", workspace, status, section, cursor] as const,
