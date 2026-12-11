@@ -186,6 +186,7 @@ describe("real BoardView card-reference navigation preserves the guarded draft",
     try {
       await loaded(fixture, "a");
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+      await user.click(await screen.findByRole("tab", { name: "Related" }));
       await user.click(await screen.findByRole("link", { name: "Open related card B" }));
       await loaded(fixture, "b");
       expect(location(fixture)).toBe(destination);
@@ -203,6 +204,7 @@ describe("real BoardView card-reference navigation preserves the guarded draft",
       await loaded(fixture, "a");
       editDescription("Unsaved local A");
       expect(unloadWarns()).toBe(true);
+      await user.click(await screen.findByRole("tab", { name: "Related" }));
       await user.click(await screen.findByRole("link", { name: "Open related card B" }));
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);
@@ -226,6 +228,7 @@ describe("real BoardView card-reference navigation preserves the guarded draft",
     try {
       await loaded(fixture, "a");
       editDescription("Save A before opening B");
+      await user.click(await screen.findByRole("tab", { name: "Related" }));
       await user.click(await screen.findByRole("link", { name: "Open related card B" }));
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);
@@ -251,6 +254,7 @@ describe("real BoardView card-reference navigation preserves the guarded draft",
     try {
       await loaded(fixture, "a");
       editDescription("Discard only after consent");
+      await user.click(await screen.findByRole("tab", { name: "Related" }));
       await user.click(await screen.findByRole("link", { name: "Open related card B" }));
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);

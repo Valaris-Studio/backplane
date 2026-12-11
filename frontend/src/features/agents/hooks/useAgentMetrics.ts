@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { agentKeys } from "@/lib/query-keys";
-import { isApiError } from "@/lib/api-error";
+import { isAccessUnavailable, isApiError } from "@/lib/api-error";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useDomainSync } from "@/hooks/useDomainSync";
 import {
@@ -33,6 +33,7 @@ import {
   type AgentCreate,
   type AgentUpdate,
   type Execution,
+  type ExecutionSummary,
 } from "../api/agents";
 
 export function useAgentMetrics(slug: string, includeInactive?: boolean) {
@@ -174,12 +175,23 @@ export function useInFlightExecutions(slug: string) {
 // read empty. Card-scoped + generous limit ⇒ the full pipeline is always there.
 export function useCardExecutions(slug: string, cardId: string | undefined) {
   const { status: wsStatus } = useWebSocket();
+  const client = useQueryClient();
+  // This reader remembers an access denial separately from ordinary execution lists.
+  const queryKey = [...agentKeys.executions(slug, { card_id: cardId ?? "" }), "card-history"] as const;
+  useDomainSync("execution", queryKey);
 
-  useDomainSync("execution", agentKeys.executions(slug, { card_id: cardId ?? "" }));
-
-  return useQuery({
-    queryKey: agentKeys.executions(slug, { card_id: cardId ?? "" }),
-    queryFn: () => fetchWorkspaceExecutions(slug, { card_id: cardId }),
+  return useQuery<ExecutionSummary[] | null>({
+    queryKey,
+    queryFn: async ({ signal }) => {
+      try {
+        return await fetchWorkspaceExecutions(slug, { card_id: cardId }, signal);
+      } catch (error) {
+        if (!signal.aborted && isAccessUnavailable(error)) {
+          client.setQueryData<ExecutionSummary[] | null>(queryKey, null);
+        }
+        throw error;
+      }
+    },
     enabled: !!cardId,
     refetchInterval: wsStatus === "connected" ? false : 60_000,
   });

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { RequestDecision } from "@/features/resolution/DecisionRequest";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate } from "react-router-dom";
-import { AlertTriangle, Check, Copy, Hash, Link2, MoreVertical, Trash2, Unlink, X, UserPlus } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Check, ChevronDown, Copy, Unlink, X, UserPlus } from "lucide-react";
 import {
   useUpdateCard,
   useAddParticipant,
@@ -16,9 +16,12 @@ import { useOptimisticCardMove } from "../hooks/use-optimistic-card-move";
 import type { CardDetailFailure } from "../api/use-card-detail";
 import { useMembers } from "@/features/members/api/use-members";
 import { useCardExecutions } from "@/features/agents/hooks/useAgentMetrics";
+import type { ExecutionSummary } from "@/features/agents/api/agents";
 import { usePipelineConfig } from "@/features/agents/hooks/usePipelineConfig";
 import { useNotes, useUpdateNote } from "@/features/notes/api/use-notes";
-import { AgentInfoSubtab } from "@/components/agentic/agent-info-section";
+import { useReturnNavigation } from "@/providers/ReturnNavigationProvider";
+import { CardSheetHeader } from "./CardSheetHeader";
+import { CardSectionTabs, type CardSection } from "./CardSectionTabs";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { CardSessionsSection, LinkedSessionsJump, useLinkedSessionsJump } from "@/features/sessions/components/LinkedSessionsSection";
 import {
@@ -35,12 +38,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,6 +64,7 @@ import { statusLabel } from "../utils/status-label";
 import { priorityLabel } from "../utils/priority-label";
 import { isImmutableNoteKind } from "@/features/notes/lib/noteKinds";
 import { copyTextToClipboard } from "@/lib/clipboard";
+import { isAccessUnavailable } from "@/lib/api-error";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -76,6 +74,7 @@ import type { Note } from "@/types/note";
 interface Props {
   card: Card | null;
   columns: Column[];
+  boardName?: string;
   slug: string;
   boardId: string;
   open: boolean;
@@ -94,6 +93,10 @@ interface Props {
   detailFailure?: CardDetailFailure;
   isDetailFetching?: boolean;
   onRetryDetail?: () => void;
+}
+
+function isExecutionInFlight(execution: ExecutionSummary): boolean {
+  return (execution.status === "started" || execution.status === "running") && execution.completed_at === null;
 }
 
 function descriptionsMatch(draft: string, saved: string): boolean {
@@ -115,6 +118,7 @@ type DraftField = "title" | "description" | "card_type" | "priority" | "column_i
 export function CardDetailSheet({
   card,
   columns,
+  boardName,
   slug,
   boardId,
   open,
@@ -131,6 +135,44 @@ export function CardDetailSheet({
   const rootId = useId();
   const fieldId = (name: string) => `${rootId}-${name}`;
   const sessionsJump = useLinkedSessionsJump();
+  const returnNavigation = useReturnNavigation();
+  const entry = useLocation().key;
+  const sectionSlot = `card-section:${slug}/${boardId}/${card?.id}`;
+  const scope = JSON.stringify([sectionSlot, entry, open, detailFailure]);
+  const initialView = (): { scope: string; section: CardSection; properties: boolean; formatting: boolean } => ({
+    scope, section: returnNavigation?.readView<CardSection>(sectionSlot) ?? "card",
+    properties: false, formatting: false,
+  });
+  const [view, setView] = useState(initialView);
+  if (view.scope !== scope) setView(initialView());
+  const focusTarget = useRef<"participants" | "dependencies" | "sessions" | null>(null);
+  const participants = useRef<HTMLDivElement>(null);
+  const upstreamHeading = useRef<HTMLHeadingElement>(null);
+  const editor = useRef<HTMLDivElement>(null);
+  const pointerInEditor = useRef(false);
+  function showFormatting() {
+    if (!view.formatting && canEdit) setView((previous) => ({ ...previous, formatting: true }));
+  }
+  const scrollBody = useRef<HTMLDivElement>(null);
+  function selectSection(section: CardSection) {
+    returnNavigation?.writeView(sectionSlot, section);
+    setView((previous) => ({ ...previous, section }));
+  }
+  function jumpTo(target: "participants" | "dependencies" | "sessions") {
+    focusTarget.current = target;
+    selectSection(target === "participants" ? "card" : "related");
+    if (target === "participants") setView((previous) => ({ ...previous, properties: true }));
+  }
+  useLayoutEffect(() => {
+    scrollBody.current?.scrollTo?.(0, 0);
+  }, [scope, view.section]);
+  useLayoutEffect(() => {
+    const target = focusTarget.current;
+    focusTarget.current = null;
+    if (target === "sessions") sessionsJump.jump();
+    if (target === "participants") participants.current?.focus();
+    if (target === "dependencies") upstreamHeading.current?.focus();
+  });
   const [title, setTitle] = useState("");
   const [savingDraft, setSavingDraft] = useState(false);
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -169,7 +211,11 @@ export function CardDetailSheet({
   // pipeline history is returned regardless of how old it is (was empty before —
   // the workspace-wide newest-50 fetch never contained an old card's rows).
   const canReadCardRelations = open && card !== null && detailFailure === null;
-  const { data: executions } = useCardExecutions(slug, canReadCardRelations ? card.id : undefined);
+  const executionHistory = useCardExecutions(slug, canReadCardRelations ? card.id : undefined);
+  const historyAccessDenied = isAccessUnavailable(executionHistory.error);
+  const historyUnavailable = executionHistory.data === null || historyAccessDenied;
+  const historyRetryable = executionHistory.isError && !historyAccessDenied;
+  const executions = historyUnavailable ? undefined : executionHistory.data;
   const { data: cardNotes } = useNotes(slug, boardId, {
     cardId: card?.id,
     // An absent cardId selects the unfiltered full-body list, not an empty list.
@@ -184,6 +230,19 @@ export function CardDetailSheet({
   const { data: boardNotes } = useNotes(slug, boardId, { enabled: canReadCardRelations && linkNoteOpen });
   const updateNote = useUpdateNote(slug, boardId);
   const [noteLinkError, setNoteLinkError] = useState<unknown>(null);
+  // A confirmation or picker belongs to the writable card on which it opened.
+  // Reset before React can commit the same mounted sheet with a new target.
+  const actionScope = JSON.stringify([slug, boardId, card?.id, open, isFrozen, detailFailure]);
+  const [previousActionScope, setPreviousActionScope] = useState(actionScope);
+  if (previousActionScope !== actionScope) {
+    setPreviousActionScope(actionScope);
+    setConfirmDelete(false);
+    setDeleteError(null);
+    setLinkNoteOpen(false);
+    setNoteLinkError(null);
+    setNewUserId("");
+    setNewRole("");
+  }
   // preferDetail: the backend writes the user-actionable copy into `detail`
   // for link validation (wrong board, workspace-level note, immutable kind).
   const noteLinkErrorMessage =
@@ -198,6 +257,7 @@ export function CardDetailSheet({
   // Shared by the picker save and the per-row unlink; closing the (possibly
   // already-closed) picker on success keeps one code path.
   function setNoteCardLink(noteId: string, targetCardId: string | null) {
+    if (isFrozen) return;
     setNoteLinkError(null);
     updateNote.mutate(
       { noteId, card_id: targetCardId },
@@ -234,13 +294,27 @@ export function CardDetailSheet({
     return null;
   }, [cardNotes]);
 
-  const cardExecutions = useMemo(() => {
-    if (!card || !executions) return [];
-    return executions
-      .filter((e) => e.cards_affected?.includes(card.id))
-      .sort((a, b) => (b.started_at < a.started_at ? -1 : 1))
-      .slice(0, 5);
-  }, [card, executions]);
+  const activeExecutionId = card?.active_execution_id;
+  const { cardExecutions, latestExecution } = useMemo(() => {
+    const history = card && executions
+      ? executions.filter((execution) => execution.cards_affected?.includes(card.id))
+        .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at))
+      : [];
+    let latestExecution = history[0];
+    if (activeExecutionId) {
+      const pointed = history.find((execution) => execution.id === activeExecutionId);
+      // Card presence accounts for abandoned runners. Retain its pointer when
+      // still active or outside the page, until history confirms its run ended.
+      latestExecution = pointed;
+      if (pointed && !isExecutionInFlight(pointed)) {
+        const previousStart = Date.parse(pointed.started_at);
+        latestExecution = history.find((execution) =>
+          isExecutionInFlight(execution) && Date.parse(execution.started_at) >= previousStart,
+        ) ?? history[0];
+      }
+    }
+    return { cardExecutions: history.slice(0, 5), latestExecution };
+  }, [card, executions, activeExecutionId]);
 
   const awaitingPromptStages = useMemo(() => {
     if (!card || !executions) return [];
@@ -426,7 +500,7 @@ export function CardDetailSheet({
   }
 
   function handleDelete() {
-    if (!card) return;
+    if (!card || !confirmDelete || isFrozen || deleteCard.isPending) return;
     setDeleteError(null);
     deleteCard.mutate(card.id, {
       onSuccess: () => {
@@ -607,6 +681,10 @@ export function CardDetailSheet({
     }
   }
 
+  const canEdit = isDetailLoaded && !isFrozen;
+  const summaryId = historyUnavailable ? undefined : latestExecution?.id ?? (isDetailLoaded ? activeExecutionId : undefined);
+  const historyLoaded = executions !== undefined && !executionHistory.isError;
+
   return (
     <Sheet open={open} onOpenChange={guard.handleOpenChange}>
       {/* overflow-hidden + p-0 hand scroll ownership to the inner body so the
@@ -615,7 +693,6 @@ export function CardDetailSheet({
       <SheetContent
         side="right"
         className="gap-0 overflow-hidden p-0"
-        // Headerless: the compact close (X) row IS the whole header.
         closeClassName="right-3 top-3 z-20 h-8 w-8"
         // Structured metadata rows (status, priority, participants) stop being
         // readable below ~576px, so the floor sits above the note editor's.
@@ -629,10 +706,6 @@ export function CardDetailSheet({
         maxWidth={1440}
         resizeHandleLabel={t("common.resizePanel")}
       >
-        {/* No visible heading — a card editor is self-explanatory. The sheet
-            still needs an accessible name; an sr-only title supplies it. Save
-            lives only in the pinned footer, which floats above the content, so
-            a header copy would be pure duplication. */}
         <SheetTitle className="sr-only">{t("cards.editTitle")}</SheetTitle>
 
         {!card || detailFailure ? (
@@ -652,306 +725,409 @@ export function CardDetailSheet({
             </div>
           </div>
         ) : <>
-        {/* Kebab menu — left of the built-in close (X) so the two never
-            overlap. Absolute like the close button; the title row's pr-16
-            (below) reserves room for both. */}
-        <div className="absolute right-12 top-3 z-20">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t("cards.actions.more")}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={copyCardLinkToClipboard} closeOnClick={false}>
-                {linkCopied ? (
-                  <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-                ) : (
-                  <Link2 className="mr-2 h-4 w-4" />
+        <CardSheetHeader
+          card={card}
+          slug={slug}
+          boardName={boardName}
+          titleId={fieldId("title")}
+          canEdit={canEdit}
+          title={title}
+          cardType={cardType}
+          status={statusLabel(t, status) || currentColumn?.name || t("common.none")}
+          isFrozen={isFrozen}
+          onTitleChange={(value) => editDraft("title", setTitle, value)}
+          onShowParticipants={() => jumpTo("participants")}
+          onShowDependencies={() => jumpTo("dependencies")}
+          linkCopied={linkCopied}
+          idCopied={idCopied}
+          onCopyLink={copyCardLinkToClipboard}
+          onCopyId={copyCardId}
+          deleteDisabled={isFrozen || deleteCard.isPending}
+          onDelete={() => { setDeleteError(null); setConfirmDelete(true); }}
+        />
+        <CardSectionTabs section={view.section} onSelect={selectSection} fieldId={fieldId} />
+        <div ref={scrollBody} className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-5" onClickCapture={handleCardLinkCapture}>
+          <section id={fieldId("card")} aria-labelledby={fieldId("tab-card")} role="tabpanel" tabIndex={0} hidden={view.section !== "card"} className="space-y-5">
+            <div ref={editor}>
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">{t("cards.descriptionLabel")}</h3>
+                {canEdit && (
+                  <button type="button" className="text-xs font-medium text-primary hover:underline" onClick={() => {
+                    showFormatting();
+                    editor.current?.querySelector<HTMLElement>('[contenteditable="true"]')?.focus();
+                  }}>
+                    {t("common.edit")}
+                  </button>
                 )}
-                {linkCopied ? t("cards.actions.linkCopied") : t("cards.actions.copyLink")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={copyCardId} closeOnClick={false}>
-                {idCopied ? (
-                  <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-                ) : (
-                  <Hash className="mr-2 h-4 w-4" />
-                )}
-                {idCopied ? t("cards.actions.idCopied") : t("cards.actions.copyId")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-
-        <div
-          // The body starts nearly at the sheet top (pt-3): the title row
-          // clears the close (X) horizontally via pr-9 instead of reserving a
-          // whole strip above. When the approval alert renders first (full
-          // width), fall back to clearing the X vertically (pt-11).
-          className={cn(
-            "flex-1 space-y-5 overflow-y-auto px-6 pb-5",
-            card?.has_pending_approval ? "pt-11" : "pt-3",
-          )}
-          onClickCapture={handleCardLinkCapture}
-        >
-          {card?.has_pending_approval ? (
-            <div
-              role="alert"
-              className="flex items-start gap-3 rounded-md border border-[color:var(--color-warning)]/40 bg-warning/15 px-4 py-3 text-sm"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--color-warning)]" />
-              <div className="flex-1 space-y-1">
-                <p className="font-semibold text-[color:var(--color-warning-foreground)]">
-                  {t("cards.awaitingApproval")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("cards.awaitingApprovalDetail")}
-                </p>
-                <Link
-                  to={`/${slug}/approvals`}
-                  className="inline-block text-xs font-medium text-primary hover:underline"
-                >
-                  {t("cards.viewApproval")}
-                </Link>
+              </div>
+              <div
+                onPointerDownCapture={() => { pointerInEditor.current = true; }}
+                onPointerUp={() => {
+                  pointerInEditor.current = false;
+                  if (editor.current?.contains(document.activeElement)) showFormatting();
+                }}
+                onPointerCancel={() => { pointerInEditor.current = false; }}
+                onFocusCapture={() => {
+                  // Inserting controls during a drag would move the selected line under the pointer.
+                  if (!pointerInEditor.current) showFormatting();
+                }}
+                onKeyDownCapture={showFormatting}
+                onBlurCapture={() => { pointerInEditor.current = false; }}
+              >
+                <RichTextEditor
+                  showToolbar={view.formatting}
+                  className="rounded-b-none"
+                  content={description}
+                  onChange={(value) => editDraft("description", setDescription, value)}
+                  placeholder={t("cards.descriptionLabel")}
+                  workspaceSlug={slug}
+                  editable={canEdit}
+                />
+              </div>
+              <div className="flex flex-wrap items-center gap-2 rounded-b-md border border-t-0 border-input bg-muted/30 px-3 py-2">
+                <RequestDecision key={card.id} disabled={isFrozen || !isDetailLoaded || isDirty} source={{ slug, board: boardId, kind: "card", id: card.id, title: card.title }} />
               </div>
             </div>
-          ) : null}
-          {/* No field labels: title and description are self-explanatory —
-              placeholders carry the hint, aria-label keeps the input named.
-              pr-16 keeps the title row clear of BOTH the kebab and the close
-              (X) when it's the topmost element (no approval alert above
-              pushing it down). */}
-          <div className={cn("space-y-2", !card?.has_pending_approval && "pr-16")}>
-            <Input
-              id={fieldId("title")}
-              value={title}
-              onChange={(e) => editDraft("title", setTitle, e.target.value)}
-              placeholder={t("cards.titleLabel")}
-              aria-label={t("cards.titleLabel")}
-            />
-            <LinkedSessionsJump kind="card" onJump={sessionsJump.jump} />
-          </div>
-          <RichTextEditor
-            content={description}
-            onChange={(value) => editDraft("description", setDescription, value)}
-            placeholder={t("cards.descriptionLabel")}
-            workspaceSlug={slug}
-          />
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label htmlFor={fieldId("type")} className="text-sm font-medium">
-                {t("cards.typeLabel")}
-              </label>
-              <Select value={cardType} onValueChange={(v) => editDraft("card_type", setCardType, v as CardType)}>
-                <SelectTrigger id={fieldId("type")}>
-                  <SelectValue>{t(`cards.types.${cardType}`)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="task">{t("cards.types.task")}</SelectItem>
-                  <SelectItem value="bug">{t("cards.types.bug")}</SelectItem>
-                  <SelectItem value="feature">{t("cards.types.feature")}</SelectItem>
-                  <SelectItem value="issue">{t("cards.types.issue")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <label htmlFor={fieldId("priority")} className="text-sm font-medium">
-                {t("cards.priorityLabel")}
-              </label>
-              <Select value={priority} onValueChange={(v) => editDraft("priority", setPriority, v as Priority)}>
-                <SelectTrigger id={fieldId("priority")}>
-                  <SelectValue>{priorityLabel(t, priority)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="low">{t("cards.priorities.low")}</SelectItem>
-                  <SelectItem value="medium">{t("cards.priorities.medium")}</SelectItem>
-                  <SelectItem value="high">{t("cards.priorities.high")}</SelectItem>
-                  <SelectItem value="urgent">{t("cards.priorities.urgent")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <label htmlFor={fieldId("dueDate")} className="text-sm font-medium">
-                <RichTooltip i18nKey="kanban.dueDate" side="top">
-                  <span>{t("cards.dueDateLabel")}</span>
-                </RichTooltip>
-              </label>
-              <Input
-                id={fieldId("dueDate")}
-                type="date"
-                value={dueDate}
-                onChange={(e) => editDraft("due_date", setDueDate, e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <label htmlFor={fieldId("status")} className="text-sm font-medium">
-                <RichTooltip i18nKey="kanban.status" side="top">
-                  <span>{t("cards.statusLabel")}</span>
-                </RichTooltip>
-              </label>
-              <Select value={status} onValueChange={(value) => editDraft("status", setStatus, value)}>
-                <SelectTrigger id={fieldId("status")}>
-                  <SelectValue placeholder={t("common.none")}>
-                    {statusLabel(t, status)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todo">{t("cards.statuses.todo")}</SelectItem>
-                  <SelectItem value="in_progress">{t("cards.statuses.in_progress")}</SelectItem>
-                  <SelectItem value="in_review">{t("cards.statuses.in_review")}</SelectItem>
-                  <SelectItem value="done">{t("cards.statuses.done")}</SelectItem>
-                  <SelectItem value="blocked">{t("cards.statuses.blocked")}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="space-y-2">
-            <label htmlFor={fieldId("labels")} className="text-sm font-medium">
-              {t("cards.labelsLabel")}
-            </label>
-            <Input
-              id={fieldId("labels")}
-              placeholder={t("cards.labelsPlaceholder")}
-              value={labelsText}
-              onChange={(e) => editDraft("labels", setLabelsText, e.target.value)}
-            />
-          </div>
-
-          {/* Dependencies — full bidirectional view; counts on the card chip
-              come from the inline CardRead fields populated by the backend
-              annotator. */}
-          {open && card && <CardCompletionSection slug={slug} boardId={boardId} cardId={card.id} isFrozen={isFrozen} />}
-          {card ? (
-            <DependenciesSection
-              card={card}
-              slug={slug}
-              boardId={boardId}
-              columns={columns}
-            />
-          ) : null}
-
-          {/* Participants */}
-          <div className="space-y-3" role="group" aria-labelledby={fieldId("participants-label")}>
-            <label id={fieldId("participants-label")} className="text-sm font-medium">
-              <RichTooltip i18nKey="kanban.participantRole" side="top">
-                <span>{t("cards.participants")}</span>
-              </RichTooltip>
-            </label>
-
-            {card?.participants && card.participants.length > 0 ? (
+            <button
+              type="button"
+              className="flex min-h-10 w-full items-center gap-2 border-t border-border pt-3 text-start text-sm font-semibold"
+              aria-expanded={view.properties}
+              aria-controls={fieldId("properties")}
+              onClick={() => setView((previous) => ({ ...previous, properties: !previous.properties }))}
+            >
+              <ChevronDown aria-hidden className={cn("size-4 text-muted-foreground", !view.properties && "-rotate-90")} />
+              {t("cards.sheet.properties")}
+            </button>
+            <fieldset id={fieldId("properties")} disabled={!canEdit} hidden={!view.properties} className="min-w-0 space-y-5 border-0 p-0">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor={fieldId("type")} className="text-sm font-medium">
+                    {t("cards.typeLabel")}
+                  </label>
+                  <Select value={cardType} onValueChange={(v) => editDraft("card_type", setCardType, v as CardType)}>
+                    <SelectTrigger id={fieldId("type")}>
+                      <SelectValue>{t(`cards.types.${cardType}`)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="task">{t("cards.types.task")}</SelectItem>
+                      <SelectItem value="bug">{t("cards.types.bug")}</SelectItem>
+                      <SelectItem value="feature">{t("cards.types.feature")}</SelectItem>
+                      <SelectItem value="issue">{t("cards.types.issue")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor={fieldId("priority")} className="text-sm font-medium">
+                    {t("cards.priorityLabel")}
+                  </label>
+                  <Select value={priority} onValueChange={(v) => editDraft("priority", setPriority, v as Priority)}>
+                    <SelectTrigger id={fieldId("priority")}>
+                      <SelectValue>{priorityLabel(t, priority)}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="low">{t("cards.priorities.low")}</SelectItem>
+                      <SelectItem value="medium">{t("cards.priorities.medium")}</SelectItem>
+                      <SelectItem value="high">{t("cards.priorities.high")}</SelectItem>
+                      <SelectItem value="urgent">{t("cards.priorities.urgent")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label htmlFor={fieldId("dueDate")} className="text-sm font-medium">
+                    <RichTooltip i18nKey="kanban.dueDate" side="top">
+                      <span>{t("cards.dueDateLabel")}</span>
+                    </RichTooltip>
+                  </label>
+                  <Input
+                    id={fieldId("dueDate")}
+                    type="date"
+                    value={dueDate}
+                    onChange={(e) => editDraft("due_date", setDueDate, e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor={fieldId("status")} className="text-sm font-medium">
+                    <RichTooltip i18nKey="kanban.status" side="top">
+                      <span>{t("cards.statusLabel")}</span>
+                    </RichTooltip>
+                  </label>
+                  <Select value={status} onValueChange={(value) => editDraft("status", setStatus, value)}>
+                    <SelectTrigger id={fieldId("status")}>
+                      <SelectValue placeholder={t("common.none")}>
+                        {statusLabel(t, status)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="todo">{t("cards.statuses.todo")}</SelectItem>
+                      <SelectItem value="in_progress">{t("cards.statuses.in_progress")}</SelectItem>
+                      <SelectItem value="in_review">{t("cards.statuses.in_review")}</SelectItem>
+                      <SelectItem value="done">{t("cards.statuses.done")}</SelectItem>
+                      <SelectItem value="blocked">{t("cards.statuses.blocked")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
               <div className="space-y-2">
-                {[...card.participants]
-                  .sort((a, b) => (a.role === "hero" ? -1 : b.role === "hero" ? 1 : 0))
-                  .map((p) => (
-                    <div key={p.user_id} className="flex items-center justify-between rounded-md border border-border/75 px-3 py-2">
-                      <div className="flex items-center gap-2">
-                        <Avatar className="h-6 w-6">
-                          {p.user.avatar_url ? (
-                            <AvatarImage src={p.user.avatar_url} alt={p.user.name} />
-                          ) : null}
-                          <AvatarFallback className="text-[0.6rem]">
-                            {p.user.name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <span className="text-sm">{p.user.name || p.user.email}</span>
-                        <Badge variant="outline" className="text-[0.65rem]">
-                          {t(`cards.roles.${p.role}`)}
-                        </Badge>
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6"
-                        aria-label={t("a11y.card.removeParticipant")}
-                        disabled={isFrozen}
-                        onClick={() => {
-                          if (!card) return;
-                          removeParticipant.mutate({ cardId: card.id, userId: p.user_id });
-                        }}
-                      >
-                        <X className="h-3 w-3" />
-                      </Button>
-                    </div>
-                  ))}
+                <label htmlFor={fieldId("labels")} className="text-sm font-medium">
+                  {t("cards.labelsLabel")}
+                </label>
+                <Input
+                  id={fieldId("labels")}
+                  placeholder={t("cards.labelsPlaceholder")}
+                  value={labelsText}
+                  onChange={(e) => editDraft("labels", setLabelsText, e.target.value)}
+                />
               </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">{t("cards.noParticipants")}</p>
-            )}
-
-            <div className="flex gap-2">
-              <Select value={newUserId} onValueChange={setNewUserId}>
-                <SelectTrigger
-                  id={fieldId("participant-member")}
-                  aria-label={t("cards.selectMember")}
-                  className="flex-1"
-                >
-                  <SelectValue placeholder={t("cards.selectMember")}>
-                    {members?.find((m) => m.user_id === newUserId)?.name ||
-                      members?.find((m) => m.user_id === newUserId)?.email}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {members
-                    ?.filter((m) => !card?.participants?.some((p) => p.user_id === m.user_id))
-                    .map((m) => (
-                      <SelectItem key={m.user_id} value={m.user_id}>
-                        {m.name || m.email}
+              <div className="space-y-2">
+                <label htmlFor={fieldId("column")} className="text-sm font-medium">
+                  {t("cards.columnLabel")}
+                </label>
+                <Select value={columnId} onValueChange={(value) => editDraft("column_id", setColumnId, value)}>
+                  <SelectTrigger id={fieldId("column")} disabled={isFrozen}>
+                    <SelectValue>
+                      {columns.find((c) => c.id === columnId)?.name}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {columns.map((column) => (
+                      <SelectItem key={column.id} value={column.id}>
+                        {column.name}
                       </SelectItem>
                     ))}
-                </SelectContent>
-              </Select>
-              <Select value={newRole} onValueChange={setNewRole}>
-                <SelectTrigger
-                  id={fieldId("participant-role")}
-                  aria-label={t("cards.rolePlaceholder")}
-                  className="w-32"
-                >
-                  <SelectValue placeholder={t("cards.rolePlaceholder")}>
-                    {t(`cards.roles.${newRole}`)}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="hero">{t("cards.roles.hero")}</SelectItem>
-                  <SelectItem value="viewer">{t("cards.roles.viewer")}</SelectItem>
-                  <SelectItem value="stakeholder">{t("cards.roles.stakeholder")}</SelectItem>
-                  <SelectItem value="helper">{t("cards.roles.helper")}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Button
-                ref={addParticipantButtonRef}
-                variant="outline"
-                size="icon"
-                aria-label={t("a11y.card.addParticipant")}
-                disabled={
-                  !newUserId || !newRole || addParticipant.isPending || isFrozen
-                }
-                onClick={() => {
-                  if (!card || !newUserId || !newRole) return;
-                  addParticipant.mutate(
-                    { cardId: card.id, user_id: newUserId, role: newRole },
-                    {
-                      onSuccess: () => {
-                        setNewUserId("");
-                        setNewRole("");
-                        // Refocus the trigger so keyboard users stay anchored
-                        // — disabling the button would otherwise drop focus
-                        // to <body>.
-                        addParticipantButtonRef.current?.focus();
-                      },
-                    },
-                  );
-                }}
-              >
-                <UserPlus className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
+                  </SelectContent>
+                </Select>
+              </div>
+              {/* Participants */}
+              <div ref={participants} tabIndex={-1} className="space-y-3" role="group" aria-labelledby={fieldId("participants-label")}>
+                <label id={fieldId("participants-label")} className="text-sm font-medium">
+                  <RichTooltip i18nKey="kanban.participantRole" side="top">
+                    <span>{t("cards.participants")}</span>
+                  </RichTooltip>
+                </label>
 
-          <AgentInfoSubtab title={t("agentic.card.subtabTitle")}>
-            <div className="space-y-5">
+                {card?.participants && card.participants.length > 0 ? (
+                  <div className="space-y-2">
+                    {[...card.participants]
+                      .sort((a, b) => (a.role === "hero" ? -1 : b.role === "hero" ? 1 : 0))
+                      .map((p) => (
+                        <div key={p.user_id} className="flex items-center justify-between rounded-md border border-border/75 px-3 py-2">
+                          <div className="flex items-center gap-2">
+                            <Avatar className="h-6 w-6">
+                              {p.user.avatar_url ? (
+                                <AvatarImage src={p.user.avatar_url} alt={p.user.name} />
+                              ) : null}
+                              <AvatarFallback className="text-[0.6rem]">
+                                {p.user.name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2)}
+                              </AvatarFallback>
+                            </Avatar>
+                            <span className="text-sm">{p.user.name || p.user.email}</span>
+                            <Badge variant="outline" className="text-[0.65rem]">
+                              {t(`cards.roles.${p.role}`)}
+                            </Badge>
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-6 w-6"
+                            aria-label={t("a11y.card.removeParticipant")}
+                            disabled={isFrozen}
+                            onClick={() => {
+                              if (!card) return;
+                              removeParticipant.mutate({ cardId: card.id, userId: p.user_id });
+                            }}
+                          >
+                            <X className="h-3 w-3" />
+                          </Button>
+                        </div>
+                      ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t("cards.noParticipants")}</p>
+                )}
+
+                <div className="flex gap-2">
+                  <Select value={newUserId} onValueChange={setNewUserId}>
+                    <SelectTrigger
+                      id={fieldId("participant-member")}
+                      aria-label={t("cards.selectMember")}
+                      className="flex-1"
+                    >
+                      <SelectValue placeholder={t("cards.selectMember")}>
+                        {members?.find((m) => m.user_id === newUserId)?.name ||
+                          members?.find((m) => m.user_id === newUserId)?.email}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {members
+                        ?.filter((m) => !card?.participants?.some((p) => p.user_id === m.user_id))
+                        .map((m) => (
+                          <SelectItem key={m.user_id} value={m.user_id}>
+                            {m.name || m.email}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                  <Select value={newRole} onValueChange={setNewRole}>
+                    <SelectTrigger
+                      id={fieldId("participant-role")}
+                      aria-label={t("cards.rolePlaceholder")}
+                      className="w-32"
+                    >
+                      <SelectValue placeholder={t("cards.rolePlaceholder")}>
+                        {t(`cards.roles.${newRole}`)}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="hero">{t("cards.roles.hero")}</SelectItem>
+                      <SelectItem value="viewer">{t("cards.roles.viewer")}</SelectItem>
+                      <SelectItem value="stakeholder">{t("cards.roles.stakeholder")}</SelectItem>
+                      <SelectItem value="helper">{t("cards.roles.helper")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    ref={addParticipantButtonRef}
+                    variant="outline"
+                    size="icon"
+                    aria-label={t("a11y.card.addParticipant")}
+                    disabled={
+                      !newUserId || !newRole || addParticipant.isPending || isFrozen
+                    }
+                    onClick={() => {
+                      if (!card || !newUserId || !newRole) return;
+                      addParticipant.mutate(
+                        { cardId: card.id, user_id: newUserId, role: newRole },
+                        {
+                          onSuccess: () => {
+                            setNewUserId("");
+                            setNewRole("");
+                            // Refocus the trigger so keyboard users stay anchored
+                            // — disabling the button would otherwise drop focus
+                            // to <body>.
+                            addParticipantButtonRef.current?.focus();
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </div>
+              </div>
+            </fieldset>
+          </section>
+          <section id={fieldId("related")} aria-labelledby={fieldId("tab-related")} role="tabpanel" tabIndex={0} hidden={view.section !== "related"} className="space-y-5">
+            {view.section === "related" && <>
+              <DependenciesSection card={card} slug={slug} boardId={boardId} columns={columns}
+                isFrozen={isFrozen} upstreamHeadingRef={upstreamHeading} />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium">{t("cards.linkedNotesTitle")}</h3>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    disabled={isFrozen || updateNote.isPending}
+                    onClick={() => {
+                      setNoteLinkError(null);
+                      setLinkNoteOpen(true);
+                    }}
+                  >
+                    {t("agentic.card.linkNote")}
+                  </Button>
+                </div>
+                {/* Row-unlink failures happen with the picker closed — the
+                    picker renders its own copy of this message while open. */}
+                {noteLinkErrorMessage && !linkNoteOpen ? (
+                  <p role="alert" className="text-xs text-destructive">
+                    {noteLinkErrorMessage}
+                  </p>
+                ) : null}
+                {sortedCardNotes.length > 0 ? (
+                  <>
+                    <ul className="space-y-1">
+                      {sortedCardNotes.map((note) => (
+                        <li
+                          key={note.id}
+                          className="flex items-center justify-between gap-2 text-xs"
+                        >
+                          {/* House rule: link the note to its element. A note
+                              that records a pipeline verdict links to the
+                              execution that produced it; otherwise to the board
+                              notes page. */}
+                          <EntityLink
+                            {...(note.source_execution_id
+                              ? { type: "execution", id: note.source_execution_id, slug }
+                              : { type: "note", id: note.id, slug, boardId })}
+                            className="truncate text-primary hover:underline"
+                          >
+                            {note.title}
+                          </EntityLink>
+                          <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
+                            {formatDate(note.created_at)}
+                            {/* Immutable kinds (review_verdict): the backend
+                                403s any update, unlink included — offer no
+                                affordance. */}
+                            {isImmutableNoteKind(note.kind) ? null : (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-5 w-5"
+                                aria-label={t("agentic.card.unlinkNote")}
+                                disabled={isFrozen || updateNote.isPending}
+                                onClick={() => setNoteCardLink(note.id, null)}
+                              >
+                                <Unlink className="h-3 w-3" />
+                              </Button>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                    {(cardNotes?.length ?? 0) > sortedCardNotes.length ? (
+                      <Link
+                        to={`/${slug}/boards/${boardId}/notes`}
+                        className="text-xs text-primary hover:underline"
+                      >
+                        {t("cards.viewAllNotes")}
+                      </Link>
+                    ) : null}
+                  </>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t("cards.linkedNotesEmpty")}
+                  </p>
+                )}
+              </div>
+              <CardSessionsSection slug={slug} boardId={boardId} cardId={card.id} jumpRequest={sessionsJump.request} />
+            </>}
+          </section>
+          <section id={fieldId("execution")} aria-labelledby={fieldId("tab-execution")} role="tabpanel" tabIndex={0} hidden={view.section !== "execution"} className="space-y-5">
+            {/* Completion listens for external changes even while another tab owns focus. */}
+            {open && <>
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold">{t("cards.sheet.latestExecution")}</h3>
+                {summaryId && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <EntityLink type="execution" id={summaryId} slug={slug} className="text-primary hover:underline">
+                      {latestExecution?.action || t(latestExecution ? "agentic.card.executionLink" : "cards.sheet.activeExecution")}
+                    </EntityLink>
+                    {latestExecution && <span className="text-xs text-muted-foreground">{t(`agents.executionStatus.${latestExecution.status}`)}</span>}
+                  </div>
+                )}
+                {!summaryId && historyLoaded && <p className="text-xs text-muted-foreground">{t("cards.sheet.noExecution")}</p>}
+                {historyUnavailable && !historyRetryable && <p role="status" className="text-xs text-muted-foreground">{t("cards.sheet.historyUnavailable")}</p>}
+                {!historyUnavailable && executionHistory.isPending && <p role="status" className="text-xs text-muted-foreground">{t("cards.sheet.historyLoading")}</p>}
+                {historyRetryable && (
+                  <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
+                    {t("cards.sheet.historyError")}
+                    <Button type="button" size="sm" variant="outline" disabled={executionHistory.isFetching} onClick={() => void executionHistory.refetch()}>
+                      {t("cards.deepLink.retry")}
+                    </Button>
+                  </div>
+                )}
+              </div>
               {/* Agent participants */}
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -978,6 +1154,25 @@ export function CardDetailSheet({
                 )}
               </div>
 
+              {/* Latest review decision */}
+              <div className="space-y-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("agentic.card.latestReviewTitle")}
+                </h4>
+                {latestReview === "approve" ? (
+                  <Badge variant="outline" className="text-xs">
+                    {t("agentic.card.latestReviewApprove")}
+                  </Badge>
+                ) : latestReview === "request_changes" ? (
+                  <Badge variant="outline" className="text-xs">
+                    {t("agentic.card.latestReviewRequestChanges")}
+                  </Badge>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {t("agentic.card.latestReviewNone")}
+                  </p>
+                )}
+              </div>
               {/* Pull request */}
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1020,7 +1215,7 @@ export function CardDetailSheet({
                 ) : null}
               </div>
 
-              <StuckReasonsPanel reasons={stuckReasons} suppressed={isDoneColumn} />
+              {!historyUnavailable && <StuckReasonsPanel reasons={stuckReasons} suppressed={isDoneColumn} />}
 
               {awaitingPromptStages.length > 0 ? (
                 <div className="space-y-2">
@@ -1051,6 +1246,7 @@ export function CardDetailSheet({
                 </div>
               ) : null}
 
+              <CardCompletionSection slug={slug} boardId={boardId} cardId={card.id} isFrozen={isFrozen} />
               {/* Execution history */}
               <div className="space-y-2">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
@@ -1085,166 +1281,27 @@ export function CardDetailSheet({
                       </li>
                     ))}
                   </ul>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {t("agentic.card.executionsEmpty")}
-                  </p>
-                )}
-              </div>
-
-              {/* Latest review decision */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  {t("agentic.card.latestReviewTitle")}
-                </h4>
-                {latestReview === "approve" ? (
-                  <Badge variant="outline" className="text-xs">
-                    {t("agentic.card.latestReviewApprove")}
-                  </Badge>
-                ) : latestReview === "request_changes" ? (
-                  <Badge variant="outline" className="text-xs">
-                    {t("agentic.card.latestReviewRequestChanges")}
-                  </Badge>
-                ) : (
-                  <p className="text-xs text-muted-foreground">
-                    {t("agentic.card.latestReviewNone")}
-                  </p>
-                )}
-              </div>
-            </div>
-          </AgentInfoSubtab>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-medium">{t("cards.linkedNotesTitle")}</h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-6 px-2 text-xs"
-                disabled={updateNote.isPending}
-                onClick={() => {
-                  setNoteLinkError(null);
-                  setLinkNoteOpen(true);
-                }}
-              >
-                {t("agentic.card.linkNote")}
-              </Button>
-            </div>
-            {/* Row-unlink failures happen with the picker closed — the
-                picker renders its own copy of this message while open. */}
-            {noteLinkErrorMessage && !linkNoteOpen ? (
-              <p role="alert" className="text-xs text-destructive">
-                {noteLinkErrorMessage}
-              </p>
-            ) : null}
-            {sortedCardNotes.length > 0 ? (
-              <>
-                <ul className="space-y-1">
-                  {sortedCardNotes.map((note) => (
-                    <li
-                      key={note.id}
-                      className="flex items-center justify-between gap-2 text-xs"
-                    >
-                      {/* House rule: link the note to its element. A note
-                          that records a pipeline verdict links to the
-                          execution that produced it; otherwise to the board
-                          notes page. */}
-                      <EntityLink
-                        {...(note.source_execution_id
-                          ? { type: "execution", id: note.source_execution_id, slug }
-                          : { type: "note", id: note.id, slug, boardId })}
-                        className="truncate text-primary hover:underline"
-                      >
-                        {note.title}
-                      </EntityLink>
-                      <span className="flex shrink-0 items-center gap-1 text-muted-foreground">
-                        {formatDate(note.created_at)}
-                        {/* Immutable kinds (review_verdict): the backend
-                            403s any update, unlink included — offer no
-                            affordance. */}
-                        {isImmutableNoteKind(note.kind) ? null : (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-5 w-5"
-                            aria-label={t("agentic.card.unlinkNote")}
-                            disabled={updateNote.isPending}
-                            onClick={() => setNoteCardLink(note.id, null)}
-                          >
-                            <Unlink className="h-3 w-3" />
-                          </Button>
-                        )}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-                {(cardNotes?.length ?? 0) > sortedCardNotes.length ? (
-                  <Link
-                    to={`/${slug}/boards/${boardId}/notes`}
-                    className="text-xs text-primary hover:underline"
-                  >
-                    {t("cards.viewAllNotes")}
-                  </Link>
+                ) : historyLoaded ? (
+                  <p className="text-xs text-muted-foreground">{t("agentic.card.executionsEmpty")}</p>
                 ) : null}
-              </>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                {t("cards.linkedNotesEmpty")}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor={fieldId("column")} className="text-sm font-medium">
-              {t("cards.columnLabel")}
-            </label>
-            <Select value={columnId} onValueChange={(value) => editDraft("column_id", setColumnId, value)}>
-              <SelectTrigger id={fieldId("column")} disabled={isFrozen}>
-                <SelectValue>
-                  {columns.find((c) => c.id === columnId)?.name}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {columns.map((column) => (
-                  <SelectItem key={column.id} value={column.id}>
-                    {column.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Keep the one related-session section after the fields. It stays
-              lazy until visible or requested; a requested section explains
-              loading, empty, unavailable and retryable-error states. */}
-          {card ? <CardSessionsSection slug={slug} boardId={boardId} cardId={card.id} jumpRequest={sessionsJump.request} /> : null}
+              </div>
+            </>}
+          </section>
         </div>
-
         {saveError !== null ? <p role="alert" className="px-6 py-2 text-sm text-destructive">{resolveApiErrorMessage(saveError, t, i18n)}</p> : null}
-        <SheetFooter className="shrink-0 border-t border-border/60 px-6 pb-6 pt-4">
-          <RequestDecision key={card.id} disabled={isFrozen || !isDetailLoaded || isDirty} source={{slug, board:boardId, kind:"card", id:card.id, title:card.title}}/>
-          <FrozenActionTooltip frozen={isFrozen} className="mr-auto">
-            <Button
-              variant="ghost"
-              className="mr-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
-              onClick={() => {
-                setDeleteError(null);
-                setConfirmDelete(true);
-              }}
-              disabled={!card || deleteCard.isPending || isFrozen}
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" />
-              {t("cards.actions.delete")}
-            </Button>
-          </FrozenActionTooltip>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            {t("common.cancel")}
-          </Button>
-          <FrozenActionTooltip frozen={isFrozen}>
-            <Button onClick={handleSave} disabled={saveDisabled}>
-              {saveLabel}
-            </Button>
-          </FrozenActionTooltip>
+        <SheetFooter className="flex-row flex-wrap items-center justify-between gap-2 border-t border-border/75 px-4 py-3 sm:justify-between sm:px-6">
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" role="status">
+            {!isDirty && <Check aria-hidden className="size-3.5 shrink-0" />}
+            {isDetailLoaded ? t(isDirty ? "cards.sheet.unsaved" : "cards.sheet.saved") : t("common.loading")}
+          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <LinkedSessionsJump kind="card" onJump={() => jumpTo("sessions")} />
+            <FrozenActionTooltip frozen={isFrozen}>
+              <Button onClick={handleSave} disabled={saveDisabled}>
+                {saveLabel}
+              </Button>
+            </FrozenActionTooltip>
+          </div>
         </SheetFooter>
         </>}
       </SheetContent>
@@ -1273,7 +1330,7 @@ export function CardDetailSheet({
             <Button
               variant="destructive"
               onClick={handleDelete}
-              disabled={deleteCard.isPending}
+              disabled={isFrozen || deleteCard.isPending}
             >
               {deleteCard.isPending ? t("common.saving") : t("cards.delete.confirm")}
             </Button>

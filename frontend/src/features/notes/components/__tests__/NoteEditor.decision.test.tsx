@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { decisionLink } from "@/features/resolution/decision-links";
 import { QueryClient } from "@tanstack/react-query";
 import { http, HttpResponse } from "msw";
 import { expect, it, vi } from "vitest";
@@ -119,7 +120,7 @@ it("asks from a saved workspace note, links to the workspace receipt and protect
   await user.click(send);
   expect(await screen.findByText("View request")).toHaveAttribute(
     "href",
-    "/-/resolution-center?workspace=team&source_scope=workspace&question=question",
+    decisionLink("team", null, "question"),
   );
   expect(confirms).toHaveBeenCalledOnce();
   await user.type(screen.getByDisplayValue(note.title), "!");
@@ -163,18 +164,16 @@ it.each([
       ),
     );
     mount(writer, note, role);
-    const latest = await screen.findByText("View request");
-    expect(latest).toHaveAttribute(
-      "href",
-      "/-/resolution-center?workspace=team&source_scope=workspace&question=q1",
-    );
     expect(screen.queryByText("Request a decision")).not.toBeInTheDocument();
     await userEvent
       .setup({ pointerEventsCheck: 0 })
-      .click(screen.getByText("Your requests on this source"));
-    expect(screen.getByText("Next build?")).toHaveAttribute(
+      .click(await screen.findByRole("button", { name: "View requests" }));
+    expect(
+      await screen.findByRole("link", { name: /Release date/ }),
+    ).toHaveAttribute("href", decisionLink("team", null, "q1"));
+    expect(screen.getByRole("link", { name: /Next build/ })).toHaveAttribute(
       "href",
-      "/-/resolution-center?workspace=team&source_scope=workspace&question=q2",
+      decisionLink("team", null, "q2"),
     );
   },
 );
@@ -223,7 +222,7 @@ it("uses the actual board for a board note opened from the workspace-wide reader
   mount(false, record);
   expect(await screen.findByText("View request")).toHaveAttribute(
     "href",
-    "/-/resolution-center?workspace=team&board=board&question=q",
+    decisionLink("team", "board", "q"),
   );
   expect(
     screen.getByText("Request a decision").closest("button"),

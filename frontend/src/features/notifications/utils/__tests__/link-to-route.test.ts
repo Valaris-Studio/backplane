@@ -119,6 +119,7 @@ describe("decision notifications", () => {
   it("resolves workspace receipts only with an explicitly workspace-scoped destination", () => {
     const ws = { ...link, source_scope: "workspace" as const };
     expect(linkToRoute(ws)).toBe("/-/resolution-center?workspace=team&source_scope=workspace&question=q");
+    expect(linkToRoute(ws, "current")).toBe("/-/resolution-center?workspace=team&source_scope=workspace&question=q&scope=current");
     expect(linkToRoute({...ws, board_id: "board"})).toBeNull();
     expect(linkToRoute({...ws, workspace_slug: undefined}, "another")).toBeNull();
     expect(linkToRoute(link)).toBeNull();

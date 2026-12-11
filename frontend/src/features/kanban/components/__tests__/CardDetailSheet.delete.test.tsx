@@ -82,24 +82,43 @@ beforeEach(() => {
 });
 
 describe("CardDetailSheet — delete flow", () => {
-  it("renders the destructive Delete button in the footer", () => {
+  it("places the destructive Delete action in the menu", async () => {
     renderSheet(makeCard());
-    expect(screen.getByText("Delete card")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    expect(screen.getByRole("menuitem", { name: "Delete card" })).toBeInTheDocument();
   });
 
   it("opens the confirmation dialog with the card title interpolated", async () => {
     const user = userEvent.setup();
     renderSheet(makeCard({ title: "Throwaway" }));
-    await user.click(screen.getByText("Delete card"));
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete card" }));
     expect(await screen.findByText(/delete card\?/i)).toBeInTheDocument();
     expect(screen.getByText(/'Throwaway'/)).toBeInTheDocument();
+  });
+
+  it.each(["switch", "freeze"])("cancels an open delete confirmation on %s", async (change) => {
+    const first = makeCard();
+    const view = renderSheet(first);
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete card" }));
+    expect(await screen.findByRole("dialog", { name: /delete card/i })).toBeVisible();
+    const second = change === "switch" ? makeCard({ id: "other", title: "Another card" }) : first;
+    const sheet = (card: Card, isFrozen: boolean) => <CardDetailSheet card={card} columns={[]}
+      slug="acme" boardId="board-1" open isFrozen={isFrozen} onOpenChange={view.onOpenChange} />;
+    view.rerender(sheet(second, change === "freeze"));
+    expect(screen.queryByRole("dialog", { name: /delete card/i })).toBeNull();
+    view.rerender(sheet(first, false));
+    expect(screen.queryByRole("dialog", { name: /delete card/i })).toBeNull();
+    expect(deleteMutate).not.toHaveBeenCalled();
   });
 
   it("calls useDeleteCard.mutate with the card id on confirm and closes the sheet on success", async () => {
     const user = userEvent.setup();
     deleteMutate.mockImplementation((_id, options) => options?.onSuccess?.());
     const { onOpenChange } = renderSheet(makeCard({ id: "card-77" }));
-    await user.click(screen.getByText("Delete card"));
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete card" }));
     const confirmButton = await screen.findByRole("button", { name: /^delete$/i });
     await user.click(confirmButton);
     expect(deleteMutate).toHaveBeenCalledWith("card-77", expect.any(Object));
@@ -110,7 +129,8 @@ describe("CardDetailSheet — delete flow", () => {
     const user = userEvent.setup();
     deleteMutate.mockImplementation((_id, options) => options?.onError?.(new Error("boom")));
     renderSheet(makeCard());
-    await user.click(screen.getByText("Delete card"));
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete card" }));
     const confirmButton = await screen.findByRole("button", { name: /^delete$/i });
     await user.click(confirmButton);
     expect(
@@ -121,7 +141,8 @@ describe("CardDetailSheet — delete flow", () => {
   it("cancel button closes the dialog without calling delete", async () => {
     const user = userEvent.setup();
     renderSheet(makeCard());
-    await user.click(screen.getByText("Delete card"));
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete card" }));
     // Scope to the confirm dialog by its accessible name: the sheet itself is
     // also role=dialog, so an unscoped query would depend on render order.
     const confirmDialog = await screen.findByRole("dialog", {

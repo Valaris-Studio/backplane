@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders, screen, within } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
@@ -109,15 +110,17 @@ beforeEach(() => {
 });
 
 describe("CardDetailSheet — awaiting prompt section", () => {
-  it("does not render awaitingPromptsTitle section when no skipped executions", () => {
+  it("does not render awaitingPromptsTitle section when no skipped executions", async () => {
     useExecutionsMock.mockReturnValue({ data: [] as Execution[] });
     renderSheet(makeCard());
+    await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
     expect(screen.queryByText("Stages awaiting prompt")).not.toBeInTheDocument();
   });
 
-  it("renders awaiting prompts row with role, stage, and deep-link when skipped exec exists", () => {
+  it("renders awaiting prompts row with role, stage, and deep-link when skipped exec exists", async () => {
     useExecutionsMock.mockReturnValue({ data: [makeExecution()] });
     renderSheet(makeCard());
+    await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
 
     const heading = screen.getByText("Stages awaiting prompt");
     const section = heading.closest("div") as HTMLElement;
@@ -132,7 +135,7 @@ describe("CardDetailSheet — awaiting prompt section", () => {
     );
   });
 
-  it("deduplicates rows by (role, stage) when multiple skipped execs share them", () => {
+  it("deduplicates rows by (role, stage) when multiple skipped execs share them", async () => {
     useExecutionsMock.mockReturnValue({
       data: [
         makeExecution({ id: "e1" }),
@@ -145,6 +148,7 @@ describe("CardDetailSheet — awaiting prompt section", () => {
       ],
     });
     renderSheet(makeCard());
+    await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
 
     const section = screen.getByText("Stages awaiting prompt").closest("div");
     expect(section).not.toBeNull();
@@ -154,11 +158,12 @@ describe("CardDetailSheet — awaiting prompt section", () => {
     expect(scope.getAllByText("Author prompt")).toHaveLength(2);
   });
 
-  it("omits executions from other cards", () => {
+  it("omits executions from other cards", async () => {
     useExecutionsMock.mockReturnValue({
       data: [makeExecution({ cards_affected: ["card-other"] })],
     });
     renderSheet(makeCard());
+    await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
     expect(screen.queryByText("Stages awaiting prompt")).not.toBeInTheDocument();
   });
 });

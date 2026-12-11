@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DecisionBadge } from "@/features/resolution/DecisionRow";
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -96,7 +97,7 @@ export function WorkspacesPage() {
       <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col gap-6 pt-2">
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            to="/-/resolution-center"
+            to={resolutionCenterLink()}
             className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
           >
             <Bookmark className="size-4" aria-hidden />

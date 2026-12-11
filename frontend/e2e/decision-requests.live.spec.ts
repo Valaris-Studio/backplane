@@ -226,10 +226,11 @@ test("request one decision from a saved card or note", async ({
       const confirmation = await sent;
       expect(confirmation.status()).toBe(201);
       const receipt = sender.getByRole("link", { name: copy.decision.view });
-      await expect(receipt).toHaveAttribute(
-        "href",
-        new RegExp((await confirmation.json()).id + "$"),
-      );
+      const confirmedId = (await confirmation.json()).id;
+      await expect(receipt).toBeVisible();
+      const target = new URL((await receipt.getAttribute("href"))!, sender.url());
+      expect(target.searchParams.get("question")).toBe(confirmedId);
+      expect(target.searchParams.get("scope")).toBe(data.slug);
       await receipt.click();
       await sender
         .getByRole("button", { name: copy.decision.resolveRequest })

@@ -117,12 +117,14 @@ class SharedQuestionRepository:
         )
         return (await self.db.execute(question_rows(query))).one_or_none()
 
-    async def list(self, sources, board, limit, source_id, source_type):
+    async def list(self, sources, board, limit, source_id, source_type, position):
         query = visible_questions(sources).where(Q.board_id == board)
         if source_id is not None:
             query = query.where(Q.source_id == source_id, Q.source_type == source_type)
+        if position is not None:
+            query = query.where(tuple_(Q.sent_at, Q.id) < tuple_(*position))
         rows = await self.db.execute(
-            question_rows(query).order_by(Q.sent_at.desc(), Q.id.desc()).limit(limit)
+            question_rows(query).order_by(Q.sent_at.desc(), Q.id.desc()).limit(limit + 1)
         )
         return list(rows)
 

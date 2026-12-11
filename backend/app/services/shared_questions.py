@@ -18,7 +18,8 @@ from app.exceptions import (
 from app.repositories.notifications.notification import NotificationRepository
 from app.repositories.personal_briefing import PersonalSources
 from app.repositories.shared_questions import SharedQuestionRepository
-from app.schemas.shared_question import DecisionPreview, DecisionRead
+from app.schemas.shared_question import DecisionPage, DecisionPreview, DecisionRead
+from app.services.briefing_cursor import ScopedCursor
 from app.services.notes.selection_text import editor_selection_text
 from app.services.notifications.channels import InAppChannel
 from app.services.notifications.live_push import promote_staged
@@ -200,12 +201,29 @@ class SharedQuestionService:
         promote_staged(self.db)
         return await self.read(preview.id)
 
-    async def list(self, limit, source_id=None, source_type=None):
+    async def list(self, limit, source_id=None, source_type=None, cursor=None):
         require_personal_connection()
-        rows = await self.repo.list(
-            self.sources(), self.board, limit, source_id, source_type
+        continuation = ScopedCursor(
+            [
+                "source-requests-v1",
+                str(self.actor),
+                str(self.ctx.workspace.id),
+                str(self.board) if self.board else None,
+                source_type,
+                str(source_id) if source_id else None,
+            ]
         )
-        return {"items": [decision_for_viewer(row, self.actor) for row in rows]}
+        position = continuation.decode(cursor) if cursor else None
+        rows = await self.repo.list(
+            self.sources(), self.board, limit, source_id, source_type, position
+        )
+        page = DecisionPage(
+            items=[decision_for_viewer(row, self.actor) for row in rows[:limit]]
+        )
+        if len(rows) > limit:
+            last = rows[limit - 1]
+            page.next_cursor = continuation.encode(last.sent_at, last.id)
+        return page
 
     async def record_outcome(self, question_id, outcome, text):
         require_human()

@@ -3,6 +3,16 @@
 
 import type { Decision } from "./api";
 
+export function resolutionCenterLink(
+  workspace?: string,
+  params?: Record<string, string>,
+) {
+  const query = new URLSearchParams(params);
+  if (workspace) query.set("scope", workspace);
+  const search = query.toString();
+  return search ? "/-/resolution-center?" + search : "/-/resolution-center";
+}
+
 // Null is an explicitly workspace-scoped note. An incomplete old board link
 // must never be reinterpreted as a workspace decision.
 export function decisionBoard(
@@ -30,18 +40,19 @@ export function decisionPath(slug: string, board: string | null) {
   return `/workspaces/${sourcePath(slug, board)}/decision-requests`;
 }
 
+// Source links return to their workspace. Inbox and Center links carry their actual filter.
 export function decisionLink(
   slug: string,
   board: string | null,
   id: string,
-  context?: URLSearchParams,
+  context = new URLSearchParams({ scope: slug }),
 ) {
   const params = new URLSearchParams({ workspace: slug });
   if (board === null) params.set("source_scope", "workspace");
   else params.set("board", board);
   params.set("question", id);
   for (const key of ["scope", "view"]) {
-    const value = context?.get(key);
+    const value = context.get(key);
     if (value) params.set(key, value);
   }
   return "/-/resolution-center?" + params;

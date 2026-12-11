@@ -207,6 +207,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("opens a board-notes picker from the Link note button, excluding notes already linked to this card", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
 
@@ -224,7 +225,8 @@ describe("CardDetailSheet — link note picker", () => {
     const sheet = document.querySelector('[role="dialog"]')!;
     const enter = gsap.getTweensOf(sheet)[0]?.parent;
     expect(enter).toBeDefined();
-    enter!.pause();
+    enter!.pause().progress(0.5);
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
     await user.click(linkNoteButton());
     const search = screen.getByPlaceholderText("Search notes…");
     await user.type(search, "R");
@@ -240,6 +242,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("tabs within the nested picker without the parent trapping the key first", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
     await user.click(linkNoteButton());
     const search = screen.getByPlaceholderText("Search notes…");
     await user.click(search);
@@ -252,6 +255,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("restores the Link note trigger when the picker closes", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
     const trigger = linkNoteButton();
     await user.click(trigger);
     await user.click(pickerDialog().getByRole("button", { name: "Cancel" }));
@@ -261,6 +265,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("filters picker notes by title, case-insensitively", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
     await user.type(screen.getByPlaceholderText("Search notes…"), "RETRO");
@@ -276,6 +281,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("links the selected note to this card on confirm", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
     const dialog = pickerDialog();
@@ -291,6 +297,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("excludes immutable-kind notes from the picker candidates", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
 
@@ -307,6 +314,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("does not enable the board-wide notes query until the picker opens", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     // The board-wide list is the UNPAGINATED endpoint (full bodies for every
     // note on the board) — it must stay disabled on plain sheet render.
@@ -332,6 +340,7 @@ describe("CardDetailSheet — link note picker", () => {
     );
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
     const dialog = pickerDialog();
@@ -348,6 +357,7 @@ describe("CardDetailSheet — link note picker", () => {
   it("keeps Cancel enabled while the link mutation is pending", async () => {
     const user = userEvent.setup();
     const view = renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(linkNoteButton());
     updateNotePending = true;
@@ -366,6 +376,7 @@ describe("CardDetailSheet — unlink note row action", () => {
   it("renders an Unlink note button on each linked note row and unlinks with card_id null", async () => {
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     // note-b is the only note linked to card-1 → exactly one unlink control.
     const unlink = screen.getByLabelText("Unlink note");
@@ -377,8 +388,9 @@ describe("CardDetailSheet — unlink note row action", () => {
     );
   });
 
-  it("offers no unlink button on an immutable-kind note row", () => {
+  it("offers no unlink button on an immutable-kind note row", async () => {
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     // The verdict note row renders (it IS linked to this card)…
     const row = screen
@@ -398,6 +410,7 @@ describe("CardDetailSheet — unlink note row action", () => {
     );
     const user = userEvent.setup();
     renderSheet();
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
 
     await user.click(screen.getByLabelText("Unlink note"));
 

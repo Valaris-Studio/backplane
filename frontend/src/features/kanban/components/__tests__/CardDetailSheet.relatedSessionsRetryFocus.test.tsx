@@ -314,6 +314,7 @@ describe("Related card sessions: an explicit keyboard Retry keeps its focus", ()
       await ready(view);
       const location = view.router.state.location;
       const history = JSON.stringify(window.history.state);
+      await user.click(await screen.findByRole("tab", { name: "Related" }));
       await waitFor(() => { expect(observers.size).toBeGreaterThan(0); });
       await act(async () => { revealObserved(); });
       await waitFor(() => { expect(view.state.listReads).toBe(1); });

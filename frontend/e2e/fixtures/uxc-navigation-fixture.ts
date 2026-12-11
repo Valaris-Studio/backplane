@@ -34,8 +34,8 @@ export interface NavigationFixture extends WindowFixture {
 }
 
 /** Adds real note-route responses to the existing bounded-reader AppShell fixture. */
-export async function installNavigationFixture(page: Page, locale = "en"): Promise<NavigationFixture> {
-  const reader = await installWindowFixture(page, locale);
+export async function installNavigationFixture(page: Page, locale = "en", theme = "light"): Promise<NavigationFixture> {
+  const reader = await installWindowFixture(page, locale, theme);
   const state: NavigationFixture = Object.assign(reader, {
     note: structuredClone(initialNote), noteSaveStatus: 200, noteWrites: [],
     consoleErrors: [], assets: [], pendingAssets: [],

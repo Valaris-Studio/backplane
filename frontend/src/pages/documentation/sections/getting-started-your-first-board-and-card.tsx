@@ -87,10 +87,10 @@ export function GettingStartedYourFirstBoardAndCard() {
 
       <h2 id="detail">Continue in the card detail sheet</h2>
       <p>
-        Open a card to edit its description and metadata, manage labels and
-        participants, link notes, record dependencies, or explain why work is
-        stuck. The board remains the scanning and movement surface; the detail
-        sheet is where the durable implementation context belongs.
+        Use the Card tab to read or edit the description and properties. Related
+        brings together linked work, including notes and sessions. Open Execution
+        to inspect runs. You can switch tabs while editing and return to your
+        draft.
       </p>
 
       <ProTip title="Validate persistence before adding automation">

@@ -155,7 +155,12 @@ export function useCenter(
   });
 }
 
-export function useBoardFreezeRefresh(key: QueryKey) {
+export function useDecisionRefresh(key: QueryKey) {
+  useDomainSync("notification", key, { event: "notification.created" });
+  useDomainSync("activity.member", key);
+  useDomainSync("activity.note", key, { event: "activity.note.deleted" });
+  useDomainSync("activity.card", key, { event: "activity.card.deleted" });
+  useDomainSync("activity.board", key, { event: "activity.board.deleted" });
   useDomainSync("activity.board", key, {
     event: "activity.board.updated",
     filter: ({ payload }) =>
@@ -167,10 +172,8 @@ export function useBoardFreezeRefresh(key: QueryKey) {
 export function useCenterRefresh(owner: string) {
   const client = useQueryClient();
   const key = resolutionKeys.owner(owner);
-  useDomainSync("notification", key, { event: "notification.created" });
+  useDecisionRefresh(key);
   useDomainSync("approval", key);
-  useDomainSync("activity.member", key);
-  useBoardFreezeRefresh(key);
   return () => client.invalidateQueries({ queryKey: key });
 }
 

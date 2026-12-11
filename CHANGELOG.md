@@ -5,7 +5,7 @@ version lines:
 
 | Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.6](#platform-v0.1.4-preview.6) published · [preview.7 candidate](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.7](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
 | **MCP server** | Connects any MCP client to your boards | [0.10.3](#mcp-server-v0.10.3) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
@@ -74,7 +74,7 @@ Merged changes that are not yet part of a published release.
 
 ## Platform 0.1.4-preview.7 — 2026-12-11
 
-`platform` `preview` · Source candidate. The date above records preparation of these notes. Public release is pending.
+`platform` `preview` · [Source archive and checksums](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.7)
 
 #### Added
 
@@ -99,6 +99,14 @@ Merged changes that are not yet part of a published release.
 
 #### Changed
 
+- The card detail sheet has three tabs. Edit the description and properties in
+  **Card**, find linked notes and sessions in **Related**, and inspect runs in
+  **Execution**. Switching tabs preserves an in-progress card edit.
+- Reopen decisions you sent or received directly from a card, board note or
+  workspace note. When several requests are visible to you, choose one from
+  the list. The Resolution center opens with the current workspace selected
+  from its sidebar and with all workspaces selected from Home. Its badge
+  counts requests you can answer now.
 - Saving a board note keeps its editor open. Choose **Save & close** to leave
   the editor after saving.
 - Backend tests reuse HTTP applications and SQLite schemas within each test
@@ -106,6 +114,7 @@ Merged changes that are not yet part of a published release.
 
 #### Fixed
 
+- The **Discard** action stays legible in light and dark themes.
 - Type `@` after a Shift+Enter line break in a card or note to mention a
   workspace member.
 

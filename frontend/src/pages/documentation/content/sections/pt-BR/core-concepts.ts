@@ -933,6 +933,10 @@ export const PT_BR_CORE_CONCEPTS = {
   },
   notes: {
     "Request a decision from a note": "Pedir uma decisão a partir de uma nota",
+    "From a card, board note or workspace note, you can reopen a request you sent or received. If several are visible to you, choose the question you want from the list.":
+      "Em um cartão, uma nota de quadro ou uma nota de espaço de trabalho, você pode reabrir uma solicitação que enviou ou recebeu. Se tiver acesso a várias, escolha a pergunta na lista.",
+    "Open the Resolution center from a workspace to see decisions in that workspace. From the global menu it opens in All workspaces. You can change the workspace filter in the center. The number at the entrance counts only requests you can answer now. Sent requests and closed decisions have their own views.":
+      "Abra a Central de resolução em um espaço de trabalho para ver as decisões desse espaço. Pelo menu global, ela abre em Todos os espaços de trabalho. Você pode mudar o filtro na Central. O número ao lado do acesso conta apenas as solicitações que você pode responder agora. As enviadas e as encerradas têm suas próprias visualizações.",
     "Save the note, select the question in the editor and choose Request a decision. Choose one workspace member, review the question and confirm. The recipient can answer or decline from their Resolution center. You can find the request in your sent list, and both participants can find its outcome in History while they have access to the source.": "Salve a nota, selecione a pergunta no editor e escolha Solicitar uma decisão. Escolha uma pessoa do espaço de trabalho, revise a pergunta e confirme o envio. Quem recebe pode responder ou recusar na Central de resolução. Você encontra o pedido entre os enviados. Os dois participantes podem consultar o resultado no histórico enquanto tiverem acesso à origem.",
     "Checking a published handoff":
       "Verificar uma nota de passagem publicada",

@@ -470,3 +470,48 @@ async def test_recovery_app_preserves_workspace_questions_and_disables_only_new_
             sent_board.status_code == 201
             and sent_board.json()["source_scope"] == "board"
         )
+
+
+async def test_workspace_note_source_pages_preserve_scope_and_legacy_detail_fields(
+    scope_client, test_workspace, test_board, participants
+):
+    sender, recipient, outsider = participants
+    root = f"/api/workspaces/{test_workspace.slug}"
+    path = root + "/decision-requests"
+    headers = {"x-user-email": sender.email}
+    note = await scope_client.post(
+        root + "/notes", headers=headers, json={"title": "Release", "content": "Plan"}
+    )
+    assert note.status_code == 201
+    source = {"source_id": note.json()["id"], "source_type": "note"}
+    ids = []
+    for question in ("Ready for review?", "Who approves?"):
+        preview = await scope_client.post(
+            path + "/previews",
+            headers=headers,
+            json={**source, "question": question, "responder_id": str(recipient.id)},
+        )
+        assert preview.status_code == 201
+        sent = await scope_client.post(
+            f"{path}/previews/{preview.json()['id']}/confirm", headers=headers
+        )
+        assert sent.status_code == 201
+        ids.append(sent.json()["id"])
+
+    params = {**source, "limit": 1}
+    first = (await scope_client.get(path, headers=headers, params=params)).json()
+    continuation = {**params, "cursor": first["next_cursor"]}
+    second = (await scope_client.get(path, headers=headers, params=continuation)).json()
+    assert [row["id"] for row in first["items"] + second["items"]] == ids[::-1]
+    assert set(second) == {"items"}
+    for row in first["items"] + second["items"]:
+        assert row["board_id"] is None and row["source_scope"] == "workspace"
+        assert row["answer"] is None and row["outcome"] is None
+    board_path = root + f"/boards/{test_board.id}/decision-requests"
+    assert (
+        await scope_client.get(board_path, headers=headers, params=continuation)
+    ).status_code == 422
+    unrelated = await scope_client.get(
+        path, headers={"x-user-email": outsider.email}, params=params
+    )
+    assert unrelated.status_code == 200 and unrelated.json() == {"items": []}

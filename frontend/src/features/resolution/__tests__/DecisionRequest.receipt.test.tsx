@@ -40,17 +40,30 @@ const latest = { ...original, id: "B", question: "Which release?" };
 for (const result of [
   "original",
   "denied",
+  "transient failure",
+  "transient then denied",
+  "source access lost",
   "different source",
   "different requester",
 ]) {
   it(`uses the exact acknowledged receipt after confirming an older ask: ${result}`, async () => {
-    let read = false;
+    // The only row may be the just-confirmed ask or a newer distinct request.
+    const listed = result === "transient failure" ? original : latest;
+    const transient = result.startsWith("transient");
+    let reads = 0;
+    let listingReads = 0;
+    let confirmations = 0;
+    let sourceAvailable = true;
     let releasesRead!: () => void;
     const gate = new Promise<void>((resolve) => {
       releasesRead = resolve;
     });
     server.use(
-      http.get(base, () => HttpResponse.json({ items: [latest] })),
+      http.get(base, () => {
+        listingReads++;
+        if (!sourceAvailable) return HttpResponse.json({}, { status: 403 });
+        return HttpResponse.json({ items: [listed] });
+      }),
       http.get("*/api/workspaces/lab/members", () =>
         HttpResponse.json([
           { user_id: "ana", name: "Ana", email: "ana@example.test" },
@@ -64,12 +77,18 @@ for (const result of [
           responder_id: "ana",
         }),
       ),
-      http.post(base + "/previews/preview/confirm", () =>
-        HttpResponse.json({ id: "A" }, { status: 201 }),
-      ),
+      http.post(base + "/previews/preview/confirm", () => {
+        confirmations++;
+        if (result === "source access lost") sourceAvailable = false;
+        return HttpResponse.json({ id: original.id }, { status: 201 });
+      }),
       http.get(base + "/A", async () => {
-        read = true;
+        reads++;
         await gate;
+        if (!sourceAvailable || (transient && reads === 1))
+          return HttpResponse.json({}, { status: 503 });
+        if (result === "transient then denied")
+          return HttpResponse.json({}, { status: 403 });
         if (result === "denied") return HttpResponse.json({}, { status: 404 });
         const changes =
           result === "different source"
@@ -93,7 +112,7 @@ for (const result of [
     await waitFor(() =>
       expect(receipt()).toHaveAttribute(
         "href",
-        decisionLink("lab", "board", "B"),
+        decisionLink("lab", "board", listed.id),
       ),
     );
     await user.click(
@@ -105,13 +124,26 @@ for (const result of [
     await waitFor(() => expect(send).toBeEnabled());
     await user.click(send);
     try {
-      await waitFor(() => expect(read).toBe(true));
+      await waitFor(() => expect(reads).toBe(1));
       expect(receipt()).toBeNull();
     } finally {
       releasesRead();
     }
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    if (result === "original") {
+    const retryName = { name: "Retry loading the sent request" };
+    if (transient) {
+      expect(receipt()).toBeNull();
+      const previousListingReads = listingReads;
+      await user.click(await screen.findByRole("button", retryName));
+      await waitFor(() => expect(reads).toBe(2));
+      await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+      expect(listingReads).toBe(previousListingReads);
+      expect(confirmations).toBe(1);
+    }
+    await waitFor(() =>
+      expect(screen.queryByRole("button", retryName)).toBeNull(),
+    );
+    if (result === "original" || result === "transient failure") {
       await waitFor(() =>
         expect(receipt()).toHaveAttribute(
           "href",
@@ -122,11 +154,12 @@ for (const result of [
       expect(receipt()).toBeNull();
     }
     editor.unmount();
+    sourceAvailable = true;
     renderWithProviders(<RequestDecision source={source} />, { queryClient });
     await waitFor(() =>
       expect(receipt()).toHaveAttribute(
         "href",
-        decisionLink("lab", "board", "B"),
+        decisionLink("lab", "board", listed.id),
       ),
     );
   });

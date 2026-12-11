@@ -6173,6 +6173,24 @@
               ],
               "title": "Source Type"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -6181,14 +6199,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/DecisionRead"
-                    }
-                  },
-                  "title": "Response List Questions Api Workspaces  Slug  Boards  Board Id  Decision Requests Get"
+                  "$ref": "#/components/schemas/DecisionPage"
                 }
               }
             }
@@ -6630,6 +6641,24 @@
               ],
               "title": "Source Type"
             }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -6638,14 +6667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": {
-                    "type": "array",
-                    "items": {
-                      "$ref": "#/components/schemas/DecisionRead"
-                    }
-                  },
-                  "title": "Response List Questions Api Workspaces  Slug  Decision Requests Get"
+                  "$ref": "#/components/schemas/DecisionPage"
                 }
               }
             }
@@ -35597,6 +35619,33 @@
           "question"
         ],
         "title": "DecisionInput"
+      },
+      "DecisionPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionRead"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "DecisionPage"
       },
       "DecisionPreview": {
         "properties": {

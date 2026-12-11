@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent } from "@testing-library/react";
+import { act, fireEvent } from "@testing-library/react";
 import { screen, stubReducedMotion, userEvent, waitFor } from "@/test/test-utils";
 import { renderNavigationRouter } from "@/test/navigation-router";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { WebSocketContext } from "@/providers/WebSocketProvider";
 import type { BoardDetail, Card, Column } from "@/types/kanban";
 
-// Only the heavy editor renderer is replaced. Footer Cancel, BoardView, the
+// Only the heavy editor renderer is replaced. Route departure, BoardView, the
 // sheet lifecycle, router, guards, mutations and HTTP cache behavior are real.
 vi.mock("@/components/shared/RichTextEditor", () => ({
   RichTextEditor: ({ content, onChange }: { content: string; onChange: (value: string) => void }) => (
@@ -187,9 +187,10 @@ const canonicalDescription = "{\"type\": \"doc\", \"content\": [{\"type\": \"par
 const remoteDescription = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Later remote description" }] }] });
 
 async function chooseMoveAndSave(fixture: Fixture, user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
   await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
   await user.click(await screen.findByRole("option", { name: "Queued" }));
-  await user.click(screen.getByRole("button", { name: "Cancel" }));
+  await act(async () => { await fixture.router.navigate(boardPath); });
   await user.click(await screen.findByTestId("unsaved-changes-save"));
   await waitFor(() => expect(fixture.state.writes).toHaveLength(1));
   await waitFor(() => expect(fixture.state.moves).toHaveLength(1));

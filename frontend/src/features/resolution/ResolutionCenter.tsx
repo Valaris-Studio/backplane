@@ -21,10 +21,10 @@ import {
   useResolutionDrafts,
 } from "./drafts";
 import {
-  DecisionBadge,
   DecisionDetail,
   DecisionDraftAccess,
 } from "./DecisionRow";
+import { DecisionBadge } from "./DecisionBadge";
 import { decisionBoard } from "./decision-links";
 import { DecisionQueue } from "./DecisionQueue";
 import { PrivateWatches, SharedApprovals } from "./PersonalSections";
@@ -151,6 +151,7 @@ function OwnerCenter({ owner }: { owner: string }) {
   const drafts = useResolutionDrafts();
   const inventory = useWorkspaces(privateFreshness);
   const inventoryReady = inventory.isSuccess && inventory.isFetchedAfterMount;
+  const inventoryLoading = inventory.isPending || (!inventoryReady && inventory.isFetching);
   useEffect(() => {
     if (inventoryReady)
       drafts.revokeMissingWorkspaces(
@@ -200,6 +201,11 @@ function OwnerCenter({ owner }: { owner: string }) {
             onChange={(e) => setParams(centerSearch(view, e.target.value))}
           >
             <option value="">{t("resolution.allWorkspaces")}</option>
+            {workspace && !selectedVisible && (
+              <option value={workspace} disabled>
+                {t(inventoryLoading ? "common.loading" : "resolution.workspaceUnavailable")}
+              </option>
+            )}
             {inventoryReady &&
               inventory.data.map((item) => (
                 <option key={item.id} value={item.slug}>
@@ -308,9 +314,7 @@ function OwnerCenter({ owner }: { owner: string }) {
             <PageStatus
               error={inventory.error}
               denied={inventoryReady && !selectedVisible}
-              loading={
-                inventory.isPending || (inventory.isFetching && !inventoryReady)
-              }
+              loading={inventoryLoading}
             />
           ) : (
             <div key={workspace} className="space-y-6">

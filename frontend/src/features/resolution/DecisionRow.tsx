@@ -7,7 +7,6 @@ import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
 import { resolutionKeys } from "@/lib/query-keys";
-import { useDomainSync } from "@/hooks/useDomainSync";
 import { Button } from "@/components/ui/button";
 import { decisionRowBoard } from "./decision-links";
 import { PageStatus } from "./CenterPage";
@@ -17,42 +16,8 @@ import {
   decisionOrigin,
   outcomeAttribution,
   privateFreshness,
-  useBoardFreezeRefresh,
-  useDecisionRequestOwner,
   type Decision,
 } from "./api";
-
-export function DecisionBadge({
-  workspace,
-  membership,
-}: {
-  workspace?: string;
-  membership?: string[];
-}) {
-  const owner = useDecisionRequestOwner();
-  const key = resolutionKeys.count(owner ?? "", workspace, membership);
-  useDomainSync("notification", key, { event: "notification.created" });
-  useBoardFreezeRefresh(key);
-  const count = useQuery({
-    ...privateFreshness,
-    queryKey: key,
-    enabled: !!owner,
-    queryFn: async ({ signal }) => {
-      const { data } = await api.get<{ count: number; workspace?: string }>(
-        "/me/resolution-center/question-count",
-        { signal, params: { workspace: workspace || undefined } },
-      );
-      // A reader predating the workspace filter can return a global count.
-      return workspace && data.workspace !== workspace ? 0 : data.count;
-    },
-  });
-  return owner &&
-    count.isSuccess &&
-    count.isFetchedAfterMount &&
-    count.data > 0 ? (
-    <span className="rounded-full bg-secondary px-2 text-xs">{count.data}</span>
-  ) : null;
-}
 
 type DecisionLocation = {
   owner: string;

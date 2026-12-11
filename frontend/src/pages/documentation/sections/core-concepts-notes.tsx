@@ -54,6 +54,19 @@ export function CoreConceptsNotes() {
       <h2 id="request-a-decision">Request a decision from a note</h2>
       <p>Save the note, select the question in the editor and choose Request a decision. Choose one workspace member, review the question and confirm. The recipient can answer or decline from their Resolution center. You can find the request in your sent list, and both participants can find its outcome in History while they have access to the source.</p>
 
+      <p>
+        From a card, board note or workspace note, you can reopen a request you
+        sent or received. If several are visible to you, choose the question you
+        want from the list.
+      </p>
+      <p>
+        Open the Resolution center from a workspace to see decisions in that
+        workspace. From the global menu it opens in All workspaces. You can change
+        the workspace filter in the center. The number at the entrance counts only
+        requests you can answer now. Sent requests and closed decisions have their
+        own views.
+      </p>
+
       <h2 id="checking-a-published-handoff">Checking a published handoff</h2>
       <p>If you published a board note from a captured session, open Publication revision in its editor to compare the saved note with the revision recorded at publication. This check is private to the publisher and leaves unsaved edits untouched. Details shows the recorded time, version and digests.</p>
       <p>The comparison covers title, content, kind and pin state; card links and timestamps are excluded. Restoring those fields can match again after edits. A match does not establish source fidelity, truth or human approval. Ordinary notes have no publication record, older publications may have no recorded revision, and saved content over 16 MiB cannot be compared. Check again refreshes the result.</p>

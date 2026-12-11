@@ -321,3 +321,62 @@ async def test_badge_can_be_scoped_without_reading_private_question_content(
         )
         assert denied.status_code == 404
         assert "Which date?" not in denied.text
+
+
+async def test_source_pages_recheck_participant_and_workspace_access(
+    scope_client, db_session, test_workspace, test_user, recipient, test_note, test_card
+):
+    path = f"/api/workspaces/{test_workspace.slug}/boards/{test_note.board_id}/decision-requests"
+    query = {"source_id": str(test_note.id), "source_type": "note", "limit": 1}
+
+    async def page(actor, **filters):
+        return await scope_client.get(
+            path, headers={"x-user-email": actor.email}, params={**query, **filters}
+        )
+
+    visible = [
+        await send_from_note(
+            scope_client, test_user, recipient, test_note, test_workspace, ask
+        )
+        for ask in ("First request?", "Second request?")
+    ]
+    # An equally recent receipt on the same note belongs to two other participants.
+    third = User(email="another-sender@example.test", name="Another sender")
+    db_session.add(third)
+    await db_session.flush()
+    db_session.add(
+        WorkspaceMember(workspace_id=test_workspace.id, user_id=third.id, role="member")
+    )
+    await db_session.flush()
+    await send_from_note(
+        scope_client, third, recipient, test_note, test_workspace, "Other request?"
+    )
+    await db_session.execute(
+        update(SharedQuestion).values(sent_at=datetime(2026, 1, 5))
+    )
+    await db_session.flush()
+
+    first = (await page(test_user)).json()
+    assert len(first["items"]) == 1 and first.get("next_cursor")
+    token = first["next_cursor"]
+    second = (await page(test_user, cursor=token)).json()
+    assert [first["items"][0]["id"], second["items"][0]["id"]] == sorted(
+        visible, reverse=True
+    )
+    assert not second.get("next_cursor")
+    assert (await page(recipient, cursor=token)).status_code == 422
+    assert (
+        await page(
+            test_user, cursor=token, source_id=str(test_card.id), source_type="card"
+        )
+    ).status_code == 422
+
+    recipient_token = (await page(recipient)).json()["next_cursor"]
+    await db_session.execute(
+        delete(WorkspaceMember).where(
+            WorkspaceMember.workspace_id == test_workspace.id,
+            WorkspaceMember.user_id == recipient.id,
+        )
+    )
+    await db_session.flush()
+    assert (await page(recipient, cursor=recipient_token)).status_code in {403, 404}

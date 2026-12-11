@@ -92,7 +92,11 @@ function mount(statusA: number) {
       const id = String(params.cardId), card = cards.find((item) => item.id === id); state.details.push(id);
       return card ? HttpResponse.json(card) : HttpResponse.json({ detail: "Missing synthetic card" }, { status: 404 });
     }),
-    http.get(`${api}/cards/:cardId/dependencies`, () => HttpResponse.json({ depends_on: [], blocks: [] })),
+    http.get(`${api}/cards/:cardId/dependencies`, ({ params }) => {
+      const target = params.cardId === cardA ? cardB : cardA;
+      return HttpResponse.json({ depends_on: [{ card_id: params.cardId, depends_on_card_id: target,
+        depends_on_title: `Open related ${target === cardA ? "A" : "B"}`, satisfied: true }], blocks: [] });
+    }),
     http.get(`${api}/cards/:cardId/sessions`, ({ params }) => {
       const id = String(params.cardId), status = id === cardA ? statusA : 200;
       state.related.push({ id, status });
@@ -155,8 +159,9 @@ async function requestSection(view: ReturnType<typeof mount>, id: string, denied
 }
 async function follow(view: ReturnType<typeof mount>, id: string) {
   const label = `Open related ${id === cardA ? "A" : "B"}`;
+  await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
   const link = await screen.findByRole("link", { name: label });
-  expect(link).toHaveAttribute("href", href(id));
+  expect(link).toHaveAttribute("href", `${route}?card=${id}`);
   await userEvent.click(link); await ready(view, id);
   expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
 }

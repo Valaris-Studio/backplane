@@ -170,6 +170,7 @@ describe("CardDetailSheet — card reference link interception", () => {
       } as CardDependencyRead,
     ];
     renderSheet(makeCard(), onOpenCard);
+    await userEvent.click(await screen.findByRole("tab", { name: "Related" }));
     await userEvent.click(screen.getByText("Upstream work"));
     expect(onOpenCard).toHaveBeenCalledWith("card-5");
   });

@@ -119,6 +119,7 @@ html { font-size: 87.5%; }
   --color-accent: oklch(0.942 0.02 145);
   --color-accent-foreground: oklch(0.29 0.03 145);
   --color-destructive: var(--color-error);
+  --color-destructive-fill: oklch(0.53 0.19 27.7);
   --color-destructive-foreground: var(--color-error-foreground);
   --color-border: oklch(0.89 0.01 145);
   --color-input: oklch(0.93 0.009 145);

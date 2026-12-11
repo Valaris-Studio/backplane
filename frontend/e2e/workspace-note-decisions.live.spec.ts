@@ -80,9 +80,12 @@ test("both participants find a saved workspace-note request from the bell and pe
     path: test.info().outputPath("workspace-note-review.png"),
   });
   await send.click();
-  await expect(
-    sender.getByRole("link", { name: copy.decision.view }),
-  ).toBeVisible();
+  const receipt = sender.getByRole("link", { name: copy.decision.view, exact: true });
+  await expect(receipt).toBeVisible();
+  const request = sender.getByRole("button", { name: copy.decision.request, exact: true });
+  const controlStyle = (el: Element) => [getComputedStyle(el).fontSize, el.getBoundingClientRect().height];
+  expect(await receipt.evaluate(controlStyle)).toEqual(await request.evaluate(controlStyle));
+  await expect(receipt).toHaveCSS("text-decoration-line", "none");
 
   await sender.goto(center);
   const sent = sender.getByRole("region", {

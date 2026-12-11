@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, beforeAll, afterAll } from "vitest";
 import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
 import type { Note } from "@/types/note";
@@ -83,6 +83,18 @@ const saveButton = (): HTMLButtonElement => {
   return btn as HTMLButtonElement;
 };
 
+// TipTap asks for selection geometry when keyboard focus enters the document.
+const bounds = Range.prototype.getBoundingClientRect;
+const rects = Range.prototype.getClientRects;
+beforeAll(() => {
+  Range.prototype.getBoundingClientRect = () => new DOMRect();
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+});
+afterAll(() => {
+  Range.prototype.getBoundingClientRect = bounds;
+  Range.prototype.getClientRects = rects;
+});
+
 beforeEach(() => {
   updateMutate.mockReset();
   useExecutionsMock.mockReturnValue({ data: [] as Execution[] });
@@ -90,6 +102,32 @@ beforeEach(() => {
 });
 
 describe("CardDetailSheet — writes wait for the real card body", () => {
+  it("keeps the excerpt read-only and opens the full editor only after hydration", async () => {
+    const view = renderSheet({ isDetailLoaded: false });
+    await screen.findByText("the first 200 chars of the real body...");
+    expect(document.querySelector('.tiptap-editor')).toHaveAttribute("contenteditable", "false");
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveAttribute("readonly");
+    view.rerender(<CardDetailSheet card={makeCard({ description: "Full editable body" })} columns={[]}
+      slug="acme" boardId="board-1" open isDetailLoaded onOpenChange={vi.fn()} />);
+    await screen.findByText("Full editable body");
+    expect(document.querySelector('.tiptap-editor')).toHaveAttribute("contenteditable", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(document.querySelector('.tiptap-editor')).toHaveFocus();
+  });
+
+  it("starts with reading space, then keeps formatting available through keyboard navigation", async () => {
+    renderSheet({ isDetailLoaded: true });
+    await screen.findByText("the first 200 chars of the real body...");
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const toolbar = await screen.findByRole("toolbar");
+    expect(document.querySelector(".tiptap-editor")).toHaveFocus();
+    await userEvent.tab({ shift: true });
+    expect(toolbar).toContainElement(document.activeElement as HTMLElement);
+    expect(toolbar).toBeVisible();
+  });
+
   it("keeps Save shut while the sheet is still showing the board excerpt", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderSheet({ isDetailLoaded: false });

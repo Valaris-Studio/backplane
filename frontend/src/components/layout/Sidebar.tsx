@@ -1,7 +1,8 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { DecisionBadge } from "@/features/resolution/DecisionRow";
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -189,10 +190,10 @@ export function Sidebar({
             </Link>
           )}
           <Link
-            to="/-/resolution-center"
+            to={resolutionCenterLink(slug)}
             title={collapsed && !isMobile ? t("resolution.title") : undefined}
             className={cn(
-              "flex h-10 items-center gap-3 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              "relative flex h-10 items-center gap-3 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               collapsed && !isMobile && "justify-center px-0",
             )}
             onClick={() => isMobile && onCloseMobile()}
@@ -201,7 +202,7 @@ export function Sidebar({
             <span className={collapsed && !isMobile ? "sr-only" : "truncate"}>
               {t("resolution.title")}
             </span>
-            <DecisionBadge />
+            {resolvedSlug && <DecisionBadge workspace={resolvedSlug} compact={collapsed && !isMobile} />}
           </Link>
           {!collapsed || isMobile ? (
             <div className="mt-2 border-t border-sidebar-border/70 px-2 pt-2">

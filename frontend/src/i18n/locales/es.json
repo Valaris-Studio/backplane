@@ -91,6 +91,10 @@
     "history": "Tus solicitudes en este origen",
     "request": "Solicitar una decisión",
     "view": "Ver solicitud",
+    "viewMany": "Ver solicitudes",
+    "loadOlder": "Cargar solicitudes anteriores",
+    "retryReceipt": "Volver a cargar la solicitud enviada",
+    "retryHistory": "Reintentar cargar solicitudes",
     "source": "Origen · {{title}}",
     "question": "Pregunta",
     "recipient": "Quién responde",
@@ -110,6 +114,10 @@
     "empty": "No tienes decisiones pendientes de respuesta."
   },
   "resolution": {
+    "workspaceUnavailable": "Espacio no disponible",
+    "pendingCount_one": "{{count}} decisión necesita tu respuesta",
+    "pendingCount_many": "{{count}} decisiones necesitan tu respuesta",
+    "pendingCount_other": "{{count}} decisiones necesitan tu respuesta",
     "accessUnavailable": "Esta información ya no está disponible o no tienes acceso.",
     "readFailed": "No se pudo cargar la información. Vuelve a intentarlo.",
     "decisions": "Decisiones",
@@ -1481,6 +1489,24 @@
     }
   },
   "cards": {
+    "sheet": {
+      "sections": "Secciones de la tarjeta",
+      "card": "Tarjeta",
+      "related": "Relacionado",
+      "execution": "Ejecución",
+      "properties": "Propiedades y participantes",
+      "unassigned": "Sin responsable principal",
+      "owner": "{{name}} · Responsable principal",
+      "viewBlockers": "Ver dependencias que bloquean",
+      "latestExecution": "Última ejecución",
+      "activeExecution": "Ejecución activa",
+      "historyLoading": "Cargando el historial de ejecuciones…",
+      "historyError": "No se pudo cargar el historial de ejecuciones.",
+      "historyUnavailable": "El historial de ejecuciones no está disponible o ya no tienes acceso.",
+      "noExecution": "Aún no hay ejecuciones",
+      "saved": "Guardada",
+      "unsaved": "Cambios sin guardar"
+    },
     "deepLink": {
       "unavailable": "Esta tarjeta no está disponible o ya no tienes acceso.",
       "loadError": "No se pudo cargar esta tarjeta. Inténtalo de nuevo.",
@@ -2415,7 +2441,8 @@
       "failed": "Fallida",
       "running": "En Ejecución",
       "started": "Iniciada",
-      "aborted": "Abortada"
+      "aborted": "Abortada",
+      "skipped": "Omitida"
     },
     "actions": "Acciones",
     "createAgent": "Crear Runner",

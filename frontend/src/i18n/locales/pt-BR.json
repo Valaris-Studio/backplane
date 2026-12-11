@@ -91,6 +91,10 @@
     "history": "Suas solicitações nesta origem",
     "request": "Solicitar uma decisão",
     "view": "Ver solicitação",
+    "viewMany": "Ver solicitações",
+    "loadOlder": "Carregar solicitações anteriores",
+    "retryReceipt": "Tentar carregar a solicitação enviada novamente",
+    "retryHistory": "Tentar carregar solicitações novamente",
     "source": "Origem · {{title}}",
     "question": "Pergunta",
     "recipient": "Responsável pela resposta",
@@ -110,6 +114,10 @@
     "empty": "Nenhuma decisão precisa da sua resposta."
   },
   "resolution": {
+    "workspaceUnavailable": "Espaço indisponível",
+    "pendingCount_one": "{{count}} decisão precisa da sua resposta",
+    "pendingCount_many": "{{count}} decisões precisam da sua resposta",
+    "pendingCount_other": "{{count}} decisões precisam da sua resposta",
     "accessUnavailable": "Esta informação não está mais disponível ou você não tem acesso.",
     "readFailed": "Não foi possível carregar as informações. Tente novamente.",
     "decisions": "Decisões",
@@ -1481,6 +1489,24 @@
     }
   },
   "cards": {
+    "sheet": {
+      "sections": "Seções do cartão",
+      "card": "Cartão",
+      "related": "Relacionado",
+      "execution": "Execução",
+      "properties": "Propriedades e participantes",
+      "unassigned": "Sem responsável principal",
+      "owner": "{{name}} · Responsável principal",
+      "viewBlockers": "Ver dependências que bloqueiam",
+      "latestExecution": "Última execução",
+      "activeExecution": "Execução ativa",
+      "historyLoading": "Carregando o histórico de execuções…",
+      "historyError": "Não foi possível carregar o histórico de execuções.",
+      "historyUnavailable": "O histórico de execuções está indisponível ou você perdeu o acesso.",
+      "noExecution": "Ainda não há execuções",
+      "saved": "Salvo",
+      "unsaved": "Alterações não salvas"
+    },
     "deepLink": {
       "unavailable": "Este cartão está indisponível ou você não tem mais acesso.",
       "loadError": "Não foi possível carregar este cartão. Tente novamente.",
@@ -2415,7 +2441,8 @@
       "failed": "Falhou",
       "running": "Em execução",
       "started": "Iniciada",
-      "aborted": "Abortada"
+      "aborted": "Abortada",
+      "skipped": "Ignorada"
     },
     "actions": "Ações",
     "createAgent": "Criar Runner",

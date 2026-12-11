@@ -1,13 +1,13 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { TiptapEditorHTMLElement } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { skipToken, useMutation, useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useBoard } from "@/features/kanban/api/use-boards";
 import { useMembers } from "@/features/members/api/use-members";
@@ -16,20 +16,21 @@ import {
   decisionPath,
   useDecisionRequestProfile,
   privateFreshness,
+  useCenterRefresh,
   type Decision,
 } from "./api";
+import { accessLost } from "./drafts";
 import { decisionRowBoard } from "./decision-links";
 import { resolutionKeys } from "@/lib/query-keys";
 import { api } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
 
-interface Source {
-  slug: string;
-  board: string | null;
-  kind: "card" | "note";
-  id: string;
-  title: string;
-}
+import {
+  SourceDecisionList,
+  SourceDecisionPicker,
+  useSourceDecisionHistory,
+  type DecisionSource as Source,
+} from "./SourceDecisionHistory";
 
 function inlineText(node: ProseMirrorNode) {
   if (node.type.name === "mention") {
@@ -140,34 +141,10 @@ function SourceRequest({ source, disabled, owner, writer }: OwnedRequest) {
   const [draft, setDraft] = useState<typeof saved.current | null>(null);
   const [confirmed, setConfirmed] = useState<{ id: string; preview: string }>();
   const base = decisionPath(source.slug, source.board);
-  const history = useQuery({
-    ...privateFreshness,
-    queryKey: [
-      ...resolutionKeys.owner(owner),
-      "source-questions",
-      base,
-      source.kind,
-      source.id,
-    ],
-    queryFn: async ({ signal }) =>
-      (
-        await api.get<{ items: Decision[] }>(base, {
-          signal,
-          params: { source_id: source.id, source_type: source.kind },
-        })
-      ).data.items,
-  });
-  const historyItems =
-    history.isSuccess && history.isFetchedAfterMount
-      ? history.data.filter(
-          (row) =>
-            row.workspace === source.slug &&
-            decisionRowBoard(row) === source.board &&
-            row.source_type === source.kind &&
-            row.source_id === source.id &&
-            (row.sender_id === owner || row.responder_id === owner),
-        )
-      : [];
+  const refresh = useCenterRefresh(owner);
+  const history = useSourceDecisionHistory(source, owner);
+  const first = history.items[0];
+  const multiple = history.items.length > 1 || (first && history.next);
   // A replay can confirm a question older than the first page of source history.
   // Re-read that receipt in its own authorization scope before exposing the link.
   const receipt = useQuery({
@@ -198,11 +175,15 @@ function SourceRequest({ source, disabled, owner, writer }: OwnedRequest) {
         }
       : skipToken,
   });
+  const canRetryReceipt =
+    confirmed && receipt.isError && !accessLost(receipt.error) && !history.inaccessible;
   const target = confirmed
     ? receipt.isSuccess && receipt.isFetchedAfterMount
       ? receipt.data
       : undefined
-    : historyItems[0];
+    : multiple
+      ? undefined
+      : first;
   useEffect(() => {
     function remember() {
       if (!button.current) return;
@@ -236,16 +217,37 @@ function SourceRequest({ source, disabled, owner, writer }: OwnedRequest) {
           {t("decision.request")}
         </Button>
       )}
-      {target && (
+      {target && !history.inaccessible && (
         <Link
-          className="underline"
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
           to={decisionLink(source.slug, source.board, target.id)}
         >
           {t("decision.view")}
         </Link>
       )}
-      {(!canStart || disabled) && (
-        <RequestHistory source={source} history={historyItems} />
+      {canRetryReceipt && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={receipt.isFetching}
+          onClick={() => void receipt.refetch()}
+        >
+          {t("decision.retryReceipt")}
+        </Button>
+      )}
+      {first && (multiple || (confirmed && confirmed.id !== first.id)) && (
+        <SourceDecisionPicker source={source} owner={owner} />
+      )}
+      {history.query.isError && !history.inaccessible && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() => void history.query.refetch()}
+        >
+          {t("decision.retryHistory")}
+        </Button>
       )}
       {draft && canStart && !disabled && (
         <Review
@@ -253,10 +255,12 @@ function SourceRequest({ source, disabled, owner, writer }: OwnedRequest) {
           initial={draft}
           close={() => setDraft(null)}
           owner={owner}
-          history={historyItems}
+          history={
+            first && <SourceDecisionList source={source} owner={owner} />
+          }
           sent={(id, preview) => {
             setConfirmed({ id, preview });
-            void history.refetch();
+            void refresh();
             setDraft(null);
           }}
         />
@@ -276,12 +280,13 @@ function Review({
   source: Source;
   initial: { question: string; person: string; occurrence: number };
   owner: string;
-  history: Decision[];
+  history: ReactNode;
   close: () => void;
   sent: (id: string, preview: string) => void;
 }) {
   const { t } = useTranslation();
   const members = useMembers(source.slug);
+  const [showHistory, setShowHistory] = useState(false);
   const [question, setQuestion] = useState(initial.question);
   const [person, setPerson] = useState(initial.person);
   const [revision, setRevision] = useState(0);
@@ -431,36 +436,15 @@ function Review({
             {t("decision.send")}
           </Button>
         </div>
-        <RequestHistory source={source} history={history} />
+        {history && (
+          <details
+            onToggle={(event) => setShowHistory(event.currentTarget.open)}
+          >
+            <summary>{t("decision.history")}</summary>
+            {showHistory && history}
+          </details>
+        )}
       </DialogContent>
     </Dialog>
-  );
-}
-
-function RequestHistory({
-  source,
-  history,
-}: {
-  source: Source;
-  history: Decision[];
-}) {
-  const { t } = useTranslation();
-  if (!history.length) return null;
-  return (
-    <details>
-      <summary>{t("decision.history")}</summary>
-      <ul>
-        {history.map((row) => (
-          <li key={row.id}>
-            <Link
-              className="underline"
-              to={decisionLink(source.slug, source.board, row.id)}
-            >
-              {row.question}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

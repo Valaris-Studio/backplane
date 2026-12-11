@@ -178,6 +178,7 @@ describe("guarded card Save preserves unobserved changes by other actors", () =>
     const user = userEvent.setup();
     try {
       await hydrated(fixture);
+      await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
       await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
       await user.click(await screen.findByRole("option", { name: "Queued" }));
       state.saved = { ...state.saved, title: "Unseen title before move", status: "Unseen runner status before move" };

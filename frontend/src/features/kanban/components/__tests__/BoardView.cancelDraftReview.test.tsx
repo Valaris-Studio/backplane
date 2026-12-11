@@ -178,13 +178,13 @@ async function finish(name: string, fixture: Fixture) {
 beforeEach(() => { stubReducedMotion(true); });
 afterEach(() => { stubReducedMotion(false); });
 
-describe("real BoardView footer Cancel obtains consent before closing a dirty card", () => {
-  it("clean control: footer Cancel closes the sheet and removes only the card query without writes", async () => {
+describe("real BoardView header Close obtains consent before closing a dirty card", () => {
+  it("clean control: header Close closes the sheet and removes only the card query without writes", async () => {
     const fixture = mount();
     const user = userEvent.setup();
     try {
       await loaded(fixture, "a");
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await user.click(screen.getByRole("button", { name: "Close" }));
       await waitFor(() => expect(location(fixture)).toBe(boardPath));
       await waitFor(() => expect(screen.queryByLabelText("Card description")).not.toBeInTheDocument());
       expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
@@ -192,7 +192,7 @@ describe("real BoardView footer Cancel obtains consent before closing a dirty ca
       expect(fixture.state.moves).toEqual([]);
       expect([...fixture.state.saved.values()]).toEqual(originalCards);
       expect(unloadWarns()).toBe(false);
-    } finally { await finish("clean footer Cancel", fixture); }
+    } finally { await finish("clean header Close", fixture); }
   });
 
   it("retains the visible draft and URL before consent, and Keep editing restores focus and unload protection", async () => {
@@ -200,31 +200,31 @@ describe("real BoardView footer Cancel obtains consent before closing a dirty ca
     const user = userEvent.setup();
     try {
       await loaded(fixture, "a");
-      editDescription("Keep this card A draft after footer Cancel");
-      const cancel = screen.getByRole("button", { name: "Cancel" });
+      editDescription("Keep this card A draft after header Close");
+      const close = screen.getByRole("button", { name: "Close" });
       expect(unloadWarns()).toBe(true);
-      await user.click(cancel);
+      await user.click(close);
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);
       expect(fixture.state.writes).toEqual([]);
       expect(fixture.state.moves).toEqual([]);
-      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Keep this card A draft after footer Cancel");
+      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Keep this card A draft after header Close");
       expect.soft(screen.queryByDisplayValue("Card A")).toBeVisible();
       expect.soft(unloadWarns()).toBe(true);
-      record("dirty footer Cancel before Keep editing", fixture);
+      record("dirty header Close before Keep editing", fixture);
 
       await user.click(screen.getByTestId("unsaved-changes-keep-editing"));
       await waitFor(() => expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument());
       expect(location(fixture)).toBe(origin);
-      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Keep this card A draft after footer Cancel");
+      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Keep this card A draft after header Close");
       expect.soft(screen.queryByDisplayValue("Card A")).toBeVisible();
       expect.soft(screen.queryByRole("button", { name: "Save" })).toBeEnabled();
-      expect.soft(cancel).toHaveFocus();
+      expect.soft(close).toHaveFocus();
       expect.soft(unloadWarns()).toBe(true);
       expect(fixture.state.writes).toEqual([]);
       expect(fixture.state.moves).toEqual([]);
       expect([...fixture.state.saved.values()]).toEqual(originalCards);
-    } finally { await finish("dirty footer Cancel Keep editing", fixture); }
+    } finally { await finish("dirty header Close Keep editing", fixture); }
   });
 
   it("keeps A visible until Save consent, then writes only A's changed field and closes its query", async () => {
@@ -232,30 +232,30 @@ describe("real BoardView footer Cancel obtains consent before closing a dirty ca
     const user = userEvent.setup();
     try {
       await loaded(fixture, "a");
-      editDescription("Save card A only after footer Cancel consent");
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      editDescription("Save card A only after header Close consent");
+      await user.click(screen.getByRole("button", { name: "Close" }));
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);
       expect(fixture.state.writes).toEqual([]);
       expect(fixture.state.moves).toEqual([]);
-      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Save card A only after footer Cancel consent");
+      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Save card A only after header Close consent");
       expect.soft(screen.queryByDisplayValue("Card A")).toBeVisible();
       expect.soft(unloadWarns()).toBe(true);
-      record("dirty footer Cancel before Save", fixture);
+      record("dirty header Close before Save", fixture);
 
       await user.click(screen.getByTestId("unsaved-changes-save"));
       await waitFor(() => expect(location(fixture)).toBe(boardPath));
       await idle(fixture);
       expect(fixture.state.writes.map(({ cardId, payload, status }) => ({ cardId, payload, status }))).toEqual([
-        { cardId: "card-a", payload: { description: "Save card A only after footer Cancel consent" }, status: 200 },
+        { cardId: "card-a", payload: { description: "Save card A only after header Close consent" }, status: 200 },
       ]);
-      expect(fixture.state.saved.get("card-a")?.description).toBe("Save card A only after footer Cancel consent");
+      expect(fixture.state.saved.get("card-a")?.description).toBe("Save card A only after header Close consent");
       expect(fixture.state.saved.get("card-b")).toEqual(originalCards[1]);
       expect(fixture.state.moves).toEqual([]);
       await waitFor(() => expect(screen.queryByLabelText("Card description")).not.toBeInTheDocument());
       expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
       expect(unloadWarns()).toBe(false);
-    } finally { await finish("dirty footer Cancel Save", fixture); }
+    } finally { await finish("dirty header Close Save", fixture); }
   });
 
   it("keeps A visible until Discard consent, then closes without changing either card", async () => {
@@ -263,16 +263,16 @@ describe("real BoardView footer Cancel obtains consent before closing a dirty ca
     const user = userEvent.setup();
     try {
       await loaded(fixture, "a");
-      editDescription("Discard card A only after footer Cancel consent");
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      editDescription("Discard card A only after header Close consent");
+      await user.click(screen.getByRole("button", { name: "Close" }));
       await screen.findByTestId("unsaved-changes-prompt");
       expect(location(fixture)).toBe(origin);
       expect(fixture.state.writes).toEqual([]);
       expect(fixture.state.moves).toEqual([]);
-      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Discard card A only after footer Cancel consent");
+      expect.soft(screen.queryByLabelText("Card description")).toHaveValue("Discard card A only after header Close consent");
       expect.soft(screen.queryByDisplayValue("Card A")).toBeVisible();
       expect.soft(unloadWarns()).toBe(true);
-      record("dirty footer Cancel before Discard", fixture);
+      record("dirty header Close before Discard", fixture);
 
       await user.click(screen.getByTestId("unsaved-changes-discard"));
       await waitFor(() => expect(location(fixture)).toBe(boardPath));
@@ -282,6 +282,6 @@ describe("real BoardView footer Cancel obtains consent before closing a dirty ca
       await waitFor(() => expect(screen.queryByLabelText("Card description")).not.toBeInTheDocument());
       expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
       expect(unloadWarns()).toBe(false);
-    } finally { await finish("dirty footer Cancel Discard", fixture); }
+    } finally { await finish("dirty header Close Discard", fixture); }
   });
 });

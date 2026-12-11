@@ -515,6 +515,7 @@ export function BoardView() {
       )}
       </DependencyHighlightProvider>
       <CardDetailSheet
+        boardName={board?.name}
         card={hydratedCard}
         columns={board.columns}
         slug={slug}

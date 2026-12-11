@@ -3,6 +3,7 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { Bookmark, Key, KeyRound, LogOut, Plug, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,9 @@ import { useMcpConnections } from "@/features/settings/api/use-mcp-connections";
 import { ApiKeyList } from "@/features/settings/components/ApiKeyList";
 import { CreateApiKeyDialog } from "@/features/settings/components/CreateApiKeyDialog";
 import { McpConnectionList } from "@/features/settings/components/McpConnectionList";
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
+import { useResolvedWorkspaceSlug } from "@/features/workspaces/hooks/use-workspace-resolved";
 import { getInitials } from "@/lib/initials";
 
 // Mounted only while the menu is open, so an install with the remote MCP off
@@ -59,6 +63,9 @@ function ConnectedAgentsItem({
 // would unmount before it could open.
 export function AccountMenu() {
   const { t } = useTranslation();
+  const { slug } = useParams();
+  const resolvedSlug = useResolvedWorkspaceSlug(slug);
+  const location = useLocation();
   const { data: user } = useCurrentUser();
   const { data: modes } = useAuthModes();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
@@ -76,7 +83,7 @@ export function AccountMenu() {
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu key={location.key}>
         <DropdownMenuTrigger
           aria-label={t("a11y.account.menu")}
           className="group shrink-0 rounded-full"
@@ -103,10 +110,16 @@ export function AccountMenu() {
           <DropdownMenuSeparator />
           {/* The identity is no item, so the actions carry it as their group's name. */}
           <div role="group" aria-labelledby={identityId}>
-            <a href="/-/resolution-center" role="menuitem" tabIndex={-1}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent">
-              <Bookmark className="size-4 text-muted-foreground" />{t("resolution.title")}
-            </a>
+            <Link
+              to={resolutionCenterLink(slug)}
+              role="menuitem"
+              tabIndex={-1}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
+            >
+              <Bookmark className="size-4 text-muted-foreground" aria-hidden />
+              {t("resolution.title")}
+              {(!slug || resolvedSlug) && <DecisionBadge workspace={resolvedSlug} />}
+            </Link>
             {canChangePassword && (
               <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
                 <KeyRound className="h-4 w-4 text-muted-foreground" />

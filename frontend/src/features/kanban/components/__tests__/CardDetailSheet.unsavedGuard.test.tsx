@@ -329,7 +329,8 @@ describe("CardDetailSheet — deleting is not discarding", () => {
     const { onOpenChange } = renderSheet(makeCard({ id: "card-77" }));
     await makeDirty(user);
 
-    await user.click(screen.getByText("Delete card"));
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    await user.click(screen.getByRole("menuitem", { name: "Delete card" }));
     const confirmDialog = await screen.findByRole("dialog", {
       name: /delete card\?/i,
     });

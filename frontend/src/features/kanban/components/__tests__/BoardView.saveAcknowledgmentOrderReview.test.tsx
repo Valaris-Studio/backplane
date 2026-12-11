@@ -298,9 +298,10 @@ describe("real query acknowledgment ordering", () => {
       expect(JSON.parse(submitted)).toEqual(JSON.parse(canonicalDescription));
       expect(submitted).not.toBe(canonicalDescription);
       editDescription(submitted);
+      await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
       await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
       await user.click(await screen.findByRole("option", { name: "Queued" }));
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await act(async () => { await fixture.router.navigate(boardPath); });
       await user.click(await screen.findByTestId("unsaved-changes-save"));
       await waitFor(() => expect(fixture.state.writes[0]?.status).toBe(200));
       await waitFor(() => expect(fixture.state.moves).toHaveLength(1));
@@ -447,7 +448,7 @@ describe("independent acknowledgment lifecycle regressions", () => {
 
       expect.soft(unloadWarns(), "A delivered old B acknowledgment must not make current clean C dirty").toBe(false);
       expect.soft(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await act(async () => { await fixture.router.navigate(boardPath); });
       record("clean Cancel after observed acknowledgment and later remote update", fixture);
       expect.soft(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
       expect(fixture.state.writes.map((write) => write.payload)).toEqual([{ title: "Acknowledged title B" }]);

@@ -88,6 +88,10 @@
     "history": "Your requests on this source",
     "request": "Request a decision",
     "view": "View request",
+    "viewMany": "View requests",
+    "loadOlder": "Load older requests",
+    "retryReceipt": "Retry loading the sent request",
+    "retryHistory": "Retry loading requests",
     "source": "Source · {{title}}",
     "question": "Question",
     "recipient": "Responder",
@@ -107,6 +111,9 @@
     "empty": "No decisions need your answer."
   },
   "resolution": {
+    "workspaceUnavailable": "Workspace unavailable",
+    "pendingCount_one": "{{count}} decision needs your answer",
+    "pendingCount_other": "{{count}} decisions need your answer",
     "accessUnavailable": "This information is no longer available or you don’t have access.",
     "readFailed": "Couldn't load this information. Try again.",
     "decisions": "Decisions",
@@ -1452,6 +1459,24 @@
     }
   },
   "cards": {
+    "sheet": {
+      "sections": "Card sections",
+      "card": "Card",
+      "related": "Related",
+      "execution": "Execution",
+      "properties": "Properties and participants",
+      "unassigned": "No primary owner",
+      "owner": "{{name}} · Primary owner",
+      "viewBlockers": "View blocking dependencies",
+      "latestExecution": "Latest execution",
+      "activeExecution": "Active execution",
+      "historyLoading": "Loading execution history…",
+      "historyError": "Could not load execution history.",
+      "historyUnavailable": "Execution history is unavailable or you no longer have access.",
+      "noExecution": "No execution yet",
+      "saved": "Saved",
+      "unsaved": "Unsaved changes"
+    },
     "deepLink": {
       "unavailable": "This card is unavailable or you no longer have access.",
       "loadError": "Could not load this card. Try again.",
@@ -2381,7 +2406,8 @@
       "failed": "Failed",
       "running": "Running",
       "started": "Started",
-      "aborted": "Aborted"
+      "aborted": "Aborted",
+      "skipped": "Skipped"
     },
     "actions": "Actions",
     "createAgent": "Create Runner",

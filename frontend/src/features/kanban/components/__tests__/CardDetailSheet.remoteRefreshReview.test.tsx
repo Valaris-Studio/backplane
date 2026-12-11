@@ -161,6 +161,7 @@ describe("retained card draft and concurrent remote completion", () => {
       await waitFor(() => expect(state.detailReads).toBe(1));
       await waitFor(() => expect(client.isFetching()).toBe(0));
       fireEvent.change(screen.getByRole("textbox", { name: "Card description" }), { target: { value: "Reviewed local description" } });
+      await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
       await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
       await user.click(await screen.findByRole("option", { name: "Queued" }));
       await act(async () => { await router.navigate(-1); });

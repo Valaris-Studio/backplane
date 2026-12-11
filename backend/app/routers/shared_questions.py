@@ -13,6 +13,7 @@ from app.database import get_db
 from app.routers.personal_access import personal_user
 from app.schemas.shared_question import (
     DecisionInput,
+    DecisionPage,
     DecisionPreview,
     DecisionRead,
     DecisionResponse,
@@ -63,14 +64,15 @@ def scoped_router(prefix, service, *, accept_new):
     async def cancel(preview_id: UUID, decisions: Service):
         await decisions.cancel(preview_id)
 
-    @router.get("", response_model=dict[str, list[DecisionRead]])
+    @router.get("", response_model=DecisionPage, response_model_exclude_unset=True)
     async def list_questions(
         decisions: Service,
         limit: int = Query(50, ge=1, le=100),
         source_id: UUID | None = None,
         source_type: Literal["card", "note"] | None = None,
+        cursor: str | None = Query(None, min_length=1, max_length=512),
     ):
-        return await decisions.list(limit, source_id, source_type)
+        return await decisions.list(limit, source_id, source_type, cursor)
 
     @router.get("/{question_id}", response_model=DecisionRead)
     async def get_question(question_id: UUID, decisions: Service):

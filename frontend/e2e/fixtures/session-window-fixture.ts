@@ -95,7 +95,7 @@ function windowResponse(url: URL) {
 }
 
 /** Stub every API through the production AppShell; any unknown API is a test failure. */
-export async function installWindowFixture(page: Page, locale = "en"): Promise<WindowFixture> {
+export async function installWindowFixture(page: Page, locale = "en", theme = "light"): Promise<WindowFixture> {
   const state: WindowFixture = {
     requests: [], failures: [], unexpected: [], subscriptions: [], authorityStatus: 200, metadataStatus: 200,
     unavailableIds: new Set(), holdWindow: false, holdBody: false, held: [], inflight: 0, saveStatus: 503,
@@ -117,11 +117,11 @@ export async function installWindowFixture(page: Page, locale = "en"): Promise<W
       await state.socket.close({ code: 1012, reason: "Synthetic missed-event recovery" });
     },
   };
-  await page.addInitScript((language) => {
+  await page.addInitScript(({ language, theme }) => {
     localStorage.setItem("i18n-lang", language);
-    localStorage.setItem("valaris-theme", "light");
+    localStorage.setItem("valaris-theme", theme);
     localStorage.setItem("valaris-welcome-dismissed", "true");
-  }, locale);
+  }, { language: locale, theme });
   page.on("pageerror", (error) => state.unexpected.push(error.message));
   page.on("requestfailed", (request) => state.failures.push(`${new URL(request.url()).pathname} ${request.failure()?.errorText}`));
   await page.routeWebSocket("**/ws/workspaces/**", (socket) => {

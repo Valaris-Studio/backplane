@@ -60,6 +60,11 @@ class DecisionRead(UTCModel):
         return "board" if self.board_id is not None else "workspace"
 
 
+class DecisionPage(BaseModel):
+    items: list[DecisionRead]
+    next_cursor: str | None = None
+
+
 class DecisionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     outcome: Literal["answered", "declined"]

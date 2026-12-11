@@ -194,6 +194,7 @@ describe("Card metadata entry into its existing related sessions", () => {
     jump.focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(view.state.listReads).toBe(1));
+    expect(screen.getByRole("tab", { name: "Related" })).toHaveAttribute("aria-selected", "true");
     const section = await screen.findByRole("region", { name: sectionTitle() });
     await waitFor(() => expect(within(section).getByRole("heading", { name: sectionTitle() })).toHaveFocus());
     expect(within(section).getByRole("status")).toBeVisible();
@@ -226,6 +227,7 @@ describe("Card metadata entry into its existing related sessions", () => {
     const history = JSON.stringify(window.history.state);
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: sectionTitle() }));
+    expect(screen.getByRole("tab", { name: "Related" })).toHaveAttribute("aria-selected", "true");
     const section = await screen.findByRole("region", { name: sectionTitle() });
     await waitFor(() => expect(view.state.listReads).toBe(1));
     await waitFor(() => expect(view.client.isFetching()).toBe(0));

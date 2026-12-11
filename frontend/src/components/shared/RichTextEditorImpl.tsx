@@ -61,6 +61,7 @@ export interface RichTextEditorProps {
   onChange: (json: string) => void;
   placeholder?: string;
   editable?: boolean;
+  showToolbar?: boolean;
   allowMediaUpload?: boolean;
   workspaceSlug?: string;
   className?: string;
@@ -109,6 +110,7 @@ export function RichTextEditor({
   onChange,
   placeholder,
   editable = true,
+  showToolbar = true,
   allowMediaUpload = true,
   workspaceSlug,
   className,
@@ -382,7 +384,7 @@ export function RichTextEditor({
         className,
       )}
     >
-      {editable && (
+      {editable && showToolbar && (
         <div
           role="toolbar"
           aria-label={t("editor.toolbar")}

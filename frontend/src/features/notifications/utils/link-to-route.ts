@@ -31,7 +31,9 @@ export function linkToRoute(
       const board = decisionBoard(link.board_id, link.source_scope);
       if (board === undefined || !link.question_id) return null;
       if (board === null && !link.workspace_slug) return null;
-      return decisionLink(slug, board, link.question_id);
+      const inbox = new URLSearchParams();
+      if (fallbackSlug) inbox.set("scope", fallbackSlug);
+      return decisionLink(slug, board, link.question_id, inbox);
     }
     case "card": {
       if (!link.board_id) return null;
