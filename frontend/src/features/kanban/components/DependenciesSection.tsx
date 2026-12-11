@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { CheckCircle2, Clock, Plus, X } from "lucide-react";
 import {
@@ -31,13 +31,15 @@ interface Props {
   slug: string;
   boardId: string;
   columns: Column[];
+  isFrozen?: boolean;
+  upstreamHeadingRef?: Ref<HTMLHeadingElement>;
 }
 
 function isDependencySatisfied(dep: CardDependencyRead): boolean {
   return dep.satisfied !== undefined ? dep.satisfied : dep.depends_on_column_type === "done";
 }
 
-export function DependenciesSection({ card, slug, boardId, columns }: Props) {
+export function DependenciesSection({ card, slug, boardId, columns, isFrozen = false, upstreamHeadingRef }: Props) {
   const { t, i18n } = useTranslation();
   const { data } = useCardDependencies(slug, boardId, card.id);
   const dependsOn = data?.depends_on ?? [];
@@ -81,6 +83,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-medium">{t("kanban.dependencies.title")}</h3>
         <Button
+          disabled={isFrozen}
           variant="outline"
           size="sm"
           onClick={() => {
@@ -103,6 +106,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
       ) : null}
 
       <DependencyList
+        headingRef={upstreamHeadingRef}
         heading={t("kanban.dependencies.dependsOnHeading", {
           count: dependsOn.length,
         })}
@@ -110,7 +114,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
         items={dependsOn}
         slug={slug}
         boardId={boardId}
-        onRemove={handleRemoveClick}
+        onRemove={isFrozen ? undefined : handleRemoveClick}
         removable
       />
 
@@ -126,7 +130,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
       />
 
       <DependencyPicker
-        open={pickerOpen}
+        open={pickerOpen && !isFrozen}
         onOpenChange={(open) => {
           setPickerOpen(open);
           if (!open) setMutationError(null);
@@ -141,7 +145,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
       />
 
       <RemoveSatisfiedConfirm
-        open={pendingRemoval !== null}
+        open={pendingRemoval !== null && !isFrozen}
         onCancel={() => setPendingRemoval(null)}
         onConfirm={() => pendingRemoval && doRemove(pendingRemoval)}
         pending={removeDependency.isPending}
@@ -151,6 +155,7 @@ export function DependenciesSection({ card, slug, boardId, columns }: Props) {
 }
 
 function DependencyList({
+  headingRef,
   heading,
   empty,
   items,
@@ -159,6 +164,7 @@ function DependencyList({
   onRemove,
   removable,
 }: {
+  headingRef?: Ref<HTMLHeadingElement>;
   heading: string;
   empty: string;
   items: CardDependencyRead[];
@@ -170,7 +176,7 @@ function DependencyList({
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+      <h4 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {heading}
       </h4>
       {items.length === 0 ? (
@@ -222,7 +228,7 @@ function DependencyList({
                   >
                     <X className="h-3.5 w-3.5" />
                   </Button>
-                ) : (
+                ) : !removable ? (
                   <RichTooltip
                     side="left"
                     summary={t("kanban.dependencies.removeBlockTooltip")}
@@ -231,7 +237,7 @@ function DependencyList({
                       ↻
                     </span>
                   </RichTooltip>
-                )}
+                ) : null}
               </li>
             );
           })}

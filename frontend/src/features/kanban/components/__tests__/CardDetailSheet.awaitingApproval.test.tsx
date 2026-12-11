@@ -78,21 +78,17 @@ beforeEach(() => {
 });
 
 describe("CardDetailSheet — awaiting-approval banner (B15)", () => {
-  it("shows banner headline and detail when has_pending_approval is true", () => {
+  it("shows an actionable notice when has_pending_approval is true", () => {
     const card = makeCard({
       has_pending_approval: true,
       pending_approval_id: "approval-42",
     });
     renderSheet(card);
     expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "This card is blocked on a human decision. Review and respond.",
-      ),
-    ).toBeInTheDocument();
+    expect(screen.getByText("View approval")).toBeInTheDocument();
   });
 
-  it("banner link points to the workspace approvals page", () => {
+  it("opens the precise pending approval", () => {
     const card = makeCard({
       has_pending_approval: true,
       pending_approval_id: "approval-42",
@@ -100,7 +96,7 @@ describe("CardDetailSheet — awaiting-approval banner (B15)", () => {
     renderSheet(card, "acme");
     const link = screen.getByText("View approval").closest("a");
     expect(link).not.toBeNull();
-    expect(link).toHaveAttribute("href", "/acme/approvals");
+    expect(link).toHaveAttribute("href", "/acme/approvals?approval=approval-42");
   });
 
   it("does NOT show banner when has_pending_approval is false", () => {

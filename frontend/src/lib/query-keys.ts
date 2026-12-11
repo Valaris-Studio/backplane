@@ -103,6 +103,11 @@ export const definitionKeys = {
     [...definitionKeys.byBoard(slug, boardId), { configured }] as const,
 };
 
+export const webhookKeys = {
+  list: (slug: string) => ["webhooks", slug, "list"] as const,
+  events: (slug: string) => ["webhooks", slug, "events"] as const,
+};
+
 export const channelKeys = {
   byWorkspace: (slug: string) => ["channels", slug] as const,
 };
@@ -446,10 +451,33 @@ export const authKeys = {
   setupStatus: () => ["auth", "setup-status"] as const,
 };
 
+export const mcpConnectKeys = {
+  consent: (request: string) => ["mcp-consent", request] as const,
+};
+
+// The viewer's own remote MCP connections, across workspaces.
+export const mcpConnectionKeys = {
+  all: ["mcp-connections"] as const,
+  // Under `all`, so changing or revoking a connection also re-reads them.
+  choices: ["mcp-connections", "choices"] as const,
+};
+
 export const completionKeys = {
   contextImpact: (slug: string, kind: string, id?: string) => ["completion-context-impact", slug, kind, id ?? null] as const,
   board: (slug: string, boardId: string) => ["completion", slug, boardId] as const,
   policy: (slug: string, boardId: string) => ["completion", slug, boardId, "policy"] as const,
   preview: (slug: string, boardId: string, policy: unknown, loopConfig?: object, template?: object) => ["completion", slug, boardId, "preview", policy, loopConfig ?? null, template ?? null] as const,
   card: (slug: string, boardId: string, cardId: string) => ["completion", slug, boardId, "card", cardId] as const,
+};
+
+export const resolutionKeys = {
+  count: (owner: string, workspace?: string, membership?: string[]) =>
+    [...resolutionKeys.owner(owner), "count", workspace, membership] as const,
+  decision: (owner: string, slug: string, board: string | null, id: string) =>
+    [...resolutionKeys.owner(owner), "question", slug, board, id] as const,
+  owner: (owner: string) => ["personal-resolution", owner] as const,
+  center: (owner: string, workspace: string, status: string, section?: string, cursor?: string) =>
+    [...resolutionKeys.owner(owner), "center", workspace, status, section, cursor] as const,
+  source: (owner: string, delivery: string) =>
+    [...resolutionKeys.owner(owner), "source", delivery] as const,
 };

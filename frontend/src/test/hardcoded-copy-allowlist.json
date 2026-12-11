@@ -86,5 +86,13 @@
     "text": "provider",
     "occurrences": 1,
     "reason": "Names the loop_config wire field the rail edits; the sibling rails render the same identifier programmatically from `rail`."
+  },
+  {
+    "file": "frontend/src/pages/documentation/routes.ts",
+    "kind": "object-property",
+    "slot": "title",
+    "text": "Enable the Remote MCP",
+    "occurrences": 1,
+    "reason": "Canonical English route metadata; the rendered title is always resolved from the locale-specific documentation catalog."
   }
 ]

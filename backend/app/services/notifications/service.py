@@ -82,7 +82,7 @@ class NotificationApiService:
         """Owner-only (INV: no row leaks/mutates across users). A non-owner —
         whether the row belongs to someone else or doesn't exist — gets 404, so
         the guard never reveals another user's notification exists."""
-        notification = await self.notif_repo.get_by_id(notification_id)
+        notification = await self.notif_repo.for_recipient(user_id, notification_id)
         if notification is None or notification.recipient_user_id != user_id:
             raise ResourceNotFoundError("Notification not found")
         return await self.notif_repo.mark_read(notification)

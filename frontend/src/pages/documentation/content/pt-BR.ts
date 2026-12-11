@@ -105,6 +105,7 @@ export const PT_BR_DOCUMENTATION: DocumentationLocaleCopy = {
     notes: "Notas (edição, mídia e Markdown)",
     "install-with-docker-compose": "Instalação com Docker Compose",
     "securing-a-self-hosted-deployment": "Proteção de uma implantação auto-hospedada",
+    "enable-the-remote-mcp": "Ativação do MCP remoto",
     "upgrading-backplane": "Atualização do Backplane",
     "backup-and-restore": "Backup e restauração",
     "creating-your-first-workspace": "Criação do seu primeiro espaço de trabalho",

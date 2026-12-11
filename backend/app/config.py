@@ -60,6 +60,9 @@ class ContextBudgetCeilings(BaseModel):
 
 
 class Settings(BaseSettings):
+    WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED: bool = True
+    DECISION_RECIPIENT_LIMIT: int = Field(12, ge=0)
+    DECISION_PAIR_LIMIT: int = Field(3, ge=0)
     # 5433 is the host port dev compose publishes Postgres on
     # (docker-compose.yml maps 5433:5432); containerized deployments always
     # override this via env, so this default exists for native
@@ -143,6 +146,21 @@ class Settings(BaseSettings):
     # standard default. Flipped in production by commit only: cloudbuild's
     # --set-env-vars wipes out-of-band values.
     RICH_CAPTURE_ENABLED: bool = False
+    # Remote MCP: a person connects their own agent over HTTPS, signs in as
+    # themselves and authorizes the boards they pick (OAuth 2.1 authorization
+    # server plus per-board grants, app/services/mcp_oauth). Off, no discovery
+    # document, authorization, token or delegation route is mounted, and the
+    # connection wizard keeps the local stdio path. The public origin is
+    # FRONTEND_URL: issuer and audience are never derived from request headers.
+    REMOTE_MCP_ENABLED: bool = False
+    # What the remote MCP service presents to the backend to resolve a caller's
+    # access token into that caller's grant. It proves the service, never a
+    # person: without a valid access token beside it, it authorizes nothing.
+    REMOTE_MCP_SERVICE_SECRET: str = ""
+    # Access tokens are short because the refresh rotation is what keeps a
+    # connection alive; a refresh token unused for this long ends the connection.
+    REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS: int = Field(default=900, gt=0)
+    REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS: int = Field(default=2_592_000, gt=0)
     # EventBus backend selection (memory | postgres). The bus factory reads the
     # raw env var at module import (the singleton exists before Settings is
     # guaranteed constructed) — this field mirrors it so the knob is documented
@@ -211,6 +229,8 @@ class Settings(BaseSettings):
     # App with callback `{API_URL}/api/oauth/github/callback`.
     GITHUB_OAUTH_CLIENT_ID: str = ""
     GITHUB_OAUTH_CLIENT_SECRET: str = ""
+    # Set when browser traffic and agent API traffic use different origins.
+    GITHUB_OAUTH_CALLBACK_URL: str = ""
     # Signing key for the short-lived OAuth state cookie (itsdangerous).
     # Distinct from INTEGRATIONS_TOKEN_KEY because that one is symmetric
     # encryption and this is HMAC signing — different threat models, different

@@ -13,7 +13,6 @@ from sqlalchemy import select, update
 
 from app.config import settings
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity
 from app.models.companion import CompanionInstallation
 from app.models.companion_pairing import CompanionPairing
@@ -26,9 +25,9 @@ USER_CODE_PATTERN = re.compile(r"^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWX
 
 
 @pytest.fixture
-async def device(db_session):
+async def device(http_app_factory, db_session):
     """No user identity at all: the unauthenticated device side."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

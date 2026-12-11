@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen } from "@/test/test-utils";
+import { renderWithProviders, screen, within } from "@/test/test-utils";
+import i18n from "@/i18n/config";
 import userEvent from "@testing-library/user-event";
 import type { Card } from "@/types/kanban";
 import type { Note } from "@/types/note";
@@ -22,9 +23,10 @@ vi.mock("@/features/kanban/hooks/use-optimistic-card-move", () => ({
 vi.mock("@/features/members/api/use-members", () => ({
   useMembers: () => ({ data: [] }),
 }));
+const cardExecutionHistory = vi.fn();
 vi.mock("@/features/agents/hooks/useAgentMetrics", () => ({
   useExecutions: () => ({ data: [] as Execution[] }),
-  useCardExecutions: () => ({ data: [] as Execution[] }),
+  useCardExecutions: () => cardExecutionHistory(),
 }));
 vi.mock("@/features/notes/api/use-notes", () => ({
   useNotes: () => ({ data: [] as Note[] }),
@@ -64,8 +66,7 @@ function makeColumn(id: string, name: string, cards: Card[] = []) {
   };
 }
 
-function renderSheet(onOpenChange = () => {}) {
-  const card = makeCard();
+function renderSheet(onOpenChange = () => {}, card = makeCard()) {
   return renderWithProviders(
     <CardDetailSheet
       card={card}
@@ -84,6 +85,7 @@ function renderSheet(onOpenChange = () => {}) {
 beforeEach(() => {
   updateMutate.mockReset();
   moveMutate.mockReset();
+  cardExecutionHistory.mockReturnValue({ data: [] });
 });
 
 describe("CardDetailSheet — single pinned footer action bar", () => {
@@ -97,19 +99,10 @@ describe("CardDetailSheet — single pinned footer action bar", () => {
       if (!btn) throw new Error("Save text not inside a button");
       return btn;
     });
-  const cancelButtons = (): HTMLButtonElement[] =>
-    screen.getAllByText(/^cancel$/i).map((el) => {
-      const btn = el.closest("button");
-      if (!btn) throw new Error("Cancel text not inside a button");
-      return btn;
-    });
-
-  it("keeps Save and Cancel only in the footer — the redundant header Save is gone", () => {
+  it("keeps a single Save action alongside its saved state", async () => {
     renderSheet();
-    // The footer floats above the content, so the header copy was pure
-    // duplication. One Save (footer), one Cancel (the X closes from the top).
     expect(saveButtons()).toHaveLength(1);
-    expect(cancelButtons()).toHaveLength(1);
+    expect(await screen.findByText("Saved")).toBeVisible();
   });
 
   it("hides the self-explanatory 'Edit card' heading (kept sr-only as the name)", () => {
@@ -119,6 +112,40 @@ describe("CardDetailSheet — single pinned footer action bar", () => {
     // visibility:hidden, which zeroes getByRole's computed accessible name.
     const heading = screen.getByText(/edit card/i, { selector: "h2" });
     expect(heading.className).toContain("sr-only");
+  });
+
+  it("changes card sections with arrow keys and preserves the editing draft", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    const cardTab = await screen.findByRole("tab", { name: "Card" });
+    const title = screen.getByRole("textbox", { name: "Title" });
+    await user.type(title, " now");
+    await user.click(cardTab);
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "Related" })).toHaveFocus();
+    expect(screen.getByRole("tabpanel", { name: "Related" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Description" })).toBeNull();
+    await user.keyboard("{End}");
+    expect(screen.getByRole("tabpanel", { name: "Execution" })).toBeVisible();
+    await user.keyboard("{Home}");
+    expect(title).toBeVisible();
+    expect(title).toHaveValue("Build the thing now");
+  });
+
+  it("opens properties and focuses participants from the unassigned owner", async () => {
+    const user = userEvent.setup();
+    renderSheet();
+    await user.click(await screen.findByRole("button", { name: /no primary owner/i }));
+    expect(screen.getByRole("group", { name: "Participants" })).toHaveFocus();
+    expect(screen.getByLabelText("Priority")).toBeVisible();
+  });
+
+  it("puts a blocker jump on the upstream dependencies heading", async () => {
+    const user = userEvent.setup();
+    renderSheet(undefined, { ...makeCard(), dependency_status: "blocked" });
+    await user.click(await screen.findByRole("button", { name: "View blocking dependencies" }));
+    expect(screen.getByRole("tab", { name: "Related" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("heading", { name: /depends on/i })).toHaveFocus();
   });
 
   // Devops UX round 2 (#1): rich-content cards opened with Save already
@@ -184,11 +211,11 @@ describe("CardDetailSheet — single pinned footer action bar", () => {
     expect(updateMutate).toHaveBeenCalledTimes(1);
   });
 
-  it("footer Cancel closes the sheet", async () => {
+  it("header Close closes the sheet", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     renderSheet(onOpenChange);
-    await user.click(cancelButtons()[0]!);
+    await user.click(await screen.findByRole("button", { name: "Close" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
@@ -207,6 +234,7 @@ describe("CardDetailSheet — column change persistence", () => {
 
     // Open the column Select (its trigger carries the id ending in "-column")
     // and pick the other column.
+    await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
     const triggers = document.querySelectorAll<HTMLButtonElement>(
       'button[id$="-column"]',
     );
@@ -235,4 +263,32 @@ describe("CardDetailSheet — column change persistence", () => {
     expect(moveMutate).not.toHaveBeenCalled();
     expect(updateMutate).toHaveBeenCalledTimes(1);
   });
+});
+
+it.each([
+  ["en", "Execution", "Skipped"],
+  ["es", "Ejecución", "Omitida"],
+  ["pt-BR", "Execução", "Ignorada"],
+])("labels a skipped execution in the %s card sheet", async (locale, tab, label) => {
+  const previousLanguage = i18n.language;
+  await i18n.changeLanguage(locale);
+  cardExecutionHistory.mockReturnValue({
+    isSuccess: true,
+    data: [{
+      id: "execution-1",
+      status: "skipped",
+      action: "review",
+      started_at: "2026-04-01T00:00:00Z",
+      cards_affected: ["card-1"],
+    } satisfies Partial<Execution>],
+  });
+  const view = renderSheet();
+  try {
+    await userEvent.click(await screen.findByRole("tab", { name: tab }));
+    const panel = screen.getByRole("tabpanel", { name: tab });
+    expect(within(panel).getByText(label, { exact: true })).toBeVisible();
+  } finally {
+    view.unmount();
+    await i18n.changeLanguage(previousLanguage);
+  }
 });

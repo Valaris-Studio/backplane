@@ -13,6 +13,7 @@ import { screen, waitFor, within, userEvent } from "@/test/test-utils";
 // cursor is NEVER persisted: the opening step is derived from live API-key
 // data (see McpConnectionWizard.resumability.test).
 import { apiKey, mockApiKeys, mockMe, renderWizard, stubMatchMedia } from "./wizard-harness";
+import { mockAuthModes } from "@/test/mcp-connection-fixture";
 
 const verifyInputs = vi.hoisted(() => vi.fn());
 vi.mock("../components/StepVerify", async (importOriginal) => {
@@ -29,6 +30,7 @@ vi.mock("../components/StepVerify", async (importOriginal) => {
 beforeEach(() => {
   stubMatchMedia(true);
   mockMe();
+  mockAuthModes();
   mockApiKeys([]);
 });
 

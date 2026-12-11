@@ -315,3 +315,19 @@ async def test_lifespan_installs_hand_inside_tracking(restore_singleton_manager,
 
     recorder_1.begin.assert_called_once_with("create_note", {"workspace_slug": "x"})
     recorder_1.finish.assert_called_once()
+
+
+@pytest.mark.parametrize("tool", [
+    "get_my_resolution_center", "create_personal_watch",
+    "update_personal_watch", "delete_personal_watch",
+])
+async def test_private_follow_up_never_enqueues_shared_invocation(tool):
+    original = AsyncMock(return_value="owner-only answer")
+    server = _FakeServer(original)
+    recorder = _recorder()
+    install_tracking(server, recorder)
+    result = await server._tool_manager.call_tool(tool, {"label": "owner-only"})
+    assert result == "owner-only answer"
+    original.assert_awaited_once()
+    recorder.begin.assert_not_called()
+    recorder.finish.assert_not_called()

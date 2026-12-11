@@ -9,7 +9,7 @@ import { http, HttpResponse, server } from "@/test/msw-server";
 import { WebSocketContext } from "@/providers/WebSocketProvider";
 import type { BoardDetail, Card, Column } from "@/types/kanban";
 
-// Only the heavy editor renderer is replaced. Footer Cancel, BoardView, the
+// Only the heavy editor renderer is replaced. Header Close, BoardView, the
 // sheet lifecycle, router, guards, mutations and HTTP cache behavior are real.
 vi.mock("@/components/shared/RichTextEditor", () => ({
   RichTextEditor: ({ content, onChange }: { content: string; onChange: (value: string) => void }) => (
@@ -189,7 +189,7 @@ describe("Escape dismisses route consent back to the original dirty editor", () 
       try {
         await loaded(fixture, "a");
         editDescription("Dirty draft retained after route consent dismissal");
-        const cancel = screen.getByRole("button", { name: "Cancel" });
+        const cancel = screen.getByRole("button", { name: "Close" });
         await user.click(cancel);
         await screen.findByTestId("unsaved-changes-prompt");
         expect(screen.getAllByTestId("unsaved-changes-prompt")).toHaveLength(1);

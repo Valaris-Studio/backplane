@@ -4,6 +4,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { useLocation } from "react-router-dom";
 import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { http, HttpResponse, server } from "@/test/msw-server";
+import { NotificationInbox } from "../NotificationInbox";
 import { NotificationItem } from "../NotificationItem";
 import type { NotificationRead } from "../../api/notifications-api";
 
@@ -72,6 +74,37 @@ function renderItem(notification: NotificationRead, slug?: string) {
 }
 
 describe("NotificationItem entity links", () => {
+  it.each([
+    [undefined, "/-/resolution-center?mention=n1"],
+    ["ws1", "/-/resolution-center?mention=n1&scope=ws1"],
+  ] as const)("opens the exact mention and preserves inbox scope %s without marking it read", async (scope, destination) => {
+    const delivery = makeNotification(
+      {kind: "card", board_id: BOARD_ID, card_id: CARD_ID, workspace_slug: "ws1"},
+      {category: "mention", entity_type: "card"},
+    );
+    const { onMarkRead, onNavigate } = renderItem(delivery, scope);
+    await userEvent.setup().click(screen.getByRole("link", {name: "Keep tracking this"}));
+    expect(screen.getByTestId("location").textContent).toBe(destination);
+    expect(onMarkRead).not.toHaveBeenCalled();
+    expect(onNavigate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps All workspaces selected when following a notification from the rollup", async () => {
+    const delivery = makeNotification(
+      { kind: "decision", workspace_slug: "team", source_scope: "workspace", question_id: "q" },
+      { category: "decision_requested", entity_type: "note" },
+    );
+    server.use(
+      http.get("/api/notifications", () => HttpResponse.json([delivery])),
+      http.get("/api/notifications/unread-count", () => HttpResponse.json({ count: 1 })),
+    );
+    renderWithProviders(<NotificationInbox open currentSlug="team" onOpenChange={() => {}} />);
+    const href = "/-/resolution-center?workspace=team&source_scope=workspace&question=q";
+    expect(await screen.findByRole("link", { name: /^open$/i })).toHaveAttribute("href", href + "&scope=team");
+    await userEvent.click(screen.getByRole("tab", { name: /all workspaces/i }));
+    expect(await screen.findByRole("link", { name: /^open$/i })).toHaveAttribute("href", href);
+  });
+
   it("navigates to the affected card for a backend-enriched card link", async () => {
     // Exactly the shape generate_for_event._resolvable_link now stores.
     const { onNavigate } = renderItem(

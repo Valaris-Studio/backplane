@@ -1853,8 +1853,13 @@ async def test_ingest_hermes_event_id_repeated_within_one_record_spares_the_rest
     }
 
 
+@pytest.mark.parametrize(
+    "duplicate_timestamp",
+    ["2026-09-24T11:00:00.000000Z", "2026-09-24T12:30:00.000000Z"],
+    ids=["earlier-duplicate", "later-duplicate"],
+)
 async def test_ingest_claude_code_event_id_repeated_within_one_record_is_still_received(
-    device_client, enroll_hermes, db_session
+    device_client, enroll_hermes, db_session, duplicate_timestamp
 ):
     """Guard: refusing a repeated event id is strict-harness only; another
     harness keeps the first copy."""
@@ -1864,6 +1869,7 @@ async def test_ingest_claude_code_event_id_repeated_within_one_record_is_still_r
     first["session"]["id"] = CLAUDE_SESSION
     second = copy.deepcopy(first)
     _changed_content(second)
+    second["timestamp"] = duplicate_timestamp
     record = hermes_record(
         [first, second],
         device["mapping_id"],
@@ -1878,6 +1884,10 @@ async def test_ingest_claude_code_event_id_repeated_within_one_record_is_still_r
     stored = await stored_events(db_session)
     assert list(stored) == [first["event"]["id"]]
     assert stored[first["event"]["id"]].tool_name == "mcp__backplane__get_card"
+    session = await only_session(db_session)
+    first_time = naive_utc(first["timestamp"])
+    assert as_naive(session.started_at) == first_time
+    assert as_naive(session.last_event_at) == first_time
 
 
 @pytest.mark.parametrize(

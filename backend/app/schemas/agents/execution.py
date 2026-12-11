@@ -4,10 +4,10 @@
 import uuid
 from datetime import datetime
 
-from pydantic import Field, StrictInt
+from pydantic import Field, StrictInt, model_validator
 
 from app.core.json_response import UTCModel
-
+from app.core.webhook_receipts import is_webhook_mcp_session, is_webhook_tool
 from app.models.agents.execution import ExecutionStatus
 from app.schemas.agents.context import SHA256_HEX_PATTERN, ContextBindingRead
 
@@ -101,6 +101,13 @@ class ToolInvocationRead(UTCModel):
 
     model_config = {"from_attributes": True}
 
+    @model_validator(mode="after")
+    def protect_historical_webhook_content(self):
+        if is_webhook_tool(self.tool_name):
+            self.arguments_summary = ""
+            self.result_summary = self.error_message = None
+        return self
+
 
 class CardRef(UTCModel):
     # Stringified UUIDs to match cards_affected's existing str convention and
@@ -112,7 +119,15 @@ class CardRef(UTCModel):
     board_id: str | None
 
 
-class ExecutionRead(UTCModel):
+class _ExecutionReceiptRead(UTCModel):
+    @model_validator(mode="after")
+    def protect_historical_webhook_receipt(self):
+        if is_webhook_mcp_session(self.action, self.input_summary, self.tools_used):
+            self.output_summary = self.error_message = None
+        return self
+
+
+class ExecutionRead(_ExecutionReceiptRead):
     id: uuid.UUID
     agent_id: uuid.UUID
     workspace_id: uuid.UUID
@@ -160,7 +175,7 @@ class ExecutionDetailRead(ExecutionRead):
     context_receipt_count: int = 0
 
 
-class ExecutionListRead(UTCModel):
+class ExecutionListRead(_ExecutionReceiptRead):
     """`?summary=true` shape for the executions LIST endpoints.
 
     Identical to ExecutionRead minus `input_prompt` (the full rendered LLM

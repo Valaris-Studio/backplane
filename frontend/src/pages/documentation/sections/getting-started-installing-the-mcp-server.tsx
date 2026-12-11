@@ -15,6 +15,15 @@ export function GettingStartedInstallingTheMcpServer() {
         MCP-aware agent host. Install it on each machine that needs platform
         access and give each client its own revocable API key.
       </p>
+      <p>
+        If your instance has the remote MCP switched on, people can also connect
+        their agent to it over HTTPS and sign in as themselves, without a local
+        install or an API key. It covers the boards they choose with a smaller
+        set of tools and none of the prompts below. Operators switch it on as
+        described in{" "}
+        <a href="../documentation/enable-the-remote-mcp">Enable the Remote MCP</a>
+        .
+      </p>
 
       <h2 id="install">Install or run the package</h2>
       <CodeExample language="bash" title="Run the published package with uvx">

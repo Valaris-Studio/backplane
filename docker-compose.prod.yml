@@ -61,6 +61,10 @@ services:
       FRONTEND_URL: ${BACKPLANE_URL:-http://localhost:8080}
       API_URL: ${BACKPLANE_URL:-http://localhost:8080}
 
+      DECISION_PAIR_LIMIT: ${DECISION_PAIR_LIMIT:-3}
+      DECISION_RECIPIENT_LIMIT: ${DECISION_RECIPIENT_LIMIT:-12}
+      WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED: ${WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED:-true}
+
       GITHUB_TOKEN: ${GITHUB_TOKEN:-}
       GITHUB_API_URL: ${GITHUB_API_URL:-https://api.github.com}
       GITLAB_TOKEN: ${GITLAB_TOKEN:-}
@@ -79,6 +83,7 @@ services:
       INTEGRATIONS_TOKEN_KEY: ${INTEGRATIONS_TOKEN_KEY:-}
       GITHUB_OAUTH_CLIENT_ID: ${GITHUB_OAUTH_CLIENT_ID:-}
       GITHUB_OAUTH_CLIENT_SECRET: ${GITHUB_OAUTH_CLIENT_SECRET:-}
+      GITHUB_OAUTH_CALLBACK_URL: ${GITHUB_OAUTH_CALLBACK_URL:-}
       # Signs login session cookies (local auth + OIDC) as well as OAuth
       # state — without it the first-run admin setup 403s after the form.
       OAUTH_STATE_SIGNING_KEY: ${OAUTH_STATE_SIGNING_KEY:?OAUTH_STATE_SIGNING_KEY is required — generate one with 'openssl rand -hex 32'}
@@ -106,6 +111,13 @@ services:
       COMPANION_ENABLED: ${COMPANION_ENABLED:-false}
       # Rich session capture (content bodies); needs COMPANION_ENABLED.
       RICH_CAPTURE_ENABLED: ${RICH_CAPTURE_ENABLED:-false}
+      # Remote MCP. Pinned off in this file: serving it also takes its own
+      # service and proxy routes, so it is switched on as a whole deployment
+      # decision, never by this variable alone.
+      REMOTE_MCP_ENABLED: "false"
+      REMOTE_MCP_SERVICE_SECRET: ${REMOTE_MCP_SERVICE_SECRET:-}
+      REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS: ${REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS:-900}
+      REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS: ${REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS:-2592000}
       # Skill import from public GitHub repositories; the token is optional.
       SKILLS_IMPORT_ENABLED: ${SKILLS_IMPORT_ENABLED:-true}
       SKILLS_IMPORT_GITHUB_TOKEN: ${SKILLS_IMPORT_GITHUB_TOKEN:-}

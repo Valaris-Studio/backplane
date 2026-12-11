@@ -26,6 +26,8 @@ export type NotificationCategory =
 // the workspace root for shapes it can't resolve yet.
 export interface NotificationLink {
   kind: string;
+  question_id?: string;
+  source_scope?: "workspace";
   workspace_slug?: string;
   board_id?: string | null;
   card_id?: string | null;

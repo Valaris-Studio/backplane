@@ -218,6 +218,7 @@ describe("independent move and field-write acknowledgment delivery", () => {
           expect(fixture.state.unexpected).toEqual([]);
           expect(unloadWarns()).toBe(false);
           await user.clear(title); await user.type(title, "Submitted B");
+          await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
           await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
           await user.click(await screen.findByRole("option", { name: "Queued" }));
           await user.click(screen.getByRole("button", { name: "Save" }));
@@ -262,7 +263,7 @@ describe("independent move and field-write acknowledgment delivery", () => {
           expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
           expect(location(fixture)).toBe(origin);
           expect(fixture.state.writes).toHaveLength(1); expect(fixture.state.moves).toHaveLength(1);
-          await user.click(screen.getByRole("button", { name: "Cancel" }));
+          await user.click(screen.getByRole("button", { name: "Close" }));
           await screen.findByTestId("unsaved-changes-prompt");
           expect(title).toHaveValue("Card A"); expect(location(fixture)).toBe(origin);
           await user.click(screen.getByTestId("unsaved-changes-keep-editing"));
@@ -301,6 +302,7 @@ for (const dual of [true, false]) {
       expect(unloadWarns()).toBe(false);
       await user.clear(title); await user.type(title, "Submitted B");
       if (dual) {
+        await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
         await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
         await user.click(await screen.findByRole("option", { name: "Queued" }));
       }
@@ -386,6 +388,7 @@ for (const dual of [true, false]) {
       expect(unloadWarns()).toBe(false);
       await user.clear(title); await user.type(title, "Submitted B");
       if (dual) {
+        await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
         await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
         await user.click(await screen.findByRole("option", { name: "Queued" }));
       }

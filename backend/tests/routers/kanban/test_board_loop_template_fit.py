@@ -175,14 +175,13 @@ async def test_fit_non_member_403(
 
 
 @pytest_asyncio.fixture
-async def role_client(db_session: AsyncSession) -> AsyncClient:
+async def role_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override, so the real dev-tier X-User-Email path
     runs and the ROLE gate is what decides. The default `client` fixture
     authenticates as an owner and can therefore never show a member/admin
     distinction. (Same shape as test_loop_templates.py's gating matrix.)"""
-    from app.main import create_app
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

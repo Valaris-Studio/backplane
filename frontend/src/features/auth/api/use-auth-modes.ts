@@ -15,6 +15,15 @@ export interface AuthModes {
   companion_enabled: boolean;
   // Absent from servers that predate rich capture.
   rich_capture_enabled?: boolean;
+  // Absent from servers that predate remote MCP.
+  remote_mcp_enabled?: boolean;
+  // The exact address to give an agent; null while the remote MCP is off.
+  // Never rebuilt from window.location: the service may live elsewhere.
+  remote_mcp_url?: string | null;
+}
+
+export function remoteMcpUrlOf(modes: AuthModes | undefined): string | null {
+  return modes?.remote_mcp_enabled ? modes.remote_mcp_url || null : null;
 }
 
 // The only auth endpoint a signed-out browser may read — it tells the SPA

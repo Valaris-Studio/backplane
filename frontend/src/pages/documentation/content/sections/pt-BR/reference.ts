@@ -2,6 +2,48 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 const PT_BR_MCP_TOOL_CATALOG = {
+  "Destination display name.": "Nome do destino.",
+  "Message format. Choose generic, slack, or teams.": "Formato da mensagem. Escolha generic, slack ou teams.",
+  "Signing secret for generic JSON.": "Segredo de assinatura para JSON genérico.",
+  "Read decisions you received or sent, their history, private watches and eligible shared approvals across accessible workspaces.": "Consulte as decisões que você recebeu ou enviou, seu histórico, seus acompanhamentos privados e as aprovações compartilhadas que pode decidir nos espaços aos quais tem acesso.",
+  "Workspace slug. Omit to include all accessible workspaces.": "Slug do espaço de trabalho. Omita para incluir todos os espaços aos quais você tem acesso.",
+  "Watch lifecycle to list: active (default) or closed.": "Estado dos acompanhamentos a consultar: active (padrão) ou closed.",
+  "Choose questions, paused_questions, sent_questions, question_history, watches or approvals. Omit for the overview.": "Escolha questions, paused_questions, sent_questions, question_history, watches ou approvals. Omita o parâmetro para ver o resumo.",
+  "Opaque continuation for the same section, workspace and status.": "Cursor de continuação para a mesma seção, o mesmo espaço de trabalho e o mesmo estado.",
+  "Maximum results per section, 1–100. Defaults to 20.": "Máximo de resultados por seção, de 1 a 100. O padrão é 20.",
+  "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection.": "UUID de entrega retornado por get_my_briefing. Envie somente esse parâmetro para ler a fonte e selecionar o trecho exato.",
+  "Use notification_id alone to read the current text and revision of a mention delivered to you. The source read preserves its read state.": "Use apenas notification_id para ler o texto e a revisão atuais de uma menção que você recebeu. A consulta preserva o estado de leitura da menção.",
+  "A shared approval can be eligible for several people. The approval service owns its decision.": "Várias pessoas podem ter permissão para decidir a mesma aprovação compartilhada. O serviço de aprovações registra a decisão.",
+  "Current source access controls watch visibility on every page. Report unsupported and unavailable sections explicitly.": "O acesso atual à fonte determina quais acompanhamentos aparecem em cada página. Indique expressamente se uma seção não tem suporte ou está temporariamente indisponível.",
+  "Track one selected ask privately when the operator asks to keep it. A personal watch follows the operator across personal sessions.": "Acompanhe em particular uma solicitação específica quando o operador pedir. O acompanhamento fica disponível nas sessões pessoais dessa pessoa.",
+  "UUID of a mention delivered to the current user.": "UUID de uma menção entregue ao usuário atual.",
+  "Current revision from get_my_resolution_center(notification_id).": "Revisão atual retornada por get_my_resolution_center(notification_id).",
+  "Exact text of the selected ask, up to 500 characters.": "Texto exato da solicitação selecionada, até 500 caracteres.",
+  "Short owner-only label, up to 200 characters.": "Rótulo privado de até 200 caracteres.",
+  "Zero-based occurrence of the selection. Required when the text appears several times.": "Índice da ocorrência, começando em zero. Obrigatório quando o texto aparece várias vezes.",
+  "Optional private context, up to 2,000 characters.": "Contexto privado opcional, até 2.000 caracteres.",
+  "Reuse this UUID with the identical payload when retrying a create.": "Reutilize o mesmo UUID com os mesmos dados ao repetir a criação.",
+  "If the source changed, read the new revision and let the operator confirm the selection privately.": "Se a fonte mudou, leia a nova revisão e peça ao operador que confirme sua seleção em particular.",
+  "Tracking leaves the original source, its audience and approval state untouched.": "O acompanhamento preserva a fonte, seu público e o estado das aprovações.",
+  "Change the private label or annotation, close a watch, or reopen the same watch in your active list.": "Altere o rótulo ou a anotação privada, encerre um acompanhamento ou reabra-o na sua lista de ativos.",
+  "Your watch UUID from get_my_resolution_center or create_personal_watch.": "UUID do seu acompanhamento retornado por get_my_resolution_center ou create_personal_watch.",
+  "Replacement owner-only label, up to 200 characters.": "Novo rótulo privado, até 200 caracteres.",
+  "Replacement private annotation, up to 2,000 characters. An empty string clears it.": "Nova anotação privada, até 2.000 caracteres. Envie uma cadeia vazia para apagá-la.",
+  "Set closed to remove it from your active list or active to reopen it.": "Use closed para removê-lo da lista de ativos ou active para reabri-lo.",
+  "Supply at least one change. Closing is reversible and preserves your private context.": "Informe pelo menos uma alteração. Você pode reabrir um acompanhamento encerrado com o contexto privado preservado.",
+  "Permanently remove one watch and its private annotation.": "Exclua permanentemente um acompanhamento e sua anotação privada.",
+  "Your watch UUID from get_my_resolution_center.": "UUID do seu acompanhamento retornado por get_my_resolution_center.",
+  "Deletion removes your saved selection and annotation. Close the watch to keep it for later.": "A exclusão remove a seleção e a anotação salvas. Encerre o acompanhamento para guardá-lo para mais tarde.",
+  "Read delivered mentions and recorded changes in an explicit time window, plus shared approvals you can decide now. Omit the workspace for a grouped overview.": "Consulte as menções entregues e as mudanças registradas em um intervalo explícito, além das aprovações compartilhadas que você pode decidir agora. Omita o espaço de trabalho para ver um resumo agrupado.",
+  "Inclusive start with a UTC offset.": "Início inclusivo com deslocamento UTC.",
+  "Exclusive end with a UTC offset.": "Fim exclusivo com deslocamento UTC.",
+  "Workspace slug for a chronological drill-down.": "Slug do espaço de trabalho para consultar os eventos em ordem cronológica.",
+  "Choose mentions, approvals, or changes. Omit to read all three.": "Escolha mentions, approvals ou changes. Omita para consultar as três seções.",
+  "Continue the same section, workspace and time window.": "Continue na mesma seção, espaço de trabalho e intervalo.",
+  "Items per section page, from 1 to 100. Defaults to 20.": "Itens por página de cada seção, de 1 a 100. O padrão é 20.",
+  "Mention titles and excerpts reflect the current source.": "Os títulos e trechos das menções refletem o conteúdo atual da fonte.",
+  "Read and unread mentions are included. Opening a briefing preserves inbox state.": "O resumo inclui menções lidas e não lidas. Abrir o resumo preserva o estado da caixa de entrada.",
+  "Each refresh uses current access and approval state. Later commits may change subsequent pages. Report unavailable sections as incomplete.": "Cada nova consulta verifica o acesso e o estado atual das aprovações. Alterações posteriores podem modificar as páginas seguintes. Indique quais seções estão indisponíveis.",
   "Include the bootstrap context snapshot (default: false).": "Inclui a captura de contexto bootstrap (default: false).",
   "At claim time, use get_card(include_context=True) for labelled context, authorized record digests and declared omissions. The response names bootstrap and is not a delivery receipt.": "Ao assumir um cartão, use get_card(include_context=True) para obter contexto identificado, digests de registros autorizados e omissões declaradas. A resposta indica bootstrap e não é um comprovante de entrega.",
   "Pinned-note bodies are included whole when they fit. omissions preserves selected identities and digests; unauthorized entries contain counts only. If complete provenance cannot fit the 32000-character limit, the briefing returns context_budget_exceeded.": "Os corpos das notas fixadas são incluídos inteiros quando cabem. omissions preserva as identidades e os digests selecionados; as entradas unauthorized contêm apenas contagens. Se a procedência completa não couber no limite de 32000 caracteres, o resumo retorna context_budget_exceeded.",
@@ -1065,7 +1107,6 @@ const PT_BR_MCP_TOOL_CATALOG = {
     "URL de entrega dos payloads de webhook (https em produção).",
   "Events to subscribe to: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed, plus the activity.* namespace (activity.card.moved, activity.note.updated, ...). Bare card.*/column.* names still work but are deprecated aliases of activity.card.*/activity.column.*.":
     "Eventos a assinar: approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed, além do namespace activity.* (activity.card.moved, activity.note.updated, ...). Nomes simples card.*/column.* ainda funcionam, mas são aliases obsoletos de activity.card.*/activity.column.*.",
-  "HMAC signing secret used to sign every delivery.": "Secret HMAC usado para assinar cada entrega.",
   "Payloads are signed HMAC-SHA256 with your secret: the X-Webhook-Signature-256 header carries sha256=<hex> and X-Webhook-Event names the event — verify on the receiver.":
     "Payloads são assinados com HMAC-SHA256 usando seu secret: o header X-Webhook-Signature-256 contém sha256=<hex> e X-Webhook-Event informa o evento. Verifique no receptor.",
   "The URL is SSRF-guarded at registration: https-only outside development, and hosts resolving to private/internal addresses are rejected.":
@@ -2179,6 +2220,7 @@ export const PT_BR_REFERENCE = {
       ". Um usuário que digitar a forma com hífen em um host que exija correspondência exata com os nomes MCP registrados não encontrará resultados. Use os identificadores com sublinhado exibidos neste catálogo; o servidor não registra aliases com hífen.",
   },
   "event-taxonomy": {
+    "An empty signal prompts workspace admins to refresh the destination list after a configuration change or delivery.": "Um sinal vazio indica aos administradores que devem atualizar a lista de destinos após uma mudança de configuração ou uma entrega.",
     "Every relevant mutation publishes through the event-bus interface selected by ":
       "Toda mutação relevante é publicada pela interface do barramento de eventos selecionada por ",
     " delivers only to subscribers in the same process; ":
@@ -2540,6 +2582,9 @@ export const PT_BR_REFERENCE = {
       " é exibida uma vez na caixa de diálogo “API key created” e nunca mais. O backend armazena apenas o prefixo e um hash. Se uma chave for perdida, não há recuperação: revogue-a e emita outra. Não compartilhe chaves por chat, não faça commit delas em repositórios e não as incorpore em arquivos de configuração do runner que serão versionados. Trate uma chave vazada como incidente: primeiro revogue, depois investigue.",
   },
   "environment-variables": {
+    "Allow new decision requests from workspace notes. When disabled, participants can still read and close existing requests, and board requests remain available.": "Permite enviar pedidos de decisão a partir de notas do espaço de trabalho. Quando desativada, os participantes ainda podem consultar e encerrar pedidos existentes, e os pedidos nos quadros continuam disponíveis.",
+    "Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode enviar ao mesmo destinatário nas últimas 24 horas, somando todos os espaços de trabalho.",
+    "Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.": "Número máximo de pedidos de decisão que uma pessoa pode receber nas últimas 24 horas, somando todos os remetentes e espaços de trabalho.",
     "Protect the HTTP endpoint": "Proteja o endpoint HTTP",
     "The HTTP transport has no authentication of its own. Anyone who can reach it can invoke tools with the authority of the server's VALARIS_API_KEY. Run it behind an authenticating reverse proxy or on a trusted private network. MCP_HOST=0.0.0.0 binds all interfaces; it does not restrict access.":
       "O transporte HTTP não tem autenticação própria. Qualquer pessoa que consiga acessá-lo pode invocar ferramentas com as permissões da VALARIS_API_KEY do servidor. Execute-o atrás de um proxy reverso que autentique as solicitações ou somente em uma rede privada confiável. MCP_HOST=0.0.0.0 escuta em todas as interfaces; não restringe o acesso.",
@@ -2633,6 +2678,18 @@ export const PT_BR_REFERENCE = {
       "Ativa o Backplane Companion: pareamento de dispositivos, captura de sessões e sua limpeza por retenção. Desativado, todo endpoint de companion, pareamento e sessões capturadas responde 404 e a página de pareamento informa que o recurso não está disponível.",
     "Enables rich session capture: devices may upload prompt, reply and tool bodies beside the events, stored like other uploads (the bucket, or the local storage directory). Off, devices are offered no rich capture and new project mappings default to the standard level. Needs the Companion enabled.":
       "Ativa a captura enriquecida de sessões: os dispositivos podem enviar o conteúdo de prompts, respostas e ferramentas junto aos eventos, armazenado como os demais uploads (o bucket ou o diretório de armazenamento local). Desativada, nenhuma captura enriquecida é oferecida aos dispositivos e os novos mapeamentos de projeto usam o nível standard por padrão. Requer o Companion ativado.",
+    "Enables the remote MCP: people connect their own agent to this instance over HTTPS, sign in as themselves and authorize the boards they pick. Off, none of its discovery, authorization or token endpoints exist and the connection wizard offers the local connection only. On, the backend refuses to start unless":
+      "Ativa o MCP remoto: cada pessoa conecta o próprio agente a esta instância por HTTPS, faz login com a própria conta e autoriza os quadros que escolher. Desativado, nenhum dos endpoints de descoberta, autorização ou tokens existe e o assistente de conexão oferece apenas a conexão local. Ativado, o backend se recusa a iniciar a menos que",
+    " is a public ": " seja uma origem ",
+    "origin and the service secret and session signing key are set.":
+      "pública e o segredo do serviço e a chave de assinatura de sessões estejam definidos.",
+    "(empty)": "(vazio)",
+    "Shared by the backend and the remote MCP service, at least 32 characters. The service presents it to resolve a caller's access token; it proves the service, never a person, and authorizes nothing without a valid access token beside it.":
+      "Compartilhado pelo backend e pelo serviço MCP remoto, com pelo menos 32 caracteres. O serviço o apresenta para resolver o token de acesso de quem chama; ele comprova a identidade do serviço, nunca a de uma pessoa, e não autoriza nada sem um token de acesso válido junto.",
+    "Lifetime of a remote MCP access token. Revoking a connection does not wait for it: every request checks the connection again.":
+      "Duração de um token de acesso do MCP remoto. Revogar uma conexão não espera por ela: cada solicitação verifica a conexão de novo.",
+    "How long a remote MCP connection survives without being used. Each renewal starts the period again; past it the person signs in and authorizes once more.":
+      "Por quanto tempo uma conexão do MCP remoto sobrevive sem uso. Cada renovação reinicia o prazo; depois dele, a pessoa faz login e autoriza de novo.",
     "Operator-facing backend URL baked into exported runner bundles (runner YAML and MCP JSON). Set to the public URL in prod so exports are launch-ready.":
       "URL do backend voltada ao operador, incorporada aos bundles exportados do runner (YAML do runner e JSON do MCP). Defina a URL pública em produção para que as exportações fiquem prontas para iniciar.",
     "Uvicorn bind port. Cloud Run overrides to its injected":
@@ -2663,6 +2720,8 @@ export const PT_BR_REFERENCE = {
       "Objeto JSON com os máximos da instância para os orçamentos de contexto ativados (bytes de corpo de nota, de leitura, de registro, gerenciados e de invocação; número de fontes; entradas e bytes de diagnóstico; profundidade e número de nós JSON). Campos omitidos mantêm seus padrões; valores inválidos impedem a inicialização. Aumentar um máximo não aumenta os padrões do espaço de trabalho.",
     "Base64-encoded 32-byte Fernet key for encrypting the tokens stored by Git Connections. Empty makes token encryption and decryption fail loudly instead of storing plaintext.":
       "Chave Fernet de 32 bytes codificada em Base64 para criptografar os tokens armazenados por Git Connections. Vazia faz a criptografia e a descriptografia falharem explicitamente em vez de armazenar texto simples.",
+    "If the browser uses a different origin from API_URL, set this to the full browser callback URL registered with GitHub. By default the callback uses API_URL.":
+      "Se o navegador usa uma origem diferente de API_URL, informe a URL de retorno completa do navegador registrada no GitHub. Por padrão, o retorno usa API_URL.",
     "GitHub OAuth App credentials for workspace git integrations. Empty disables the OAuth start endpoint.":
       "Credenciais de GitHub OAuth App para integrações git do espaço de trabalho. Vazias desativam o endpoint de início OAuth.",
     "Seconds between server-sent WebSocket heartbeats. Tune only if you know why.":

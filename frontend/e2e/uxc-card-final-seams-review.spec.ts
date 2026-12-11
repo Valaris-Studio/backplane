@@ -35,7 +35,7 @@ const body = (page: Page) => editor(page).locator('[contenteditable="true"]');
 const title = (page: Page) => editor(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true, includeHidden: true });
 const prompt = (page: Page) => page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true });
 const footerSave = (page: Page) => editor(page).getByRole("button", { name: en.common.save, exact: true });
-const footerCancel = (page: Page) => editor(page).getByRole("button", { name: en.common.cancel, exact: true });
+const closeCard = (page: Page) => editor(page).getByRole("button", { name: en.common.close, exact: true });
 const activate = (control: Locator, width: number) => width === 390 ? control.tap() : control.click();
 const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
 const entry = (page: Page) => page.evaluate(() => ({ key: history.state.key, idx: history.state.idx }));
@@ -127,6 +127,7 @@ for (const width of [1440, 390]) {
         const state = await setup(page, width);
         state.descriptionResponse = response;
         await body(page).fill(reviewedText);
+        await activate(editor(page).getByRole("button", { name: en.cards.sheet.properties }), width);
         const columnControl = editor(page).getByRole("button", { name: en.cards.columnLabel, exact: true });
         await columnControl.scrollIntoViewIfNeeded();
         await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
@@ -202,16 +203,16 @@ for (const width of [1440, 390]) {
       const draft = `Escape must preserve this title ${width}`;
       await title(page).fill(draft);
       const origin = await entry(page);
-      await activate(footerCancel(page), width);
+      await activate(closeCard(page), width);
       await expect(prompt(page)).toBeVisible();
       await activate(prompt(page).getByRole("button", { name: en.unsavedChanges.keepEditing, exact: true }), width);
       await expect(prompt(page)).toBeHidden();
       await expect(title(page)).toHaveValue(draft);
-      await expect(footerCancel(page)).toBeFocused();
+      await expect(closeCard(page)).toBeFocused();
       expect(await unloadWarns(page)).toBe(true);
       expect(state.cardWrites).toEqual([]);
       await observation(page, "keep-editing-positive-control");
-      await activate(footerCancel(page), width);
+      await activate(closeCard(page), width);
       await expect(prompt(page)).toBeVisible();
       await expect(prompt(page).getByRole("button", { name: en.unsavedChanges.keepEditing, exact: true })).toBeFocused();
       await page.keyboard.press("Escape");
@@ -223,7 +224,7 @@ for (const width of [1440, 390]) {
       expect(await entry(page)).toEqual(origin);
       expect(await unloadWarns(page)).toBe(true);
       expect(state.cardWrites).toEqual([]);
-      await expect.soft(footerCancel(page)).toBeFocused();
+      await expect.soft(closeCard(page)).toBeFocused();
     });
   });
 }

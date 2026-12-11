@@ -59,6 +59,7 @@ async function loaded(page: Page, id: string) {
 }
 
 async function follow(page: Page, id: string, width: number) {
+  await activate(editor(page).getByRole("tab", { name: en.cards.sheet.related }), width);
   const link = editor(page).getByRole("link", { name: cardNames[id]!, exact: true });
   await expect(link).toHaveAttribute("href", cardHref(id));
   await activate(link, width);

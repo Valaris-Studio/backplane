@@ -1,11 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { RequestDecision } from "@/features/resolution/DecisionRequest";
 import { CompletionContextWarning } from "@/features/kanban/components/CompletionContextWarning";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
+import { noteKeys } from "@/lib/query-keys";
+import { isNewerNote } from "../utils/note-version";
 import { useNavigationGuard } from "@/providers/NavigationGuardProvider";
 import { Check, Download, Hash, Info, Link2, Pin, PinOff, Trash2 } from "lucide-react";
 import { useDeleteNote, useUpdateNote } from "../api/use-notes";
@@ -28,6 +32,7 @@ interface NoteEditorProps {
   note: Note;
   slug: string;
   boardId?: string;
+  isFrozen?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /**
@@ -43,12 +48,14 @@ export function NoteEditor({
   note,
   slug,
   boardId,
+  isFrozen,
   open,
   onOpenChange,
   isBodyAuthoritative = true,
 }: NoteEditorProps) {
   const { t } = useTranslation();
   const location = useLocation();
+  const queryClient = useQueryClient();
   // `note` is the LIST object — fine for the metadata strip, but its `content`
   // is a browse payload we must not edit or save back. The body comes from the
   // single-note GET; while that is in flight the draft is provisional, so every
@@ -63,6 +70,8 @@ export function NoteEditor({
   const [idCopied, setIdCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const approvedClose = useRef(false);
+  const editVersion = useRef({ title: 0, content: 0 });
+  const saveAttempt = useRef<{ version: typeof editVersion.current; pending: boolean; receipt?: Note } | null>(null);
   const previousSource = useRef<{
     note: Note;
     slug: string;
@@ -82,14 +91,24 @@ export function NoteEditor({
   useEffect(() => {
     const previous = previousSource.current;
     previousSource.current = { note: source, slug, open, isBodyAuthoritative };
+    if (previous.note.id !== source.id || previous.slug !== slug || previous.open !== open) {
+      saveAttempt.current = null;
+    }
     if (!open || (previous.note === source && previous.slug === slug &&
         previous.open === open && previous.isBodyAuthoritative === isBodyAuthoritative)) return;
 
     // A detail refetch can change pin metadata while this draft is unsaved.
     // Compare with the prior saved copy before deciding to adopt the new one.
     const wasClean = title.trim() === previous.note.title && content === previous.note.content;
+    // A newer edit may deliberately match the old saved value while a write settles.
+    const attempt = saveAttempt.current;
+    const editedAfterSubmit = attempt && attempt.version !== editVersion.current;
+    if (attempt?.receipt && (source.title === attempt.receipt.title && source.content === attempt.receipt.content ||
+        isNewerNote(source, attempt.receipt))) {
+      saveAttempt.current = null;
+    }
     if (!previous.open || previous.note.id !== source.id ||
-        previous.slug !== slug || (!previous.isBodyAuthoritative && isBodyAuthoritative) || wasClean) {
+        previous.slug !== slug || (!previous.isBodyAuthoritative && isBodyAuthoritative) || (wasClean && !editedAfterSubmit)) {
       resetDraft();
     } else {
       setPinned(source.pinned);
@@ -113,22 +132,31 @@ export function NoteEditor({
   }
 
   function saveDraft(closeAfterSave: boolean): Promise<boolean> {
+    if (saveDisabled || saveAttempt.current?.pending) return Promise.resolve(false);
+    const attempt = { version: editVersion.current, pending: true };
+    saveAttempt.current = attempt;
     return new Promise((resolve) => {
       updateNote.mutate(
         { noteId: note.id, title: title.trim(), content },
         {
-          onSuccess: () => {
-            if (closeAfterSave) closeApproved();
-            resolve(true);
+          onSuccess: (saved) => {
+            if (saveAttempt.current !== attempt) { resolve(false); return; }
+            saveAttempt.current = { ...attempt, pending: false, receipt: saved };
+            const unchanged = attempt.version === editVersion.current;
+            const currentDetail = queryClient.getQueryData<Note>(noteKeys.detail(slug, note.id));
+            const latest = currentDetail && isNewerNote(currentDetail, saved) ? currentDetail : saved;
+            if (attempt.version.title === editVersion.current.title) setTitle(latest.title);
+            if (attempt.version.content === editVersion.current.content) setContent(latest.content);
+            if (unchanged && closeAfterSave) closeApproved();
+            resolve(unchanged);
           },
-          onError: () => resolve(false),
+          onError: () => {
+            if (saveAttempt.current === attempt) saveAttempt.current = null;
+            resolve(false);
+          },
         },
       );
     });
-  }
-
-  function handleSave() {
-    void saveDraft(true);
   }
 
   useNavigationGuard({
@@ -146,7 +174,7 @@ export function NoteEditor({
   const guard = useUnsavedChangesGuard({
     isDirty,
     onClose: closeApproved,
-    onSave: handleSave,
+    onSave: () => { void saveDraft(true); },
     canSave: !saveDisabled,
     onDiscard: resetDraft,
   });
@@ -213,9 +241,18 @@ export function NoteEditor({
       maxWidth={1440}
       resizeHandleLabel={t("common.resizePanel")}
       footer={
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {updateNote.isError && <p role="alert" className="basis-full text-sm text-destructive">{t("notes.saveFailed")}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={handleTogglePin}>
+            {(note.board_id || (note.board_id === null && note.card_id === null)) && (
+              <RequestDecision
+                key={note.id}
+                source={{ slug, board: note.board_id, kind: "note", id: note.id, title: note.title }}
+                verifySourceBoard={!!note.board_id && (!boardId || isFrozen === undefined)}
+                disabled={!isBodyAuthoritative || isDirty || updateNote.isPending || (!!boardId && isFrozen)}
+              />
+            )}
+            <Button variant="outline" size="sm" disabled={updateNote.isPending} onClick={handleTogglePin}>
               {pinned ? (
                 <PinOff className="h-4 w-4" />
               ) : (
@@ -257,7 +294,7 @@ export function NoteEditor({
               {linkCopied ? t("notes.actions.linkCopied") : t("notes.actions.copyLink")}
             </Button>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -270,7 +307,10 @@ export function NoteEditor({
               <Download className="h-4 w-4" />
               {t("common.export")}
             </Button>
-            <Button size="sm" onClick={handleSave} disabled={saveDisabled}>
+            <Button size="sm" variant="ghost" className="px-2 max-sm:min-h-[44px]" onClick={() => { void saveDraft(true); }} disabled={saveDisabled}>
+              {t("notes.saveAndClose")}
+            </Button>
+            <Button className="max-sm:min-h-[44px]" onClick={() => { void saveDraft(false); }} disabled={saveDisabled}>
               {updateNote.isPending ? t("common.saving") : t("common.save")}
             </Button>
           </div>
@@ -284,7 +324,10 @@ export function NoteEditor({
       <div className="space-y-2 pr-9">
         <TitleInput
           value={title}
-          onChange={(e) => setTitle(e.target.value)}
+          onChange={(e) => {
+            editVersion.current = { ...editVersion.current, title: editVersion.current.title + 1 };
+            setTitle(e.target.value);
+          }}
           placeholder={t("notes.titlePlaceholder")}
           aria-label={t("cards.titleLabel")}
         />
@@ -296,7 +339,10 @@ export function NoteEditor({
       <CompletionContextWarning slug={slug} sourceKind="note" sourceId={note.id} enabled={open} />
       <RichTextEditor
         content={content}
-        onChange={setContent}
+        onChange={(value) => {
+          editVersion.current = { ...editVersion.current, content: editVersion.current.content + 1 };
+          setContent(value);
+        }}
         placeholder={t("notes.contentPlaceholder")}
         workspaceSlug={slug}
         className="min-h-[240px]"

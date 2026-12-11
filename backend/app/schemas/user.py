@@ -15,3 +15,9 @@ class UserRead(UTCModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class MyProfile(UserRead):
+    # Only newer backends provide actionable decision counts during a rolling upgrade.
+    decision_requests_available: bool = True
+    workspace_note_decision_requests_available: bool = False

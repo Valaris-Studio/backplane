@@ -32,24 +32,24 @@ async def search_cards(
     limit: int = 50,
     ctx: Context = None,
 ) -> str:
-    """Search a board's cards by text and filters. Browse with summary_only=True (full cards can overflow), then get_card. See docs.
+    """Search cards. Browse with summary_only=True, then get_card. See docs.
 
     Args:
         board_id: Board UUID.
-        q: Text to match in titles and descriptions.
+        q: Match title or description.
         priority: none|low|medium|high|urgent.
         card_type: task|issue|feature|bug.
-        status: Status string.
-        label: Cards carrying this label.
-        has_assignee: True = has a hero, False = unassigned.
-        assignee_id: Participant user/runner UUID.
+        status: Status label.
+        label: Required label.
+        has_assignee: True=hero, false=unassigned.
+        assignee_id: User or runner UUID.
         column_id: Column UUID.
         column_type: backlog|active|review|done|blocked.
-        exclude_column_type: Exclude columns of this type.
-        include_untyped: Include untyped (human-only) columns; default True. Pass False when picking work.
-        overdue: True for cards past their due date.
-        summary_only: Drop description/participants/dependency counts; column_name/column_type, agent_presence and active_execution_id stay.
-        limit: 1-100.
+        exclude_column_type: Omit this column type.
+        include_untyped: Include human-only columns. False for runner pickup.
+        overdue: Past due.
+        summary_only: Compact rows retain column_name, column_type and active_execution_id.
+        limit: 1–100.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client

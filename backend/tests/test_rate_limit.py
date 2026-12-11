@@ -8,14 +8,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core import rate_limit as rate_limit_module
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.user import User
 
 
 @pytest.fixture
-def rate_limited_app(db_session: AsyncSession, test_user: User):
-    """Create a fresh app instance for rate limit testing."""
-    app = create_app()
+def rate_limited_app(http_app_factory, db_session: AsyncSession, test_user: User):
+    """Give this test its own rate-limit middleware instance."""
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

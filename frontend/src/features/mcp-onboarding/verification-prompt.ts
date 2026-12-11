@@ -24,3 +24,13 @@ export function buildVerificationPrompt(intent: ConnectionPreset, workspaceSlug?
   steps.push("Empty successful lists count as success. Report each native call as successful, missing, authentication/permission failure, or network failure; report skipped checks separately. Do not treat server enabled-tool counts or catalog notifications as proof of client tool availability.");
   return steps.join("\n\n");
 }
+
+// get_board is load-bearing: a board read is what marks a remote connection
+// verified (first_board_read_at). list_boards alone does not.
+export function buildRemoteVerificationPrompt(): string {
+  return [
+    "Check my Backplane connection using only the Backplane MCP tools in this session. This is read-only: do not create notes or change anything, and do not request or reveal credentials.",
+    "Call list_workspaces, then list_boards with one of the workspace slugs it returns, then get_board on one of the boards listed.",
+    "Report the board's name and its columns. If a tool is missing or a call fails, report the exact error instead of working around it.",
+  ].join("\n\n");
+}

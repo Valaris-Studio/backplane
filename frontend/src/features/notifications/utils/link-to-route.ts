@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { decisionBoard, decisionLink } from "@/features/resolution/decision-links";
 import type { NotificationLink } from "../api/notifications-api";
 
 /**
@@ -26,6 +27,14 @@ export function linkToRoute(
   const workspacePath = `/${encodeURIComponent(slug)}`;
 
   switch (link.kind) {
+    case "decision": {
+      const board = decisionBoard(link.board_id, link.source_scope);
+      if (board === undefined || !link.question_id) return null;
+      if (board === null && !link.workspace_slug) return null;
+      const inbox = new URLSearchParams();
+      if (fallbackSlug) inbox.set("scope", fallbackSlug);
+      return decisionLink(slug, board, link.question_id, inbox);
+    }
     case "card": {
       if (!link.board_id) return null;
       const base = `${workspacePath}/boards/${link.board_id}`;

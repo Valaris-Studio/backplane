@@ -189,10 +189,10 @@ describe("core and operating documentation parity with main", () => {
 
     expect(source).toMatch(/exact event names/i);
     expect(source).toMatch(/recoverable[\s\S]*not an[\s\S]*hashed/i);
-    expect(source).toMatch(
-      /webhook mutation routes[\s\S]*no[\s\S]*minimum role/i,
-    );
-    expect(source).toContain("owner, admin, member, or viewer");
+    expect(source).toMatch(/workspace settings/i);
+    expect(source).toMatch(/owners and admins/i);
+    expect(source).toContain("Slack");
+    expect(source).toContain("Teams Workflows");
     expect(source).not.toContain("fnmatch");
     expect(source).not.toContain("activity.card.*");
     expect(source).not.toContain("<code>*</code>");

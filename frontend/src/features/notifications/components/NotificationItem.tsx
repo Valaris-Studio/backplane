@@ -15,6 +15,7 @@ import {
   mentionTargetLabel,
   notificationCopy,
 } from "../utils/category-copy";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { linkToRoute } from "../utils/link-to-route";
 
 interface NotificationItemProps {
@@ -126,6 +127,11 @@ export function NotificationItem({
             )}
           </p>
         ) : null}
+        {notification.category === "mention" && ["card", "note"].includes(notification.entity_type) && (
+          <Link to={resolutionCenterLink(slug, { mention: notification.id })}
+            className="mr-3 inline-block py-1 text-xs font-medium text-primary hover:underline"
+            onClick={onNavigate}>{t("resolution.keep")}</Link>
+        )}
         {route ? (
           <Link
             to={route}

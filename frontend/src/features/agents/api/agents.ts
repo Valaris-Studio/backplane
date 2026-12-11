@@ -517,10 +517,11 @@ export async function fetchWorkspaceExecutions(
     board_id?: string;
     action?: string;
   },
+  signal?: AbortSignal,
 ) {
   const { data } = await api.get<ExecutionSummary[]>(
     `/workspaces/${slug}/executions`,
-    { params: { ...params, summary: true } },
+    { params: { ...params, summary: true }, signal },
   );
   return data;
 }

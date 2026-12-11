@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { act, renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import type { Note } from "@/types/note";
 
 const updateMutate = vi.fn();
@@ -110,6 +110,64 @@ describe("NoteEditor — Save activates only on real changes (parity with CardDe
     );
     await user.clear(screen.getByDisplayValue("My workspace note"));
     expect(saveButton()).toBeDisabled();
+  });
+});
+
+describe("the saved note stays available for the next action", () => {
+  it("keeps the editor open after the primary Save and adopts the acknowledged note", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const close = vi.fn();
+    const note = makeNote();
+    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    await user.type(screen.getByDisplayValue(note.title), "!");
+    await user.click(saveButton());
+    expect(close).not.toHaveBeenCalled();
+    const saved = { ...note, title: note.title + "!" };
+    act(() => { updateMutate.mock.calls[0]![1].onSuccess(saved); });
+    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    expect(close).not.toHaveBeenCalled();
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it("keeps a later edit even when it matches the old note before the save receipt arrives", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const close = vi.fn();
+    const note = makeNote();
+    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    const field = screen.getByDisplayValue(note.title);
+    await user.type(field, "!");
+    await user.click(saveButton());
+    await user.type(field, "{backspace}");
+    const saved = { ...note, title: note.title + "!" };
+    act(() => { updateMutate.mock.calls[0]![1].onSuccess(saved); });
+    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    expect(field).toHaveValue(note.title);
+    expect(saveButton()).toBeEnabled();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("Save & close waits for success and keeps edits typed during the write", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const close = vi.fn();
+    const note = makeNote();
+    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    const secondary = () => screen.getByText("Save & close", { exact: true });
+    await user.type(screen.getByDisplayValue(note.title), "!");
+    await user.click(secondary());
+    act(() => { updateMutate.mock.calls[0]![1].onError(new Error("Unavailable")); });
+    expect(close).not.toHaveBeenCalled();
+    await user.click(secondary());
+    await user.type(screen.getByDisplayValue(note.title + "!"), "?");
+    const saved = { ...note, title: note.title + "!" };
+    act(() => { updateMutate.mock.calls[1]![1].onSuccess(saved); });
+    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    expect(close).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue(note.title + "!?")).toBeInTheDocument();
+    await user.click(secondary());
+    expect(close).not.toHaveBeenCalled();
+    act(() => { updateMutate.mock.calls[2]![1].onSuccess({ ...saved, title: note.title + "!?" }); });
+    expect(close).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledWith(false);
   });
 });
 

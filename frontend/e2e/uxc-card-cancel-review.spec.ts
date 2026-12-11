@@ -20,7 +20,7 @@ const states = new Map<Page, { fixture: CardNavigationFixture; before: ReturnTyp
 function editor(page: Page) { return page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true }); }
 function body(page: Page) { return editor(page).locator('[contenteditable="true"]'); }
 function prompt(page: Page) { return page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true }); }
-function cancel(page: Page) { return editor(page).getByRole("button", { name: en.common.cancel, exact: true }); }
+function closeCard(page: Page) { return editor(page).getByRole("button", { name: en.common.close, exact: true }); }
 function activate(control: Locator, width: number) { return width === 390 ? control.tap() : control.click(); }
 const path = (page: Page) => new URL(page.url()).pathname + new URL(page.url()).search;
 const entry = (page: Page) => page.evaluate(() => ({ key: history.state.key, idx: history.state.idx }));
@@ -85,7 +85,7 @@ test.afterEach(async ({ page }, info) => {
   const after = hashes();
   const ledger = info.outputPath("card-cancel-ledger.json");
   writeFileSync(ledger, JSON.stringify({
-    scope: "Actual preserved built AppShell/BoardView/RichTextEditor and footer Cancel; synthetic HTTP/WebSocket, not live authority or persistence proof",
+    scope: "Actual preserved built AppShell/BoardView/RichTextEditor and header Close; synthetic HTTP/WebSocket, not live authority or persistence proof",
     baseURL: process.env.BACKPLANE_E2E_BASE_URL, manifestPath, manifestSha256: manifestBytes && sha(manifestBytes),
     sourceBase: manifest?.head, sourceManifest: manifest?.source_manifest,
     browser: page.context().browser()?.version(), viewport: page.viewportSize(),
@@ -109,9 +109,9 @@ test.afterEach(async ({ page }, info) => {
 });
 
 for (const width of [1440, 390]) {
-  test.describe(`${width} footer Cancel`, () => {
+  test.describe(`${width} header Close`, () => {
     test.use({ hasTouch: width === 390 });
-    test("clean Cancel closes; dirty Cancel retains A until Keep editing, Save or Discard consent", async ({ page }) => {
+    test("clean Close dismisses the sheet; dirty Close retains A until Keep editing, Save or Discard consent", async ({ page }) => {
       expect(manifest, "Require the exact root-supplied preserved build manifest").not.toBeNull();
       await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
       const state = await installCardNavigationFixture(page);
@@ -122,7 +122,7 @@ for (const width of [1440, 390]) {
       await settled(state);
       await openA(page, width);
       await expect(editor(page).getByRole("button", { name: en.common.save, exact: true })).toBeDisabled();
-      await activate(cancel(page), width);
+      await activate(closeCard(page), width);
       await expect.poll(() => path(page)).toBe(boardPath);
       await expect(editor(page)).toBeHidden();
       await expect(prompt(page)).toBeHidden();
@@ -135,7 +135,7 @@ for (const width of [1440, 390]) {
       const draft = `SYNTHETIC FOOTER CANCEL DRAFT A ${width}`;
       await body(page).fill(draft);
       expect(await unloadWarns(page)).toBe(true);
-      await activate(cancel(page), width);
+      await activate(closeCard(page), width);
       await expect(prompt(page)).toBeVisible();
       const blocked = await observation(page, "dirty-cancel-before-consent");
       expect(path(page)).toBe(cardHref(cardA));
@@ -156,7 +156,7 @@ for (const width of [1440, 390]) {
       await expect.poll(() => editor(page).evaluate((element) => element.contains(document.activeElement))).toBe(true);
       await nativeReloadWarns(page);
 
-      await activate(cancel(page), width);
+      await activate(closeCard(page), width);
       await expect(prompt(page)).toBeVisible();
       await activate(prompt(page).getByRole("button", { name: en.unsavedChanges.save, exact: true }), width);
       await expect.poll(() => path(page)).toBe(boardPath);
@@ -174,7 +174,7 @@ for (const width of [1440, 390]) {
       await expect(body(page)).toHaveText(draft);
       const saved = structuredClone(state.cards.get(cardA));
       await body(page).fill(`SYNTHETIC DISCARD AFTER FOOTER CANCEL ${width}`);
-      await activate(cancel(page), width);
+      await activate(closeCard(page), width);
       await expect(prompt(page)).toBeVisible();
       await expect(body(page)).toHaveText(`SYNTHETIC DISCARD AFTER FOOTER CANCEL ${width}`);
       await activate(prompt(page).getByRole("button", { name: en.unsavedChanges.discard, exact: true }), width);

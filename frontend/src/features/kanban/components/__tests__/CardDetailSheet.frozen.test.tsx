@@ -105,22 +105,21 @@ describe("CardDetailSheet — frozen board gates card mutations", () => {
 
   it("disables Delete card when frozen", async () => {
     renderSheet({ isFrozen: true });
-    expect(
-      await screen.findByRole("button", { name: /delete card/i }),
-    ).toBeDisabled();
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    expect(await screen.findByRole("menuitem", { name: /delete card/i })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("leaves Delete card enabled when not frozen", async () => {
     renderSheet({ isFrozen: false });
-    expect(
-      await screen.findByRole("button", { name: /delete card/i }),
-    ).toBeEnabled();
+    await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
+    expect(await screen.findByRole("menuitem", { name: /delete card/i })).toHaveAttribute("aria-disabled", "false");
   });
 
   // The house Select renders its trigger as a plain <button aria-haspopup>,
   // so it surfaces as a button, not a combobox.
   it("disables the column-move select when frozen", async () => {
     renderSheet({ isFrozen: true });
+    await userEvent.click(await screen.findByRole("button", { name: "Properties and participants" }));
     const trigger = await screen.findByLabelText("Column");
     expect(trigger).toBeDisabled();
   });

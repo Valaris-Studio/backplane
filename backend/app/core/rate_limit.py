@@ -3,6 +3,7 @@
 
 import re
 import time
+import uuid
 from collections import defaultdict
 
 from fastapi import Request, Response
@@ -11,6 +12,12 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.types import ASGIApp
 
 from app.config import settings
+from app.core.remote_mcp import (
+    DELEGATION_HEADER,
+    SERVICE_CHANNEL_PREFIXES,
+    delegated_grant_id,
+    service_channel_presented,
+)
 
 # Per-minute limits
 UNAUTHENTICATED_LIMIT = 60
@@ -44,6 +51,23 @@ DEVICE_PATH_PREFIX = "/api/companion/"
 # Device-tier requests no device route verified (forged or revoked tokens,
 # wrong paths), per client IP: a forged prefix would otherwise open a fresh bucket.
 DEVICE_REFUSED_BUCKET = "device-refused:"
+# The remote MCP service reaches the backend from one address for everyone it
+# serves, so its calls are budgeted by what they are for: one connection's
+# delegated calls share that connection's budget (a person's worth), and a call
+# that names no connection it may act for shares one budget for the service.
+MCP_GRANT_LIMIT = 300
+MCP_SERVICE_LIMIT = 6000
+MCP_GRANT_BUCKET = "mcp-grant:"
+MCP_SERVICE_BUCKET = "mcp-service"
+# Anyone can make the service introspect a made-up token, so introspections are
+# budgeted only once the token has been looked up: a live one spends its
+# connection's budget, anything else this per-process miss budget. A flood of
+# made-up tokens can then only refuse other misses, never a connected agent.
+MCP_INTROSPECTION_PATH = "/api/internal/mcp/introspect"
+MCP_INTROSPECTION_MISS_LIMIT = 600
+MCP_INTROSPECTION_MISS_BUCKET = "mcp-introspection-miss"
+_INTROSPECTION_DEFERRED = "mcp-introspection-deferred"
+_INTROSPECTION_BUDGET_STATE = "spend_mcp_introspection_budget"
 WINDOW_SECONDS = 60
 # Rendering one image-heavy note issues a request per image, so durable media
 # reads get their own per-identity bucket instead of eating the API budget.
@@ -139,6 +163,20 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             and auth_header.startswith("Bearer bpc_")
         ):
             return f"{DEVICE_BUCKET}{auth_header[:20]}", DEVICE_LIMIT
+        # Only the real service secret leaves the anonymous tier: a wrong one
+        # is refused by the route and spends its address's ordinary budget.
+        if settings.REMOTE_MCP_ENABLED and request.url.path.startswith(
+            SERVICE_CHANNEL_PREFIXES
+        ) and service_channel_presented(auth_header):
+            if request.url.path == MCP_INTROSPECTION_PATH:
+                return _INTROSPECTION_DEFERRED, 0
+            # Keyed by the grant a verified delegation names, so a fresh
+            # delegation never opens a fresh budget and a made-up one never
+            # opens any.
+            grant_id = delegated_grant_id(request.headers.get(DELEGATION_HEADER, ""))
+            if grant_id is not None:
+                return f"{MCP_GRANT_BUCKET}{grant_id}", MCP_GRANT_LIMIT
+            return MCP_SERVICE_BUCKET, MCP_SERVICE_LIMIT
         if auth_header.startswith("Bearer vlr_"):
             return f"apikey:{auth_header[:20]}", API_KEY_LIMIT
 
@@ -223,6 +261,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next) -> Response:
         key, limit = await self._resolve_client_key(request)
         now = time.time()
+        if key == _INTROSPECTION_DEFERRED:
+            # The route spends it through spend_introspection_budget once it
+            # knows whether the token is live.
+            setattr(request.state, _INTROSPECTION_BUDGET_STATE, self._spend_introspection)
+            return await call_next(request)
         if key.startswith(DEVICE_BUCKET):
             return await self._dispatch_device(request, call_next, key, now)
         window = self._clean_window(key, now)
@@ -238,6 +281,18 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         response.headers["x-ratelimit-limit"] = str(limit)
         response.headers["x-ratelimit-remaining"] = str(max(0, limit - len(window)))
         return response
+
+    def _spend_introspection(self, live_grant_id: uuid.UUID | None) -> Response | None:
+        if live_grant_id is None:
+            key, limit = MCP_INTROSPECTION_MISS_BUCKET, MCP_INTROSPECTION_MISS_LIMIT
+        else:
+            key, limit = f"{MCP_GRANT_BUCKET}{live_grant_id}", MCP_GRANT_LIMIT
+        now = time.time()
+        window = self._clean_window(key, now)
+        if len(window) >= limit:
+            return self._limited(limit, WINDOW_SECONDS)
+        window.append(now)
+        return None
 
     async def _dispatch_device(
         self, request: Request, call_next, key: str, now: float
@@ -283,6 +338,15 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             max(0, DEVICE_LIMIT - len(window))
         )
         return response
+
+
+def spend_introspection_budget(
+    request: Request, live_grant_id: uuid.UUID | None
+) -> Response | None:
+    """The 429 to answer instead, or None while this introspection is within
+    its budget: its connection's when the token is live, the misses' otherwise."""
+    spend = getattr(request.state, _INTROSPECTION_BUDGET_STATE, None)
+    return spend(live_grant_id) if spend is not None else None
 
 
 def _discard(window: list[float] | None, timestamp: float) -> None:

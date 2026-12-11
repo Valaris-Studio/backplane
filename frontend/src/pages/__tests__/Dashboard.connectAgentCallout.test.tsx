@@ -11,6 +11,7 @@ import {
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import { apiKey, stubMatchMedia } from "@/features/mcp-onboarding/__tests__/wizard-harness";
+import { mcpConnection, mockMcpConnections, mockRemoteMcpOn } from "@/test/mcp-connection-fixture";
 import { Dashboard } from "../Dashboard";
 
 // Card 2793987e: connecting a coding agent over MCP is THE activation step, so
@@ -143,5 +144,45 @@ describe("Dashboard — connect-agent callout opens the wizard", () => {
     await user.click(await screen.findByTestId("connect-agent-callout-cta"));
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+});
+
+describe("Dashboard — connect-agent callout with the remote MCP on", () => {
+  beforeEach(() => {
+    mockRemoteMcpOn();
+    mockKeys([]);
+  });
+
+  it("hides the callout once a remote connection has read a board", async () => {
+    installWorkspaceHandlers({ boardCount: 3 });
+    let connectionsAnswered = false;
+    server.use(
+      http.get("/api/me/mcp-connections", () => {
+        connectionsAnswered = true;
+        return HttpResponse.json([mcpConnection({ first_board_read_at: "2026-12-07T10:05:00Z" })]);
+      }),
+    );
+    renderDashboard();
+
+    expect(
+      await screen.findByText("Give Claude Code, Codex or your own agent access over MCP."),
+    ).toBeInTheDocument();
+    // Empty is the starting state, so it only counts once the answer is in.
+    await waitFor(() => expect(connectionsAnswered).toBe(true));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByTestId("connect-agent-callout")).toBeNull();
+  });
+
+  it("offers the remote path until then, and opens the wizard on it", async () => {
+    installWorkspaceHandlers({ boardCount: 0 });
+    mockMcpConnections([mcpConnection({ status: "authorized", first_board_read_at: null })]);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    const callout = await screen.findByTestId("connect-agent-callout");
+    expect(callout).toHaveTextContent(/read the boards you choose/i);
+    await user.click(screen.getByTestId("connect-agent-callout-cta"));
+
+    expect(await screen.findByTestId("wizard-step-remote-verify")).toBeInTheDocument();
   });
 });

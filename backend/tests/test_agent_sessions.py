@@ -48,8 +48,8 @@ def as_user(db_session, user):
 
 
 @pytest.fixture
-async def device_client(db_session):
-    app = create_app()
+async def device_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

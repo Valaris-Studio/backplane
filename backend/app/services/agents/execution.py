@@ -12,6 +12,7 @@ from app.core import events
 from app.core.auth import current_agent_id
 from app.core.event_bus import event_bus
 from app.core.time import as_naive_utc_filter
+from app.core.webhook_receipts import is_webhook_mcp_session
 from app.core.workspace import enforce_agent_scope
 from app.exceptions import ConflictError, ResourceNotFoundError, ValidationError
 from app.models.agents.agent import Agent
@@ -446,6 +447,19 @@ class ExecutionService:
                 execution.id,
             )
 
+        update_data = data.model_dump(exclude_unset=True)
+        _guard_skills_manifest(execution, update_data)
+        if execution.action == "mcp_session":
+            previous_tools = execution.tools_used
+            next_tools = update_data.get("tools_used", previous_tools)
+            if is_webhook_mcp_session(execution.action, execution.input_summary, next_tools):
+                for field in ("output_summary", "error_message"):
+                    if field in update_data:
+                        update_data[field] = None
+            elif is_webhook_mcp_session(execution.action, execution.input_summary, previous_tools):
+                # Changing attribution must never uncover an older unsanitized receipt.
+                update_data.update(output_summary=None, error_message=None)
+
         # Telemetry honesty: a COMPLETED stage stays completed. A late
         # `failed` write (a confused model retry) keeps its forensics fields
         # but must not downgrade the status the runner already finalized.
@@ -460,9 +474,7 @@ class ExecutionService:
                 "execution %s is completed; ignoring late failed-status write",
                 execution.id,
             )
-            update_data = data.model_dump(exclude_unset=True)
             update_data.pop("status", None)
-            _guard_skills_manifest(execution, update_data)
             if update_data:
                 return await self._attach_card_refs_one(
                     await self.repo.update(execution, **update_data)
@@ -476,8 +488,6 @@ class ExecutionService:
             ExecutionStatus.skipped,
         )
 
-        update_data = data.model_dump(exclude_unset=True)
-        _guard_skills_manifest(execution, update_data)
         if is_terminal:
             update_data["completed_at"] = utcnow()
 
@@ -516,8 +526,8 @@ class ExecutionService:
                         "status": data.status.value,
                         "cost_usd": data.cost_usd,
                         "tokens_used": data.tokens_used,
-                        "output_summary": data.output_summary,
-                        "error_message": data.error_message,
+                        "output_summary": update_data.get("output_summary"),
+                        "error_message": update_data.get("error_message"),
                         "board_id": str(result.board_id) if result.board_id else None,
                         "card_id": str(card_id) if card_id else None,
                         "agent_id": str(result.agent_id) if result.agent_id else None,

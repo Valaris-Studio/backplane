@@ -39,14 +39,12 @@ from __future__ import annotations
 
 import uuid
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.notifications.notification import Notification
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
@@ -58,11 +56,12 @@ from app.repositories.notifications.notification import NotificationRepository
 # --------------------------------------------------------------------------- #
 @pytest_asyncio.fixture
 async def client_for_other_user(
+    http_app_factory,
     db_session: AsyncSession, second_user: User
 ) -> AsyncClient:
     """A second authenticated client bound to `second_user`, for cross-user
     isolation tests (userB must never see userA's notifications)."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -12,7 +12,6 @@ from sqlalchemy import delete, select, update
 from app.config import settings
 from app.core.event_bus import event_bus
 from app.database import get_db
-from app.main import create_app
 from app.models.companion import CompanionInstallation, CompanionProjectMapping
 from app.models.git.git_repo import GitProvider, GitRepo
 from app.models.kanban.board import Board
@@ -23,9 +22,9 @@ ME = "/api/me/companion/installations"
 
 
 @pytest.fixture
-async def normal_client(db_session):
+async def normal_client(http_app_factory, db_session):
     """Real auth dependencies: nothing overrides get_current_user."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

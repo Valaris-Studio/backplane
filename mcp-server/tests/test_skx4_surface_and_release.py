@@ -51,7 +51,8 @@ MCP_SERVER_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = MCP_SERVER_DIR.parent
 # The release that introduced save_skill, and the one now being shipped.
 SKX4_RELEASE = "0.10.0"
-CURRENT_RELEASE = "0.10.1"
+CURRENT_RELEASE = "0.10.4"
+RUNNER_QUALIFIED_RELEASE = "0.10.3"
 NEW_TOOLS = ("save_skill", "restore_skill")
 CHANGED_TOOLS = ("get_skill", "propose_skill", "set_skill_binding", "remove_skill_binding")
 
@@ -264,9 +265,11 @@ def test_retained_deprecated_aliases_are_removed_or_postponed_past_the_current_r
         assert _version_tuple(DEPRECATION_REMOVAL_VERSION) > _version_tuple(CURRENT_RELEASE)
 
 
-def test_runner_pins_the_same_mcp_release():
-    # Read-only cross-check: the MCP release and the runner's uvx pin move
-    # together (a runner pinned to 0.9.5 reports "pending human approval").
+def test_runner_pins_the_qualified_pypi_release():
+    assert _version_tuple(RUNNER_QUALIFIED_RELEASE) <= _version_tuple(CURRENT_RELEASE)
+    changelog = (MCP_SERVER_DIR / "CHANGELOG.md").read_text()
+    version = re.escape(RUNNER_QUALIFIED_RELEASE)
+    assert re.search(rf"^## \[{version}\] - \d{{4}}-\d{{2}}-\d{{2}}$", changelog, re.MULTILINE)
     launch_config = (REPO_ROOT / "runner" / "internal" / "tui" / "mcpconfig.go").read_text()
-    pins = re.findall(r"backplane-mcp==(\d+\.\d+\.\d+)", launch_config)
-    assert pins and set(pins) == {CURRENT_RELEASE}, pins
+    pins = re.findall(r'"backplane-mcp==([^"]+)"', launch_config)
+    assert pins and set(pins) == {RUNNER_QUALIFIED_RELEASE}, pins

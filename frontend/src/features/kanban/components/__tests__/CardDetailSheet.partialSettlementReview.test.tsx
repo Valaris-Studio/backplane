@@ -140,6 +140,7 @@ async function editAndAttemptDeparture(fixture: Fixture) {
   expect(fixture.state.boardReads).toBe(1);
   expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   fireEvent.change(screen.getByRole("textbox", { name: "Card description" }), { target: { value: editedDescription } });
+  await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
   await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
   await user.click(await screen.findByRole("option", { name: "Queued" }));
   await act(async () => { await fixture.router.navigate(-1); });

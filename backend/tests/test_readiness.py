@@ -18,7 +18,6 @@ from sqlalchemy.exc import OperationalError
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.user import User
 
 
@@ -44,8 +43,8 @@ class _BrokenSession:
 
 
 @pytest.fixture
-async def broken_db_client(db_session, test_user: User) -> AsyncClient:
-    app = create_app()
+async def broken_db_client(http_app_factory, db_session, test_user: User) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield _BrokenSession()

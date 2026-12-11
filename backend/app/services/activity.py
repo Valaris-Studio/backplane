@@ -70,7 +70,11 @@ class ActivityService:
         API key (a companion device token); API-key calls are named for their key.
         `publish_after_commit` holds the bus events until the caller's outer
         commit instead of publishing them before the activity row is visible."""
-        from app.core.auth import current_agent_id, current_api_key_name
+        from app.core.auth import (
+            current_agent_id,
+            current_api_key_name,
+            current_mcp_channel,
+        )
 
         agent_id = current_agent_id.get()
         activity = await self.repo.record(
@@ -86,7 +90,7 @@ class ActivityService:
             changes=changes,
             before_state=before_state,
             after_state=after_state,
-            via_api_key=via or current_api_key_name.get(),
+            via_api_key=via or current_api_key_name.get() or current_mcp_channel.get(),
             agent_id=agent_id,
             principal_key=str(agent_id) if agent_id else "",
             mcp_invocation_id=current_mcp_invocation_id.get(),

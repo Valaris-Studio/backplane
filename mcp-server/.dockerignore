@@ -1,0 +1,10 @@
+.venv
+tests
+envs
+scripts
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+run.sh
+claude_desktop_config.example.json

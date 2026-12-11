@@ -18,7 +18,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.api_key import ApiKey
 from app.models.user import User
@@ -26,8 +25,8 @@ from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 
 
 @pytest_asyncio.fixture
-async def role_client(db_session: AsyncSession) -> AsyncClient:
-    app = create_app()
+async def role_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

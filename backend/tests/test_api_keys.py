@@ -14,7 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.event_bus import event_bus
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity
 from app.models.api_key import ApiKey
 from app.models.user import User
@@ -41,9 +40,9 @@ async def api_key_record(db_session: AsyncSession, test_user: User) -> tuple[Api
 
 
 @pytest_asyncio.fixture
-async def auth_client(db_session: AsyncSession, test_user: User) -> AsyncClient:
+async def auth_client(http_app_factory, db_session: AsyncSession, test_user: User) -> AsyncClient:
     """Client that does NOT override get_current_user — tests real auth flow."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -173,7 +173,7 @@ export function NotificationInbox({
                 <NotificationItem
                   key={notification.id}
                   notification={notification}
-                  slug={notification.link?.workspace_slug ?? slug}
+                  slug={slug}
                   onMarkRead={(id) => markRead.mutate(id)}
                   onNavigate={() => onOpenChange(false)}
                 />

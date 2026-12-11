@@ -39,6 +39,13 @@ export function InstallingInstallWithDockerCompose() {
         empty. runner-repos exists for the optional runner profile, not for the
         three-service core.
       </p>
+      <p>
+        The remote MCP, which lets people connect their own agent to this
+        instance over HTTPS, is not part of the default stack. To switch it on,
+        see{" "}
+        <a href="../documentation/enable-the-remote-mcp">Enable the Remote MCP</a>
+        .
+      </p>
 
       <h2 id="prerequisites">Before you start</h2>
       <p>

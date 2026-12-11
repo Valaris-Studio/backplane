@@ -336,12 +336,14 @@ async def pooled_client(pooled_engine, github: SecurityFakeGitHub) -> AsyncClien
 
 
 @pytest_asyncio.fixture
-async def quiet_import_client(db_session: AsyncSession, github: SecurityFakeGitHub) -> AsyncClient:
+async def quiet_import_client(
+    http_app_factory, db_session: AsyncSession, github: SecurityFakeGitHub
+) -> AsyncClient:
     """`import_client` whose crashes arrive as the 500 a caller would get, so
     a test can say which status it wanted instead."""
     from app.database import get_db
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -44,6 +44,21 @@ export function ReferenceEnvironmentVariables() {
           </thead>
           <tbody>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED</code></td>
+              <td className="py-3 pr-4"><code>true</code></td>
+              <td className="py-3 pr-4">Allow new decision requests from workspace notes. When disabled, participants can still read and close existing requests, and board requests remain available.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>DECISION_PAIR_LIMIT</code></td>
+              <td className="py-3 pr-4"><code>3</code></td>
+              <td className="py-3 pr-4">Maximum new decision requests one person can send to the same responder in a rolling 24 hours across all workspaces.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>DECISION_RECIPIENT_LIMIT</code></td>
+              <td className="py-3 pr-4"><code>12</code></td>
+              <td className="py-3 pr-4">Maximum new decision requests one responder can receive in a rolling 24 hours across all senders and workspaces.</td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4">
                 <code>DATABASE_URL</code>
               </td>
@@ -322,6 +337,47 @@ export function ReferenceEnvironmentVariables() {
               </td>
             </tr>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>REMOTE_MCP_ENABLED</code></td>
+              <td className="py-3 pr-4"><code>false</code></td>
+              <td className="py-3 pr-4">
+                Enables the remote MCP: people connect their own agent to this
+                instance over HTTPS, sign in as themselves and authorize the
+                boards they pick. Off, none of its discovery, authorization or
+                token endpoints exist and the connection wizard offers the
+                local connection only. On, the backend refuses to start unless{" "}
+                <code>FRONTEND_URL</code> is a public <code>https://</code>{" "}
+                origin and the service secret and session signing key are set.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>REMOTE_MCP_SERVICE_SECRET</code></td>
+              <td className="py-3 pr-4">(empty)</td>
+              <td className="py-3 pr-4">
+                Shared by the backend and the remote MCP service, at least 32
+                characters. The service presents it to resolve a caller's
+                access token; it proves the service, never a person, and
+                authorizes nothing without a valid access token beside it.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS</code></td>
+              <td className="py-3 pr-4"><code>900</code></td>
+              <td className="py-3 pr-4">
+                Lifetime of a remote MCP access token. Revoking a connection
+                does not wait for it: every request checks the connection
+                again.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS</code></td>
+              <td className="py-3 pr-4"><code>2592000</code></td>
+              <td className="py-3 pr-4">
+                How long a remote MCP connection survives without being used.
+                Each renewal starts the period again; past it the person signs
+                in and authorizes once more.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4">
                 <code>API_URL</code>
               </td>
@@ -489,6 +545,13 @@ export function ReferenceEnvironmentVariables() {
               <td className="py-3 pr-4">
                 GitHub OAuth App credentials for workspace git integrations.
                 Empty disables the OAuth start endpoint.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>GITHUB_OAUTH_CALLBACK_URL</code></td>
+              <td className="py-3 pr-4"><code>""</code></td>
+              <td className="py-3 pr-4">
+                If the browser uses a different origin from API_URL, set this to the full browser callback URL registered with GitHub. By default the callback uses API_URL.
               </td>
             </tr>
             <tr className="border-b border-border align-top">

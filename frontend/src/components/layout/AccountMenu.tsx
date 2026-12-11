@@ -3,7 +3,8 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Key, KeyRound, LogOut, Plus } from "lucide-react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { Bookmark, Key, KeyRound, LogOut, Plug, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,9 +27,35 @@ import { useAuthModes } from "@/features/auth/api/use-auth-modes";
 import { ChangePasswordDialog } from "@/features/auth/components/ChangePasswordDialog";
 import { performLocalLogout } from "@/features/auth/local-logout";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
+import { useMcpConnections } from "@/features/settings/api/use-mcp-connections";
 import { ApiKeyList } from "@/features/settings/components/ApiKeyList";
 import { CreateApiKeyDialog } from "@/features/settings/components/CreateApiKeyDialog";
+import { McpConnectionList } from "@/features/settings/components/McpConnectionList";
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
+import { useResolvedWorkspaceSlug } from "@/features/workspaces/hooks/use-workspace-resolved";
 import { getInitials } from "@/lib/initials";
+
+// Mounted only while the menu is open, so an install with the remote MCP off
+// pays no request per page. While off, the entry stays for as long as the
+// person still has a connection: ending access must always remain possible.
+function ConnectedAgentsItem({
+  remoteMcpOn,
+  onSelect,
+}: {
+  remoteMcpOn: boolean;
+  onSelect: () => void;
+}) {
+  const { t } = useTranslation();
+  const { data: connections } = useMcpConnections({ enabled: !remoteMcpOn });
+  if (!remoteMcpOn && !connections?.length) return null;
+  return (
+    <DropdownMenuItem onClick={onSelect}>
+      <Plug className="h-4 w-4 text-muted-foreground" />
+      {t("settings.mcpConnections.title")}
+    </DropdownMenuItem>
+  );
+}
 
 // Global account entry point: avatar trigger + menu with account actions.
 // Both dialogs are hoisted OUTSIDE the DropdownMenu — DropdownMenuItem
@@ -36,11 +63,15 @@ import { getInitials } from "@/lib/initials";
 // would unmount before it could open.
 export function AccountMenu() {
   const { t } = useTranslation();
+  const { slug } = useParams();
+  const resolvedSlug = useResolvedWorkspaceSlug(slug);
+  const location = useLocation();
   const { data: user } = useCurrentUser();
   const { data: modes } = useAuthModes();
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
   const [apiKeysOpen, setApiKeysOpen] = useState(false);
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
+  const [connectionsOpen, setConnectionsOpen] = useState(false);
   const identityId = useId();
 
   const canChangePassword = Boolean(modes?.password_enabled);
@@ -52,7 +83,7 @@ export function AccountMenu() {
 
   return (
     <>
-      <DropdownMenu>
+      <DropdownMenu key={location.key}>
         <DropdownMenuTrigger
           aria-label={t("a11y.account.menu")}
           className="group shrink-0 rounded-full"
@@ -79,6 +110,16 @@ export function AccountMenu() {
           <DropdownMenuSeparator />
           {/* The identity is no item, so the actions carry it as their group's name. */}
           <div role="group" aria-labelledby={identityId}>
+            <Link
+              to={resolutionCenterLink(slug)}
+              role="menuitem"
+              tabIndex={-1}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
+            >
+              <Bookmark className="size-4 text-muted-foreground" aria-hidden />
+              {t("resolution.title")}
+              {(!slug || resolvedSlug) && <DecisionBadge workspace={resolvedSlug} />}
+            </Link>
             {canChangePassword && (
               <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
                 <KeyRound className="h-4 w-4 text-muted-foreground" />
@@ -89,6 +130,12 @@ export function AccountMenu() {
               <Key className="h-4 w-4 text-muted-foreground" />
               {t("settings.apiKeysTitle")}
             </DropdownMenuItem>
+            {modes && (
+              <ConnectedAgentsItem
+                remoteMcpOn={Boolean(modes.remote_mcp_enabled)}
+                onSelect={() => setConnectionsOpen(true)}
+              />
+            )}
             {canSignOut && (
               <>
                 <DropdownMenuSeparator />
@@ -148,6 +195,18 @@ export function AccountMenu() {
         </DialogContent>
       </Dialog>
       <CreateApiKeyDialog open={createKeyOpen} onOpenChange={setCreateKeyOpen} />
+
+      <Dialog open={connectionsOpen} onOpenChange={setConnectionsOpen}>
+        <DialogContent className="flex max-h-[85vh] flex-col overflow-hidden">
+          <DialogHeader>
+            <DialogTitle>{t("settings.mcpConnections.title")}</DialogTitle>
+            <DialogDescription>{t("settings.mcpConnections.description")}</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <McpConnectionList />
+          </div>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

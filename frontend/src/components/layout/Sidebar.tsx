@@ -1,12 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   ArrowLeftRight,
   AudioWaveform,
+  Bookmark,
   Bot,
   Clock,
   FolderOpen,
@@ -159,7 +162,7 @@ export function Sidebar({
           onClick={onCloseMobile}
         />
       ) : null}
-      <aside className={shellClasses}>
+      <aside className={shellClasses} inert={isMobile && !mobileOpen}>
         <div className="border-b border-sidebar-border/70 p-2">
           {/* Two affordances for "back to root" depending on rail state:
               - Expanded: the logo itself is the link (button would duplicate it).
@@ -186,8 +189,23 @@ export function Sidebar({
               </span>
             </Link>
           )}
+          <Link
+            to={resolutionCenterLink(slug)}
+            title={collapsed && !isMobile ? t("resolution.title") : undefined}
+            className={cn(
+              "relative flex h-10 items-center gap-3 rounded-lg px-2 text-sm font-medium hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+              collapsed && !isMobile && "justify-center px-0",
+            )}
+            onClick={() => isMobile && onCloseMobile()}
+          >
+            <Bookmark className="size-4 shrink-0" aria-hidden />
+            <span className={collapsed && !isMobile ? "sr-only" : "truncate"}>
+              {t("resolution.title")}
+            </span>
+            {resolvedSlug && <DecisionBadge workspace={resolvedSlug} compact={collapsed && !isMobile} />}
+          </Link>
           {!collapsed || isMobile ? (
-            <div className="mt-1 px-2">
+            <div className="mt-2 border-t border-sidebar-border/70 px-2 pt-2">
               <p className="text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-sidebar-foreground/55">
                 {t("common.workspace")}
               </p>
@@ -198,8 +216,8 @@ export function Sidebar({
           ) : null}
         </div>
 
-        <div className="flex-1 px-1.5 py-3">
-          <div className="relative flex h-full flex-col gap-1">
+        <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-3">
+          <div className="relative flex min-h-full flex-col gap-1">
             <div
               className="absolute left-1 right-1 rounded-[min(var(--radius-cap),calc(var(--radius-lg)+0.1rem))] bg-sidebar-accent shadow-[inset_0_1px_0_color-mix(in_oklab,white_14%,transparent)] transition-[transform,height,opacity] duration-300"
               style={{

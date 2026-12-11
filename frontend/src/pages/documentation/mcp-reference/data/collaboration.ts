@@ -551,9 +551,11 @@ export const COLLABORATION_TOOL_DOCS: ToolDoc[] = [
       },
       {
         name: "secret",
-        required: true,
-        description: "HMAC signing secret used to sign every delivery.",
+        required: false,
+        description: "Signing secret for generic JSON.",
       },
+      { name: "name", required: false, description: "Destination display name." },
+      { name: "payload_format", required: false, description: "Message format. Choose generic, slack, or teams." },
     ],
     gotchas: [
       "Payloads are signed HMAC-SHA256 with your secret: the X-Webhook-Signature-256 header carries sha256=<hex> and X-Webhook-Event names the event — verify on the receiver.",
@@ -662,6 +664,8 @@ export const COLLABORATION_TOOL_DOCS: ToolDoc[] = [
         description:
           "True permanently removes the webhook (no undo); must be the only field besides the ids. Prefer is_active=false to pause.",
       },
+      { name: "name", required: false, description: "Destination display name." },
+      { name: "payload_format", required: false, description: "Message format. Choose generic, slack, or teams." },
     ],
     gotchas: [
       "events REPLACES the current list, it does not merge — read the webhook first and pass the full set you want.",

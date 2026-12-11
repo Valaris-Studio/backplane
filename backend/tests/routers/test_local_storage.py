@@ -20,20 +20,22 @@ import uuid
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.auth import current_agent_id, get_current_user
 from app.database import get_db
-from app.main import create_app
+from app.models.agents.agent import Agent, AgentType
 from app.models.user import User
 from app.models.workspace import Workspace, WorkspaceMember, WorkspaceRole
 
 
 @pytest_asyncio.fixture
-async def unauth_client(db_session: AsyncSession) -> AsyncClient:
-    app = create_app()
+async def unauth_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -284,14 +286,9 @@ async def test_upload_own_workspace_prefix_succeeds(
 # cases (leading `//` via _safe_path, out-of-scope agent on a resolving
 # workspace segment via enforce_agent_scope) must stay green through the fix.
 
-import pytest
-
-from app.core.auth import current_agent_id, get_current_user
-from app.models.agents.agent import Agent, AgentType
-
-
 @pytest_asyncio.fixture
 async def scoped_agent_client(
+    http_app_factory,
     db_session: AsyncSession, test_user: User
 ) -> AsyncClient:
     """Caller is an agent key whose allowlist does NOT cover `default` —
@@ -307,7 +304,7 @@ async def scoped_agent_client(
     db_session.add(agent)
     await db_session.flush()
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

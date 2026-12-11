@@ -213,6 +213,26 @@ intersection; `enabled_tools` is the hand after it.
 
 ## Upgrading
 
+### Upgrading from 0.10.3
+
+The 0.10.4 source candidate adds four decision sections to
+`get_my_resolution_center`, including sent requests and history. It also
+supports naming outgoing webhooks and selecting generic, Slack or Teams
+payloads. Use a backend with those features enabled. Webhook calls record the
+tool name and outcome while omitting argument, result and error summaries.
+
+To try this candidate from its checkout, start a separate local connection with
+`uvx --from ./mcp-server backplane-mcp` from the repository root.
+Deprecated alias removal remains postponed to 0.11.0.
+
+### Upgrading from 0.10.2
+
+Install `backplane-mcp==0.10.3` and restart the personal connection. On a backend serving `/api/me/resolution-center`, ask “What am I tracking?” or select a specific ask in a delivered mention and say “Keep tracking this.” Your watch is visible only to you. The center also shows pending approvals you can decide. Hosted OAuth connections have a separate grant-scoped catalog. Deprecated alias removal remains postponed to 0.11.0.
+
+### Upgrading from 0.10.1
+
+Install `backplane-mcp==0.10.2` and restart the personal connection. On a backend serving `/api/me/briefing`, ask your agent what changed and where you were mentioned during a specific time window. The briefing also includes shared approvals you can decide now. Deprecated alias removal remains postponed to 0.11.0.
+
 ### Upgrading from 0.10.0
 
 0.10.1 changes what `propose_skill` does in a person's session. Proposals are

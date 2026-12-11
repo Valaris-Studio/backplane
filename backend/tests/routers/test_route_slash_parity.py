@@ -27,8 +27,8 @@ STORAGE_KEY = (
 
 
 @pytest_asyncio.fixture
-async def anonymous_client():
-    app = create_app()
+async def anonymous_client(http_app_factory, ):
+    app = http_app_factory()
     with patch("app.core.auth.settings") as auth_settings:
         auth_settings.is_development = False
         auth_settings.IAP_AUDIENCE = ""

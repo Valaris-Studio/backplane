@@ -560,6 +560,7 @@ class NoteService:
         workspace_id: uuid.UUID,
         board_id: uuid.UUID | None = None,
         card_id: uuid.UUID | None = None,
+        linked_to_card_only: bool = False,
         q: str | None = None,
         pinned_only: bool = False,
         authors: list[uuid.UUID] | None = None,
@@ -580,6 +581,7 @@ class NoteService:
             board_id=board_id,
             card_id=card_id,
             workspace_level_only=board_id is None,
+            linked_to_card_only=linked_to_card_only,
             q=q,
             pinned_only=pinned_only,
             authors=authors,
@@ -604,6 +606,8 @@ class NoteService:
         prefix: str,
         *,
         board_id: uuid.UUID | None = None,
+        kind: str | None = None,
+        linked_to_card_only: bool = False,
     ):
         """Resolve a note from a UUID prefix fragment — the notes twin of
         CardService.resolve_card_by_prefix.
@@ -619,8 +623,14 @@ class NoteService:
                 error_code="prefix_too_short",
             )
 
+        # The filters narrow the candidates themselves, so an ambiguous
+        # prefix never names a note the caller's scope excludes.
         matches = await self.note_repo.find_by_id_prefix(
-            workspace_id, cleaned, board_id=board_id
+            workspace_id,
+            cleaned,
+            board_id=board_id,
+            kind=kind,
+            linked_to_card_only=linked_to_card_only,
         )
         if not matches:
             raise ResourceNotFoundError(

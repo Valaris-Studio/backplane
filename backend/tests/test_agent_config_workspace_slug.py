@@ -36,7 +36,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.agents.team import AgentTeam, AgentTeamMember
 from app.models.api_key import ApiKey
@@ -128,9 +127,9 @@ async def _set_rework_attempts(
 
 
 @pytest_asyncio.fixture
-async def raw_key_client(db_session: AsyncSession) -> AsyncClient:
+async def raw_key_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """Client with NO auth override — exercises the real Bearer vlr_ path."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

@@ -48,7 +48,7 @@ def clear_snapshot_principal_context():
 
 
 @pytest_asyncio.fixture
-async def snapshot_agent_client(db_session, test_user, test_workspace):
+async def snapshot_agent_client(http_app_factory, db_session, test_user, test_workspace):
     raw_key = "vlr_" + secrets.token_urlsafe(32)
     key = ApiKey(
         user_id=test_user.id,
@@ -68,7 +68,7 @@ async def snapshot_agent_client(db_session, test_user, test_workspace):
     )
     db_session.add(agent)
     await db_session.flush()
-    app = create_app()
+    app = http_app_factory()
 
     async def override_db():
         yield db_session

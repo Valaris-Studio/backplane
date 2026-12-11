@@ -60,7 +60,7 @@ function findMentionMatch(
     0,
     $from.parentOffset,
     undefined,
-    "￼",
+    (node) => node.type.name === "hardBreak" ? "\n" : "\uFFFC",
   );
   const triggerIndex = textBefore.lastIndexOf(TRIGGER);
   if (triggerIndex === -1) return null;

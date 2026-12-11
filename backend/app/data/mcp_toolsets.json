@@ -36,9 +36,11 @@
       "create_card",
       "create_column",
       "create_note",
+      "create_personal_watch",
       "create_resource",
       "delete_card",
       "delete_note",
+      "delete_personal_watch",
       "delete_resource",
       "enable_toolsets",
       "get_board",
@@ -48,6 +50,8 @@
       "get_card_dependency_status",
       "get_definition",
       "get_download_url",
+      "get_my_briefing",
+      "get_my_resolution_center",
       "get_note",
       "get_project_context",
       "get_resource",
@@ -79,13 +83,14 @@
       "update_column",
       "update_definition",
       "update_note",
+      "update_personal_watch",
       "update_resource",
       "upload_resource",
       "validate_board_dependencies",
       "whoami"
     ]
   },
-  "tool_count": 146,
+  "tool_count": 151,
   "toolsets": [
     {
       "group": "Start here",
@@ -157,11 +162,15 @@
       "title": "Knowledge & content",
       "tools": [
         "create_note",
+        "create_personal_watch",
         "create_resource",
         "delete_note",
+        "delete_personal_watch",
         "delete_resource",
         "get_definition",
         "get_download_url",
+        "get_my_briefing",
+        "get_my_resolution_center",
         "get_note",
         "get_resource",
         "get_upload_url",
@@ -170,6 +179,7 @@
         "list_resources",
         "update_definition",
         "update_note",
+        "update_personal_watch",
         "update_resource",
         "upload_resource"
       ]
@@ -453,7 +463,12 @@
       "kind": "category",
       "title": "Activity",
       "tools": [
-        "list_activity"
+        "create_personal_watch",
+        "delete_personal_watch",
+        "get_my_briefing",
+        "get_my_resolution_center",
+        "list_activity",
+        "update_personal_watch"
       ]
     },
     {

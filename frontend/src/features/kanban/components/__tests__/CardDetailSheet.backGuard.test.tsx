@@ -87,6 +87,7 @@ describe("CardDetailSheet query-only Back", () => {
     const { router } = mount();
     const user = userEvent.setup();
     edit();
+    await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
     await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
     await user.click(await screen.findByRole("option", { name: "Queued" }));
     if (action === "pending-route Save") {

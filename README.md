@@ -38,12 +38,16 @@ your team works, ready to reuse across projects.
 > APIs and workflows may evolve. **Runners are experimental**; review the
 > [known limitations](#known-limitations) before planning a deployment.
 
-[Platform 0.1.4-preview.6](CHANGELOG.md#platform-v0.1.4-preview.6)
-adds browser skill search, GitHub import and draft review, upstream update
-checks, and dashboard activity trends. For managed and binary skills, use
-[runner 0.8.11](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11)
-and [MCP server 0.10.1](https://pypi.org/project/backplane-mcp/0.10.1/).
-Upgrade the platform before enabling those features on existing clients.
+[Platform 0.1.4-preview.7](CHANGELOG.md#platform-v0.1.4-preview.7) organizes card
+details into **Card**, **Related** and **Execution** tabs. You can reopen a
+decision from the card or note where it was requested. The Resolution center
+opens in the current workspace from its sidebar, or across all workspaces
+from Home. Personal agents can use time-window briefings, private mention
+tracking and the Resolution center with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
+The MCP 0.10.4 source candidate adds pagination for decision requests and webhook
+destination settings. [Try it from a local checkout](mcp-server/README.md#upgrading-from-0103).
+Self-hosters can also enable scoped remote MCP connections over HTTPS with
+the [Compose overlay](docker-compose.remote-mcp.yml).
 
 Runner 0.8.11 setup generates `uvx backplane-mcp==0.10.1`. Existing custom
 MCP configurations are preserved. After upgrading to a backend with the
@@ -588,6 +592,7 @@ plus a candid guide to current rough edges.
 
 | Looking for | Read |
 |---|---|
+| **Card details and decisions** | [Card tabs](http://localhost:8080/documentation/your-first-board-and-card#detail) and [decision requests](http://localhost:8080/documentation/notes#request-a-decision) on a default self-hosted instance |
 | **Events** | [Event taxonomy](docs/events.md) |
 | **Forge credentials** | [Accounts, tokens, scopes, and troubleshooting](docs/git-credentials.md) |
 | **Agent and forge providers** | [Provider guide](runner/docs/providers.md) |

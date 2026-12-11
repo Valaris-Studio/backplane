@@ -13,7 +13,9 @@ from app.models.webhooks.webhook import Webhook, WebhookEvent
 from app.models.workspace import Workspace
 from app.repositories.webhooks.webhook import WebhookRepository
 from app.schemas.webhooks.webhook import WebhookCreate
-from app.services.webhooks.event_emitter import EventEmitter, compute_hmac_signature
+from app.services.webhooks.event_emitter import (
+    EventEmitter, MAX_CONSECUTIVE_FAILURES, compute_hmac_signature,
+)
 from app.services.webhooks.webhook import WebhookService
 
 
@@ -80,6 +82,7 @@ async def test_emit_event_to_subscribed_webhook(
         workspace_id=test_workspace.id,
         event="card.created",
         payload={"card_id": str(uuid.uuid4()), "title": "New Card"},
+        transport=_status_transport(200),
     )
 
     assert len(results) == 1
@@ -113,6 +116,7 @@ async def test_emit_event_skips_unsubscribed_webhook(
         workspace_id=test_workspace.id,
         event="card.created",
         payload={"card_id": str(uuid.uuid4())},
+        transport=_status_transport(200),
     )
 
     assert len(results) == 0
@@ -142,6 +146,7 @@ async def test_emit_event_skips_inactive_webhook(
         workspace_id=test_workspace.id,
         event="card.created",
         payload={"card_id": str(uuid.uuid4())},
+        transport=_status_transport(200),
     )
 
     assert len(results) == 0
@@ -168,6 +173,7 @@ async def test_emit_event_multiple_webhooks(
         workspace_id=test_workspace.id,
         event="card.created",
         payload={"card_id": str(uuid.uuid4())},
+        transport=_status_transport(200),
     )
 
     assert len(results) == 3
@@ -203,6 +209,7 @@ async def test_emit_event_body_contains_event_and_payload(
         workspace_id=test_workspace.id,
         event="card.created",
         payload={"card_id": "abc-123", "title": "My Card"},
+        transport=_status_transport(200),
     )
 
     body = json.loads(results[0]["body"])
@@ -214,9 +221,8 @@ async def test_emit_event_body_contains_event_and_payload(
 
 # ---------- HTTP delivery (real-transport, DB side-effects) ----------
 #
-# These drive delivery through a real httpx.AsyncClient via an injected
-# MockTransport (the same seam as test_event_emitter_contract.py) rather than
-# patching httpx.AsyncClient away. The wire-level signature contract lives in
+# These drive delivery through an injected httpx.MockTransport, the same
+# seam as test_event_emitter_contract.py. The wire-level signature contract lives in
 # the contract suite; the cases here additionally assert the DB side-effects of
 # delivery (record_delivery success/failure, auto-deactivation) that the
 # contract suite intentionally leaves out.
@@ -310,7 +316,7 @@ async def test_deliver_deactivates_after_max_failures(
     # Simulate 9 prior failures (one more will hit the threshold of 10)
     repo = WebhookRepository(db_session)
     for _ in range(9):
-        await repo.record_delivery(webhook.id, success=False)
+        await repo.record_delivery(webhook.id, success=False, failure_limit=MAX_CONSECUTIVE_FAILURES)
     await db_session.refresh(webhook)
     assert webhook.failure_count == 9
     assert webhook.is_active is True

@@ -87,6 +87,12 @@ CREDENTIAL_MANAGEMENT_ROUTES = {
     ("POST", "/api/me/companion/pairing/lookup"),
     ("POST", "/api/me/companion/pairing/approve"),
     ("POST", "/api/me/companion/pairing/deny"),
+    # Remote MCP connections are access a person granted; a delegated or
+    # agent caller must not be able to list or end them.
+    ("GET", "/api/me/mcp-connections"),
+    ("GET", "/api/me/mcp-connections/choices"),
+    ("PATCH", "/api/me/mcp-connections/{grant_id}"),
+    ("DELETE", "/api/me/mcp-connections/{grant_id}"),
 }
 
 AGENT_ADMINISTRATION_REFUSAL = "Agent keys cannot perform agent administration"
@@ -117,7 +123,7 @@ def _refused_by(response, refusal: str) -> bool:
 
 
 @pytest.fixture
-async def agent_key_client(db_session, test_user):
+async def agent_key_client(http_app_factory, db_session, test_user):
     raw_key = "vlr_" + secrets.token_urlsafe(32)
     key = ApiKey(
         user_id=test_user.id,
@@ -137,7 +143,7 @@ async def agent_key_client(db_session, test_user):
         )
     )
     await db_session.flush()
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

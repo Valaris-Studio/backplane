@@ -131,7 +131,7 @@ beforeEach(() => { stubReducedMotion(true); });
 afterEach(() => { stubReducedMotion(false); });
 
 describe("NoteEditor approved modal close through the real note query", () => {
-  it.for(["sheet Save", "modal Save"])("%s closes the saved deep link without reopening a route guard", async (action, context) => {
+  it.for(["sheet Save & close", "modal Save"])("%s closes the saved deep link without reopening a route guard", async (action, context) => {
     const { router, client, state, trace } = mount(context);
     const user = userEvent.setup();
     try {
@@ -141,7 +141,7 @@ describe("NoteEditor approved modal close through the real note query", () => {
         await user.keyboard("{Escape}");
         await user.click(screen.getByTestId("unsaved-changes-save"));
       } else {
-        await user.click(screen.getByRole("button", { name: "Save" }));
+        await user.click(screen.getByRole("button", { name: "Save & close" }));
       }
       trace.record("after-save-action", { action });
       await waitFor(() => expect(state.writes).toEqual([{ title: "Reviewed title", content: "<p>Reviewed body</p>" }]));
@@ -169,6 +169,7 @@ describe("NoteEditor approved modal close through the real note query", () => {
       expect(router.state.location.pathname + router.state.location.search).toBe(origin);
       expect(screen.getByDisplayValue("Reviewed title")).toBeVisible();
       expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue("<p>Reviewed body</p>");
+      expect(screen.getByRole("alert")).toHaveTextContent("Could not save the note. Try again.");
       expect(screen.queryByTestId("unsaved-changes-prompt")).not.toBeInTheDocument();
       trace.record("all-assertions-complete");
     } finally { trace.record("before-client-clear", { writes: state.writes }); client.clear(); }

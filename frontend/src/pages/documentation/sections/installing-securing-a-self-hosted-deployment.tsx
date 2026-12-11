@@ -127,6 +127,15 @@ AUTH_ALLOWED_EMAIL_DOMAINS=example.com
 AUTH_AUTO_PROVISION=false
 BACKPLANE_URL=https://backplane.example.com`}
       </CodeExample>
+      <p>
+        If you switch on the remote MCP, agents call some of its paths without a
+        browser session, so the proxy must let those paths through. They are
+        listed in{" "}
+        <a href="../documentation/enable-the-remote-mcp#identity-aware-proxy">
+          Enable the Remote MCP
+        </a>
+        .
+      </p>
 
       <h2 id="secrets">Protect and restore secrets</h2>
       <p>

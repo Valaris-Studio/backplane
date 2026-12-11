@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+from typing import Literal
 
 import httpx
 from mcp.server.fastmcp import Context
@@ -19,27 +20,33 @@ async def create_webhook(
     workspace_slug: str,
     url: str,
     events: list[str],
-    secret: str,
+    secret: str | None = None,
+    name: str | None = None,
+    payload_format: Literal["generic", "slack", "teams"] | None = None,
     ctx: Context = None,
 ) -> str:
-    """Create a webhook delivering workspace events to a URL, HMAC-SHA256 signed with the secret.
+    """Create an outgoing workspace webhook. Requires a workspace owner or admin.
 
     Args:
         url: Delivery URL (https-only outside development).
         events: Event names; see ENUMS in the server instructions.
-        secret: HMAC signing secret.
+        secret: HMAC signing secret. Required for generic JSON.
+        name: Destination display name.
+        payload_format: generic (signed JSON), slack, or teams (Workflows).
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
-    result = await client.post(
-        f"{client.ws(workspace_slug)}/webhooks",
-        {"url": url, "events": events, "secret": secret},
-    )
+    body = {"url": url, "events": events}
+    if secret is not None:
+        body["secret"] = secret
+    if name is not None:
+        body["name"] = name
+    if payload_format is not None:
+        body["payload_format"] = payload_format
+    result = await client.post(f"{client.ws(workspace_slug)}/webhooks", body)
     result["_hint"] = (
-        "Webhook created. Events will be delivered to the URL with an HMAC-SHA256 "
-        "signature in the X-Webhook-Signature-256 header as sha256=<hex>. "
-        "Verify using the secret you provided. Change it later with update_webhook "
-        "(is_active=false pauses deliveries, delete=true removes it)."
+        "Webhook created. Verify generic JSON deliveries with HMAC-SHA256 "
+        "in the X-Webhook-Signature-256 header. Send a test from Workspace Settings."
     )
     return json.dumps(result, indent=2, default=str)
 
@@ -104,6 +111,8 @@ async def update_webhook(
     secret: str | None = None,
     is_active: bool | None = None,
     delete: bool = False,
+    name: str | None = None,
+    payload_format: Literal["generic", "slack", "teams"] | None = None,
     ctx: Context = None,
 ) -> str:
     """Update a webhook; only passed fields change. delete=true removes it permanently (alone). See docs.
@@ -112,7 +121,9 @@ async def update_webhook(
         webhook_id: Webhook UUID.
         url: New delivery URL.
         events: REPLACES the whole subscription list.
-        secret: New HMAC secret.
+        secret: New HMAC secret. Required when switching to generic JSON.
+        name: Destination display name.
+        payload_format: generic (signed JSON), slack, or teams (Workflows).
         is_active: false pauses deliveries, true resumes.
         delete: True removes it permanently; alone. Pause with is_active=false instead.
     """
@@ -125,6 +136,8 @@ async def update_webhook(
             "events": events,
             "secret": secret,
             "is_active": is_active,
+            "name": name,
+            "payload_format": payload_format,
         }.items()
         if value is not None
     }

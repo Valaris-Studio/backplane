@@ -38,7 +38,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.agents.execution import AgentExecution, ExecutionStatus
 from app.models.agents.team import AgentTeam, AgentTeamMember
@@ -643,10 +642,10 @@ async def test_get_loop_status_nonexistent_board_404(
 
 
 @pytest_asyncio.fixture
-async def raw_client(db_session: AsyncSession) -> AsyncClient:
+async def raw_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     """No get_current_user override — dev-tier X-User-Email runs through
     app.core.auth as in prod (same shape as the readiness authz tests)."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

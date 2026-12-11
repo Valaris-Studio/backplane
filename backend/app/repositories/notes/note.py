@@ -40,6 +40,8 @@ class NoteRepository(BaseRepository[Note]):
         prefix: str,
         *,
         board_id: uuid.UUID | None = None,
+        kind: str | None = None,
+        linked_to_card_only: bool = False,
         limit: int = 10,
     ) -> list[Note]:
         """Notes whose UUID starts with `prefix`, scoped to a board or workspace.
@@ -52,12 +54,14 @@ class NoteRepository(BaseRepository[Note]):
         """
         needle = prefix.lower().replace("-", "")
         id_text = func.replace(cast(Note.id, String), "-", "")
-        scope = (
-            Note.board_id == board_id if board_id else Note.board_id.is_(None)
-        )
+        scope = [Note.board_id == board_id if board_id else Note.board_id.is_(None)]
+        if kind is not None:
+            scope.append(Note.kind == kind)
+        if linked_to_card_only:
+            scope.append(Note.card_id.is_not(None))
         result = await self.db.execute(
             select(Note)
-            .where(Note.workspace_id == workspace_id, scope, id_text.like(f"{needle}%"))
+            .where(Note.workspace_id == workspace_id, *scope, id_text.like(f"{needle}%"))
             .order_by(Note.created_at.desc())
             .limit(limit)
         )
@@ -251,6 +255,7 @@ class NoteRepository(BaseRepository[Note]):
         board_id: uuid.UUID | None = None,
         card_id: uuid.UUID | None = None,
         workspace_level_only: bool = False,
+        linked_to_card_only: bool = False,
         q: str | None = None,
         pinned_only: bool = False,
         authors: list[uuid.UUID] | None = None,
@@ -278,6 +283,8 @@ class NoteRepository(BaseRepository[Note]):
 
         if card_id is not None:
             scope.append(Note.card_id == card_id)
+        if linked_to_card_only:
+            scope.append(Note.card_id.is_not(None))
 
         filters = scope + self._list_filters(
             q=q, pinned_only=pinned_only, authors=authors, kinds=kinds

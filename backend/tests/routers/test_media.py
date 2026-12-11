@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.auth import get_current_user
 from app.database import get_db
-from app.main import create_app
 from app.models.user import User
 from app.models.workspace import Workspace
 
@@ -41,12 +40,12 @@ async def test_media_upload_url_local_storage(
 
 
 @pytest_asyncio.fixture
-async def non_member_client(db_session: AsyncSession) -> AsyncClient:
+async def non_member_client(http_app_factory, db_session: AsyncSession) -> AsyncClient:
     non_member = User(email="outsider@example.com", name="Outsider")
     db_session.add(non_member)
     await db_session.flush()
 
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

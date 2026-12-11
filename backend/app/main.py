@@ -110,6 +110,19 @@ def create_app() -> FastAPI:
             "`openssl rand -hex 32` and set it as OAUTH_STATE_SIGNING_KEY."
         )
 
+    if settings.REMOTE_MCP_ENABLED:
+        from app.core.remote_mcp import remote_mcp_configuration_problems
+
+        problems = remote_mcp_configuration_problems()
+        if problems:
+            raise RuntimeError(
+                "Refusing to start: REMOTE_MCP_ENABLED is on but this deployment "
+                "cannot serve the remote MCP. "
+                + " ".join(problems)
+                + " Fix the configuration, or set REMOTE_MCP_ENABLED=false to run "
+                "without the remote MCP."
+            )
+
     application = FastAPI(
         title="Backplane",
         version=__version__,
@@ -225,6 +238,10 @@ def create_app() -> FastAPI:
         media,
         metrics as metrics_router,
         notifications as notifications_router,
+        personal_briefing as personal_briefing_router,
+        personal_watches,
+        resolution_center,
+        shared_questions,
         sensors as sensors_router,
         workspaces,
     )
@@ -297,6 +314,18 @@ def create_app() -> FastAPI:
         application.include_router(companion_pairing.router)
         application.include_router(companion_pairing.device_router)
 
+    # Unmounted when off, for the reason given on the companion routers: no
+    # discovery document, token endpoint or delegation route may even answer
+    # 405. A person's own connections (app/routers/me.py) stay reachable so
+    # they can still be ended while the remote MCP is switched off.
+    if settings.REMOTE_MCP_ENABLED:
+        from app.routers import mcp_delegated, mcp_oauth
+
+        application.include_router(mcp_oauth.well_known_router)
+        application.include_router(mcp_oauth.router)
+        application.include_router(mcp_oauth.internal_router)
+        application.include_router(mcp_delegated.router)
+
     application.include_router(mcp_invocation.router)
     application.include_router(health.router)
     application.include_router(product_documentation.router)
@@ -306,6 +335,25 @@ def create_app() -> FastAPI:
     application.include_router(local_auth_router.router)
     application.include_router(me.router)
     application.include_router(notifications_router.router)
+    application.include_router(personal_briefing_router.router)
+    application.include_router(personal_watches.router)
+    application.include_router(resolution_center.router)
+    workspace_note_requests = settings.WORKSPACE_NOTE_DECISION_REQUESTS_ENABLED
+    application.state.workspace_note_decision_requests_available = workspace_note_requests
+    application.include_router(
+        shared_questions.scoped_router(
+            "/api/workspaces/{slug}/boards/{board_id}/decision-requests",
+            shared_questions.board_service,
+            accept_new=True,
+        )
+    )
+    application.include_router(
+        shared_questions.scoped_router(
+            "/api/workspaces/{slug}/decision-requests",
+            shared_questions.workspace_service,
+            accept_new=workspace_note_requests,
+        )
+    )
     application.include_router(agents_router.router)
     application.include_router(assignments_router.router)
     application.include_router(executions_router.router)

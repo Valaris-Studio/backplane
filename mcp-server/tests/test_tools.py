@@ -4172,3 +4172,15 @@ async def test_get_board_loop_description_names_the_version_field():
 
     tool = next(t for t in await mcp.list_tools() if t.name == "get_board_loop")
     assert "version" in tool.description
+
+
+@pytest.mark.anyio
+async def test_personal_briefing_forwards_only_requested_filters(mock_client, ctx):
+    from valaris_mcp.tools.activity import get_my_briefing
+
+    mock_client.get.return_value = {"changes": {"status": "complete", "items": []}}
+    window = {"start": "2026-11-01T01:30:00-04:00", "end": "2026-11-01T01:30:00-05:00"}
+    await get_my_briefing(**window, ctx=ctx)
+    mock_client.get.assert_called_once_with("/me/briefing", **window, limit=20)
+    await get_my_briefing(**window, workspace="eng", section="mentions", cursor="next", limit=3, ctx=ctx)
+    mock_client.get.assert_called_with("/me/briefing", **window, workspace="eng", section="mentions", cursor="next", limit=3)

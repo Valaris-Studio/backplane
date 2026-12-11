@@ -56,6 +56,8 @@ const PRE_EXISTING_AGENT_STRINGS: Readonly<Record<string, readonly string[]>> = 
   [GIT_CONFIGURATION_SLUG]: [],
   [ENVIRONMENT_VARIABLES_SLUG]: [
     "), either personal or linked to a registered agent. When set, all other auth paths are skipped and",
+    // A person's own AI agent reaching the remote MCP, not the runner.
+    "Enables the remote MCP: people connect their own agent to this instance over HTTPS, sign in as themselves and authorize the boards they pick. Off, none of its discovery, authorization or token endpoints exist and the connection wizard offers the local connection only. On, the backend refuses to start unless",
   ],
 };
 

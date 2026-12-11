@@ -13,7 +13,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, inspect, select, update
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agent_session import AgentSession
 from app.services.agent_session import recount_next_session_activity
 from tests.test_agent_sessions import (
@@ -30,8 +29,8 @@ SESSION_STARTED, PROMPT, TOOL = FIXTURE_EVENTS[0], FIXTURE_EVENTS[1], FIXTURE_EV
 
 
 @pytest.fixture
-async def device_client(db_session):
-    app = create_app()
+async def device_client(http_app_factory, db_session):
+    app = http_app_factory()
 
     async def database():
         yield db_session

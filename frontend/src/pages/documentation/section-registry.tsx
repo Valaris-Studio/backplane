@@ -25,6 +25,7 @@ import { CoreConceptsNotes } from "./sections/core-concepts-notes";
 import { CoreConceptsSkills } from "./sections/core-concepts-skills";
 import { InstallingInstallWithDockerCompose } from "./sections/installing-install-with-docker-compose";
 import { InstallingSecuringASelfHostedDeployment } from "./sections/installing-securing-a-self-hosted-deployment";
+import { InstallingEnableTheRemoteMcp } from "./sections/installing-enable-the-remote-mcp";
 import { InstallingUpgradingBackplane } from "./sections/installing-upgrading-backplane";
 import { InstallingBackupAndRestore } from "./sections/installing-backup-and-restore";
 import { GettingStartedCreatingYourFirstWorkspace } from "./sections/getting-started-creating-your-first-workspace";
@@ -110,6 +111,7 @@ export const SOURCE_SECTION_RENDERERS: Record<
   notes: CoreConceptsNotes,
   "install-with-docker-compose": InstallingInstallWithDockerCompose,
   "securing-a-self-hosted-deployment": InstallingSecuringASelfHostedDeployment,
+  "enable-the-remote-mcp": InstallingEnableTheRemoteMcp,
   "upgrading-backplane": InstallingUpgradingBackplane,
   "backup-and-restore": InstallingBackupAndRestore,
   "creating-your-first-workspace": GettingStartedCreatingYourFirstWorkspace,

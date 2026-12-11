@@ -62,7 +62,7 @@ async def test_get_webhook(
     )
     created = await service.create(test_workspace.id, test_user.id, data)
 
-    fetched = await service.get(created.id)
+    fetched = await service.get(created.id, test_workspace.id)
     assert fetched.id == created.id
     assert fetched.url == "https://example.com/hook"
 
@@ -73,7 +73,7 @@ async def test_get_webhook_not_found(db_session: AsyncSession):
 
     service = WebhookService(db_session)
     with pytest.raises(ResourceNotFoundError):
-        await service.get(uuid.uuid4())
+        await service.get(uuid.uuid4(), uuid.uuid4())
 
 
 async def test_list_webhooks(
@@ -99,7 +99,7 @@ async def test_list_webhooks_filter_active(
     db_session: AsyncSession, test_user: User, test_workspace: Workspace
 ):
     service = WebhookService(db_session)
-    active = await service.create(
+    await service.create(
         test_workspace.id,
         test_user.id,
         WebhookCreate(
@@ -194,4 +194,41 @@ async def test_delete_webhook(
     await service.delete(webhook.id, test_workspace.id)
 
     with pytest.raises(ResourceNotFoundError):
-        await service.get(webhook.id)
+        await service.get(webhook.id, test_workspace.id)
+
+
+async def test_settings_signal_follows_committed_changes_only(db_session, test_user, test_workspace):
+    import asyncio
+    from unittest.mock import AsyncMock, patch
+
+    service = WebhookService(db_session)
+    data = WebhookCreate(
+        id=uuid.uuid4(), url="https://example.com/secret-path",
+        events=[WebhookEvent.card_created], secret="shared-key",
+    )
+    ws = test_workspace.id
+    user = test_user.id
+    await db_session.commit()
+    with patch("app.services.committed_events.event_bus.publish", new_callable=AsyncMock) as publish:
+        async def assert_one_change_on_commit():
+            publish.assert_not_called()
+            await db_session.commit()
+            await asyncio.sleep(0)
+            publish.assert_awaited_once_with(event_type="webhook.changed", payload={}, workspace_id=ws)
+            publish.reset_mock()
+
+        webhook = await service.create(ws, user, data)
+        await assert_one_change_on_commit()
+        await service.create(ws, user, data)
+        await db_session.commit()
+        await asyncio.sleep(0)
+        publish.assert_not_called()
+
+        await service.update(webhook.id, ws, WebhookUpdate(is_active=False))
+        await assert_one_change_on_commit()
+        await service.delete(webhook.id, ws)
+        await db_session.rollback()
+        await asyncio.sleep(0)
+        publish.assert_not_called()
+        await service.delete(data.id, ws)
+        await assert_one_change_on_commit()

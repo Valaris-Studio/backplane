@@ -549,12 +549,21 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
         boardId={boardId}
         open={createOpen}
         onOpenChange={setCreateOpen}
+        onContinue={(saved) => {
+          setSearchParams((prev) => {
+            const next = new URLSearchParams(prev);
+            next.delete(REVISION_SEARCH_PARAM);
+            next.set(NOTE_SEARCH_PARAM, saved.id);
+            return next;
+          }, { state: location.state });
+        }}
       />
 
       {editorNote ? (
         <NoteEditor
           note={editorNote}
           isBodyAuthoritative={isSelectedBodyLoaded}
+          isFrozen={isFrozen}
           slug={slug}
           boardId={boardId}
           open={editorOpen}

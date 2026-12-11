@@ -6,14 +6,14 @@ import uuid
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.auth import get_current_user
-from app.core.workspace import WorkspaceContext, get_workspace
+from app.core.private_route import PrivateRoute
+from app.core.workspace import WorkspaceContext, get_workspace_admin
 from app.database import get_db
-from app.models.user import User
-from app.schemas.webhooks.webhook import WebhookCreate, WebhookRead, WebhookUpdate
+from app.models.webhooks.webhook import WebhookEvent
+from app.schemas.webhooks.webhook import WebhookCreate, WebhookRead, WebhookTestResult, WebhookUpdate
 from app.services.webhooks.webhook import WebhookService
 
-router = APIRouter(tags=["webhooks"])
+router = APIRouter(tags=["webhooks"], route_class=PrivateRoute)
 
 
 @router.post(
@@ -23,12 +23,11 @@ router = APIRouter(tags=["webhooks"])
 )
 async def create_webhook(
     data: WebhookCreate,
-    ctx: WorkspaceContext = Depends(get_workspace),
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
     db: AsyncSession = Depends(get_db, scope="function"),
-    user: User = Depends(get_current_user),
 ):
     service = WebhookService(db)
-    return await service.create(ctx.workspace.id, user.id, data)
+    return await service.create(ctx.workspace.id, ctx.user.id, data)
 
 
 @router.get(
@@ -36,7 +35,7 @@ async def create_webhook(
     response_model=list[WebhookRead],
 )
 async def list_webhooks(
-    ctx: WorkspaceContext = Depends(get_workspace),
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
     db: AsyncSession = Depends(get_db, scope="function"),
     is_active: bool | None = Query(default=None),
 ):
@@ -45,12 +44,20 @@ async def list_webhooks(
 
 
 @router.get(
+    "/api/workspaces/{slug}/webhooks/events",
+    response_model=list[WebhookEvent],
+)
+async def list_webhook_events(ctx: WorkspaceContext = Depends(get_workspace_admin)):
+    return WebhookService.events()
+
+
+@router.get(
     "/api/workspaces/{slug}/webhooks/{webhook_id}",
     response_model=WebhookRead,
 )
 async def get_webhook(
     webhook_id: uuid.UUID,
-    ctx: WorkspaceContext = Depends(get_workspace),
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     service = WebhookService(db)
@@ -65,7 +72,7 @@ async def get_webhook(
 async def update_webhook(
     webhook_id: uuid.UUID,
     data: WebhookUpdate,
-    ctx: WorkspaceContext = Depends(get_workspace),
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     service = WebhookService(db)
@@ -78,8 +85,20 @@ async def update_webhook(
 )
 async def delete_webhook(
     webhook_id: uuid.UUID,
-    ctx: WorkspaceContext = Depends(get_workspace),
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     service = WebhookService(db)
     await service.delete(webhook_id, ctx.workspace.id)
+
+
+@router.post(
+    "/api/workspaces/{slug}/webhooks/{webhook_id}/test",
+    response_model=WebhookTestResult,
+)
+async def test_webhook_destination(
+    webhook_id: uuid.UUID,
+    ctx: WorkspaceContext = Depends(get_workspace_admin),
+    db: AsyncSession = Depends(get_db, scope="function"),
+):
+    return await WebhookService(db).send_test(webhook_id, ctx.workspace.id)

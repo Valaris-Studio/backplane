@@ -14,7 +14,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.database import get_db
-from app.main import create_app
 from app.models.agents.agent import Agent, AgentType
 from app.models.notes.note import Note
 from app.models.user import User
@@ -128,7 +127,9 @@ class ReceiptCase:
 
 
 @pytest_asyncio.fixture(name="receipt_case")
-async def _receipt_case_fixture(db_engine, db_session, test_user, second_user, test_workspace, test_board):
+async def _receipt_case_fixture(
+    http_app_factory, db_engine, db_session, test_user, second_user, test_workspace, test_board
+):
     columns = await _make_typed_columns(db_session, test_board)
     await _make_repo(db_session, test_board, test_user)
     card = await _make_card(db_session, test_board, columns["backlog"], test_user)
@@ -200,7 +201,7 @@ async def _receipt_case_fixture(db_engine, db_session, test_user, second_user, t
                         created_by=test_user.id))
     await db_session.commit()
     factory = async_sessionmaker(db_engine, expire_on_commit=False)
-    app = create_app()
+    app = http_app_factory()
 
     async def transaction():
         async with factory() as session:

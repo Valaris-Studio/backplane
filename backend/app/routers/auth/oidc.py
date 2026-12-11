@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.oidc import OidcClient, OidcError
+from app.core.remote_mcp import mcp_resource
 from app.core.session_cookie import SESSION_COOKIE_NAME, write_session
 from app.database import get_db
 from app.services.auth.oidc_auth import OidcAuthService, new_pkce_verifier
@@ -82,6 +83,10 @@ async def auth_modes() -> dict[str, object]:
         # Whether mappings may take the rich level here; the devices page
         # shows it unavailable otherwise.
         "rich_capture_enabled": settings.RICH_CAPTURE_ENABLED,
+        # Whether this instance serves the remote MCP. The connection wizard
+        # offers the HTTPS path only then; otherwise it keeps the local one.
+        "remote_mcp_enabled": settings.REMOTE_MCP_ENABLED,
+        "remote_mcp_url": mcp_resource() if settings.REMOTE_MCP_ENABLED else None,
         "login_path": f"{router.prefix}/login",
         "logout_path": f"{router.prefix}/logout",
     }

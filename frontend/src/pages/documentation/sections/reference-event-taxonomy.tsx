@@ -316,6 +316,14 @@ export function ReferenceEventTaxonomy() {
               </td>
             </tr>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>webhook.changed</code></td>
+              <td className="py-3 pr-4"><code>WebhookService</code>, <code>EventEmitter</code></td>
+              <td className="py-3 pr-4">
+                An empty signal prompts workspace admins to refresh the destination
+                list after a configuration change or delivery.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4">
                 <code>api_key.first_used</code>
               </td>

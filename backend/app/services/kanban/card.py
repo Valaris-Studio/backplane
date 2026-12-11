@@ -992,7 +992,8 @@ class CardService:
           (true = enforced even if the workspace opted out, false = off even if
           the workspace enforces), and only a NULL override falls through to
           `workspace_config.enforce_done_merge_gate`.
-        - the caller is a human (no `current_agent_id` in context). Humans
+        - the caller is a human (not `caller_is_agent()`: no registered
+          agent and no remote MCP grant in context). Humans
           on the web UI / MCP routinely move spike/doc/ad-hoc cards to Done
           that never had a PR; blocking them breaks the manual workflow.
           The gate exists to stop autonomous runners from prematurely
@@ -1014,12 +1015,12 @@ class CardService:
         behavior raised BadGatewayError straight through (smoke 2026-04-24:
         card 475e3a6f stuck 40+ min while its PR was already merged).
         """
-        from app.core.auth import current_agent_id
+        from app.core.auth import caller_is_agent
 
         board = await self.board_repo.get_by_id(card.board_id)
         if board and await CompletionPolicyService(self.db).effective_policy(board) is not None:
             return  # The explicit completion invariant replaces legacy soft gates.
-        if current_agent_id.get() is None:
+        if not caller_is_agent():
             return
         if target_column.column_type != ColumnType.done:
             return

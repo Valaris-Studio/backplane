@@ -14,7 +14,6 @@ from sqlalchemy import delete, select
 from app.config import settings
 from app.core.event_bus import event_bus
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity
 from app.models.api_key import ApiKey
 from app.models.git.git_repo import GitProvider, GitRepo
@@ -32,9 +31,9 @@ INVALIDATION = "companion_installation.updated"
 
 
 @pytest.fixture
-async def normal_client(db_session):
+async def normal_client(http_app_factory, db_session):
     """Real auth dependencies, so device and API-key credentials are checked."""
-    app = create_app()
+    app = http_app_factory()
 
     async def database():
         yield db_session

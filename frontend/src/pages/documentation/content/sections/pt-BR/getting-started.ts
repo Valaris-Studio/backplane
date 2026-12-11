@@ -61,8 +61,8 @@ export const PT_BR_GETTING_STARTED = {
     "Rich formatting does not replace scope. State the goal, constraints, relevant files or resources, acceptance criteria, and what must not be changed. A runner receives the card description as working context.":
       "A formatação rica não substitui o escopo. Informe o objetivo, as restrições, os arquivos ou recursos relevantes, os critérios de aceitação e o que não deve ser alterado. Um runner recebe a descrição do cartão como contexto de trabalho.",
     "Continue in the card detail sheet": "Continue no painel de detalhes do cartão",
-    "Open a card to edit its description and metadata, manage labels and participants, link notes, record dependencies, or explain why work is stuck. The board remains the scanning and movement surface; the detail sheet is where the durable implementation context belongs.":
-      "Abra um cartão para editar sua descrição e seus metadados, gerenciar rótulos e participantes, vincular notas, registrar dependências ou explicar por que o trabalho está bloqueado. O quadro continua sendo a superfície de leitura e movimentação; o painel de detalhes é onde fica o contexto duradouro de implementação.",
+    "Use the Card tab to read or edit the description and properties. Related brings together linked work, including notes and sessions. Open Execution to inspect runs. You can switch tabs while editing and return to your draft.":
+      "Use a aba Cartão para ler ou editar a descrição e as propriedades. Em Relacionado, você encontra notas, sessões e outros itens vinculados. Abra Execução para consultar as execuções. Você pode mudar de aba e voltar ao rascunho.",
     "Validate persistence before adding automation": "Valide a persistência antes de adicionar automação",
     "Create a card with a Markdown list and a Mermaid block, reload the board, reopen the card, and export a related note as .md. This verifies the editor, database, and board route before a runner enters the loop.":
       "Crie um cartão com uma lista Markdown e um bloco Mermaid, recarregue o quadro, reabra o cartão e exporte uma nota relacionada como .md. Isso verifica o editor, o banco de dados e a rota do quadro antes que um runner entre no ciclo.",
@@ -118,6 +118,9 @@ export const PT_BR_GETTING_STARTED = {
       "Recuperação do catálogo e configuração do operador remoto",
     "backplane-mcp exposes Backplane operations and guided prompts to any MCP-aware agent host. Install it on each machine that needs platform access and give each client its own revocable API key.":
       "backplane-mcp expõe operações do Backplane e prompts guiados a qualquer host de agentes compatível com MCP. Instale-o em cada máquina que precise acessar a plataforma e dê a cada cliente sua própria API key revogável.",
+    "If your instance has the remote MCP switched on, people can also connect their agent to it over HTTPS and sign in as themselves, without a local install or an API key. It covers the boards they choose with a smaller set of tools and none of the prompts below. Operators switch it on as described in":
+      "Se a sua instância tiver o MCP remoto ativado, as pessoas também podem conectar o agente a ela por HTTPS e entrar com a própria conta, sem instalação local nem API key. Ele cobre os quadros que elas escolherem com um conjunto menor de ferramentas e nenhum dos prompts abaixo. Quem opera a instância o ativa como descrito em",
+    "Enable the Remote MCP": "Ativação do MCP remoto",
     "Install or run the package": "Instale ou execute o pacote",
     "Run the published package with uvx": "Execute o pacote publicado com uvx",
     "Install into the active virtual environment": "Instale no ambiente virtual ativo",

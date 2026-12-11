@@ -5,7 +5,7 @@ import uuid
 
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app.core.event_bus import Event, EventBus
+from app.core.event_bus import EventBus
 from app.services.events.webhook_subscriber import WebhookSubscriber
 
 
@@ -77,3 +77,12 @@ async def test_handle_event_error_does_not_propagate():
 
     # Should not raise despite session_factory failing
     await bus.publish("card.created", {}, uuid.uuid4())
+
+
+async def test_workspace_settings_invalidation_never_fans_out_to_webhooks():
+    bus = EventBus()
+    factory = MagicMock()
+    subscriber = WebhookSubscriber(bus, factory)
+    subscriber.start()
+    await bus.publish("webhook.changed", {}, uuid.uuid4())
+    factory.assert_not_called()

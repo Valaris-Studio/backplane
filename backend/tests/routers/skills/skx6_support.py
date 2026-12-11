@@ -27,7 +27,6 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.main import create_app
 from app.models.activity import Activity
 from app.models.skills.skill import BoardSkill
 
@@ -601,10 +600,12 @@ def standard_repo(github: FakeGitHub) -> FakeRepo:
 
 
 @pytest_asyncio.fixture
-async def import_client(db_session: AsyncSession, github: FakeGitHub) -> AsyncClient:
+async def import_client(
+    http_app_factory, db_session: AsyncSession, github: FakeGitHub
+) -> AsyncClient:
     """Real auth (no `get_current_user` override) and the fake GitHub behind
     the import seam."""
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session

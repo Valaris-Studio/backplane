@@ -10,6 +10,7 @@ import { http, HttpResponse, server } from "@/test/msw-server";
 import i18n from "@/i18n/config";
 import type { Note } from "@/types/note";
 import { useNote } from "../../api/use-note-detail";
+import { noteKeys } from "@/lib/query-keys";
 
 vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({ CompletionContextWarning: () => null }));
@@ -184,10 +185,50 @@ describe("NoteEditor initial edit ordering through its actual detail and mutatio
     expect(state.writes).toEqual([{ title: reviewedTitle, content: reviewedBody }]);
     await waitFor(() => expect(client.isMutating()).toBe(0));
     await waitFor(() => expect(client.isFetching()).toBe(0));
-    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Note body" })).not.toBeInTheDocument());
+    expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue(reviewedBody);
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(state.writes).toHaveLength(1);
     expect(state.unexpected).toEqual([]);
     expect(trace.dropped()).toBe(0);
     trace.record("all-assertions-complete");
+  });
+
+  it.for([false, true])("adopts the newer saved revision while preserving fields re-edited after submission (%s)", async (reEdited, context) => {
+    const trace = observe(context);
+    const { client, state } = mount("settled", trace);
+    const receipt = { ...note, title: reviewedTitle, updated_at: "2026-10-18T04:01:00.000101Z", history_revision: 2 };
+    const newer = { ...receipt, title: "Newer title", content: "<p>Newer body</p>", updated_at: "2026-10-18T04:01:00.000201Z", history_revision: 3 };
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    server.use(http.put(apiPath, async ({ request }) => {
+      state.writes.push(await request.json() as Record<string, unknown>);
+      await pending;
+      return HttpResponse.json(receipt);
+    }));
+    const open = await screen.findByRole("button", { name: "Open fetched note" });
+    await waitFor(() => expect(open).toBeEnabled());
+    fireEvent.click(open);
+    fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: reviewedTitle } });
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    try {
+      await waitFor(() => expect(state.writes).toHaveLength(1));
+      if (reEdited) {
+        // Returning to the submitted value is still a post-submit edit.
+        const title = screen.getByRole("textbox", { name: "Title" });
+        fireEvent.change(title, { target: { value: reviewedTitle + "!" } });
+        fireEvent.change(title, { target: { value: reviewedTitle } });
+      }
+      state.saved = newer;
+      await client.invalidateQueries({ queryKey: noteKeys.detail("acme", note.id) });
+      await waitFor(() => expect(trace.state.source?.history_revision).toBe(3));
+    } finally {
+      release();
+    }
+    await waitFor(() => expect(client.isMutating()).toBe(0));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByRole("textbox", { name: "Title" })).toHaveValue(reEdited ? reviewedTitle : newer.title);
+    expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue(newer.content);
+    expect((screen.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(!reEdited);
+    expect(state.writes).toHaveLength(1);
   });
 });

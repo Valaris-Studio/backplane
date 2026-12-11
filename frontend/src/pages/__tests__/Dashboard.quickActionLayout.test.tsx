@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
-import { Route, Routes } from "react-router-dom";
-import { renderWithProviders, waitFor } from "@/test/test-utils";
+import { Route, Routes, useLocation } from "react-router-dom";
+import { renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import { stubMatchMedia } from "@/features/mcp-onboarding/__tests__/wizard-harness";
 import { Dashboard } from "../Dashboard";
@@ -50,10 +50,16 @@ beforeEach(() => {
 
 afterEach(() => stubMatchMedia(false));
 
+function NotesDestination() {
+  const location = useLocation();
+  return <output>{location.pathname + location.search}</output>;
+}
+
 function renderDashboard() {
   return renderWithProviders(
     <Routes>
       <Route path="/:slug" element={<Dashboard />} />
+      <Route path="/:slug/notes" element={<NotesDestination />} />
     </Routes>,
     { routerProps: { initialEntries: [`/${SLUG}`] } },
   );
@@ -130,6 +136,30 @@ describe("Dashboard quick actions — icon and title share one row", () => {
       // h-12/w-12 was the header-row-hogging size the owner reported.
       expect(classes).not.toContain("h-12");
       expect(classes).not.toContain("w-12");
+    }
+  });
+});
+
+
+describe("Dashboard New note", () => {
+  it.each(["Create", "Create & close"])("respects %s for the returned workspace note", async (action) => {
+    let writes = 0;
+    server.use(http.post(`/api/workspaces/${SLUG}/notes`, () => {
+      writes++;
+      return HttpResponse.json({ id: "created-37", board_id: null }, { status: 201 });
+    }));
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderDashboard();
+    const tile = (await quickActionTiles()).find((item) => /new note/i.test(item.textContent ?? ""))!;
+    await user.click(tile);
+    await user.type(screen.getByPlaceholderText("Note title"), "Delivery dates");
+    await user.click(screen.getByText(action, { selector: "button", exact: true }));
+    await waitFor(() => expect(screen.queryByPlaceholderText("Note title")).not.toBeInTheDocument());
+    expect(writes).toBe(1);
+    if (action === "Create") {
+      expect(await screen.findByText("/acme/notes?note=created-37")).toBeVisible();
+    } else {
+      expect(await quickActionTiles()).toHaveLength(4);
     }
   });
 });

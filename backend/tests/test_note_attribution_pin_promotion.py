@@ -90,7 +90,7 @@ def _missing(body: dict) -> set:
     return ATTRIBUTION_FIELDS - set(body)
 
 
-async def _mint_agent_actor(db_session, owner, name: str) -> AgentActor:
+async def _mint_agent_actor(http_app_factory, db_session, owner, name: str) -> AgentActor:
     """A real `vlr_` key linked to an Agent row, exercised through the Bearer
     verifier (no get_current_user override). This binds current_agent_id and
     current_api_key_id together exactly as production does, which is what
@@ -114,7 +114,7 @@ async def _mint_agent_actor(db_session, owner, name: str) -> AgentActor:
     )
     db_session.add(agent)
     await db_session.flush()
-    app = create_app()
+    app = http_app_factory()
 
     async def override_get_db():
         yield db_session
@@ -129,8 +129,8 @@ async def _mint_agent_actor(db_session, owner, name: str) -> AgentActor:
 
 
 @pytest_asyncio.fixture
-async def agent_actor(db_session, test_user, test_workspace) -> AgentActor:
-    actor = await _mint_agent_actor(db_session, test_user, "sec-agent")
+async def agent_actor(http_app_factory, db_session, test_user, test_workspace) -> AgentActor:
+    actor = await _mint_agent_actor(http_app_factory, db_session, test_user, "sec-agent")
     async with actor.client:
         yield actor
 

@@ -36,9 +36,11 @@
       "create_card",
       "create_column",
       "create_note",
+      "create_personal_watch",
       "create_resource",
       "delete_card",
       "delete_note",
+      "delete_personal_watch",
       "delete_resource",
       "enable_toolsets",
       "get_board",
@@ -48,6 +50,8 @@
       "get_card_dependency_status",
       "get_definition",
       "get_download_url",
+      "get_my_briefing",
+      "get_my_resolution_center",
       "get_note",
       "get_project_context",
       "get_resource",
@@ -79,6 +83,7 @@
       "update_column",
       "update_definition",
       "update_note",
+      "update_personal_watch",
       "update_resource",
       "upload_resource",
       "validate_board_dependencies",
@@ -143,8 +148,8 @@
       "replacement": "update_note(mode='section')"
     }
   },
-  "listing_bytes": 99980,
-  "tool_count": 146,
+  "listing_bytes": 99531,
+  "tool_count": 151,
   "tools": {
     "activate_catalog_skill": {
       "annotations": {
@@ -356,26 +361,26 @@
         "readOnlyHint": false
       },
       "category": "boards",
-      "description": "Create a board, optionally with its definition. Idempotent only with slug. See docs.",
+      "description": "Create a board with optional definition fields. A slug makes retries idempotent. See docs.",
       "kind": "write",
       "params": {
         "coding_standards": "Free text.",
-        "constraints": "Hard constraints.",
-        "custom_fields": "[{\"key\", \"value\"?}].",
-        "decisions": "[{\"decision\", \"rationale\"?}].",
-        "definition_content": "Raw dict for other definition keys.",
-        "description": "Board purpose.",
-        "exclusions": "Out-of-scope items.",
-        "milestones": "[{\"title\", \"date\", \"type\"?}].",
+        "constraints": "Hard limits.",
+        "custom_fields": "[{key, value?}].",
+        "decisions": "[{decision, rationale?}].",
+        "definition_content": "Extra definition keys.",
+        "description": null,
+        "exclusions": "Out of scope.",
+        "milestones": "[{title, date, type?}].",
         "name": null,
-        "objectives": "[{\"text\", \"priority\"?}].",
-        "references": "[{\"url\", \"label\"?}].",
-        "scope": "Definition scope/summary.",
-        "skip_default_columns": "Skip the default typed columns.",
-        "slug": "URL slug; the idempotency key.",
-        "stakeholders": "[{\"name\", \"role\"?, \"member_id\"?, \"channel_id\"?}].",
+        "objectives": "[{text, priority?}].",
+        "references": "[{url, label?}].",
+        "scope": "Definition summary.",
+        "skip_default_columns": "Start without columns.",
+        "slug": "URL slug and retry key.",
+        "stakeholders": "[{name, role?, member_id?, channel_id?}].",
         "tags": null,
-        "tech_stack": "[\"python\", \"react\", ...].",
+        "tech_stack": "Technology names.",
         "workspace_slug": null
       },
       "title": "Create board"
@@ -504,6 +509,26 @@
       },
       "title": "Create note"
     },
+    "create_personal_watch": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "activity",
+      "description": "Privately track the ask the owner selected.",
+      "kind": "write",
+      "params": {
+        "annotation": "Optional private context.",
+        "client_request_id": "Retry UUID for this payload.",
+        "label": "Private label.",
+        "notification_id": "Delivered mention UUID.",
+        "occurrence": "Zero-based match when text repeats.",
+        "selection": "Exact ask text.",
+        "source_revision": "Revision from the center source read."
+      },
+      "title": "Create personal watch"
+    },
     "create_prompt_config": {
       "annotations": {
         "destructiveHint": false,
@@ -570,11 +595,13 @@
         "readOnlyHint": false
       },
       "category": "webhooks",
-      "description": "Create a webhook delivering workspace events to a URL, HMAC-SHA256 signed with the secret.",
+      "description": "Create an outgoing workspace webhook. Requires a workspace owner or admin.",
       "kind": "write",
       "params": {
         "events": "Event names; see ENUMS in the server instructions.",
-        "secret": "HMAC signing secret.",
+        "name": "Destination display name.",
+        "payload_format": "generic (signed JSON), slack, or teams (Workflows).",
+        "secret": "HMAC signing secret. Required for generic JSON.",
         "url": "Delivery URL (https-only outside development).",
         "workspace_slug": null
       },
@@ -720,6 +747,20 @@
         "workspace_slug": null
       },
       "title": "Delete note"
+    },
+    "delete_personal_watch": {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "activity",
+      "description": "Permanently delete my private watch and annotation.",
+      "kind": "write",
+      "params": {
+        "watch_id": "My watch UUID."
+      },
+      "title": "Delete personal watch"
     },
     "delete_prompt_config": {
       "annotations": {
@@ -1141,6 +1182,44 @@
       },
       "title": "Get merge queue entry"
     },
+    "get_my_briefing": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true
+      },
+      "category": "activity",
+      "description": "Read my mentions, changes and current shared approvals.",
+      "kind": "read",
+      "params": {
+        "cursor": "Continue this section and window.",
+        "end": "Exclusive ISO time with offset.",
+        "limit": "Page size, 1–100.",
+        "section": "Omit for all three.",
+        "start": "Inclusive ISO time with offset.",
+        "workspace": "Drill into this slug."
+      },
+      "title": "Get my briefing"
+    },
+    "get_my_resolution_center": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": true
+      },
+      "category": "activity",
+      "description": "Read my received and sent decisions, decision history, private watches and eligible approvals.",
+      "kind": "read",
+      "params": {
+        "cursor": "Continue with the original filters.",
+        "limit": "Page size, 1–100.",
+        "notification_id": "Source mode. Pass only the delivered mention UUID.",
+        "section": "Use questions for actionable requests, paused_questions for frozen boards, sent_questions for open requests I sent, or question_history for closed decisions.",
+        "status": "Watch lifecycle filter.",
+        "workspace": "Filter by workspace slug."
+      },
+      "title": "Get my resolution center"
+    },
     "get_note": {
       "annotations": {
         "destructiveHint": false,
@@ -1412,14 +1491,14 @@
         "readOnlyHint": true
       },
       "category": "activity",
-      "description": "Query a workspace's or board's activity log, newest first.",
+      "description": "Read workspace or board history, newest first.",
       "kind": "read",
       "params": {
-        "action": "Activity action; see ENUMS in the server instructions.",
-        "board_id": "Scope to one board.",
-        "entity_type": "Activity entity_type; see ENUMS in the server instructions.",
-        "limit": "1-100.",
-        "search": "Free-text over summaries.",
+        "action": "See ENUMS.",
+        "board_id": "Optional board UUID.",
+        "entity_type": "See ENUMS.",
+        "limit": "1–100.",
+        "search": "Match summary text.",
         "workspace_slug": null
       },
       "title": "List activity"
@@ -2185,24 +2264,24 @@
         "readOnlyHint": true
       },
       "category": "search",
-      "description": "Search a board's cards by text and filters. Browse with summary_only=True (full cards can overflow), then get_card. See docs.",
+      "description": "Search cards. Browse with summary_only=True, then get_card. See docs.",
       "kind": "read",
       "params": {
-        "assignee_id": "Participant user/runner UUID.",
+        "assignee_id": "User or runner UUID.",
         "board_id": "Board UUID.",
         "card_type": "task|issue|feature|bug.",
         "column_id": "Column UUID.",
         "column_type": "backlog|active|review|done|blocked.",
-        "exclude_column_type": "Exclude columns of this type.",
-        "has_assignee": "True = has a hero, False = unassigned.",
-        "include_untyped": "Include untyped (human-only) columns; default True. Pass False when picking work.",
-        "label": "Cards carrying this label.",
-        "limit": "1-100.",
-        "overdue": "True for cards past their due date.",
+        "exclude_column_type": "Omit this column type.",
+        "has_assignee": "True=hero, false=unassigned.",
+        "include_untyped": "Include human-only columns. False for runner pickup.",
+        "label": "Required label.",
+        "limit": "1–100.",
+        "overdue": "Past due.",
         "priority": "none|low|medium|high|urgent.",
-        "q": "Text to match in titles and descriptions.",
-        "status": "Status string.",
-        "summary_only": "Drop description/participants/dependency counts; column_name/column_type, agent_presence and active_execution_id stay.",
+        "q": "Match title or description.",
+        "status": "Status label.",
+        "summary_only": "Compact rows retain column_name, column_type and active_execution_id.",
         "workspace_slug": null
       },
       "title": "Search cards"
@@ -2214,35 +2293,35 @@
         "readOnlyHint": false
       },
       "category": "boards",
-      "description": "Edit a board's loop config and/or state; omitted fields persist. When running in loop mode: call this with enabled=false and a concise reason when the objective is complete or you are blocked. See docs.",
+      "description": "Edit loop settings. Omitted fields persist. When running in loop mode: call this with enabled=false and a concise reason when the objective is complete or you are blocked. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID or slug.",
-        "budget_usd": "Cumulative budget since enable (>0).",
-        "completion_query": "{label, exclude_column_type:\"done\"}; zero matches stops; {} clears.",
-        "detach_template": "Drop the binding, keep the rendered text.",
-        "enabled": "True=start/resume, false=stop; omitted=config only.",
-        "expected_version": "Last-read loop version; stale=409.",
-        "iteration_delay_seconds": "Iteration cooldown (>=0).",
-        "iteration_timeout_seconds": "Session timeout (>=1).",
-        "loop_landing": "Legacy human|self_merge|merge_queue.",
+        "budget_usd": "Since enable, >0.",
+        "completion_query": "{label,exclude_column_type}; zero matches stops; {} clears.",
+        "detach_template": "Unbind, keep rendered text.",
+        "enabled": "True=start/resume; false=stop.",
+        "expected_version": "Last-read version; stale=409.",
+        "iteration_delay_seconds": "Cooldown, ≥0.",
+        "iteration_timeout_seconds": "Timeout, ≥1.",
+        "loop_landing": "human|self_merge|merge_queue.",
         "loop_prompt": "Iteration prompt.",
-        "max_blocked_on_human": "Consecutive blocked_on_human stop threshold; 0=park only.",
-        "max_consecutive_failures": "Failure breaker (>=1).",
-        "max_iterations": "Iterations/process (>=1).",
-        "merge_gate": "forge_ci (require green CI before queue merge)|none.",
-        "model": "Tier (premium/mid/low) or model ID.",
-        "provider": "Coding agent (empty=runner default).",
-        "reason": "Stop reason (kept on disable).",
-        "relax_done_merge_gate": "False declines self_merge auto-relax for this save.",
-        "skills_proposal_enabled": "Allow runner propose_skill; default true.",
-        "slot_values": "Full replacement {SLOT_NAME:value}.",
-        "starvation_policy": "park (sleep when idle)|always_run.",
-        "system_prompt": "Session system prompt.",
-        "template_ref": "System slug or workspace UUID to bind.",
-        "template_source": "system (default)|workspace.",
-        "template_version": "Published version; omitted=newest.",
-        "tools": "Replacement mcp__valaris__* allowlist; []=full surface.",
+        "max_blocked_on_human": "Stop after N; 0=park.",
+        "max_consecutive_failures": "Breaker, ≥1.",
+        "max_iterations": "Per process, ≥1.",
+        "merge_gate": "forge_ci|none.",
+        "model": "Model ID or premium/mid/low.",
+        "provider": "Agent; empty=runner default.",
+        "reason": "Reason for stopping.",
+        "relax_done_merge_gate": "False declines auto-relax for this save.",
+        "skills_proposal_enabled": "Allow propose_skill (default true).",
+        "slot_values": "Replace {SLOT_NAME:value}.",
+        "starvation_policy": "park|always_run.",
+        "system_prompt": "Session prompt.",
+        "template_ref": "System slug or workspace UUID.",
+        "template_source": "system|workspace.",
+        "template_version": "Published version (default latest).",
+        "tools": "Replace mcp__valaris__* allowlist; []=all.",
         "workspace_slug": null
       },
       "title": "Set board loop"
@@ -2415,22 +2494,22 @@
         "readOnlyHint": false
       },
       "category": "definitions",
-      "description": "Upsert a board's definition; shallow merge, and explicit params win over the same key in `content`. See docs.",
+      "description": "Shallow-merge a definition. Named fields override content. See docs.",
       "kind": "write",
       "params": {
         "board_id": "Board UUID.",
-        "coding_standards": "Free-text conventions.",
-        "constraints": "Hard constraints.",
-        "content": "Raw dict for keys with no dedicated param.",
-        "custom_fields": "[{\"key\", \"value\"?}].",
-        "decisions": "[{\"decision\", \"rationale\"?}].",
-        "exclusions": "Out-of-scope items.",
-        "milestones": "[{\"title\", \"date\", \"type\"?}].",
-        "objectives": "[{\"text\", \"priority\"?}].",
-        "references": "[{\"url\", \"label\"?}].",
-        "scope": "Summary paragraph.",
-        "stakeholders": "[{\"name\", \"role\"?, \"member_id\"?, \"channel_id\"?}].",
-        "tech_stack": "[\"python\", \"react\", ...].",
+        "coding_standards": "Free text.",
+        "constraints": "Hard limits.",
+        "content": "Extra definition keys.",
+        "custom_fields": "[{key, value?}].",
+        "decisions": "[{decision, rationale?}].",
+        "exclusions": "Out of scope.",
+        "milestones": "[{title, date, type?}].",
+        "objectives": "[{text, priority?}].",
+        "references": "[{url, label?}].",
+        "scope": "Summary.",
+        "stakeholders": "[{name, role?, member_id?, channel_id?}].",
+        "tech_stack": "Technology names.",
         "workspace_slug": null
       },
       "title": "Update definition"
@@ -2505,6 +2584,23 @@
       },
       "title": "Update note"
     },
+    "update_personal_watch": {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "readOnlyHint": false
+      },
+      "category": "activity",
+      "description": "Edit, close or reopen my watch.",
+      "kind": "write",
+      "params": {
+        "annotation": "Empty string clears it.",
+        "label": "Replacement private label.",
+        "status": "Close or reopen.",
+        "watch_id": "My watch UUID."
+      },
+      "title": "Update personal watch"
+    },
     "update_prompt_config": {
       "annotations": {
         "destructiveHint": true,
@@ -2578,7 +2674,9 @@
         "delete": "True removes it permanently; alone. Pause with is_active=false instead.",
         "events": "REPLACES the whole subscription list.",
         "is_active": "false pauses deliveries, true resumes.",
-        "secret": "New HMAC secret.",
+        "name": "Destination display name.",
+        "payload_format": "generic (signed JSON), slack, or teams (Workflows).",
+        "secret": "New HMAC secret. Required when switching to generic JSON.",
         "url": "New delivery URL.",
         "webhook_id": "Webhook UUID.",
         "workspace_slug": null
@@ -2744,11 +2842,15 @@
       "title": "Knowledge & content",
       "tools": [
         "create_note",
+        "create_personal_watch",
         "create_resource",
         "delete_note",
+        "delete_personal_watch",
         "delete_resource",
         "get_definition",
         "get_download_url",
+        "get_my_briefing",
+        "get_my_resolution_center",
         "get_note",
         "get_resource",
         "get_upload_url",
@@ -2757,6 +2859,7 @@
         "list_resources",
         "update_definition",
         "update_note",
+        "update_personal_watch",
         "update_resource",
         "upload_resource"
       ]
@@ -3040,7 +3143,12 @@
       "kind": "category",
       "title": "Activity",
       "tools": [
-        "list_activity"
+        "create_personal_watch",
+        "delete_personal_watch",
+        "get_my_briefing",
+        "get_my_resolution_center",
+        "list_activity",
+        "update_personal_watch"
       ]
     },
     {

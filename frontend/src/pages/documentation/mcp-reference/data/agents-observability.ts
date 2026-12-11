@@ -504,6 +504,125 @@ export const AGENTS_OBSERVABILITY_TOOL_DOCS: ToolDoc[] = [
 
   // ── activity ───────────────────────────────────────────────────────
   {
+    name: "get_my_briefing",
+    category: "activity",
+    kind: "read",
+    description: "Read delivered mentions and recorded changes in an explicit time window, plus shared approvals you can decide now. Omit the workspace for a grouped overview.",
+    params: [
+      {
+        name: "start",
+        required: true,
+        description: "Inclusive start with a UTC offset."
+      },
+      {
+        name: "end",
+        required: true,
+        description: "Exclusive end with a UTC offset."
+      },
+      {
+        name: "workspace",
+        required: false,
+        description: "Workspace slug for a chronological drill-down."
+      },
+      {
+        name: "section",
+        required: false,
+        description: "Choose mentions, approvals, or changes. Omit to read all three."
+      },
+      {
+        name: "cursor",
+        required: false,
+        description: "Continue the same section, workspace and time window."
+      },
+      {
+        name: "limit",
+        required: false,
+        description: "Items per section page, from 1 to 100. Defaults to 20."
+      }
+    ],
+    gotchas: [
+      "Read and unread mentions are included. Opening a briefing preserves inbox state.",
+      "Mention titles and excerpts reflect the current source.",
+      "Each refresh uses current access and approval state. Later commits may change subsequent pages. Report unavailable sections as incomplete."
+    ],
+    examplePrompt: "Where was I mentioned yesterday, what changed, and which shared approvals can I decide?",
+    related: [
+      "get_note",
+      "get_card",
+      "list_activity",
+      "get_approval_status"
+    ]
+  },
+  {
+    name: "get_my_resolution_center",
+    category: "activity",
+    kind: "read",
+    description: "Read decisions you received or sent, their history, private watches and eligible shared approvals across accessible workspaces.",
+    params: [
+      { name: "workspace", required: false, description: "Workspace slug. Omit to include all accessible workspaces." },
+      { name: "status", required: false, description: "Watch lifecycle to list: active (default) or closed." },
+      { name: "section", required: false, description: "Choose questions, paused_questions, sent_questions, question_history, watches or approvals. Omit for the overview." },
+      { name: "cursor", required: false, description: "Opaque continuation for the same section, workspace and status." },
+      { name: "limit", required: false, description: "Maximum results per section, 1–100. Defaults to 20." },
+      { name: "notification_id", required: false, description: "Delivery UUID from get_my_briefing. Supply this alone to read the exact source for selection." },
+    ],
+    gotchas: [
+      "Use notification_id alone to read the current text and revision of a mention delivered to you. The source read preserves its read state.",
+      "A shared approval can be eligible for several people. The approval service owns its decision.",
+      "Current source access controls watch visibility on every page. Report unsupported and unavailable sections explicitly.",
+    ],
+    examplePrompt: "What am I tracking privately, and which shared approvals can I decide?",
+    related: ["get_my_briefing", "create_personal_watch", "update_personal_watch", "get_approval_status"],
+  },
+  {
+    name: "create_personal_watch",
+    category: "activity",
+    kind: "write",
+    description: "Track one selected ask privately when the operator asks to keep it. A personal watch follows the operator across personal sessions.",
+    params: [
+      { name: "notification_id", required: true, description: "UUID of a mention delivered to the current user." },
+      { name: "source_revision", required: true, description: "Current revision from get_my_resolution_center(notification_id)." },
+      { name: "selection", required: true, description: "Exact text of the selected ask, up to 500 characters." },
+      { name: "label", required: true, description: "Short owner-only label, up to 200 characters." },
+      { name: "occurrence", required: false, description: "Zero-based occurrence of the selection. Required when the text appears several times." },
+      { name: "annotation", required: false, description: "Optional private context, up to 2,000 characters." },
+      { name: "client_request_id", required: false, description: "Reuse this UUID with the identical payload when retrying a create." },
+    ],
+    gotchas: [
+      "If the source changed, read the new revision and let the operator confirm the selection privately.",
+      "Tracking leaves the original source, its audience and approval state untouched.",
+    ],
+    examplePrompt: "Keep tracking the choice of VM versions privately. Label it ‘Pilot versions’.",
+    related: ["get_my_briefing", "get_my_resolution_center", "update_personal_watch"],
+  },
+  {
+    name: "update_personal_watch",
+    category: "activity",
+    kind: "write",
+    description: "Change the private label or annotation, close a watch, or reopen the same watch in your active list.",
+    params: [
+      { name: "watch_id", required: true, description: "Your watch UUID from get_my_resolution_center or create_personal_watch." },
+      { name: "label", required: false, description: "Replacement owner-only label, up to 200 characters." },
+      { name: "annotation", required: false, description: "Replacement private annotation, up to 2,000 characters. An empty string clears it." },
+      { name: "status", required: false, description: "Set closed to remove it from your active list or active to reopen it." },
+    ],
+    gotchas: ["Supply at least one change. Closing is reversible and preserves your private context."],
+    examplePrompt: "Close my watch for pilot versions. I want to find it again in my closed watches.",
+    related: ["get_my_resolution_center", "delete_personal_watch"],
+  },
+  {
+    name: "delete_personal_watch",
+    category: "activity",
+    kind: "write",
+    description: "Permanently remove one watch and its private annotation.",
+    params: [
+      { name: "watch_id", required: true, description: "Your watch UUID from get_my_resolution_center." },
+    ],
+    danger: "Deletion removes your saved selection and annotation. Close the watch to keep it for later.",
+    examplePrompt: "Delete my private watch for pilot versions and its annotation.",
+    related: ["get_my_resolution_center", "update_personal_watch"],
+  },
+  {
     name: "list_activity",
     category: "activity",
     kind: "read",

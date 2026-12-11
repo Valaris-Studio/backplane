@@ -19,6 +19,7 @@ from app.repositories.user import UserRepository
 from app.repositories.workspace import WorkspaceMemberRepository, WorkspaceRepository
 from app.schemas.workspace import WorkspaceCreate, WorkspaceRead, WorkspaceUpdate
 from app.services.activity import ActivityService
+from app.services.mcp_oauth.tokens import TokenService
 from app.utils import utcnow
 
 
@@ -114,6 +115,7 @@ class WorkspaceService:
         workspace = await self.workspace_repo.get_by_id(workspace_id)
         if not workspace:
             raise ResourceNotFoundError("Workspace not found")
+        await TokenService(self.db).workspace_deleted(workspace.id)
         await self.workspace_repo.delete_by_id(workspace.id)
 
     async def add_member(
@@ -340,6 +342,9 @@ class WorkspaceService:
                 changes={"affected_user_id": str(user_id)},
             )
         await self.member_repo.remove_member(workspace_id, user_id)
+        # Revoked whether or not the remote MCP is switched on right now, so
+        # switching it back on cannot revive them either.
+        await TokenService(self.db).end_membership_grants(workspace_id, user_id)
 
     async def _require_owner(
         self, workspace_id: uuid.UUID, actor_id: uuid.UUID | None

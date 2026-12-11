@@ -1,6 +1,8 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { DecisionBadge } from "@/features/resolution/DecisionBadge";
+import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -8,6 +10,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Bookmark,
   Building2,
   Plus,
   Search,
@@ -92,20 +95,29 @@ export function WorkspacesPage() {
       <div className="pointer-events-none fixed inset-x-0 top-0 h-[28rem] bg-[radial-gradient(120%_100%_at_top_left,color-mix(in_oklab,var(--color-brand-200)_55%,transparent),transparent_60%)] dark:bg-[radial-gradient(120%_100%_at_top_left,color-mix(in_oklab,var(--color-brand-700)_45%,transparent),transparent_60%)]" />
 
       <div className="relative mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl flex-col gap-6 pt-2">
-        <div className="flex flex-wrap justify-end gap-2">
-          <ThemeSwitcher />
-          <LanguageSwitcher />
+        <div className="flex flex-wrap items-center gap-2">
           <Link
-            to="/documentation"
-            className={cn(
-              buttonVariants({ variant: "ghost", size: "sm" }),
-              "shrink-0 gap-2",
-            )}
+            to={resolutionCenterLink()}
+            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-2")}
           >
-            <BookOpen className="h-4 w-4 shrink-0" />
-            {t("nav.docs")}
+            <Bookmark className="size-4" aria-hidden />
+            {t("resolution.title")} <DecisionBadge />
           </Link>
-          <AccountMenu />
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+            <ThemeSwitcher />
+            <LanguageSwitcher />
+            <Link
+              to="/documentation"
+              className={cn(
+                buttonVariants({ variant: "ghost", size: "sm" }),
+                "shrink-0 gap-2",
+              )}
+            >
+              <BookOpen className="h-4 w-4 shrink-0" />
+              {t("nav.docs")}
+            </Link>
+            <AccountMenu />
+          </div>
         </div>
 
         {isLoading ? (

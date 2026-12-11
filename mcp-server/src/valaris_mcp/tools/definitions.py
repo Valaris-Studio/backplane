@@ -88,22 +88,22 @@ async def update_definition(
     content: dict | None = None,
     ctx: Context = None,
 ) -> str:
-    """Upsert a board's definition; shallow merge, and explicit params win over the same key in `content`. See docs.
+    """Shallow-merge a definition. Named fields override content. See docs.
 
     Args:
         board_id: Board UUID.
-        scope: Summary paragraph.
-        objectives: [{"text", "priority"?}].
-        exclusions: Out-of-scope items.
-        milestones: [{"title", "date", "type"?}].
-        tech_stack: ["python", "react", ...].
-        stakeholders: [{"name", "role"?, "member_id"?, "channel_id"?}].
-        constraints: Hard constraints.
-        decisions: [{"decision", "rationale"?}].
-        references: [{"url", "label"?}].
-        custom_fields: [{"key", "value"?}].
-        coding_standards: Free-text conventions.
-        content: Raw dict for keys with no dedicated param.
+        scope: Summary.
+        objectives: [{text, priority?}].
+        exclusions: Out of scope.
+        milestones: [{title, date, type?}].
+        tech_stack: Technology names.
+        stakeholders: [{name, role?, member_id?, channel_id?}].
+        constraints: Hard limits.
+        decisions: [{decision, rationale?}].
+        references: [{url, label?}].
+        custom_fields: [{key, value?}].
+        coding_standards: Free text.
+        content: Extra definition keys.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client

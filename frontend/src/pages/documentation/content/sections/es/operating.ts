@@ -191,13 +191,37 @@ export const ES_OPERATING = {
       "Registrar actividad publica un evento en vivo con namespace para esa entidad y acción, además de un pequeño puente de compatibilidad para determinados eventos heredados de tarjetas y columnas. El payload en vivo contiene el contexto de la mutación usado para actualizar la interfaz de inmediato; la fila de la base de datos agrega identificadores duraderos, orden y marcas de tiempo. Usa Historial o Línea de tiempo cuando importe una reproducción exacta, en vez de tratar el búfer del observador como almacenamiento.",
   },
   "webhooks-and-external-notifications": {
-    "A webhook sends selected workspace events to an external endpoint. Each active registration contains a delivery URL, a list of exact event names, and an HMAC secret. When one of those exact names is emitted, the backend makes one signed POST. There is no wildcard subscription matching and no webhook management screen in the current frontend.":
-      "Un webhook envía eventos seleccionados del espacio de trabajo a un endpoint externo. Cada registro activo contiene una URL de entrega, una lista de nombres exactos de eventos y un secreto HMAC. Cuando se emite uno de esos nombres exactos, el backend realiza un único POST firmado. No existe coincidencia de suscripciones mediante comodines ni una pantalla para administrar webhooks en el frontend actual.",
-    "Manage registrations through MCP": "Administrar registros mediante MCP",
-    "The complete management surface is ": "La superficie completa de administración incluye ",
+    "A webhook sends the workspace events you select to an external destination. Choose a message format for Slack or Teams Workflows, or signed JSON for a service that processes Backplane events.":
+      "Un webhook envía los eventos que elijas del espacio de trabajo a un destino externo. Elige el formato de mensaje para Slack o Flujos de trabajo de Teams, o JSON firmado para un servicio que procese eventos de Backplane.",
+    "Set up a destination in Workspace Settings":
+      "Configurar un destino en Ajustes del espacio de trabajo",
+    "Workspace owners and admins can manage webhooks in Workspace Settings, through the REST API, or through MCP. Existing API keys use the permissions of their workspace identity.":
+      "Los propietarios y administradores pueden gestionar webhooks en los ajustes del espacio de trabajo, a través de la API REST o mediante MCP. Las claves de API existentes usan los permisos de su identidad en el espacio de trabajo.",
+    "Under Webhooks, add a destination, paste its HTTPS URL, and choose the exact events it should receive. Give it a name that identifies the channel or service. For example, send approval requests to a review channel and cost alerts to your operations team.":
+      "En Webhooks, añade un destino, pega su URL HTTPS y elige los eventos exactos que debe recibir. Dale un nombre que identifique el canal o servicio. Por ejemplo, envía solicitudes de aprobación a un canal de revisión y alertas de coste al equipo de operaciones.",
+    "For Slack, enable incoming webhooks in your app and copy the URL for the intended channel. For Teams, create a workflow with the incoming webhook trigger, allow requests from Anyone, and select the channel where the workflow should post the card.":
+      "En Slack, activa los webhooks entrantes de tu aplicación y copia la URL del canal de destino. En Teams, crea un flujo de trabajo con el desencadenador de webhook entrante, permite solicitudes de Cualquiera y elige el canal en el que el flujo debe publicar la tarjeta.",
+    "For monitoring or automation, choose generic JSON and set a signing secret shared with the receiver. If your monitoring API needs its own schema or authentication headers, use a receiver that verifies the signature and forwards the transformed event.":
+      "Para monitoreo o automatización, elige JSON genérico y configura un secreto de firma compartido con el receptor. Si tu API de monitoreo exige su propio esquema o cabeceras de autenticación, usa un receptor que verifique la firma, transforme el evento y lo reenvíe.",
+    "After saving, send a test and check the destination. An HTTP 2xx response means the endpoint accepted the request. A Teams workflow can accept the request before its channel action finishes. You can test a paused destination. Tests leave delivery health and subscriptions unchanged.":
+      "Después de guardar, envía una prueba y comprueba el destino. Una respuesta HTTP 2xx indica que el destino aceptó la solicitud. Un flujo de Teams puede aceptarla antes de terminar de publicar en el canal. Puedes probar un destino en pausa. Las pruebas conservan las métricas de entrega y las suscripciones.",
+    "Use MCP to manage registrations":
+      "Gestionar registros mediante MCP",
+    "The management tools are ":
+      "Las herramientas de gestión son ",
+    ". Set the destination URL and events on creation. Generic JSON also requires a secret. List can filter by active state. Update replaces the entire event list when":
+      ". Al crear el destino, indica la URL y los eventos. El formato JSON genérico también requiere un secreto. La lista admite filtrar por estado activo. La actualización reemplaza la lista completa de eventos cuando",
+    "The generic format serializes one JSON body containing ":
+      "El formato genérico serializa un cuerpo JSON que contiene ",
+    "Delivery has a 5-second timeout. A 2xx response resets ":
+      "La entrega tiene un límite de 5 segundos. Una respuesta 2xx restablece ",
+    ". A timeout, network error, redirect, or other unsuccessful HTTP response increments ":
+      ". Un tiempo de espera agotado, un error de red, una redirección u otra respuesta HTTP no satisfactoria incrementa ",
+    "Protect destination URLs":
+      "Proteger las URL de destino",
+    "Slack and Teams webhook URLs contain credentials. Treat them as secrets. Backplane checks destination addresses at registration and delivery, connects to a public address, and treats redirects as failed deliveries. Webhook delivery requires direct outbound connectivity to the receiver.":
+      "Las URL de webhook de Slack y Teams contienen credenciales. Trátalas como secretos. Backplane comprueba las direcciones al registrar el destino y al enviar, conecta a una dirección pública y cuenta las redirecciones como entregas fallidas. La entrega del webhook requiere una conexión saliente directa al receptor.",
     ", and ": " y ",
-    ". Create requires URL, event list, and secret. List can filter by active state; get exposes delivery health but never returns the secret. Update changes only supplied fields, replaces the entire event list when":
-      ". La creación requiere URL, lista de eventos y secreto. La lista puede filtrar por estado activo; la lectura expone la salud de entrega, pero nunca devuelve el secreto. La actualización cambia solo los campos suministrados y reemplaza la lista completa de eventos cuando",
     " is present, rotates the secret, and can pause or resume with ":
       " está presente, rota el secreto y permite pausar o reanudar con ",
     ". Passing ":
@@ -206,8 +230,6 @@ export const ES_OPERATING = {
       " a",
     " removes the registration for good: it accepts no other field, and an already-missing registration is treated as a converged result.":
       " elimina el registro de forma definitiva: no acepta ningún otro campo y un registro ya inexistente se trata como un resultado convergente.",
-    "Current webhook mutation routes check workspace membership but set no minimum role. An owner, admin, member, or viewer can create, update, or delete a registration. Treat this as current behavior, not as an administrative authorization guarantee.":
-      "Las rutas actuales que modifican webhooks verifican la pertenencia al espacio de trabajo, pero no exigen un rol mínimo. Propietarios, administradores, miembros y lectores pueden crear, actualizar o eliminar un registro. Este es el comportamiento actual, no una garantía de autorización reservada a administradores.",
     "Outside development, the URL must use HTTPS. Registration and URL updates resolve the host and reject loopback, private, link-local, reserved, multicast, and other non-global addresses. An unresolved host may still be registered and will fail later at delivery time.":
       "Fuera de desarrollo, la URL debe usar HTTPS. El registro y las actualizaciones de URL resuelven el host y rechazan direcciones loopback, privadas, link-local, reservadas, multicast y otras no globales. Un host que no se resuelve puede registrarse, pero fallará posteriormente durante la entrega.",
     "The signing secret is recoverable server-side":
@@ -222,7 +244,6 @@ export const ES_OPERATING = {
       " del backend. Las suscripciones de actividad abarcan los pares exactos de entidad y acción que aparecen abajo; los eventos directos de servicios cubren aprobaciones, ejecuciones, estado de runners, configuración y umbrales de costo. Los nombres puente simples de tarjetas y columnas se mantienen solo por compatibilidad, por lo que las integraciones nuevas deben elegir los nombres de actividad.",
     "Current webhook event vocabulary": "Vocabulario actual de eventos de webhook",
     "Signed delivery and health": "Entrega firmada y salud",
-    "The backend serializes one JSON body containing ": "El backend serializa un cuerpo JSON que contiene ",
     ", a UTC": ", una marca UTC ",
     ". It signs the exact raw body with HMAC-SHA256 and sends the digest as":
       ". Firma el cuerpo raw exacto con HMAC-SHA256 y envía el digest como",
@@ -230,11 +251,7 @@ export const ES_OPERATING = {
     ". Receivers must verify the raw body before parsing it; re-serializing JSON can change the signed bytes.":
       ". Los receptores deben verificar el cuerpo raw antes de interpretarlo; volver a serializar JSON puede cambiar los bytes firmados.",
     "Signed webhook request": "Solicitud de webhook firmada",
-    "Delivery has a 5-second client timeout. Any HTTP status below 400 counts as success, resets ":
-      "La entrega tiene un timeout de cliente de 5 segundos. Cualquier estado HTTP inferior a 400 cuenta como éxito, reinicia ",
     " to zero, and updates": " a cero y actualiza",
-    ". A timeout, network error, or status 400 and above increments ":
-      ". Un timeout, un error de red o un estado 400 o superior incrementa ",
     ". After 10 consecutive failures, the backend automatically sets ":
       ". Después de 10 fallos consecutivos, el backend establece automáticamente ",
     " to false. Inspect these fields with ": " en false. Revisa estos campos con ",
@@ -246,10 +263,6 @@ export const ES_OPERATING = {
       "Sin cola de reintentos, outbox ni almacenamiento dead-letter",
     "Each matching event gets one delivery attempt. Failed attempts are not replayed, so webhook notifications are not a durable integration log. For critical synchronization, reconcile against Activity History and treat webhook delivery as the low-latency signal.":
       "Cada evento coincidente recibe un intento de entrega. Los intentos fallidos no se reproducen, por lo que las notificaciones de webhook no son un registro de integración duradero. Para una sincronización crítica, reconcilia con el Historial de actividad y trata la entrega del webhook como una señal de baja latencia.",
-    "Registration-time URL checks are not a complete network sandbox":
-      "Las comprobaciones de URL al registrar no forman un sandbox de red completo",
-    "The write-time guard reduces server-side request forgery risk, but it does not eliminate DNS rebinding or redirect-to-internal behavior at delivery time. Only register receivers you control and keep the signing secret scoped to that integration.":
-      "La protección al escribir reduce el riesgo de falsificación de solicitudes del lado del servidor, pero no elimina el DNS rebinding ni las redirecciones a redes internas durante la entrega. Registra solo receptores que controles y limita el secreto de firma a esa integración.",
   },
   "rollback-and-recovery-playbook": {
     "Two classes of recovery matter once you're running this in production:":

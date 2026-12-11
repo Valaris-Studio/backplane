@@ -5,9 +5,9 @@ version lines:
 
 | Component | What it is | Release status | Get it |
 | --- | --- | --- | --- |
-| **Platform** | The web app, API and database you self-host | [0.1.4-preview.6](#platform-v0.1.4-preview.6) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
+| **Platform** | The web app, API and database you self-host | [0.1.4-preview.7](#platform-v0.1.4-preview.7) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
-| **MCP server** | Connects any MCP client to your boards | [0.10.1](#mcp-server-v0.10.1) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
+| **MCP server** | Connects any MCP client to your boards | [0.10.3](#mcp-server-v0.10.3) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
 
 A platform release never republishes the runner or MCP server; each entry
@@ -33,6 +33,22 @@ keeps its own detailed per-tool history in
 
 Merged changes that are not yet part of a published release.
 
+### MCP server 0.10.4
+
+`mcp` · Release candidate
+
+#### Added
+
+- In a personal MCP connection, page through received, paused and sent decision
+  requests and their history. Filter by workspace to narrow the results.
+- Set a name and choose signed generic JSON, Slack or Microsoft Teams Workflows
+  when creating or updating a webhook.
+
+#### Security
+
+- The MCP client omits webhook tool arguments, results and error text from
+  invocation summaries. It still records the tool name and outcome.
+
 ### Companion desktop 0.1.1-preview.4
 
 `companion` `planned beta`
@@ -51,6 +67,108 @@ Merged changes that are not yet part of a published release.
   Linux and Windows desktop packages remain source builds.
 - Capture remains optional. Scope, pause, revocation and policy-expiry checks
   still apply; installing an update does not enable capture.
+
+---
+
+<a id="platform-v0.1.4-preview.7"></a>
+
+## Platform 0.1.4-preview.7 — 2026-12-11
+
+`platform` `preview` · [Source archive and checksums](https://github.com/Valaris-Studio/backplane/releases/tag/platform-v0.1.4-preview.7)
+
+#### Added
+
+- Ask a personal agent for a briefing across accessible workspaces or within one
+  workspace. It returns delivered mentions, workspace changes and pending shared
+  approvals. The caller chooses the time window for mentions and changes.
+- Keep track of an ask from a delivered mention and reopen or close it from the
+  Resolution center. You can open the center from Home or the workspace sidebar.
+  Tracking is private to the person who selected the ask.
+- Self-hosters can enable remote MCP over HTTPS with the Compose overlay.
+  People consent to workspaces and boards for each connection, including the
+  option to include future boards in a selected workspace. Separate permissions
+  allow card changes and read-only access to the person's Resolution center.
+  People can review or revoke connections in their account settings.
+- Select a question in a saved card, board note or workspace note and request
+  a decision from another workspace member. The Resolution center groups
+  received, sent and paused requests and shows both participants who closed
+  each request. Each participant can return to its source while they have access.
+- Workspace administrators can configure outgoing webhooks in Settings, select
+  events and test deliveries. Destinations support signed generic JSON, Slack
+  and Microsoft Teams Workflows.
+
+#### Changed
+
+- The card detail sheet has three tabs. Edit the description and properties in
+  **Card**, find linked notes and sessions in **Related**, and inspect runs in
+  **Execution**. Switching tabs preserves an in-progress card edit.
+- Reopen decisions you sent or received directly from a card, board note or
+  workspace note. When several requests are visible to you, choose one from
+  the list. The Resolution center opens with the current workspace selected
+  from its sidebar and with all workspaces selected from Home. Its badge
+  counts requests you can answer now.
+- Saving a board note keeps its editor open. Choose **Save & close** to leave
+  the editor after saving.
+- Backend tests reuse HTTP applications and SQLite schemas within each test
+  worker while isolating application settings and database state between tests.
+
+#### Fixed
+
+- The **Discard** action stays legible in light and dark themes.
+- Type `@` after a Shift+Enter line break in a card or note to mention a
+  workspace member.
+
+- When a capture record creates a session, a repeated event ID now uses its
+  first occurrence for the session start and last-event times.
+
+#### Security
+
+- Update DOMPurify to 3.5.0 for HTML sanitization in the frontend and Mermaid.
+  Frontend tooling now uses cross-spawn 7.1.1 and minimatch 11.0.10.
+- Webhook tool receipts omit destination URLs and message content from
+  invocation and execution summaries.
+
+#### Upgrade notes
+
+- Back up PostgreSQL before upgrading from preview.6. The platform applies
+  migrations 140 through 147. If you need to roll back after accepting writes,
+  preserve those changes before restoring an earlier backup.
+- Returning from revision 146 to 145 drops webhook names and payload formats.
+  Returning from 145 to 144 drops decision requests and their delivery records.
+  Keep a copy of these records if you will need to restore them after upgrading again.
+- Revision 147 supports decisions on workspace notes. Once a preview or request
+  for a workspace note exists, the database refuses the downgrade to 146. To keep
+  those records during an application rollback, use a backend compatible with 147.
+- Remote MCP requires an HTTPS origin and explicit setup. See the in-app
+  installation guide for the remote MCP overlay.
+- Personal agents use the separately published MCP server 0.10.3 for private
+  tracking and the Resolution center. Remote connectors need the person's
+  consent to read the center and can see only the workspaces and boards granted
+  to that connection.
+
+---
+
+<a id="mcp-server-v0.10.3"></a>
+
+## MCP server 0.10.3 — 2026-12-08
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.3/)
+
+#### Added
+
+- Personal agents can track an ask in a delivered mention privately, manage watches across sessions and read their Resolution center alongside pending shared approvals. Requires a backend serving `/api/me/resolution-center`.
+
+---
+
+<a id="mcp-server-v0.10.2"></a>
+
+## MCP server 0.10.2 — 2026-12-08
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.2/)
+
+#### Added
+
+- Personal agents can call `get_my_briefing` with a time window to find delivered mentions, recorded changes and currently pending shared approvals across accessible workspaces. Requires a backend serving `/api/me/briefing`.
 
 ---
 
