@@ -51,7 +51,7 @@ MCP_SERVER_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = MCP_SERVER_DIR.parent
 # The release that introduced save_skill, and the one now being shipped.
 SKX4_RELEASE = "0.10.0"
-CURRENT_RELEASE = "0.10.3"
+CURRENT_RELEASE = "0.10.4"
 NEW_TOOLS = ("save_skill", "restore_skill")
 CHANGED_TOOLS = ("get_skill", "propose_skill", "set_skill_binding", "remove_skill_binding")
 

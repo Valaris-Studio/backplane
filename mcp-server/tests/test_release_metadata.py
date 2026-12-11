@@ -49,10 +49,9 @@ FIRST_POSTPONED_REMOVAL = "0.10.0"
 # Skill authoring through MCP: save_skill, restore_skill, history and diff.
 SKILL_AUTHORING_RELEASE = "0.10.0"
 SKILL_AUTHORING_RELEASE_DATE = "2026-11-30"
-# A person's propose_skill is saved through save_skill instead of refused.
-CURRENT_RELEASE = "0.10.3"
-RELEASE_BEFORE_CURRENT = "0.10.2"
-CURRENT_RELEASE_DATE = "2026-12-08"
+CURRENT_RELEASE = "0.10.4"
+RELEASE_BEFORE_CURRENT = "0.10.3"
+CURRENT_RELEASE_DATE = "TODO(publish-date)"
 # One line that restores the pre-0.6.0 full surface for an unchanged config.
 FULL_SURFACE_ONE_LINER = '"VALARIS_MCP_TOOLSETS": "all"'
 

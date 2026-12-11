@@ -4,6 +4,26 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.4] - TODO(publish-date)
+
+### Added
+
+- `get_my_resolution_center` accepts `questions`, `paused_questions`,
+  `sent_questions` and `question_history` in addition to watches and approvals.
+  Use the section's cursor to read its next page.
+- `create_webhook` and `update_webhook` accept a destination name and a
+  `payload_format` of `generic`, `slack` or `teams`.
+
+### Security
+
+- Webhook tool calls omit argument, result and error summaries from client
+  invocation records to protect destination URLs.
+
+### Upgrade notes
+
+- Use a backend that serves workspace webhooks and personal decision sections
+  before testing these tools. Deprecated alias removal remains postponed to 0.11.0.
+
 ## [0.10.3] - 2026-12-08
 
 ### Added

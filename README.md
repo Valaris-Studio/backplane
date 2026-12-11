@@ -42,6 +42,8 @@ your team works, ready to reuse across projects.
 adds time-window briefings, private mention tracking and a Resolution center
 on Home and in workspace navigation. Personal agents can use these features
 with [MCP server 0.10.3](https://pypi.org/project/backplane-mcp/0.10.3/).
+The MCP 0.10.4 source candidate adds pagination for decision requests and webhook
+destination settings. [Try it from a local checkout](mcp-server/README.md#upgrading-from-0103).
 Self-hosters can also enable scoped remote MCP connections over HTTPS with
 the [Compose overlay](docker-compose.remote-mcp.yml).
 

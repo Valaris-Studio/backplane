@@ -205,7 +205,7 @@ switch to another project's configuration. Creating a config at an occupied
 path requires a different destination or explicitly selecting the existing
 file. The shipped example and an explicit Skip cannot launch a loop.
 
-New `uvx` configs generated from this source pin `backplane-mcp==0.10.3`. For a board with an explicit
+New `uvx` configs generated from this source pin `backplane-mcp==0.10.4`. For a board with an explicit
 completion policy, the loop checks the actual MCP launch environment, all five
 completion tools, and `get_board_loop` before dispatching work. Missing packages,
 tools, or incompatible policy responses stop setup before the next model call.

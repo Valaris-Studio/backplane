@@ -33,6 +33,22 @@ keeps its own detailed per-tool history in
 
 Merged changes that are not yet part of a published release.
 
+### MCP server 0.10.4
+
+`mcp` · Release candidate
+
+#### Added
+
+- In a personal MCP connection, page through received, paused and sent decision
+  requests and their history. Filter by workspace to narrow the results.
+- Set a name and choose signed generic JSON, Slack or Microsoft Teams Workflows
+  when creating or updating a webhook.
+
+#### Security
+
+- The MCP client omits webhook tool arguments, results and error text from
+  invocation summaries. It still records the tool name and outcome.
+
 ### Companion desktop 0.1.1-preview.4
 
 `companion` `planned beta`
