@@ -53,7 +53,7 @@
           "type": "string"
         },
         "pipeline_role": {
-          "description": "Stage role (planner, implementer, reviewer, ... or custom; max 64 chars).",
+          "description": "Stage role, built in or custom (max 64 chars).",
           "type": [
             "string",
             "null"
@@ -631,7 +631,6 @@
         },
         "description": {
           "default": "",
-          "description": "Card description.",
           "type": "string"
         },
         "due_date": {
@@ -777,7 +776,6 @@
         },
         "description": {
           "default": "",
-          "description": "Optional description.",
           "type": "string"
         },
         "name": {
@@ -868,7 +866,7 @@
           ]
         },
         "card_id": {
-          "description": "Card to link; needs board_id and a card on this board.",
+          "description": "Card to link; needs board_id.",
           "type": [
             "string",
             "null"
@@ -883,7 +881,7 @@
         },
         "content": {
           "default": "",
-          "description": "Markdown (HTML, plain text or ProseMirror JSON accepted).",
+          "description": "Markdown, HTML, plain text or ProseMirror JSON.",
           "type": "string"
         },
         "excerpt_source": {
@@ -904,7 +902,7 @@
         },
         "pinned": {
           "default": false,
-          "description": "Pin the note to the top. Agent keys are refused; pinning is a human act.",
+          "description": "Pin to the top. Human keys only.",
           "type": "boolean"
         },
         "return_content": {
@@ -913,7 +911,6 @@
           "type": "boolean"
         },
         "title": {
-          "description": "Note title.",
           "type": "string"
         },
         "workspace_slug": {
@@ -1065,7 +1062,6 @@
           "description": "Metadata dict."
         },
         "name": {
-          "description": "Resource name.",
           "type": "string"
         },
         "parent_id": {
@@ -1105,7 +1101,6 @@
           "type": "string"
         },
         "name": {
-          "description": "Team name.",
           "type": "string"
         },
         "workspace_slug": {
@@ -1623,7 +1618,7 @@
         },
         "titles_only": {
           "default": false,
-          "description": "Slim cards to id/column_id/title/status/priority/card_type/labels plus agent_presence/active_execution_id.",
+          "description": "Cards slimmed to their key fields.",
           "type": "boolean"
         },
         "workspace_slug": {
@@ -1812,6 +1807,30 @@
         "workspace_slug",
         "board_id",
         "card_id"
+      ],
+      "type": "object"
+    },
+    "get_decision_request": {
+      "properties": {
+        "board_id": {
+          "description": "Omit only for a workspace note.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "request_id": {
+          "description": "Request UUID.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "workspace_slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_slug",
+        "request_id"
       ],
       "type": "object"
     },
@@ -2055,7 +2074,7 @@
               "type": "null"
             }
           ],
-          "description": "Use questions for actionable requests, paused_questions for frozen boards, sent_questions for open requests I sent, or question_history for closed decisions."
+          "description": "One section; paused_questions are on frozen boards."
         },
         "status": {
           "default": "active",
@@ -2765,7 +2784,7 @@
           ]
         },
         "card_id": {
-          "description": "Only notes linked to this card on this board (needs board_id).",
+          "description": "Only notes linked to this card (needs board_id).",
           "type": [
             "string",
             "null"
@@ -2783,7 +2802,7 @@
               "type": "null"
             }
           ],
-          "description": "Match any listed note kind (e.g. plan, review_verdict)."
+          "description": "Any of these note kinds (e.g. plan)."
         },
         "limit": {
           "default": 25,
@@ -2792,7 +2811,7 @@
         },
         "offset": {
           "default": 0,
-          "description": "Zero-based offset; follow next_offset with the same filters.",
+          "description": "Follow next_offset with the same filters.",
           "type": "integer"
         },
         "pinned_only": {
@@ -2801,7 +2820,7 @@
           "type": "boolean"
         },
         "q": {
-          "description": "Case-insensitive search in title and body, before paging.",
+          "description": "Search title and body.",
           "type": [
             "string",
             "null"
@@ -2813,7 +2832,7 @@
           "type": "boolean"
         },
         "workspace_slug": {
-          "description": "Workspace slug (without board_id, workspace-level notes only).",
+          "description": "Without board_id, workspace notes only.",
           "type": "string"
         }
       },
@@ -3407,7 +3426,7 @@
           "type": "string"
         },
         "version": {
-          "description": "Version from list_documentation; mismatches fail explicitly.",
+          "description": "From list_documentation; a mismatch fails.",
           "type": [
             "string",
             "null"
@@ -3456,14 +3475,14 @@
           "type": "string"
         },
         "pipeline_role": {
-          "description": "Stage role whose holders are all removed (planner, implementer, ... or custom); instead of user_id.",
+          "description": "Remove every holder of this stage role, instead of user_id.",
           "type": [
             "string",
             "null"
           ]
         },
         "user_id": {
-          "description": "Participant's user UUID (one person).",
+          "description": "User UUID.",
           "type": [
             "string",
             "null"
@@ -3659,6 +3678,56 @@
       ],
       "type": "object"
     },
+    "request_decision": {
+      "properties": {
+        "board_id": {
+          "description": "Omit only for a workspace note.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "client_request_id": {
+          "description": "Retry UUID.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "question": {
+          "description": "Up to 4000 characters.",
+          "type": "string"
+        },
+        "responder": {
+          "description": "Member user id, email or name.",
+          "type": "string"
+        },
+        "source_id": {
+          "description": "Card or note UUID.",
+          "format": "uuid",
+          "type": "string"
+        },
+        "source_type": {
+          "description": "What source_id is.",
+          "enum": [
+            "card",
+            "note"
+          ],
+          "type": "string"
+        },
+        "workspace_slug": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "workspace_slug",
+        "source_type",
+        "source_id",
+        "responder",
+        "question"
+      ],
+      "type": "object"
+    },
     "request_landing": {
       "properties": {
         "board_id": {
@@ -3800,7 +3869,7 @@
     "save_skill": {
       "properties": {
         "base_version": {
-          "description": "Version this change was made on, from get_skill; omit for a new skill.",
+          "description": "From get_skill; omit for a new skill.",
           "type": [
             "integer",
             "null"
@@ -4456,7 +4525,7 @@
               "type": "null"
             }
           ],
-          "description": "Nullable fields to null: due_date, status, labels, pr_url, branch_name, git_repo_slug."
+          "description": "Fields to set to null."
         },
         "description": {
           "type": [
@@ -4921,7 +4990,7 @@
     "update_note": {
       "properties": {
         "anchor_heading": {
-          "description": "mode=\"section\" only: heading text without # marks (trimmed, case-insensitive).",
+          "description": "For section: heading text without # marks.",
           "type": [
             "string",
             "null"
@@ -4935,21 +5004,21 @@
           ]
         },
         "card_id": {
-          "description": "Card to link (on the note's board); omit to keep the link.",
+          "description": "Card to link; omit to keep the link.",
           "type": [
             "string",
             "null"
           ]
         },
         "client_request_id": {
-          "description": "Retry key (UUID): a resent identical edit replays instead of applying twice.",
+          "description": "Retry UUID: a resent identical edit replays.",
           "type": [
             "string",
             "null"
           ]
         },
         "content": {
-          "description": "Markdown (HTML, text or ProseMirror JSON accepted); required for mode=\"append\".",
+          "description": "Markdown, HTML, text or ProseMirror JSON; required for append.",
           "type": [
             "string",
             "null"
@@ -4976,7 +5045,7 @@
         },
         "mode": {
           "default": "replace",
-          "description": "\"replace\", \"append\" or \"section\".",
+          "description": "replace, append or section.",
           "type": "string"
         },
         "note_id": {
@@ -5475,5 +5544,5 @@
       "type": "object"
     }
   },
-  "instructions": "MCP server for the Backplane platform — an agentic project management system for software factory operations.\n\nENTITY HIERARCHY:\n  Workspace → Boards (projects), Notes, Resources, Channels, Members\n  Board → Columns → Cards, plus Definitions, Notes, Resources, Git Repos, Activity\n\nROLES & WORKFLOWS:\n  This server supports 4 specialized roles, each with dedicated prompts:\n\n  Project Initializer (prompt: init_project)\n    Bootstrap a project from a brief → board, columns, definition, cards, notes, channels.\n\n  Secretary / Manager (prompts: standup, triage, status)\n    Analyze board state, generate reports, identify risks, suggest actions.\n\n  Architect / Orchestrator (prompts: plan_work, decompose_card, sprint)\n    Decompose objectives into cards, break down large cards, plan sprints.\n\n  Coding Agent (prompts: pickup, implement, ship)\n    Claim cards, implement changes, move through the board lifecycle.\n\n    Pickup (Pipeline mode): `next_assignment` is THE\n    pickup path — never search+claim manually. The backend scheduler\n    applies all role-aware filters (column type, label, participant,\n    untyped-column exclusion, role-scoped preconditions like open-PR\n    gating) and atomically returns one reserved card plus its bundled\n    context (board, column, repo, default branch, stage_action).\n    Pickup (Loop mode): the board's configured prompt owns selection,\n    dependency checks and search_cards + move_card. There is no atomic reservation;\n    do not call next_assignment. completion_query stops the run; it is not\n    a selection filter. Apply the prompt's scope to every candidate read.\n    Pickup (Interactive agents/humans): claiming = move_card into the\n    column resolved by column_type (never by column NAME) +\n    add_card_participant (see the pickup prompt). At claim time, call\n    get_card(include_context=True) for the labelled bootstrap snapshot and\n    declared omissions. This is interactive context, not pipeline delivery. Never call\n    `next_assignment` interactively.\n\nGETTING STARTED:\n  1. Start any workflow with get_project_context — returns definition, board summary, notes, git repos, and recent activity in one call.\n  2. Use the appropriate prompt for your role (e.g., invoke the \"standup\" prompt).\n  3. Follow the phased instructions in the prompt (GATHER → ANALYZE → ACT → VERIFY).\n\nCOMPOSITE TOOLS (use these to reduce round-trips):\n  get_project_context: Full board briefing in one call (definition + summary + notes + repos + activity)\n  next_assignment: Backend-owned scheduler — atomically reserve the next eligible card for a role; replaces runner-side search+claim\n  search_cards: Text search and filter cards (by priority, type, status, label, assignee, overdue)\n  get_board_health: Computed metrics — health score, stale/overdue/unassigned cards, velocity\n  bulk_create_cards: Create up to 50 cards in one request (essential for plan_work)\n  list_executions: Run history for a workspace (status/runner/role/card filters compose; status=\"inflight\" surfaces zombie rows — verify a row's agent_id before cancel_execution)\n  list_approvals: Discover approval requests without an approval_id in hand (status=\"pending\" for approvers), then decide_approval\n\nCOMMON WORKFLOWS:\n  New project: init_project prompt, or manually: create_board → create_column × N → update_definition → create_card × N\n  Daily standup: standup prompt, or: get_board_health → get_workspace_metrics → list_activity → create_note\n  Sprint planning: sprint prompt, or: get_project_context → move_card × N into the sprint staging column (the backlog-typed column nearest the active-typed one by position; boards with a single backlog-typed column skip the move and mark sprint membership via due_date + a \"sprint\" label) → add_card_participant\n  Card lifecycle: interactive pickup → implement → ship prompts; pipeline mode uses next_assignment → log_execution_start and configured stages; loop mode follows its configured prompt and backend completion gates\n\nCOMPLETION POLICY:\n  get_completion_policy resolves board > workspace > legacy whole-object policy.\n  get_completion_status reads current exact candidate acceptance and public attempts.\n  submit_completion_candidate records this source execution and the real open PR\n  or operator-selected evidence. request_landing requests authorized queue landing.\n  retry_completion schedules a fresh failed phase. Independent source review and\n  exact merged-commit validation are separate gates. A merge alone is not Done.\n  Only human workspace admins select policy or evidence-only mode. Review/validation\n  claim, lease and result operations belong to the runner control plane, never tools.\n\nSKILLS:\n  Skills are versioned procedural knowledge bundles — a SKILL.md plus text support files — living in the workspace library. Boards select from that library via bindings; a board's EFFECTIVE set is its enabled bindings resolved to a published version (pin or latest). list_skills(board_id) shows the effective set; list_skill_bindings_raw shows the raw operator rows.\n  Interactive agents install skills themselves: list_skills for the board's effective set → get_skill for each → write every file verbatim into your local skills dir. Pipeline/loop runners skip this — the runner pre-materializes the board's effective set into the repo automatically.\n  Skill authoring: save_skill creates a skill or saves a new version. A person or interactive agent with skill rights publishes directly; a runner's save waits for approval by a workspace member with skill rights (loop runners only on boards with skills_proposal_enabled, see set_board_loop). People's sessions use save_skill; propose_skill is for runners without save_skill. To improve a skill, read it with get_skill and pass its version as base_version. get_skill(history=true) lists its versions, diff_from compares two of them and restore_skill republishes an earlier one; restore_skill needs enable_toolsets(toolset_ids=[\"skills\"]) first. The skill_from_thread and improve_skill prompts walk through both cases.\n  Agent-linked keys are refused by restore_skill, the binding tools and activate_catalog_skill.\n\nDISCOVERY & IDENTITY:\n  get_server_info: this server's version + full tool surface + which tools are enabled in THIS session (toolsets ∩ allowlist) + backend reachability. Call it when a tool seems \"missing\" — usually a toolset outside the current hand (widen with enable_toolsets) or version/allowlist drift, not an actual gap. Retired tools stay callable for one minor version as deprecated aliases (deprecated_aliases names them with their replacement); they are outside every toolset and every result they return carries `_deprecated`.\n  Toolsets: the initial hand comes from VALARIS_MCP_TOOLSETS (unset = the interactive default hand; a runner launch that sets only VALARIS_MCP_ALLOWLIST gets every toolset — the allowlist is its hand). To use a tool outside the hand, call enable_toolsets(toolset_ids=[...]) — it widens THIS session at runtime and the server requests tools/list_changed, but notification delivery does not prove your client refreshed its catalog. If tools remain absent, apply enable_toolsets.restart_env to the MCP server startup configuration, restart the server/connection and start a new agent session (remote HTTP requires the server operator). The allowlist is a ceiling it never lifts. get_server_info.toolsets shows what is loaded and what else exists.\n  whoami: the current user behind this session (id/email/name) — distinct from get_agent_config (the runner's identity).\n  list_workspace_members: resolve members by name/email → user_id (get_workspace does NOT return members). Needed before adding card participants.\n\nNEAR-NEIGHBOUR TOOLS (pick by contract, not by name):\n  Merge queue: enqueue_pr_for_merge enqueues a card's PR for the first time; enqueue_for_merge only re-queues an EXISTING entry after conflict consolidation (404 without one).\n  Board loop: get_board_loop is the complete loop config (prompts, tools, rails, state); get_board_loop_binding_raw is only the raw template binding (template, version, slot values, drift) and 404s not_bound on raw prompts. Edit either via set_board_loop.\n  Loop templates (ref = system slug or template UUID): get_loop_template(view=...) is every read — \"full\" (default), \"profile\" (identity + track record), \"preview\" (render prompts for a board without binding), \"fit\" (board pre-flight; apply_loop_template_fixes closes its fix_ids), \"lint\" (repo-specific facts); export_loop_template/import_loop_template move a template envelope between workspaces (import is a dry run by default). Creating, editing, publishing, duplicating, archiving, restoring, importing and apply_loop_template_fixes are admin + human keys only (runner keys get 403). The fit, preview and lint views, export and apply_fixes act on the DRAFT half; binding a board reads the PUBLISHED version, so a draft-only requirement means \"publish first\".\n  Runner levers: pause_agent for containment (in-flight card still finishes; cancel_execution ends a stuck one), update_agent(is_active=false) for retirement, restart_agent to relaunch on fresh config, update_agent(hard_delete=true) only to erase a runner that should never have existed. get_agent_budget_status is the per-runner spend view; get_workspace_metrics(view=\"cost\") the workspace-wide one.\n\nKEY CONVENTIONS:\n  - All tools require workspace_slug — get it from list_workspaces\n  - Cards need column_id — get it from get_board which returns columns with their IDs\n  - Columns carry a semantic column_type (backlog, active, review, done, blocked, or null = untyped) — resolve movement/claim targets by column_type, never by display name\n  - card_id on card and dependency tools, and note_id on get_note, accept a full UUID or a unique id PREFIX (≥4 chars) resolved within the board/scope; an ambiguous prefix errors listing the candidates.\n  - Card dependencies gate next_assignment: a card is eligible only once every prerequisite sits in a done-typed column. get_card_dependency_status answers \"is it unblocked?\"; run validate_board_dependencies before sprint planning or when a card seems stuck.\n  - On rework, clear the stale stage by pipeline_role (remove_card_participant(pipeline_role=...)), not by user_id — in multi-runner deployments the implementer is a different user than the mediator.\n  - move_card uses fractional indexing: position is a float between neighbors\n  - Notes and Resources have dual scope: pass board_id for board-level, omit for workspace-level\n  - Reading notes: get_note(note_id) for one note; add format=\"markdown\" for readable, token-cheap content instead of raw ProseMirror JSON. list_notes(summary_only=True) drops bodies when you only need titles.\n  - Writing notes: send bodies as markdown (#–### headings, **bold**, *italic*, `code`, fenced code, -/1. lists, [links](url), > quotes); the backend normalizes markdown, HTML, plain text or ProseMirror JSON into canonical ProseMirror — never hand-encode ProseMirror. update_note has three modes: mode=\"replace\" (default) REPLACES the whole body; mode=\"append\" adds blocks at the end (additive — a retry appends twice); mode=\"section\" + anchor_heading rewrites one heading's section (idempotent). Prefer append/section for logs, trackers and long pinned notes.\n  - Definitions are per-board: content is structured JSON (shallow-merged on update)\n  - Definition content schema: objectives, tech_stack, constraints, no_gos, acceptance_criteria, timeline, team, references\n\nENUMS:\n  card_type: task, issue, feature, bug\n  priority: none, low, medium, high, urgent\n  participant_role: hero (responsible), viewer, stakeholder, helper\n  member_role: owner, admin, member, viewer\n  channel_type: email, slack, whatsapp, phone, website, other\n  resource_type: file, folder\n  git_provider: github, gitlab, bitbucket, gitea, other\n  entity_type (activity): board, column, card, note, resource, definition, channel, git_repo, workspace, member, agent\n  action (activity): created, updated, deleted, moved, uploaded, archived, added_member, removed_member, dependency_added, dependency_removed, dependencies_replaced, task_run\n  webhook events: activity.<entity>.<action> (e.g. activity.card.moved, activity.note.updated; member events are activity.member.added_member / activity.member.removed_member), approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed. Bare card.*/column.* names are deprecated aliases of activity.card.*/activity.column.*."
+  "instructions": "MCP server for the Backplane platform — an agentic project management system for software factory operations.\n\nENTITY HIERARCHY:\n  Workspace → Boards (projects), Notes, Resources, Channels, Members\n  Board → Columns → Cards, plus Definitions, Notes, Resources, Git Repos, Activity\n\nROLES & WORKFLOWS:\n  This server supports 4 specialized roles, each with dedicated prompts:\n\n  Project Initializer (prompt: init_project)\n    Bootstrap a project from a brief → board, columns, definition, cards, notes, channels.\n\n  Secretary / Manager (prompts: standup, triage, status)\n    Analyze board state, generate reports, identify risks, suggest actions.\n\n  Architect / Orchestrator (prompts: plan_work, decompose_card, sprint)\n    Decompose objectives into cards, break down large cards, plan sprints.\n\n  Coding Agent (prompts: pickup, implement, ship)\n    Claim cards, implement changes, move through the board lifecycle.\n\n    Pickup (Pipeline mode): `next_assignment` is THE\n    pickup path — never search+claim manually. The backend scheduler\n    applies all role-aware filters (column type, label, participant,\n    untyped-column exclusion, role-scoped preconditions like open-PR\n    gating) and atomically returns one reserved card plus its bundled\n    context (board, column, repo, default branch, stage_action).\n    Pickup (Loop mode): the board's configured prompt owns selection,\n    dependency checks and search_cards + move_card. There is no atomic reservation;\n    do not call next_assignment. completion_query stops the run; it is not\n    a selection filter. Apply the prompt's scope to every candidate read.\n    Pickup (Interactive agents/humans): claiming = move_card into the\n    column resolved by column_type (never by column NAME) +\n    add_card_participant (see the pickup prompt). At claim time, call\n    get_card(include_context=True) for the labelled bootstrap snapshot and\n    declared omissions. This is interactive context, not pipeline delivery. Never call\n    `next_assignment` interactively.\n\nGETTING STARTED:\n  1. Start any workflow with get_project_context — returns definition, board summary, notes, git repos, and recent activity in one call.\n  2. Use the appropriate prompt for your role (e.g., invoke the \"standup\" prompt).\n  3. Follow the phased instructions in the prompt (GATHER → ANALYZE → ACT → VERIFY).\n\nCOMPOSITE TOOLS (use these to reduce round-trips):\n  get_project_context: Full board briefing in one call (definition + summary + notes + repos + activity)\n  next_assignment: Backend-owned scheduler — atomically reserve the next eligible card for a role; replaces runner-side search+claim\n  search_cards: Text search and filter cards (by priority, type, status, label, assignee, overdue)\n  get_board_health: Computed metrics — health score, stale/overdue/unassigned cards, velocity\n  bulk_create_cards: Create up to 50 cards in one request (essential for plan_work)\n  list_executions: Run history for a workspace (status/runner/role/card filters compose; status=\"inflight\" surfaces zombie rows — verify a row's agent_id before cancel_execution)\n  list_approvals: Discover approval requests without an approval_id in hand (status=\"pending\" for approvers), then decide_approval\n\nCOMMON WORKFLOWS:\n  New project: init_project prompt, or manually: create_board → create_column × N → update_definition → create_card × N\n  Daily standup: standup prompt, or: get_board_health → get_workspace_metrics → list_activity → create_note\n  Sprint planning: sprint prompt, or: get_project_context → move_card × N into the sprint staging column (the backlog-typed column nearest the active-typed one by position; boards with a single backlog-typed column skip the move and mark sprint membership via due_date + a \"sprint\" label) → add_card_participant\n  Card lifecycle: interactive pickup → implement → ship prompts; pipeline mode uses next_assignment → log_execution_start and configured stages; loop mode follows its configured prompt and backend completion gates\n\nCOMPLETION POLICY:\n  get_completion_policy resolves board > workspace > legacy whole-object policy.\n  get_completion_status reads current exact candidate acceptance and public attempts.\n  submit_completion_candidate records this source execution and the real open PR\n  or operator-selected evidence. request_landing requests authorized queue landing.\n  retry_completion schedules a fresh failed phase. Independent source review and\n  exact merged-commit validation are separate gates. A merge alone is not Done.\n  Only human workspace admins select policy or evidence-only mode. Review/validation\n  claim, lease and result operations belong to the runner control plane, never tools.\n\nSKILLS:\n  Skills are versioned procedural knowledge bundles — a SKILL.md plus text support files — living in the workspace library. Boards select from that library via bindings; a board's EFFECTIVE set is its enabled bindings resolved to a published version (pin or latest). list_skills(board_id) shows the effective set; list_skill_bindings_raw shows the raw operator rows.\n  Interactive agents install skills themselves: list_skills for the board's effective set → get_skill for each → write every file verbatim into your local skills dir. Pipeline/loop runners skip this — the runner pre-materializes the board's effective set into the repo automatically.\n  Skill authoring: save_skill creates a skill or saves a new version. A person or interactive agent with skill rights publishes directly; a runner's save waits for approval by a workspace member with skill rights (loop runners only on boards with skills_proposal_enabled, see set_board_loop). People's sessions use save_skill; propose_skill is for runners without save_skill. To improve a skill, read it with get_skill and pass its version as base_version. get_skill(history=true) lists its versions, diff_from compares two of them and restore_skill republishes an earlier one; restore_skill needs enable_toolsets(toolset_ids=[\"skills\"]) first. The skill_from_thread and improve_skill prompts walk through both cases.\n  Agent-linked keys are refused by restore_skill, the binding tools and activate_catalog_skill.\n\nDISCOVERY & IDENTITY:\n  get_server_info: this server's version + full tool surface + which tools are enabled in THIS session (toolsets ∩ allowlist) + backend reachability. Call it when a tool seems \"missing\" — usually a toolset outside the current hand (widen with enable_toolsets) or version/allowlist drift, not an actual gap. Retired tools stay callable for one minor version as deprecated aliases (deprecated_aliases names them with their replacement); they are outside every toolset and every result they return carries `_deprecated`.\n  Toolsets: the initial hand comes from VALARIS_MCP_TOOLSETS (unset = the interactive default hand; a runner launch that sets only VALARIS_MCP_ALLOWLIST gets every toolset — the allowlist is its hand). To use a tool outside the hand, call enable_toolsets(toolset_ids=[...]) — it widens THIS session at runtime and the server requests tools/list_changed, but notification delivery does not prove your client refreshed its catalog. If tools remain absent, apply enable_toolsets.restart_env to the MCP server startup configuration, restart the server/connection and start a new agent session (remote HTTP requires the server operator). The allowlist is a ceiling it never lifts. get_server_info.toolsets shows what is loaded and what else exists.\n  whoami: the current user behind this session (id/email/name) — distinct from get_agent_config (the runner's identity).\n  list_workspace_members: resolve members by name/email → user_id (get_workspace does NOT return members). Needed before adding card participants.\n\nNEAR-NEIGHBOUR TOOLS (pick by contract, not by name):\n  Merge queue: enqueue_pr_for_merge enqueues a card's PR for the first time; enqueue_for_merge only re-queues an EXISTING entry after conflict consolidation (404 without one).\n  Board loop: get_board_loop is the complete loop config (prompts, tools, rails, state); get_board_loop_binding_raw is only the raw template binding (template, version, slot values, drift) and 404s not_bound on raw prompts. Edit either via set_board_loop.\n  Loop templates (ref = system slug or template UUID): get_loop_template(view=...) is every read — \"full\" (default), \"profile\" (identity + track record), \"preview\" (render prompts for a board without binding), \"fit\" (board pre-flight; apply_loop_template_fixes closes its fix_ids), \"lint\" (repo-specific facts); export_loop_template/import_loop_template move a template envelope between workspaces (import is a dry run by default). Creating, editing, publishing, duplicating, archiving, restoring, importing and apply_loop_template_fixes are admin + human keys only (runner keys get 403). The fit, preview and lint views, export and apply_fixes act on the DRAFT half; binding a board reads the PUBLISHED version, so a draft-only requirement means \"publish first\".\n  Decisions vs approvals: request_decision asks a person (user id, email or name) to decide on a card or note, sent as you in one call; only that person answers, signed in to Backplane. get_my_resolution_center shows the outcome (sent_questions while open, question_history once closed). request_approval asks for human approval of a high-impact agent action.\n  Runner levers: pause_agent for containment (in-flight card still finishes; cancel_execution ends a stuck one), update_agent(is_active=false) for retirement, restart_agent to relaunch on fresh config, update_agent(hard_delete=true) only to erase a runner that should never have existed. get_agent_budget_status is the per-runner spend view; get_workspace_metrics(view=\"cost\") the workspace-wide one.\n\nKEY CONVENTIONS:\n  - All tools require workspace_slug — get it from list_workspaces\n  - Cards need column_id — get it from get_board which returns columns with their IDs\n  - Columns carry a semantic column_type (backlog, active, review, done, blocked, or null = untyped) — resolve movement/claim targets by column_type, never by display name\n  - card_id on card and dependency tools, and note_id on get_note, accept a full UUID or a unique id PREFIX (≥4 chars) resolved within the board/scope; an ambiguous prefix errors listing the candidates.\n  - Card dependencies gate next_assignment: a card is eligible only once every prerequisite sits in a done-typed column. get_card_dependency_status answers \"is it unblocked?\"; run validate_board_dependencies before sprint planning or when a card seems stuck.\n  - On rework, clear the stale stage by pipeline_role (remove_card_participant(pipeline_role=...)), not by user_id — in multi-runner deployments the implementer is a different user than the mediator.\n  - move_card uses fractional indexing: position is a float between neighbors\n  - Notes and Resources have dual scope: pass board_id for board-level, omit for workspace-level\n  - Reading notes: get_note(note_id) for one note; add format=\"markdown\" for readable, token-cheap content instead of raw ProseMirror JSON. list_notes(summary_only=True) drops bodies when you only need titles.\n  - Writing notes: send bodies as markdown (#–### headings, **bold**, *italic*, `code`, fenced code, -/1. lists, [links](url), > quotes); the backend normalizes markdown, HTML, plain text or ProseMirror JSON into canonical ProseMirror — never hand-encode ProseMirror. update_note has three modes: mode=\"replace\" (default) REPLACES the whole body; mode=\"append\" adds blocks at the end (additive — a retry appends twice); mode=\"section\" + anchor_heading rewrites one heading's section (idempotent). Prefer append/section for logs, trackers and long pinned notes.\n  - Definitions are per-board: content is structured JSON (shallow-merged on update)\n  - Definition content schema: objectives, tech_stack, constraints, no_gos, acceptance_criteria, timeline, team, references\n\nENUMS:\n  card_type: task, issue, feature, bug\n  priority: none, low, medium, high, urgent\n  participant_role: hero (responsible), viewer, stakeholder, helper\n  member_role: owner, admin, member, viewer\n  channel_type: email, slack, whatsapp, phone, website, other\n  resource_type: file, folder\n  git_provider: github, gitlab, bitbucket, gitea, other\n  entity_type (activity): board, column, card, note, resource, definition, channel, git_repo, workspace, member, agent\n  action (activity): created, updated, deleted, moved, uploaded, archived, added_member, removed_member, dependency_added, dependency_removed, dependencies_replaced, task_run\n  webhook events: activity.<entity>.<action> (e.g. activity.card.moved, activity.note.updated; member events are activity.member.added_member / activity.member.removed_member), approval.created, approval.updated, execution.started, execution.completed, agent.status_changed, config.changed, cost.threshold_crossed. Bare card.*/column.* names are deprecated aliases of activity.card.*/activity.column.*."
 }

@@ -12,6 +12,7 @@ import { decisionRowBoard } from "./decision-links";
 import { PageStatus } from "./CenterPage";
 import { accessLost, useResolutionDrafts } from "./drafts";
 import {
+  agentAttribution,
   decisionPath,
   decisionOrigin,
   outcomeAttribution,
@@ -145,10 +146,11 @@ function AuthorizedDecision({
         {item.question}
       </p>
       <p className="text-sm text-muted-foreground">
-        {t("decision.fromTo", {
-          from: item.sender_name,
-          to: item.responder_name,
-        })}{" "}
+        {agentAttribution(item, owner, t) ??
+          t("decision.fromTo", {
+            from: item.sender_name,
+            to: item.responder_name,
+          })}{" "}
         ·{" "}
         <Link className="underline" to={decisionOrigin(item, board)}>
           {item.source_title || t("decision.openSource")}

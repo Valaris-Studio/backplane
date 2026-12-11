@@ -233,6 +233,18 @@ docker compose -f docker-compose.prod.yml -f docker-compose.remote-mcp.yml ps`}
                 <code>get_my_resolution_center</code>
               </td>
             </tr>
+            <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4">
+                Ask a workspace member for a decision as the person, and read
+                the decision requests they sent or received
+              </td>
+              <td className="py-3 pr-4">
+                <code>decisions:request</code>
+              </td>
+              <td className="py-3 pr-4">
+                <code>request_decision</code>, <code>get_decision_request</code>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -256,6 +268,32 @@ docker compose -f docker-compose.prod.yml -f docker-compose.remote-mcp.yml ps`}
         are left out; with All boards, everything in the workspace counts.
         Tracking an ask, closing it and deciding an approval stay in
         Backplane.
+      </p>
+      <p>
+        The permission Ask for decisions as you lets the agent send a decision
+        request as the person, in one call and with no confirmation in
+        Backplane. Backplane records that the person's agent sent it and
+        through which connection, and the person asked sees that too: the
+        request shows that the person's agent asked and the name of the
+        connection it used. A person's own agent may also ask that same person.
+        Only the person asked can answer, signed in to Backplane: no connection
+        or API key answers, declines or closes a request. Sending a request
+        approves nothing and starts no work. Every request over a connection
+        carries a request id, <code>client_request_id</code>, so a retry
+        returns the same request and the person is notified once.
+      </p>
+      <p>
+        Every role may grant it. The agent sends and reads decision requests
+        only on cards, and on notes that are on a card, of the boards the
+        connection reaches; it sends only where the person's role allows
+        changes. Requests about a board note that is on no card, or about a
+        workspace note, stay in the app and with a personal API key. With{" "}
+        <code>resolution:read</code> as well,{" "}
+        <code>get_my_resolution_center</code> also lists those requests. A
+        connection that has <code>resolution:read</code> without it stays read
+        only and shows no decision requests. To add it to a connection made
+        earlier, the person opens Connected agents in the account menu, chooses
+        Edit access and ticks Ask for decisions as you.
       </p>
       <p>
         Some work stays with people and with local connections that use an API

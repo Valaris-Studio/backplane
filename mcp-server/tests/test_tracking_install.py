@@ -320,6 +320,7 @@ async def test_lifespan_installs_hand_inside_tracking(restore_singleton_manager,
 @pytest.mark.parametrize("tool", [
     "get_my_resolution_center", "create_personal_watch",
     "update_personal_watch", "delete_personal_watch",
+    "request_decision", "get_decision_request",
 ])
 async def test_private_follow_up_never_enqueues_shared_invocation(tool):
     original = AsyncMock(return_value="owner-only answer")

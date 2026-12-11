@@ -4,7 +4,7 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from sqlalchemy import and_, case, func, or_, select, tuple_
+from sqlalchemy import and_, case, func, or_, select, true, tuple_
 
 from app.models.approvals.approval import (
     ApprovalCategory,
@@ -13,6 +13,7 @@ from app.models.approvals.approval import (
 )
 from app.models.kanban.board import Board
 from app.models.kanban.card import Card
+from app.models.notes.kinds import USER_NOTE
 from app.models.notes.note import Note
 from app.models.notifications.notification import Notification
 from app.models.workspace import Workspace, WorkspaceMember
@@ -31,6 +32,9 @@ class PersonalSources:
 
     def board_scope(self, workspace_id, board_id):
         return True
+
+    def decision_source_scope(self, source_type, note_card_id, note_kind):
+        return true()
 
     def workspace_ids(self):
         # A selectable, not a cached list. Every page and aggregate checks
@@ -152,6 +156,14 @@ class GrantScopedSources(PersonalSources):
         return or_(
             workspace_id.in_(sorted(self.all_boards_workspace_ids)),
             board_id.in_(sorted(self.chosen_board_ids)),
+        )
+
+    def decision_source_scope(self, source_type, note_card_id, note_kind):
+        # A decision request names its source: only one this connection can
+        # open, a card or an ordinary note on a card.
+        return or_(
+            source_type == "card",
+            and_(note_card_id.is_not(None), note_kind == USER_NOTE),
         )
 
     def mention_references(self):

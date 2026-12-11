@@ -34,6 +34,10 @@ export interface Decision {
   outcome?: "answered" | "declined" | "resolved" | null;
   resolution_note?: string | null;
   answer?: string | null;
+  // Older servers omit both: every request they sent came from a person.
+  origin?: "person" | "agent";
+  // The API key or connection the sender's agent used.
+  requested_via?: string | null;
 }
 
 // Observe the profile already fetched by the app shell. Older servers omit
@@ -58,6 +62,29 @@ export function outcomeAttribution(item: Decision, t: TFunction) {
       name: item.responder_name,
     },
   );
+}
+
+const AGENT_ATTRIBUTION = {
+  toOther: { via: "decision.agentAsked", plain: "decision.agentAskedNoVia" },
+  fromOwner: { via: "decision.yourAgentAsked", plain: "decision.yourAgentAskedNoVia" },
+  ownerAskedThemself: { via: "decision.yourAgentAskedYou", plain: "decision.yourAgentAskedYouNoVia" },
+} as const;
+
+// An agent's request is never worded as one the person sent by hand.
+export function agentAttribution(item: Decision, owner: string, t: TFunction) {
+  if (item.origin !== "agent") return null;
+  const via = item.requested_via?.trim();
+  const keys =
+    item.sender_id !== owner
+      ? AGENT_ATTRIBUTION.toOther
+      : item.responder_id === owner
+        ? AGENT_ATTRIBUTION.ownerAskedThemself
+        : AGENT_ATTRIBUTION.fromOwner;
+  return t(via ? keys.via : keys.plain, {
+    from: item.sender_name,
+    to: item.responder_name,
+    via,
+  });
 }
 
 export type QuestionSection =

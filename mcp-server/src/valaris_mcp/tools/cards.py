@@ -133,7 +133,6 @@ async def create_card(
         board_id: Board UUID.
         column_id: Target column UUID.
         title: Max 500 characters.
-        description: Card description.
         card_type: task|issue|feature|bug.
         priority: none|low|medium|high|urgent.
         due_date: YYYY-MM-DD.
@@ -205,7 +204,7 @@ async def update_card(
         pr_url: PR the card shipped as.
         branch_name: Branch the work landed on.
         git_repo_slug: Target repo slug on multi-repo boards.
-        clear_fields: Nullable fields to null: due_date, status, labels, pr_url, branch_name, git_repo_slug.
+        clear_fields: Fields to set to null.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
@@ -306,14 +305,14 @@ async def add_card_participant(
     pipeline_role: str | None = None,
     ctx: Context = None,
 ) -> str:
-    """Add a participant to a card. Idempotent; a NULL pipeline_role on an existing row is backfilled. See docs.
+    """Add a participant to a card. Idempotent. See docs.
 
     Args:
         board_id: Board UUID.
         card_id: Card UUID or id prefix.
         user_id: User UUID.
         role: hero (responsible)|viewer|stakeholder|helper.
-        pipeline_role: Stage role (planner, implementer, reviewer, ... or custom; max 64 chars).
+        pipeline_role: Stage role, built in or custom (max 64 chars).
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
@@ -336,13 +335,13 @@ async def remove_card_participant(
     pipeline_role: str | None = None,
     ctx: Context = None,
 ) -> str:
-    """Remove one participant by user_id, or every holder of a pipeline_role (pass exactly one). Idempotent. See docs.
+    """Remove one participant by user_id, or by pipeline_role (pass exactly one). Idempotent. See docs.
 
     Args:
         board_id: Board UUID.
         card_id: Card UUID or id prefix.
-        user_id: Participant's user UUID (one person).
-        pipeline_role: Stage role whose holders are all removed (planner, implementer, ... or custom); instead of user_id.
+        user_id: User UUID.
+        pipeline_role: Remove every holder of this stage role, instead of user_id.
     """
     if bool(user_id) == bool(pipeline_role):
         return json.dumps(

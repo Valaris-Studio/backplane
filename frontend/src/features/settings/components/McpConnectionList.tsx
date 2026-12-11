@@ -8,7 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import { useAuthModes } from "@/features/auth/api/use-auth-modes";
-import { CARDS_WRITE, NOTES_WRITE, OFFLINE_ACCESS, RESOLUTION_READ } from "@/features/mcp-connect/scopes";
+import {
+  CARDS_WRITE,
+  DECISIONS_REQUEST,
+  NOTES_WRITE,
+  OFFLINE_ACCESS,
+  RESOLUTION_READ,
+} from "@/features/mcp-connect/scopes";
 import { joinNames } from "@/features/mcp-connect/workspace-access";
 import type { McpConnection, McpConnectionStatus } from "@/types/mcp-connection";
 import {
@@ -296,6 +302,16 @@ function ConnectionFacts({ connection }: { connection: McpConnection }) {
         <ul>
           <li>{t("settings.mcpConnections.readBoards")}</li>
           {connection.scopes.includes(RESOLUTION_READ) ? <li>{t("settings.mcpConnections.readResolution")}</li> : null}
+          {connection.scopes.includes(DECISIONS_REQUEST) ? (
+            <li>
+              {t("settings.mcpConnections.requestDecisions")}
+              {pausedIn ? (
+                <span className="block text-muted-foreground">
+                  {t("settings.mcpConnections.decisionsPaused", { workspaces: pausedIn })}
+                </span>
+              ) : null}
+            </li>
+          ) : null}
           {connection.scopes.includes(NOTES_WRITE) ? (
             <li>
               {t("settings.mcpConnections.leaveNotes")}

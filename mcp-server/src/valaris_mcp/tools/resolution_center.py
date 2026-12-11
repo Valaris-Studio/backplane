@@ -7,10 +7,23 @@ import json
 from typing import Literal
 from uuid import UUID
 
+import httpx
 from mcp.server.fastmcp import Context
 
-from valaris_mcp.errors import handle_api_errors
+from valaris_mcp.errors import api_error_payload, handle_api_errors
 from valaris_mcp.server import mcp
+
+# Refusals that name the responder: the person has to say who they meant.
+RESPONDER_REFUSAL_HINTS = {
+    "decision_responder_ambiguous": (
+        "Nothing was sent. Several members match: ask the person which one they mean, "
+        "then call again with that candidate's user_id or email as responder."
+    ),
+    "decision_responder_not_found": (
+        "Nothing was sent. No member of this workspace matches responder: ask the person "
+        "who they mean, then call again with their user id, email or name."
+    ),
+}
 
 
 @mcp.tool()
@@ -37,8 +50,7 @@ async def get_my_resolution_center(
     Args:
         workspace: Filter by workspace slug.
         status: Watch lifecycle filter.
-        section: Use questions for actionable requests, paused_questions for frozen boards,
-            sent_questions for open requests I sent, or question_history for closed decisions.
+        section: One section; paused_questions are on frozen boards.
         cursor: Continue with the original filters.
         limit: Page size, 1–100.
         notification_id: Source mode. Pass only the delivered mention UUID.
@@ -70,6 +82,121 @@ async def get_my_resolution_center(
         "Continue each section using its cursor and original filters. Watches are private."
     )
     return json.dumps(result, default=str)
+
+
+# The backend's limit on a responder reference; checked here, not in the
+# schema, so the listing pays no bytes for it.
+RESPONDER_MAX_LENGTH = 320
+
+
+def _invalid_argument(argument: str, expected: str) -> str:
+    return json.dumps(
+        {
+            "error": True,
+            "error_code": "invalid_argument",
+            "argument": argument,
+            "message": f"{argument} must be {expected}. Nothing was sent.",
+        },
+        indent=2,
+    )
+
+
+def _decision_requests(client, workspace_slug: str, board_id: str | None) -> str:
+    where = client.board(workspace_slug, board_id) if board_id else client.ws(workspace_slug)
+    return f"{where}/decision-requests"
+
+
+def _sent_hint(receipt: dict, board_id: str | None) -> str:
+    responder = receipt.get("responder_name") or "the responder"
+    # get_my_resolution_center is in the default hand; get_decision_request is not.
+    read_later = (
+        "Read the outcome later with get_my_resolution_center: section sent_questions "
+        "while it is open, question_history once it is closed. get_decision_request "
+        f"(activity toolset) reads it by id: request_id {receipt['id']}"
+        + (f", board_id {board_id}." if board_id else ".")
+    )
+    if receipt.get("delivery") == "already_sent":
+        return (
+            f"This request was already sent to {responder}: nothing new was sent and they "
+            f"were not notified again. {read_later}"
+        )
+    return (
+        f"Sent to {responder}. Only they can answer, signed in to Backplane; url opens "
+        f"the request. {read_later}"
+    )
+
+
+@mcp.tool()
+@handle_api_errors
+async def request_decision(
+    workspace_slug: str,
+    source_type: Literal["card", "note"],
+    source_id: UUID,
+    responder: str,
+    question: str,
+    board_id: str | None = None,
+    client_request_id: str | None = None,
+    ctx: Context = None,
+) -> str:
+    """Ask a member to decide on a card or note, sent as me at once. Only they answer, in Backplane. To approve an agent's action, use request_approval.
+
+    Args:
+        source_type: What source_id is.
+        source_id: Card or note UUID.
+        responder: Member user id, email or name.
+        question: Up to 4000 characters.
+        board_id: Omit only for a workspace note.
+        client_request_id: Retry UUID.
+    """
+    if len(responder) > RESPONDER_MAX_LENGTH:
+        return _invalid_argument("responder", f"at most {RESPONDER_MAX_LENGTH} characters")
+    body = {
+        "source_type": source_type,
+        "source_id": str(source_id),
+        "responder": responder,
+        "question": question,
+    }
+    if client_request_id is not None:
+        # The backend's private route would refuse it only as "Invalid request".
+        try:
+            body["client_request_id"] = str(UUID(client_request_id))
+        except ValueError:
+            return _invalid_argument("client_request_id", "a UUID you generate once per request")
+    client = ctx.request_context.lifespan_context.client
+    try:
+        receipt = await client.post(_decision_requests(client, workspace_slug, board_id), body)
+    except httpx.HTTPStatusError as error:
+        refusal = api_error_payload(error)
+        hint = RESPONDER_REFUSAL_HINTS.get(refusal.get("error_code"))
+        if hint is None:
+            raise
+        refusal["_hint"] = hint
+        return json.dumps(refusal, indent=2, default=str)
+    receipt["_hint"] = _sent_hint(receipt, board_id)
+    return json.dumps(receipt, indent=2, default=str)
+
+
+@mcp.tool()
+@handle_api_errors
+async def get_decision_request(
+    workspace_slug: str,
+    request_id: UUID,
+    board_id: str | None = None,
+    ctx: Context = None,
+) -> str:
+    """Read a decision request I sent or received, with its outcome once answered.
+
+    Args:
+        request_id: Request UUID.
+        board_id: Omit only for a workspace note.
+    """
+    client = ctx.request_context.lifespan_context.client
+    decision = await client.get(
+        f"{_decision_requests(client, workspace_slug, board_id)}/{request_id}"
+    )
+    if decision.get("outcome") is None:
+        decision["_hint"] = "Not answered yet. Only the responder answers, in Backplane."
+    return json.dumps(decision, indent=2, default=str)
 
 
 @mcp.tool()

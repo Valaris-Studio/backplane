@@ -12,6 +12,7 @@ import { isApiError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/format";
 import { resolutionKeys } from "@/lib/query-keys";
 import {
+  agentAttribution,
   decisionLink,
   decisionPath,
   outcomeAttribution,
@@ -128,9 +129,10 @@ export function SourceDecisionList({ owner, source }: HistoryProps) {
               </span>
               <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
                 <span>
-                  {row.sender_id === owner
-                    ? t("decision.toPerson", { name: row.responder_name })
-                    : t("decision.fromPerson", { name: row.sender_name })}
+                  {agentAttribution(row, owner, t) ??
+                    (row.sender_id === owner
+                      ? t("decision.toPerson", { name: row.responder_name })
+                      : t("decision.fromPerson", { name: row.sender_name }))}
                 </span>
                 {row.outcome && <span>{outcomeAttribution(row, t)}</span>}
                 {row.sent_at && (

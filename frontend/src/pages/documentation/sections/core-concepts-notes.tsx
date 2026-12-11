@@ -67,6 +67,47 @@ export function CoreConceptsNotes() {
         own views.
       </p>
 
+      <h2 id="ask-through-your-agent">Ask through your agent</h2>
+      <p>
+        Your agent can send the same request for you in one call, without a
+        confirmation in Backplane. It needs your personal API key, through the
+        local MCP server, or a remote connection that holds{" "}
+        <code>decisions:request</code>. Backplane sends the request as you and
+        records that your agent sent it and through which key or connection.
+        The person asked sees that too: the request shows that your agent asked
+        and the name of the API key or connection it used.
+      </p>
+      <CodeExample language="text" title="Ask your agent">
+        {`Ask Sebastián to review this card and decide whether we continue.`}
+      </CodeExample>
+      <p>
+        Your agent may also ask you. Only the person asked can answer, signed
+        in to Backplane: no API key or connection answers, declines or closes
+        a request. Sending a request approves nothing and starts no work. In a
+        workspace where your role only lets you read, your agent can read your
+        requests but cannot send one.
+      </p>
+      <p>
+        Over a remote connection every request carries a{" "}
+        <code>client_request_id</code>, so a retry returns the same request and
+        the person is notified once. With a personal API key, the same open
+        question to the same person about the same source is never sent twice,
+        and sending <code>client_request_id</code> keeps a retry from asking
+        again after the request was answered.
+      </p>
+      <p>
+        A remote connection gets this permission only when you allow it: on
+        the consent page, or later under Connected agents in the account menu,
+        with Edit access. It asks only about cards, and notes on a card, of the
+        boards it reaches; ask about other notes from the app or with your API
+        key. A connection with <code>resolution:read</code> alone
+        keeps reading your Resolution center without decision requests. See{" "}
+        <a href="../documentation/enable-the-remote-mcp#what-a-connection-can-do">
+          What a connection can do
+        </a>
+        .
+      </p>
+
       <h2 id="checking-a-published-handoff">Checking a published handoff</h2>
       <p>If you published a board note from a captured session, open Publication revision in its editor to compare the saved note with the revision recorded at publication. This check is private to the publisher and leaves unsaved edits untouched. Details shows the recorded time, version and digests.</p>
       <p>The comparison covers title, content, kind and pin state; card links and timestamps are excluded. Restoring those fields can match again after edits. A match does not establish source fidelity, truth or human approval. Ordinary notes have no publication record, older publications may have no recorded revision, and saved content over 16 MiB cannot be compared. Check again refreshes the result.</p>

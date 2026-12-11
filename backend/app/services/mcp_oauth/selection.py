@@ -137,8 +137,8 @@ def _check_scopes(chosen: set[str], requested_scopes: Collection[str] | None) ->
     if requested_scopes is None:
         if not chosen <= set(scopes.RESOURCE_SCOPES):
             raise ValidationError(
-                "Only reading boards, reading your resolution center, leaving notes "
-                "and changing cards can be changed here.",
+                "Only reading boards, reading your resolution center, requesting "
+                "decisions, leaving notes and changing cards can be changed here.",
                 error_code="mcp_scope_not_editable",
             )
     elif not chosen <= set(requested_scopes):

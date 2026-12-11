@@ -101,6 +101,10 @@ const resolutionBox = (form: HTMLElement) =>
   within(form).getByRole("checkbox", {
     name: "Read your resolution center: the asks you track and the approvals waiting for you, in the workspaces and boards this connection reaches",
   });
+const decisionsBox = (form: HTMLElement) =>
+  within(form).getByRole("checkbox", { name: /^Ask for decisions as you/ });
+const DECISIONS_DETAIL =
+  "The agent can ask a workspace member for a decision, as you and with no confirmation in Backplane, and read the decision requests you sent or received, on cards and on notes on cards in the boards this connection reaches; only the person asked can answer.";
 
 beforeEach(() => {
   mockRemoteMcpOn();
@@ -122,6 +126,19 @@ describe("McpConnectionEditor: what the connection has now", () => {
     expect(cardsBox(form)).not.toBeChecked();
     expect(resolutionBox(form)).not.toBeChecked();
     expect(resolutionBox(form)).toBeEnabled();
+    expect(decisionsBox(form)).not.toBeChecked();
+    expect(decisionsBox(form)).toBeEnabled();
+    expect(decisionsBox(form)).toHaveAccessibleDescription(DECISIONS_DETAIL);
+  });
+
+  it("ticks asking for decisions when the connection has it", async () => {
+    const { form } = await openEditor(
+      mcpConnection({ scopes: ["boards:read", "decisions:request", "offline_access"] }),
+    );
+
+    expect(decisionsBox(form)).toBeChecked();
+    expect(decisionsBox(form)).toBeEnabled();
+    expect(resolutionBox(form)).not.toBeChecked();
   });
 
   it("ticks reading the resolution center when the connection has it", async () => {
@@ -304,6 +321,37 @@ describe("McpConnectionEditor: widening and narrowing", () => {
     await waitFor(() => expect(bodies[0]?.scopes).toEqual(["boards:read", "notes:write"]));
   });
 
+  it("gives an existing connection the permission to ask for decisions", async () => {
+    const bodies = trackPatches();
+    const { user, form } = await openEditor(
+      mcpConnection({ scopes: ["boards:read", "resolution:read", "offline_access"] }),
+    );
+
+    await user.click(decisionsBox(form));
+    await user.click(save(form));
+
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        {
+          workspaces: [{ workspace_id: "ws-1", all_boards: false, board_ids: ["board-1"] }],
+          scopes: ["boards:read", "resolution:read", "decisions:request"],
+        },
+      ]),
+    );
+  });
+
+  it("takes the permission to ask for decisions away, keeping the other permissions", async () => {
+    const bodies = trackPatches();
+    const { user, form } = await openEditor(
+      mcpConnection({ scopes: ["boards:read", "notes:write", "resolution:read", "decisions:request"] }),
+    );
+
+    await user.click(decisionsBox(form));
+    await user.click(save(form));
+
+    await waitFor(() => expect(bodies[0]?.scopes).toEqual(["boards:read", "notes:write", "resolution:read"]));
+  });
+
   it("names the workspace that still needs boards, and asks for a workspace when none is left", async () => {
     const bodies = trackPatches();
     const { user, form } = await openEditor();
@@ -441,6 +489,44 @@ describe("McpConnectionEditor: writes and the person's role", () => {
 
     await user.click(save(form));
     await waitFor(() => expect(bodies[0]?.scopes).toEqual(["boards:read", "resolution:read"]));
+  });
+
+  it("keeps asking for decisions where the person can only read, and says there it only reads", async () => {
+    const bodies = trackPatches();
+    const { user, form } = await openEditor(
+      mcpConnection({
+        workspaces: [access(ACME, ["board-1"]), access(BETA, ["board-9"])],
+        scopes: ["boards:read", "cards:write", "decisions:request"],
+      }),
+    );
+
+    expect(decisionsBox(form)).toBeChecked();
+    expect(decisionsBox(form)).toHaveAccessibleDescription(
+      `${DECISIONS_DETAIL} Your role in Beta cannot send decision requests, so there the agent only reads them.`,
+    );
+
+    await user.click(within(form).getByRole("checkbox", { name: "Acme" }));
+    expect(cardsBox(form)).not.toBeChecked();
+    expect(decisionsBox(form)).toBeChecked();
+    expect(decisionsBox(form)).toBeEnabled();
+
+    await user.click(save(form));
+    await waitFor(() =>
+      expect(bodies).toEqual([
+        {
+          workspaces: [{ workspace_id: "ws-2", all_boards: false, board_ids: ["board-9"] }],
+          scopes: ["boards:read", "decisions:request"],
+        },
+      ]),
+    );
+  });
+
+  it("does not warn about reading only while asking for decisions is off", async () => {
+    const { form } = await openEditor(
+      mcpConnection({ workspaces: [access(ACME, ["board-1"]), access(BETA, ["board-9"])] }),
+    );
+
+    expect(decisionsBox(form)).toHaveAccessibleDescription(DECISIONS_DETAIL);
   });
 });
 

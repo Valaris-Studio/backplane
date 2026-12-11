@@ -830,10 +830,15 @@ async def test_a_connection_to_every_board_matches_the_web_for_its_consented_sec
             assert expected.pop(section)["total"] == 0
         assert remote == expected
 
+    # Reading the center was consented to as watches and approvals: asked for
+    # a decision section, this connection learns only that it has none.
     for section in ("sent_questions", "paused_questions", "question_history"):
-        refused = await oauth_http.get(CENTER, headers=headers, params={"section": section})
-        assert refused.status_code == 422
-        assert sent.json()["question"] not in refused.text
+        withheld = await oauth_http.get(CENTER, headers=headers, params={"section": section})
+        assert withheld.status_code == 200, withheld.text
+        answer = withheld.json()
+        answer.pop("checked_at")
+        assert answer == {"questions": {"status": "unsupported"}}
+        assert sent.json()["question"] not in withheld.text
 
 
 async def test_the_web_center_keeps_its_continuations(

@@ -118,6 +118,8 @@ const VALARIS_MCP_NAMES = [
   "import_skill",
   "get_my_briefing",
   "get_my_resolution_center",
+  "request_decision",
+  "get_decision_request",
   "create_personal_watch",
   "update_personal_watch",
   "delete_personal_watch",

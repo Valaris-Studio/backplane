@@ -48,7 +48,7 @@ async def read_documentation(
     Args:
         slug: Section slug from list_documentation; "<slug>#<anchor>" reads one subsection. A tool's "See docs." means "mcp-tool-catalog#tool-<name>".
         locale: Registered documentation locale (en, es, pt-BR).
-        version: Version from list_documentation; mismatches fail explicitly.
+        version: From list_documentation; a mismatch fails.
         offset: Character offset for continuing a section.
         limit: Maximum characters, from 1 to 30000.
     """

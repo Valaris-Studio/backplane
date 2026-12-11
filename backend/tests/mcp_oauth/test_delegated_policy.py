@@ -33,15 +33,16 @@ def test_every_delegated_route_implements_exactly_one_policy_operation():
 CARD_WRITES = {"create_card", "update_card", "move_card", "add_card_participant"}
 
 
-def test_only_notes_and_cards_are_written():
+def test_only_notes_cards_and_decision_requests_are_written():
     writing = {
         declared_operation(route).name
         for route in router.routes
         if isinstance(route, APIRoute) and route.methods - {"GET", "HEAD"}
     }
 
-    assert writing == {"create_note", *CARD_WRITES}
+    assert writing == {"create_note", "request_decision", *CARD_WRITES}
     assert policy.CREATE_NOTE.scope == scopes.NOTES_WRITE
+    assert policy.REQUEST_DECISION.scope == scopes.DECISIONS_REQUEST
     assert {
         operation.name
         for operation in policy.OPERATIONS
@@ -50,8 +51,31 @@ def test_only_notes_and_cards_are_written():
     assert {
         operation.scope
         for operation in policy.OPERATIONS
-        if operation.name not in {"create_note", *CARD_WRITES}
-    } == {scopes.BOARDS_READ, scopes.RESOLUTION_READ}
+        if operation.name not in {"create_note", "request_decision", *CARD_WRITES}
+    } == {scopes.BOARDS_READ, scopes.RESOLUTION_READ, scopes.DECISIONS_REQUEST}
+
+
+def test_decision_requests_stand_under_their_own_consent():
+    decision_tools = {"request_decision", "get_decision_request"}
+
+    assert {
+        operation.name
+        for operation in policy.OPERATIONS
+        if operation.scope == scopes.DECISIONS_REQUEST
+    } == decision_tools
+    # Reading the center, or writing notes and cards, never carries it.
+    assert not decision_tools & set(
+        policy.allowed_operations(
+            [
+                scopes.BOARDS_READ,
+                scopes.RESOLUTION_READ,
+                scopes.NOTES_WRITE,
+                scopes.CARDS_WRITE,
+            ]
+        )
+    )
+    # Any role may hold it: a viewer still reads the requests they were sent.
+    assert scopes.DECISIONS_REQUEST not in scopes.WRITE_SCOPES
 
 
 def test_the_resolution_center_is_read_under_its_own_consent():
@@ -84,6 +108,7 @@ def test_operations_offered_follow_the_scopes_held():
         [
             scopes.BOARDS_READ,
             scopes.RESOLUTION_READ,
+            scopes.DECISIONS_REQUEST,
             scopes.NOTES_WRITE,
             scopes.CARDS_WRITE,
         ]

@@ -34,6 +34,10 @@ GET_NOTE = DelegatedOperation("get_note", scopes.BOARDS_READ)
 GET_MY_RESOLUTION_CENTER = DelegatedOperation(
     "get_my_resolution_center", scopes.RESOLUTION_READ
 )
+REQUEST_DECISION = DelegatedOperation("request_decision", scopes.DECISIONS_REQUEST)
+GET_DECISION_REQUEST = DelegatedOperation(
+    "get_decision_request", scopes.DECISIONS_REQUEST
+)
 CREATE_NOTE = DelegatedOperation("create_note", scopes.NOTES_WRITE)
 CREATE_CARD = DelegatedOperation("create_card", scopes.CARDS_WRITE)
 UPDATE_CARD = DelegatedOperation("update_card", scopes.CARDS_WRITE)
@@ -50,6 +54,8 @@ OPERATIONS: tuple[DelegatedOperation, ...] = (
     LIST_NOTES,
     GET_NOTE,
     GET_MY_RESOLUTION_CENTER,
+    REQUEST_DECISION,
+    GET_DECISION_REQUEST,
     CREATE_NOTE,
     CREATE_CARD,
     UPDATE_CARD,

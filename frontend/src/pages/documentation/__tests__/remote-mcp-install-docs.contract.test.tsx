@@ -325,7 +325,7 @@ describe("remote MCP operator documentation", () => {
   });
 
   describe("what a connection can do", () => {
-    // The 14 remote tools, by the scope that unlocks them. The card tools
+    // The 16 remote tools, by the scope that unlocks them. The card tools
     // arrive in the backend policy with card writes (cards:write).
     const DOCUMENTED_TOOLS: Record<string, string[]> = {
       "boards:read": [
@@ -341,12 +341,14 @@ describe("remote MCP operator documentation", () => {
       "notes:write": ["create_note"],
       "cards:write": ["create_card", "update_card", "move_card", "add_card_participant"],
       "resolution:read": ["get_my_resolution_center"],
+      "decisions:request": ["request_decision", "get_decision_request"],
     };
     const SCOPE_CONSTANTS: Record<string, string> = {
       BOARDS_READ: "boards:read",
       NOTES_WRITE: "notes:write",
       CARDS_WRITE: "cards:write",
       RESOLUTION_READ: "resolution:read",
+      DECISIONS_REQUEST: "decisions:request",
     };
 
     function toolTable(container: HTMLElement) {
@@ -365,10 +367,10 @@ describe("remote MCP operator documentation", () => {
       );
     }
 
-    it.each(SUPPORTED_LANGUAGES)("%s lists the four scopes and the 14 remote tools", (locale) => {
+    it.each(SUPPORTED_LANGUAGES)("%s lists the five scopes and the 16 remote tools", (locale) => {
       const tools = toolTable(renderSection(SLUG, locale).container);
       expect(tools).toEqual(DOCUMENTED_TOOLS);
-      expect(Object.values(tools).flat()).toHaveLength(14);
+      expect(Object.values(tools).flat()).toHaveLength(16);
     });
 
     it("documents every delegated operation the backend allows, under its scope", () => {
@@ -403,6 +405,32 @@ describe("remote MCP operator documentation", () => {
       expect(block).toMatch(/only in the connection's workspaces and boards/);
       expect(block).toMatch(/belong to no board[^.]*left out/);
       expect(block).toMatch(/tracking an ask, closing it and deciding an approval stay in Backplane/i);
+    });
+
+    it("says what asking for decisions allows, who answers, and how a connection made earlier gets it", () => {
+      const { container } = renderSection(SLUG);
+      const block = sectionBlock(container, "what-a-connection-can-do");
+      expect(block).toMatch(/as the person, in one call and with no confirmation in Backplane/);
+      expect(block).toMatch(/records that the person's agent sent it and through which connection/);
+      expect(block).toMatch(/own agent may also ask that same person/);
+      expect(block).toMatch(/Only the person asked can answer, signed in to Backplane: no connection or API key answers, declines or closes a request/);
+      expect(block).toMatch(/approves nothing and starts no work/);
+      expect(block).toMatch(
+        /the person asked sees that too: the request shows that the person's agent asked and the name of the connection it used/,
+      );
+      expect(block).toMatch(
+        /Every request over a connection carries a request id, client_request_id, so a retry returns the same request and the person is notified once/,
+      );
+      expect(block).toMatch(/only on cards, and on notes that are on a card, of the boards the connection reaches/);
+      expect(block).toMatch(
+        /a board note that is on no card, or about a workspace note, stay in the app and with a personal API key/,
+      );
+      expect(block).toMatch(/sends only where the person's role allows changes/);
+      expect(block).toMatch(/resolution:read without it stays read only and shows no decision requests/);
+      expect(block).toMatch(/Connected agents in the account menu, chooses Edit access and ticks Ask for decisions as you/);
+      const permissionLabel = JSON.parse(repoFile("frontend/src/i18n/locales/en.json")).mcpConnect
+        .requestDecisions as string;
+      expect(block).toContain(permissionLabel);
     });
   });
 

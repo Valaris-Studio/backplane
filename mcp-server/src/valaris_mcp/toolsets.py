@@ -44,12 +44,14 @@ DEFAULT_TOOLSET_IDS: tuple[str, ...] = ("start-here", "work-management", "knowle
 
 # Excluded from the default hand: destroying/cascading verbs, workspace-admin
 # pairs, the runner-only pickup path, and the low-use tools that left to pay
-# for save_skill's bytes. Deprecated aliases need no entry — they are outside
+# for save_skill's bytes and to keep the hand at 60 tools once request_decision
+# joined it. Deprecated aliases need no entry — they are outside
 # every toolset already.
 DEFAULT_EXCLUSIONS: dict[str, str] = {
     "delete_workspace": "destroys the whole workspace",
     "delete_board": "destroys a board and every card on it",
     "delete_column": "cascade-deletes every card in the column",
+    "delete_resource": "destroys a stored file; left to make room for decision requests",
     "remove_workspace_member": "workspace admin",
     "add_workspace_member": "workspace admin, pairs with remove_workspace_member",
     "update_workspace_member": "workspace admin, pairs with remove_workspace_member",
@@ -60,6 +62,9 @@ DEFAULT_EXCLUSIONS: dict[str, str] = {
     "get_upload_url": "low use; left to make room for save_skill",
     "reorder_columns": "low use; left to make room for save_skill",
     "create_workspace": "low use; left to make room for save_skill",
+    "get_decision_request": (
+        "low use; the resolution center's sent_questions and question_history carry the outcome"
+    ),
 }
 
 # Pulled into the default hand from outside its groups. Non-destructive only,

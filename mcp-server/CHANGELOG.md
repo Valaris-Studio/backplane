@@ -4,7 +4,7 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.10.4] - TODO(publish-date)
+## [0.10.4] - 2026-12-11
 
 ### Added
 
@@ -13,6 +13,45 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
   Use the section's cursor to read its next page.
 - `create_webhook` and `update_webhook` accept a destination name and a
   `payload_format` of `generic`, `slack` or `teams`.
+- `request_decision` asks a workspace member to decide on a card or note, sent
+  as the person in one call, with no confirmation step in the web app. Backplane
+  records that an agent sent it and through which key or connection, and shows
+  the person asked that name. The receipt carries the request `id`, a `url` to
+  it in the Resolution center and `delivery`: `sent`, or `already_sent` when the
+  same request had already been sent. With a personal key, the same open
+  question to the same person about the same source is never sent twice;
+  `client_request_id` is optional and keeps a retry from asking again after the
+  request was answered. The responder is a member's user id,
+  email or name. When several members match, nothing is sent and the refusal
+  keeps `error_code` `decision_responder_ambiguous` with its candidates, so the
+  agent can ask the person and call again. `request_approval` is unchanged.
+- `get_decision_request` reads one request with its outcome, answer and
+  resolution note.
+- Remote connections (HTTPS with OAuth) that hold the new `decisions:request`
+  permission are offered `request_decision` and `get_decision_request` on the
+  cards, and notes on cards, of their boards, and their
+  `get_my_resolution_center` includes the decision sections. Without the
+  permission, `questions` reads `unsupported` with a hint on how the person
+  allows it. Remote `request_decision` requires `client_request_id`, a UUID
+  generated once per request: a retry with the same value returns the same
+  request with no second notification.
+- Like the other Resolution center tools, the decision tools leave no shared
+  invocation record.
+
+### Changed
+
+- The default interactive hand no longer carries `delete_resource`; it left to
+  make room for `request_decision`. Enable the `resources` toolset to get it
+  back: `VALARIS_MCP_TOOLSETS=default,resources` at startup, or
+  `enable_toolsets(toolset_ids=["resources"])` in a session.
+- `get_decision_request` is in the `activity` toolset but outside the default
+  hand, because `get_my_resolution_center` already carries each outcome in
+  `sent_questions` and `question_history`. Enable it with
+  `VALARIS_MCP_TOOLSETS=default,activity` or
+  `enable_toolsets(toolset_ids=["activity"])`.
+- Usage detail in a few tool and parameter descriptions moved to the in-app
+  reference, so the listing stays within its byte budget. No tool or parameter
+  was renamed or removed.
 
 ### Security
 
@@ -23,6 +62,13 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 
 - Use a backend that serves workspace webhooks and personal decision sections
   before testing these tools. Deprecated alias removal remains postponed to 0.11.0.
+- `request_decision` and `get_decision_request` require a backend that serves
+  `POST /api/workspaces/{slug}/boards/{board_id}/decision-requests` and
+  `POST /api/workspaces/{slug}/decision-requests`. Install
+  `backplane-mcp==0.10.4` and restart the personal MCP connection.
+- Answering stays in the Backplane web app: only the named responder answers,
+  signed in there, and no MCP tool answers, declines or closes a decision
+  request.
 
 ## [0.10.3] - 2026-12-08
 

@@ -31,6 +31,7 @@ async def test_discovery_new_client_without_credential(oauth_http):
     assert resource_document["scopes_supported"] == [
         "boards:read",
         "resolution:read",
+        "decisions:request",
         "notes:write",
         "cards:write",
     ]
@@ -60,6 +61,7 @@ async def test_discovery_new_client_without_credential(oauth_http):
     assert issuer_document["scopes_supported"] == [
         "boards:read",
         "resolution:read",
+        "decisions:request",
         "notes:write",
         "cards:write",
         "offline_access",

@@ -85,17 +85,20 @@ SERVER_INFO_TOOLSET = "server-info"
 MCP_SERVER_DIR = Path(__file__).resolve().parents[1]
 # Kept out of the default hand: destroying/cascading verbs, workspace-admin
 # pairs, the runner-only and legacy claim paths, and the low-use tools that
-# left to pay for save_skill's bytes.
+# left to pay for save_skill's bytes and for the decision request tools' place
+# under DEFAULT_HAND_MAX.
 LOW_USE_EXCLUSION_PINS = (
     "get_card_verdict",
     "get_upload_url",
     "reorder_columns",
     "create_workspace",
+    "get_decision_request",
 )
 DEFAULT_EXCLUSION_PINS = (
     "delete_workspace",
     "delete_board",
     "delete_column",
+    "delete_resource",
     "remove_workspace_member",
     "add_workspace_member",
     "update_workspace_member",

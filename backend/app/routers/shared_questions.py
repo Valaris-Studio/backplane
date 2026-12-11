@@ -4,7 +4,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.private_route import PrivateContentRoute
@@ -16,7 +16,9 @@ from app.schemas.shared_question import (
     DecisionPage,
     DecisionPreview,
     DecisionRead,
+    DecisionReceipt,
     DecisionResponse,
+    DecisionSend,
     RequesterResolution,
 )
 from app.services.shared_questions import SharedQuestionService
@@ -63,6 +65,24 @@ def scoped_router(prefix, service, *, accept_new):
     @router.delete("/previews/{preview_id}", status_code=204)
     async def cancel(preview_id: UUID, decisions: Service):
         await decisions.cancel(preview_id)
+
+    if accept_new:
+
+        @router.post(
+            "",
+            status_code=201,
+            response_model=DecisionReceipt,
+            responses={200: {"model": DecisionReceipt}},
+        )
+        async def send_from_agent(
+            data: DecisionSend, decisions: Service, response: Response
+        ):
+            """A person's agent sends with their API key, in one call. A retry
+            answers 200 with the request already sent."""
+            receipt, sent = await decisions.send_with_personal_key(data)
+            if not sent:
+                response.status_code = 200
+            return receipt
 
     @router.get("", response_model=DecisionPage, response_model_exclude_unset=True)
     async def list_questions(

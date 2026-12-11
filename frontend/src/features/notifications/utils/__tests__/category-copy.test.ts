@@ -117,6 +117,44 @@ describe("notificationCopy", () => {
   });
 });
 
+describe("decision request copy", () => {
+  const sentByAgent = makeNotification({
+    category: "decision_requested",
+    is_agent_actor: true,
+    params: { origin: "agent", via: "Claude (remote MCP)" },
+  });
+  const sentByPerson = makeNotification({ category: "decision_requested", params: {} });
+
+  it("says an agent acting for a member asks, when an agent sent the request", () => {
+    const copy = notificationCopy(sentByAgent, i18n.t.bind(i18n));
+    expect(copy.title).toBe("Decision requested");
+    expect(copy.body).toBe("An agent acting for a member needs your answer.");
+  });
+
+  it("keeps the member's own wording when a person sent the request", () => {
+    expect(notificationCopy(sentByPerson, i18n.t.bind(i18n)).body).toBe("A member needs your answer.");
+  });
+
+  it.each(SUPPORTED_LANGUAGES)("tells the two apart in %s", async (locale) => {
+    await i18n.changeLanguage(locale);
+    const byAgent = notificationCopy(sentByAgent, i18n.t.bind(i18n)).body;
+    const byPerson = notificationCopy(sentByPerson, i18n.t.bind(i18n)).body;
+    expect(byAgent).not.toBe(byPerson);
+    expect(byAgent).not.toMatch(/\{\{|notifications\./);
+  });
+
+  it("keeps a category's usual body when it has no agent wording", () => {
+    const copy = notificationCopy(
+      makeNotification({
+        category: "card_comment",
+        params: { card: "Card", actor_name: "Ada", origin: "agent" },
+      }),
+      i18n.t.bind(i18n),
+    );
+    expect(copy.body).toBe("Ada commented on a card you're following.");
+  });
+});
+
 describe("isUnread", () => {
   it("is true only when read_at is null", () => {
     expect(isUnread(makeNotification({ read_at: null }))).toBe(true);

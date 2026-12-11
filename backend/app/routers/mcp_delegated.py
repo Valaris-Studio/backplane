@@ -55,6 +55,8 @@ from app.schemas.mcp_delegated import (
     DelegatedCardMoved,
     DelegatedCardSummary,
     DelegatedCardUpdate,
+    DelegatedDecision,
+    DelegatedDecisionReceipt,
     DelegatedIdentity,
     DelegatedNote,
     DelegatedNoteCreate,
@@ -64,7 +66,8 @@ from app.schemas.mcp_delegated import (
     DelegatedWorkspace,
 )
 from app.schemas.notes.note import NoteFormat
-from app.schemas.resolution_center import DelegatedCenterQuery, ResolutionCenter
+from app.schemas.resolution_center import CenterQuery, ResolutionCenter
+from app.schemas.shared_question import DecisionSend
 from app.services.mcp_oauth import policy
 from app.services.mcp_oauth.delegated import DelegatedService
 from app.services.mcp_oauth.grants import load_live_grant
@@ -429,8 +432,47 @@ async def add_card_participant(
     return participation
 
 
+async def request_decision(
+    board_id: str,
+    data: DecisionSend,
+    response: Response,
+    service: DelegatedService = Depends(acting(policy.REQUEST_DECISION)),
+):
+    receipt, sent = await service.request_decision(board_id, data)
+    if not sent:
+        response.status_code = 200
+    return receipt
+
+
+async def get_decision_request(
+    board_id: str,
+    question_id: uuid.UUID,
+    service: DelegatedService = Depends(acting(policy.GET_DECISION_REQUEST)),
+):
+    return await service.decision_request(board_id, question_id)
+
+
+# The person's own exchange with someone, as its web routes treat it.
+router.add_api_route(
+    f"{BOARD}/decision-requests",
+    request_decision,
+    methods=["POST"],
+    response_model=DelegatedDecisionReceipt,
+    status_code=201,
+    responses={200: {"model": DelegatedDecisionReceipt}},
+    route_class_override=PrivateDelegatedRoute,
+)
+router.add_api_route(
+    f"{BOARD}/decision-requests/{{question_id}}",
+    get_decision_request,
+    methods=["GET"],
+    response_model=DelegatedDecision,
+    route_class_override=PrivateDelegatedRoute,
+)
+
+
 async def get_my_resolution_center(
-    query: Annotated[DelegatedCenterQuery, Query()],
+    query: Annotated[CenterQuery, Query()],
     service: DelegatedService = Depends(acting(policy.GET_MY_RESOLUTION_CENTER)),
 ):
     return await service.resolution_center(query)

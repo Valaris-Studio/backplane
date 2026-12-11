@@ -583,3 +583,139 @@ async def test_requester_resolution_and_recipient_answer_compete_for_one_termina
         assert center["question_history"]["total"] == 1
         (closed,) = center["question_history"]["items"]
         assert closed == {key: value for key, value in row.items() if value is not None}
+
+
+async def agent_key(sessions, person):
+    import hashlib
+    import secrets
+
+    from app.models.api_key import ApiKey
+
+    raw = "vlr_" + secrets.token_urlsafe(32)
+    async with sessions.begin() as db:
+        db.add(
+            ApiKey(
+                user_id=person.id,
+                name="Agent",
+                key_hash=hashlib.sha256(raw.encode()).hexdigest(),
+                key_prefix=raw[:8],
+            )
+        )
+    return {"Authorization": f"Bearer {raw}"}
+
+
+async def notified(sessions, recipient, source):
+    async with sessions() as db:
+        return sorted(
+            str(question_id)
+            for question_id in await db.scalars(
+                select(Notification.entity_id).where(
+                    Notification.recipient_user_id == recipient.id,
+                    Notification.board_id == source.board_id,
+                )
+            )
+        )
+
+
+async def test_concurrent_agent_retries_send_one_request(decision_board):
+    client, sessions, path, (recipient, sender, *_), source, questions = decision_board
+    agent = await agent_key(sessions, sender)
+    body = {
+        "source_type": "note",
+        "source_id": str(source.id),
+        "responder": recipient.email,
+        "question": questions[0],
+        "client_request_id": str(uuid4()),
+    }
+    unkeyed = {key: value for key, value in body.items() if key != "client_request_id"}
+
+    results = await asyncio.gather(
+        *(client.post(path, headers=agent, json=body) for _ in range(3)),
+        *(client.post(path, headers=agent, json=unkeyed) for _ in range(3)),
+    )
+
+    assert sorted(result.status_code for result in results) == [200] * 5 + [201]
+    (request_id,) = {result.json()["id"] for result in results}
+    assert await notified(sessions, recipient, source) == [request_id]
+
+
+async def test_agent_and_person_compete_for_the_last_recipient_slot(decision_board):
+    client, sessions, path, (recipient, *senders), source, questions = decision_board
+    for i in range(RECIPIENT_LIMIT - 1):
+        headers = {"X-User-Email": senders[i // PAIR_LIMIT].email}
+        preview = await client.post(
+            f"{path}/previews",
+            headers=headers,
+            json={
+                "source_type": "note",
+                "source_id": str(source.id),
+                "responder_id": str(recipient.id),
+                "question": questions[i],
+            },
+        )
+        sent = await client.post(
+            f"{path}/previews/{preview.json()['id']}/confirm", headers=headers
+        )
+        assert sent.status_code == 201, sent.text
+    person, agent_owner = senders[-2:]
+    preview = await client.post(
+        f"{path}/previews",
+        headers={"X-User-Email": person.email},
+        json={
+            "source_type": "note",
+            "source_id": str(source.id),
+            "responder_id": str(recipient.id),
+            "question": questions[-2],
+        },
+    )
+    agent = await agent_key(sessions, agent_owner)
+
+    results = await asyncio.gather(
+        client.post(
+            f"{path}/previews/{preview.json()['id']}/confirm",
+            headers={"X-User-Email": person.email},
+        ),
+        client.post(
+            path,
+            headers=agent,
+            json={
+                "source_type": "note",
+                "source_id": str(source.id),
+                "responder": str(recipient.id),
+                "question": questions[-1],
+            },
+        ),
+    )
+
+    assert sorted(result.status_code for result in results) == [201, 429]
+    assert len(await notified(sessions, recipient, source)) == RECIPIENT_LIMIT
+
+
+async def test_one_request_id_raced_for_two_people_sends_one(decision_board):
+    client, sessions, path, (first, sender, second, *_), source, asks = decision_board
+    agent = await agent_key(sessions, sender)
+    request_id = str(uuid4())
+
+    results = await asyncio.gather(
+        *(
+            client.post(
+                path,
+                headers=agent,
+                json={
+                    "source_type": "note",
+                    "source_id": str(source.id),
+                    "responder": str(responder.id),
+                    "question": asks[0],
+                    "client_request_id": request_id,
+                },
+            )
+            for responder in (first, second)
+        )
+    )
+
+    assert sorted(result.status_code for result in results) == [201, 409]
+    refused = next(result for result in results if result.status_code == 409)
+    assert refused.json()["error_code"] == "client_request_conflict"
+    assert len(
+        await notified(sessions, first, source) + await notified(sessions, second, source)
+    ) == 1

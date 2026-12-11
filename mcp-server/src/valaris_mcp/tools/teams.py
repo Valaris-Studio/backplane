@@ -70,7 +70,6 @@ async def create_team(
     """Create a team of runners in a workspace.
 
     Args:
-        name: Team name.
         description: What it does.
         board_id: Board UUID to scope the team to.
     """

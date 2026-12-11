@@ -55,7 +55,7 @@ async def get_board(
     Args:
         board_id: Board UUID.
         summary_only: Per-column counts and breakdowns only.
-        titles_only: Slim cards to id/column_id/title/status/priority/card_type/labels plus agent_presence/active_execution_id.
+        titles_only: Cards slimmed to their key fields.
     """
     app: AppContext = ctx.request_context.lifespan_context
     client = app.client
@@ -182,7 +182,7 @@ async def update_board(
     done_merge_gate: str | None = None,
     ctx: Context = None,
 ) -> str:
-    """Update a board's name, description, tags or done_merge_gate; omitted fields are unchanged. Human keys only. See docs.
+    """Update board fields; omitted fields are unchanged. Human keys only. See docs.
 
     Args:
         board_id: Board UUID.
@@ -253,7 +253,7 @@ async def unfreeze_board(workspace_slug: str, board_id: str, ctx: Context = None
 @mcp.tool()
 @handle_api_errors
 async def get_board_loop(workspace_slug: str, board_id: str, ctx: Context = None) -> str:
-    """Read a board's effective loop config, incl. version, disabled_reason and template (null for raw prompts); 404 until configured. See docs.
+    """Read a board's effective loop config with its version; 404 until configured. See docs.
 
     Args:
         board_id: Board UUID or slug.
