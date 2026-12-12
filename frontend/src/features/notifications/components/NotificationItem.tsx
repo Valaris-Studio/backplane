@@ -16,7 +16,7 @@ import {
   notificationCopy,
 } from "../utils/category-copy";
 import { resolutionCenterLink } from "@/features/resolution/decision-links";
-import { linkToRoute } from "../utils/link-to-route";
+import { notificationRoute } from "../utils/link-to-route";
 
 interface NotificationItemProps {
   notification: NotificationRead;
@@ -36,7 +36,7 @@ export function NotificationItem({
   const navigate = useNavigate();
   const unread = isUnread(notification);
   const { title, body } = notificationCopy(notification, t);
-  const route = linkToRoute(notification.link, slug);
+  const route = notificationRoute(notification, slug);
 
   const actorName =
     (notification.params.actor_name as string | undefined) ??

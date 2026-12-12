@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { notificationKeys } from "@/lib/query-keys";
 import { useWebSocketEvent } from "@/hooks/use-websocket";
 import { showBrowserNotification } from "../utils/show-browser-notification";
-import { linkToRoute } from "../utils/link-to-route";
+import { notificationRoute } from "../utils/link-to-route";
 import type { NotificationLink } from "./notifications-api";
 import {
   fetchNotificationChannels,
@@ -206,6 +206,7 @@ export function useNotificationLiveSync(slug?: string) {
     const payload = event.payload as {
       recipient_user_id?: string;
       workspace_id?: string;
+      category?: string;
       unread_delta?: number;
       link?: NotificationLink | null;
     };
@@ -227,7 +228,7 @@ export function useNotificationLiveSync(slug?: string) {
     // clicking the OS toast navigates straight to the card/note (the WS link has
     // no workspace_slug; the bell's current `slug` is the fallback). Falls back
     // to just focusing the app when the link can't be resolved.
-    const url = linkToRoute(payload.link, slug) ?? undefined;
+    const url = notificationRoute(payload, slug) ?? undefined;
     showBrowserNotification({
       title: t("notifications.browser.title"),
       body: t("notifications.browser.body"),

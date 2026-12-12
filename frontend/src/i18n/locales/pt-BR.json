@@ -322,6 +322,15 @@
     "noKeys": "Nenhuma chave de API ainda",
     "revokeKey": "Revogar",
     "revokeConfirm": "Revogar esta chave?",
+    "apiKeyMcp": {
+      "serverVersion": "Servidor MCP {{version}}",
+      "serverVersionUnreported": "Servidor MCP anterior à 0.10.5",
+      "serverVersionUnknown": "Servidor MCP, versão desconhecida",
+      "updateAvailable": "Atualização disponível",
+      "recommends": "O Backplane recomenda a {{version}}.",
+      "copyMessage": "Copiar mensagem para seu agente",
+      "messageCopied": "Mensagem copiada."
+    },
     "mcpConnections": {
       "title": "Agentes conectados",
       "description": "Agentes que você conectou ao Backplane pelo MCP remoto. Cada um acessa só os quadros que você escolheu. Altere o que um agente pode acessar ou revogue-o.",
@@ -8524,6 +8533,7 @@
     "settings": {
       "deleteApiKey": "Excluir chave de API",
       "copyApiKey": "Copiar chave de API",
+      "copyMcpUpdateMessage": "Copiar mensagem para seu agente: {{key}}",
       "mcpConnections": {
         "list": "Agentes conectados",
         "edit": "Editar acesso de {{agent}}",
@@ -9055,6 +9065,11 @@
       "resource_note_shared": {
         "title": "Novo compartilhamento de {{entity}}",
         "body": "{{actor}} compartilhou {{entity}} em {{workspace}}."
+      },
+      "mcp_update_available": {
+        "title": "Atualize o MCP",
+        "body": "O Backplane recomenda a {{recommended_version}}. A chave '{{key_name}}' usa a {{running_version}}.",
+        "bodyUnreported": "O Backplane recomenda a {{recommended_version}}. A chave '{{key_name}}' usa um servidor anterior à 0.10.5."
       }
     },
     "decision": {
@@ -9101,7 +9116,8 @@
         "board_run_finished": "Execuções concluídas",
         "card_created": "Novos cartões criados",
         "workspace_member": "Alterações na minha participação",
-        "resource_note_shared": "Notas e recursos compartilhados"
+        "resource_note_shared": "Notas e recursos compartilhados",
+        "mcp_update_available": "Atualizações do servidor MCP"
       },
       "saving": "Salvando…",
       "saved": "Salvo",

@@ -7,7 +7,7 @@ version lines:
 | --- | --- | --- | --- |
 | **Platform** | The web app, API and database you self-host | [0.1.4-preview.8](#platform-v0.1.4-preview.8) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
-| **MCP server** | Connects any MCP client to your boards | [0.10.4](#mcp-server-v0.10.4) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
+| **MCP server** | Connects any MCP client to your boards | [0.10.5](#mcp-server-v0.10.5) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
 | **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
 
 A platform release never republishes the runner or MCP server; each entry
@@ -33,6 +33,25 @@ keeps its own detailed per-tool history in
 
 Merged changes that are not yet part of a published release.
 
+### Platform
+
+#### Added
+
+- Backplane tells people when the MCP server behind one of their API keys is
+  older than the version this instance recommends. Their agent reads it in
+  `whoami` and, from MCP server 0.10.5, once per session in a tool result. The
+  person gets one notification per key and recommended version, and the API
+  keys list shows the version each key's server reported, with a prompt to
+  copy for their agent. Nothing updates by itself. Runner keys and keys the
+  Companion created get no notice: the runner and the Companion choose the
+  version they start.
+- The connection wizard writes the recommended version
+  (`backplane-mcp==<version>`) instead of the package without a version, so a
+  configuration says what it runs and updating is changing one number.
+- `MCP_RECOMMENDED_VERSION` overrides the version an instance recommends, or
+  turns recommendations off with `off`. Empty recommends the version the
+  platform release was qualified with.
+
 ### Companion desktop 0.1.1-preview.4
 
 `companion` `planned beta`
@@ -51,6 +70,33 @@ Merged changes that are not yet part of a published release.
   Linux and Windows desktop packages remain source builds.
 - Capture remains optional. Scope, pause, revocation and policy-expiry checks
   still apply; installing an update does not enable capture.
+
+---
+
+<a id="mcp-server-v0.10.5"></a>
+
+## MCP server 0.10.5 — 2026-12-12
+
+`mcp` · [Package](https://pypi.org/project/backplane-mcp/0.10.5/)
+
+#### Added
+
+- The server sends its version to Backplane and asks once per session whether
+  the instance recommends a newer one. When it does, one tool result carries a
+  line starting `[Backplane MCP update]` that names the version to set in the
+  MCP client configuration, and `get_server_info` reports it under `update`.
+  Nothing updates by itself, and a server a runner started stays silent.
+  Requires a backend that reports `mcp_update` on `GET /api/me`; against an
+  older one the server works as before.
+- `get_server_info` reports `process_started_at` and `toolsets.startup`: the
+  `VALARIS_MCP_TOOLSETS` value exactly as the process received it. Compare it
+  with the configuration you expect to be in use.
+
+#### Changed
+
+- The toolsets hints say where a startup setting belongs: when two MCP
+  definitions share a server name, the client launches only one of them. In
+  Claude Code, `claude mcp get <name>` shows the one in use.
 
 ---
 

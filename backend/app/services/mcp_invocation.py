@@ -13,6 +13,7 @@ from app.exceptions import ConflictError, ResourceNotFoundError, ValidationError
 from app.models.mcp_invocation import MCPInvocation
 from app.repositories.mcp_invocation import MCPInvocationRepository
 from app.schemas.mcp_invocation import MCPInvocationCreate, MCPInvocationRead
+from app.services.mcp_server_report import McpServerReportService
 from app.services.session_events import queue_after_commit
 from app.services.session_work_link import SessionWorkLinkService
 
@@ -64,7 +65,12 @@ class MCPInvocationService:
         row = await self.repo.get(invocation_id, owner_id, agent.id if agent else None)
         return _receipt(await self._visible(row, owner_id, agent))
 
-    async def record(self, owner_id, data: MCPInvocationCreate):
+    async def record(
+        self,
+        owner_id,
+        data: MCPInvocationCreate,
+        reported_mcp_version: str | None = None,
+    ):
         try:
             data = MCPInvocationCreate.model_validate(data.model_dump())
         except (SchemaValidationError, TypeError, ValueError):
@@ -117,4 +123,6 @@ class MCPInvocationService:
                 queue_after_commit(self.db, refreshes)
         if existing.payload_hash != digest:
             raise ConflictError("Invocation ID already has a different outcome")
-        return _receipt(existing)
+        receipt = _receipt(existing)
+        await McpServerReportService(self.db).observe(receipt, reported_mcp_version)
+        return receipt

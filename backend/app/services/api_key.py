@@ -12,10 +12,13 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.events import API_KEY_FIRST_USED
+from app.core.time import as_utc
 from app.exceptions import ConflictError, ResourceNotFoundError
 from app.models.api_key import ApiKey
 from app.repositories.api_key import ApiKeyRepository
 from app.repositories.workspace import WorkspaceMemberRepository
+from app.schemas.api_key import ApiKeyRead
+from app.services.mcp_release import listed_key_update, reported_version_token
 
 logger = logging.getLogger(__name__)
 
@@ -26,6 +29,8 @@ KEY_PREFIX = "vlr_"
 # (pool_size=3, see app/database.py) — a write per request would spend it on
 # telemetry. An hour is well inside the resolution any "last used" view needs.
 LAST_USED_REFRESH_INTERVAL = timedelta(hours=1)
+# Same budget for the MCP server stamp: every tool call records an invocation.
+MCP_SERVER_REFRESH_INTERVAL = timedelta(hours=1)
 
 
 @dataclass(frozen=True)
@@ -89,8 +94,52 @@ class ApiKeyService:
     async def get_key(self, key_id: uuid.UUID) -> ApiKey | None:
         return await self.repo.get_by_id(key_id)
 
-    async def list_keys(self, user_id: uuid.UUID) -> list[ApiKey]:
-        return await self.repo.list_by_user(user_id)
+    async def list_key_reads(self, user_id: uuid.UUID) -> list[ApiKeyRead]:
+        keys = await self.repo.list_by_user(user_id)
+        agent_key_ids = await self.repo.agent_linked_ids([key.id for key in keys])
+        now = datetime.now(timezone.utc)
+        reads = []
+        for key in keys:
+            read = ApiKeyRead.model_validate(key)
+            read.mcp_update = listed_key_update(
+                key, linked_to_agent=key.id in agent_key_ids, now=now
+            )
+            reads.append(read)
+        return reads
+
+    async def stamp_mcp_server(
+        self, api_key_id: uuid.UUID, reported_header: str | None
+    ) -> None:
+        """Remember which MCP server version just reported through this key.
+
+        Telemetry like `touch`: throttled, written on the caller's session, and
+        isolated in a savepoint so a failure is logged instead of failing (or
+        rolling back) the invocation it rides on.
+        """
+        try:
+            version = reported_version_token(reported_header)
+            now = datetime.now(timezone.utc)
+            async with self.repo.db.begin_nested():
+                # Throttled in memory like `touch`: one primary-key read, and no
+                # write on the common path.
+                api_key = await self.repo.get_by_id(api_key_id)
+                if api_key is None or not self._needs_mcp_stamp(api_key, version, now):
+                    return
+                await self.repo.stamp_mcp_server(
+                    api_key_id,
+                    version,
+                    now,
+                    older_than=now - MCP_SERVER_REFRESH_INTERVAL,
+                )
+        except Exception:
+            logger.exception("mcp server stamp failed key=%s", api_key_id)
+
+    @staticmethod
+    def _needs_mcp_stamp(api_key: ApiKey, version: str | None, now: datetime) -> bool:
+        seen_at = api_key.mcp_server_seen_at
+        if seen_at is None or api_key.mcp_server_version != version:
+            return True
+        return now - as_utc(seen_at) >= MCP_SERVER_REFRESH_INTERVAL
 
     async def delete_key(self, key_id: uuid.UUID, user_id: uuid.UUID) -> None:
         key = await self.repo.get_by_id(key_id)

@@ -35,6 +35,14 @@ python3 scripts/platform-release.py release-notes --tag v0.8.5 --output /tmp/not
 
 A tagged release still awaiting publication carries `TODO(publish-date)` instead of its date; `check-changelog` refuses it until the date is filled in. A runner or MCP release is dated when its downloads or PyPI package go live, which can precede its public tag; the entry may come before the tag, but a public component tag never lacks an entry (release preparation refuses that).
 
+## Recommended MCP server version
+
+`backend/app/data/mcp_release.json` names the `backplane-mcp` version a platform release recommends. The connection wizard writes that version into new configurations, and the platform tells older installations to update to it. It must name a version that is already on PyPI: a recommendation for a package nobody can install breaks new connections and sends agents to a version that does not resolve.
+
+So an MCP release takes two steps. First publish the package (`mcp-server-v<version>` tag, PyPI). Then raise `recommended_version` to it in a following change, which the next platform release carries. A test in `mcp-server/tests/` keeps the value at the current MCP version or the one before it.
+
+Operators can override the value with `MCP_RECOMMENDED_VERSION`, or set it to `off` to recommend nothing.
+
 ## Tags
 
 Release tags must identify commits already included in public `main`. Platform tag workflows run CI and the fresh-clone Quickstart before packaging. A permitted publication creates a draft GitHub release for review; maintainers publish that draft separately.

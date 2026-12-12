@@ -14,6 +14,7 @@ from app.models.user import User
 from app.exceptions import PayloadTooLargeError, ValidationError
 from app.schemas.mcp_invocation import MCPInvocationCreate, MCPInvocationRead
 from app.services.mcp_invocation import MCPInvocationService
+from app.services.mcp_release import MCP_VERSION_HEADER
 
 
 MAX_INVOCATION_REQUEST_BYTES = 32 * 1024
@@ -84,13 +85,16 @@ router = APIRouter(
 )
 async def record_invocation(
     data: MCPInvocationCreate,
+    request: Request,
     response: Response,
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
     """Record one private outcome. An identical authorized retry returns the same row."""
     response.headers["Cache-Control"] = "no-store"
-    return await MCPInvocationService(db).record(user.id, data)
+    return await MCPInvocationService(db).record(
+        user.id, data, request.headers.get(MCP_VERSION_HEADER)
+    )
 
 
 @router.get("/{invocation_id}", response_model=MCPInvocationRead)

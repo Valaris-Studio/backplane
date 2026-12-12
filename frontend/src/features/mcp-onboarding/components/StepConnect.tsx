@@ -27,6 +27,7 @@ import { CopyableBlock } from "./CopyableBlock";
 export function StepConnect({
   origin,
   apiKey,
+  recommendedVersion,
   intent,
   onIntentChange,
   onNext,
@@ -34,6 +35,7 @@ export function StepConnect({
 }: {
   origin: string;
   apiKey: string | null;
+  recommendedVersion: string | null;
   intent: ConnectionPreset;
   onIntentChange: (intent: ConnectionPreset) => void;
   onNext: () => void;
@@ -53,7 +55,7 @@ export function StepConnect({
     fadeInUp(advancedRef.current, { offset: 6, duration: 0.2 });
   }, [advancedOpen]);
 
-  const agentMessage = composeAgentMessage({ origin, apiKey, intent });
+  const agentMessage = composeAgentMessage({ origin, apiKey, intent, recommendedVersion });
 
   return (
     <div className="space-y-4" data-testid="wizard-step-connect">
@@ -108,7 +110,7 @@ export function StepConnect({
 
             <CopyableBlock
               label={t("mcpOnboarding.connectJsonLabel")}
-              value={composeMcpServersJson({ origin, apiKey, intent })}
+              value={composeMcpServersJson({ origin, apiKey, intent, recommendedVersion })}
               copyLabel={t("a11y.mcpOnboarding.copyJson")}
               testid="wizard-mcp-json"
             />

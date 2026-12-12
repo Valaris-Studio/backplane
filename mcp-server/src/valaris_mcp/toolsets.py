@@ -31,6 +31,7 @@ stays fixed for the process — a ceiling widening never lifts.
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 
 from valaris_mcp.allowlist import ALLOWLIST_ENV
 from valaris_mcp.catalog import CATEGORIES, GROUP_IDS, TOOL_META
@@ -161,6 +162,23 @@ def allowlist_is_the_hand() -> bool:
     """
     toolsets_blank = not (os.environ.get(TOOLSETS_ENV) or "").strip()
     return toolsets_blank and os.environ.get(ALLOWLIST_ENV) is not None
+
+
+@dataclass(frozen=True)
+class StartupToolsets:
+    """The toolsets environment exactly as this process received it: an agent
+    compares it with the configuration it believes launched the server."""
+
+    value: str | None
+    allowlist_set: bool
+
+    def report(self) -> dict:
+        return {"env_var": TOOLSETS_ENV, "value": self.value, "allowlist_set": self.allowlist_set}
+
+
+def read_startup_toolsets() -> StartupToolsets:
+    # Presence, not content, marks a runner launch: the same test as allowlist_is_the_hand.
+    return StartupToolsets(os.environ.get(TOOLSETS_ENV), os.environ.get(ALLOWLIST_ENV) is not None)
 
 
 def load_toolsets() -> tuple[list[str] | None, frozenset[str] | None]:

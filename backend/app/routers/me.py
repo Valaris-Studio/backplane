@@ -14,6 +14,7 @@ from app.schemas.mcp_oauth import ConnectionChange, ConnectionRead, ConsentWorks
 from app.schemas.user import MyProfile
 from app.services.api_key import ApiKeyService
 from app.services.mcp_oauth.connections import ConnectionService
+from app.services.mcp_release import MCP_VERSION_HEADER, update_notice_for_caller
 
 router = APIRouter(prefix="/api/me", tags=["me"])
 
@@ -23,6 +24,9 @@ async def get_me(request: Request, user: User = Depends(get_current_user)):
     profile = MyProfile.model_validate(user)
     profile.workspace_note_decision_requests_available = (
         request.app.state.workspace_note_decision_requests_available
+    )
+    profile.mcp_update = update_notice_for_caller(
+        request.headers.get(MCP_VERSION_HEADER)
     )
     return profile
 
@@ -36,8 +40,7 @@ async def list_api_keys(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db, scope="function"),
 ):
-    service = ApiKeyService(db)
-    return await service.list_keys(user.id)
+    return await ApiKeyService(db).list_key_reads(user.id)
 
 
 @router.post(
