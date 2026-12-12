@@ -42,6 +42,24 @@ interface HandoffInput {
   origin: string;
   apiKey: string | null;
   intent?: HandoffIntent;
+  // The instance's recommended backplane-mcp release; null while it is loading,
+  // when the request failed, or when the instance does not recommend one.
+  recommendedVersion?: string | null;
+}
+
+const RELEASE_VERSION = /^\d+(\.\d+){1,3}$/;
+
+export function isReleaseVersion(version?: string | null): version is string {
+  return Boolean(version && RELEASE_VERSION.test(version));
+}
+
+// uvx keeps reusing the version it cached first, so only a pin moves an
+// install forward. Anything that is not a plain release stays unpinned rather
+// than writing a package spec uvx cannot resolve.
+export function mcpPackageSpec(recommendedVersion?: string | null): string {
+  return isReleaseVersion(recommendedVersion)
+    ? `backplane-mcp==${recommendedVersion}`
+    : "backplane-mcp";
 }
 
 const TOOLSETS_GUIDANCE: Record<HandoffIntent, string> = {
@@ -58,13 +76,19 @@ export function composeAgentMessage({
   origin,
   apiKey,
   intent = DEFAULT_HANDOFF_INTENT,
+  recommendedVersion,
 }: HandoffInput): string {
   const key = apiKey ?? KEY_PLACEHOLDER;
+  const packageSpec = mcpPackageSpec(recommendedVersion);
+  const pinned = packageSpec !== "backplane-mcp";
   return [
     "Set up the Backplane MCP server for me.",
     "",
-    "It's a Python package, so you can run it straight from PyPI with `uvx backplane-mcp`",
+    `It's a Python package, so you can run it straight from PyPI with \`uvx ${packageSpec}\``,
     "(package: backplane-mcp; source: github.com/Valaris-Studio/backplane, subdirectory mcp-server).",
+    ...(pinned
+      ? ["Keep that version pinned: Backplane will say when it recommends a newer one."]
+      : []),
     "",
     "This example is for a fresh local stdio connection: the locally launched process can call a remote Backplane API via VALARIS_API_URL.",
     "Preserve any existing custom toolsets and operator configuration; never remove an allowlist. Merge this example into existing configuration instead of replacing it.",
@@ -86,13 +110,14 @@ export function composeMcpServersJson({
   origin,
   apiKey,
   intent = DEFAULT_HANDOFF_INTENT,
+  recommendedVersion,
 }: HandoffInput): string {
   return JSON.stringify(
     {
       mcpServers: {
         valaris: {
           command: "uvx",
-          args: ["backplane-mcp"],
+          args: [mcpPackageSpec(recommendedVersion)],
           env: {
             VALARIS_API_URL: origin,
             VALARIS_API_KEY: apiKey ?? KEY_PLACEHOLDER,

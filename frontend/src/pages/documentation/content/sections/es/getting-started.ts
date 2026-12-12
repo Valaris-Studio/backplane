@@ -151,6 +151,32 @@ export const ES_GETTING_STARTED = {
       "pickup, implement y ship guían el ciclo de entrega de código.",
     "These underscore names are the registered MCP IDs. Use the identifier shown by your host rather than translating it or replacing underscores with dashes.":
       "Estos nombres con guion bajo son los IDs registrados en MCP. Usa el identificador que muestre tu host en lugar de traducirlo o reemplazar los guiones bajos por guiones.",
+    "When two definitions share a server name":
+      "Cuando dos definiciones comparten nombre de servidor",
+    "An MCP client launches one server per name. When two definitions share a name, for example a project .mcp.json and an entry added with claude mcp add, only one of them runs. In Claude Code, a local-scope entry added with claude mcp add wins over the project's .mcp.json.":
+      "Un cliente MCP inicia un solo servidor por nombre. Si dos definiciones comparten nombre, por ejemplo un .mcp.json del proyecto y una entrada añadida con claude mcp add, solo se ejecuta una de ellas. En Claude Code, una entrada de alcance local añadida con claude mcp add tiene prioridad sobre el .mcp.json del proyecto.",
+    "Show the definition in use":
+      "Muestra la definición en uso",
+    "Each command shows the definition and environment that client actually uses: the first for Claude Code, the second for Codex. A server process also keeps the environment it started with until it is restarted. So when a configuration file asks for more toolsets than get_server_info reports under toolsets.startup, the server was launched from another definition or before the edit, not from that file. Change the definition in use, then restart the server and start a new agent session.":
+      "Cada comando muestra la definición y el entorno que ese cliente usa de verdad: el primero para Claude Code y el segundo para Codex. Además, un proceso de servidor conserva el entorno con el que se inició hasta que se reinicia. Por eso, si un archivo de configuración pide más toolsets de los que get_server_info indica en toolsets.startup, el servidor se inició desde otra definición o antes del cambio, no desde ese archivo. Cambia la definición en uso, reinicia el servidor y abre una sesión nueva del agente.",
+    "Keep backplane-mcp up to date":
+      "Mantén backplane-mcp actualizado",
+    "Backplane recommends one backplane-mcp version: the newest published release this Backplane was qualified with. uvx keeps running the version it cached first, so pin the version in the definition that launches the server. The connection wizard writes the recommended version this way.":
+      "Backplane recomienda una versión de backplane-mcp: la más reciente ya publicada con la que se validó este Backplane. uvx sigue ejecutando la versión que guardó en caché la primera vez, así que fija la versión en la definición que inicia el servidor. El asistente de conexión ya escribe así la versión recomendada.",
+    "Pin a version":
+      "Fija una versión",
+    "From 0.10.5, backplane-mcp sends its version with every request, so Backplane knows which version runs behind each API key. Nothing updates on its own: Backplane tells you and your agent, and you choose when to update. When the server behind one of your personal keys is older than the recommended version:":
+      "Desde la 0.10.5, backplane-mcp envía su versión en cada solicitud, así que Backplane sabe qué versión hay detrás de cada clave API. Nada se actualiza solo: Backplane te avisa a ti y a tu agente, y tú decides cuándo actualizar. Cuando el servidor que usa una de tus claves personales es más antiguo que la versión recomendada:",
+    "API Keys, in the account menu, shows the version next to the key, marked Update available, with a Copy message for your agent button. Paste that message into your agent. It sets the recommended version in the definition that launches the server and leaves environment variables, toolsets and allowlists as they are. The update state shows only when the key's server reported in the last 30 days.":
+      "Claves API, en el menú de la cuenta, muestra la versión junto a la clave, marcada como Actualización disponible, con el botón Copiar mensaje para tu agente. Pega ese mensaje en tu agente: fija la versión recomendada en la definición que inicia el servidor y deja como están las variables de entorno, los toolsets y las allowlists. El estado de actualización solo aparece si el servidor de la clave se comunicó con Backplane en los últimos 30 días.",
+    "You get one notification per key and recommended version. It opens your API Keys.":
+      "Recibes una notificación por clave y versión recomendada. Al abrirla, ves tus Claves API.",
+    "whoami returns an mcp_update block. Once per session, one tool result carries an extra line that starts with [Backplane MCP update].":
+      "whoami devuelve un bloque mcp_update. Una vez por sesión, un resultado de herramienta trae una línea más que empieza con [Backplane MCP update].",
+    "get_server_info reports update with the status available, current or unknown.":
+      "get_server_info informa de update con el estado available, current o unknown.",
+    "After the change, restart or reconnect the MCP server and start a new session. get_server_info then shows the new version. A server older than 0.10.5 cannot report its version, so API Keys says the server is older than 0.10.5. Runner keys and keys created by Companion get no notice: the runner and Companion choose the version they launch.":
+      "Después del cambio, reinicia o vuelve a conectar el servidor MCP y abre una sesión nueva. get_server_info mostrará entonces la nueva versión. Un servidor anterior a la 0.10.5 no puede informar de su versión, así que Claves API indica que es anterior a la 0.10.5. Las claves de runner y las que crea Companion no reciben avisos: el runner y Companion eligen la versión que inician.",
   },
   "capturing-sessions-with-companion": {
     "Backplane Companion is a small background app for the computer where your coding agents run. It captures Claude Code, Codex (CLI and desktop app) and Pi sessions, uploads them to Backplane, and links each session to the cards and notes it touched. Captured sessions appear under My sessions and are visible only to you.":

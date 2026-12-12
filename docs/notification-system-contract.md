@@ -68,6 +68,31 @@ are what users toggle (raw actions are too granular to be usable).
 | `card_created` | card created | OFF | OFF | high volume; opt-in only |
 | `workspace_member` | added_member/removed_member where recipient is the affected user | ON | OFF | "you were added/removed" |
 | `resource_note_shared` | note/resource created at workspace scope (board_id NULL) | OFF | OFF | opt-in |
+| `mcp_update_available` | MCP invocation recorded through a person's own API key whose MCP server is behind the recommended version, in an authorized workspace (no activity event; see below) | ON | ON | "your MCP server has an update"; once per key per recommended version |
+
+### `mcp_update_available` (direct producer)
+
+Not generated from an activity event. `POST /api/me/mcp-invocations` raises it through
+`NotificationService.notify_directly` when the invocation was recorded with a personal API key
+(no linked Agent, no Companion installation), the invocation resolved an authorized workspace, and
+the MCP server is behind the recommended version (`app/services/mcp_release.py`). Recipient: the
+key's owner, in that workspace. Runner and Companion keys never get it: their launcher chooses the
+MCP version.
+
+| field | value |
+|---|---|
+| `entity_type` / `entity_id` | `api_key` / the key's id |
+| `params` | `{key_name, running_version, recommended_version}`; `running_version` is null for a server before 0.10.5, which cannot report its version |
+| `link` | `{kind: "settings_api_keys", workspace_slug}`: opens the person's API keys settings |
+| `dedupe_key` | `mcp_update:{api_key_id}:{recommended_version}` (once per key per recommended version, across workspaces) |
+| `actor_id` | null |
+
+`notify_directly` applies the same mute, category preference, link enrichment and post-commit live
+push as `generate_for_event`, but a duplicate is a quiet no-op (no second push) and an existing row
+is found with one read before any write. The producer runs in its own savepoint: a failure is
+logged and never fails or rolls back the invocation it rides on. A newly inserted row supersedes the
+recipient's earlier unread `mcp_update_available` rows for the same key (`entity_id`), which are
+marked read in the same savepoint, so only the current recommendation stays unread.
 
 "relevant-to-me default" = the value in a new user's prefs for that category when their relevance
 filter is `watching` (the default). "workspace-wide default" = the value when they switch the

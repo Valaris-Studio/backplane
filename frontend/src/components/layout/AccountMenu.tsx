@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { Bookmark, Key, KeyRound, LogOut, Plug, Plus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,10 @@ import { useMcpConnections } from "@/features/settings/api/use-mcp-connections";
 import { ApiKeyList } from "@/features/settings/components/ApiKeyList";
 import { CreateApiKeyDialog } from "@/features/settings/components/CreateApiKeyDialog";
 import { McpConnectionList } from "@/features/settings/components/McpConnectionList";
+import {
+  ACCOUNT_DIALOG_PARAM,
+  API_KEYS_DIALOG,
+} from "@/features/settings/utils/api-keys-dialog-link";
 import { DecisionBadge } from "@/features/resolution/DecisionBadge";
 import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { useResolvedWorkspaceSlug } from "@/features/workspaces/hooks/use-workspace-resolved";
@@ -73,6 +77,22 @@ export function AccountMenu() {
   const [createKeyOpen, setCreateKeyOpen] = useState(false);
   const [connectionsOpen, setConnectionsOpen] = useState(false);
   const identityId = useId();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const apiKeysRequested = searchParams.get(ACCOUNT_DIALOG_PARAM) === API_KEYS_DIALOG;
+
+  // A link (an MCP update notification) asked for the API keys. The parameter
+  // is dropped once honoured so a reload or Back does not reopen the dialog.
+  useEffect(() => {
+    if (!apiKeysRequested) return;
+    setApiKeysOpen(true);
+    setSearchParams(
+      (params) => {
+        params.delete(ACCOUNT_DIALOG_PARAM);
+        return params;
+      },
+      { replace: true },
+    );
+  }, [apiKeysRequested, setSearchParams]);
 
   const canChangePassword = Boolean(modes?.password_enabled);
   // Behind IAP or an authenticating proxy (both tiers off) there is nothing

@@ -15,6 +15,7 @@ export type NotificationCategory =
   | "card_comment"
   | "approval_requested"
   | "approval_decided"
+  | "mcp_update_available"
   // reserved (no v1 producer)
   | "mention"
   | "card_assigned"

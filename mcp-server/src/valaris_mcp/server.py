@@ -9,7 +9,7 @@ import sys
 import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from importlib.metadata import PackageNotFoundError, version as _pkg_version
+from datetime import UTC, datetime
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
@@ -22,25 +22,21 @@ from valaris_mcp.config import DefaultBoard, load_default_board
 from valaris_mcp.hand import HandState, load_hand
 from valaris_mcp.native_context import request_native_context
 from valaris_mcp.results import normalize_tool_result
-from valaris_mcp.toolsets import load_toolsets
+from valaris_mcp.toolsets import StartupToolsets, load_toolsets, read_startup_toolsets
 from valaris_mcp.tracking import InvocationRecorder
+from valaris_mcp.update_check import HOSTED_SKIP_REASON, UpdateCheck, install_update_notice
+from valaris_mcp.version import server_version
 
 # One id per server process, reported with every invocation so the backend can
 # tell apart two servers of the same client.
 SERVER_INSTANCE_ID = str(uuid.uuid4())
+PROCESS_STARTED_AT = datetime.now(UTC)
+# Read once, here: get_server_info reports what the process started with, which
+# enable_toolsets' widening never changes.
+STARTUP_TOOLSETS = read_startup_toolsets()
 
-
-def server_version() -> str:
-    # The PyPI distribution is `backplane-mcp` (D5 rename, 2026-07-30);
-    # `valaris-mcp` covers pre-rename source checkouts still installed under
-    # the old dist name.
-    for dist in ("backplane-mcp", "valaris-mcp"):
-        try:
-            return _pkg_version(dist)
-        except PackageNotFoundError:
-            continue
-    # Running from source without an installed dist — not fatal.
-    return "unknown"
+TRANSPORT_ENV = "MCP_TRANSPORT"
+STREAMABLE_HTTP = "streamable-http"
 
 
 @dataclass
@@ -55,6 +51,9 @@ class AppContext:
     # upload_resource receipts: (workspace, board, folder, name, sha256) → resource id,
     # so a retried upload in this session returns the resource it already made.
     uploaded_resources: dict[tuple, str] = field(default_factory=dict)
+    # Never running outside the lifespan, so a context built by hand fetches nothing.
+    update_check: UpdateCheck = field(default_factory=lambda: UpdateCheck(None))
+    startup_toolsets: StartupToolsets = field(default_factory=lambda: STARTUP_TOOLSETS)
 
 
 _TRACKING_INSTALLED = "_valaris_tracking_installed"
@@ -116,6 +115,10 @@ def install_tracking(server: Any, recorder: InvocationRecorder) -> None:
     manager.call_tool = tracked
 
 
+def _transport() -> str:
+    return os.environ.get(TRANSPORT_ENV, "stdio")
+
+
 @asynccontextmanager
 async def app_lifespan(server: FastMCP):
     client = ValarisClient()
@@ -123,6 +126,13 @@ async def app_lifespan(server: FastMCP):
         client,
         server_instance_id=SERVER_INSTANCE_ID,
         native_context=request_native_context,
+    )
+    update_check = UpdateCheck(
+        client,
+        # A hosted server is updated by its operator, not by the agent.
+        skip_reason=HOSTED_SKIP_REASON if _transport() == STREAMABLE_HTTP else None,
+        # A runner launch picks its own version; its agent is not the one to act.
+        append_notices=not STARTUP_TOOLSETS.allowlist_set,
     )
     # Order matters: hand installed first (becomes inner), recorder second
     # (becomes outer). The recorder sees every attempted tool call — including
@@ -135,15 +145,24 @@ async def app_lifespan(server: FastMCP):
     # so a per-session hand that turned restricted later would land OUTSIDE
     # the recorder and its denials would go unrecorded.
     # See docs/pipeline-design/05-mcp-allowlist-enforcement.md §3.3.
+    # The update notice goes on last (outermost), so the recorder summarises
+    # the tool's own result, never the notice appended to it.
     hand = load_hand()
     install_hand(server, hand)
     install_tracking(server, recorder)
+    install_update_notice(server, update_check)
     try:
         # Leaving `running` flushes queued outcomes (bounded) before the
-        # client they are posted through closes.
-        async with recorder.running():
+        # client they are posted through closes; an update check still in
+        # flight is cancelled first.
+        async with recorder.running(), update_check.running():
             yield AppContext(
-                client=client, recorder=recorder, hand=hand, default_board=_default_board
+                client=client,
+                recorder=recorder,
+                hand=hand,
+                default_board=_default_board,
+                update_check=update_check,
+                startup_toolsets=STARTUP_TOOLSETS,
             )
     finally:
         await client.close()
@@ -392,8 +411,8 @@ def main():
         print(f"backplane-mcp: {exc}", file=sys.stderr)
         sys.exit(2)
     configure_default_board(load_default_board())
-    transport = os.environ.get("MCP_TRANSPORT", "stdio")
-    if transport == "streamable-http":
+    transport = _transport()
+    if transport == STREAMABLE_HTTP:
         # FastMCP.run() only takes transport/mount_path; the uvicorn bind
         # address is read from mcp.settings, so set it there before running.
         mcp.settings.host = os.environ.get("MCP_HOST", "0.0.0.0")

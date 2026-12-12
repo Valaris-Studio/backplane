@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { decisionBoard, decisionLink } from "@/features/resolution/decision-links";
+import { apiKeysDialogRoute } from "@/features/settings/utils/api-keys-dialog-link";
 import type { NotificationLink } from "../api/notifications-api";
 
 /**
@@ -56,9 +57,26 @@ export function linkToRoute(
     }
     case "approval":
       return `${workspacePath}/approvals`;
+    case "settings_api_keys":
+      return apiKeysDialogRoute(workspacePath);
     case "workspace":
       return workspacePath;
     default:
       return null;
   }
+}
+
+// An MCP update always leads to the person's API keys, whatever link shape
+// was stored with it: the row there carries the prompt that applies it.
+export function notificationRoute(
+  notification: { category?: string; link?: NotificationLink | null },
+  fallbackSlug?: string,
+): string | null {
+  if (notification.category === "mcp_update_available") {
+    return linkToRoute(
+      { kind: "settings_api_keys", workspace_slug: notification.link?.workspace_slug },
+      fallbackSlug,
+    );
+  }
+  return linkToRoute(notification.link, fallbackSlug);
 }

@@ -24724,6 +24724,29 @@
         "x-surface": "internal"
       }
     },
+    "/api/config/mcp-server": {
+      "get": {
+        "tags": [
+          "config"
+        ],
+        "summary": "Get Mcp Server Recommendation",
+        "description": "The backplane-mcp version the connection wizard pins; null when this\ninstance recommends none (the wizard then keeps the unpinned command).",
+        "operationId": "get_mcp_server_recommendation_api_config_mcp_server_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpServerRecommendation"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "internal"
+      }
+    },
     "/api/local-storage/upload/{file_path}": {
       "put": {
         "tags": [
@@ -28407,6 +28430,39 @@
             ],
             "title": "Installation Id"
           },
+          "mcp_server_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Server Version"
+          },
+          "mcp_server_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Server Seen At"
+          },
+          "mcp_update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpUpdateNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "raw_key": {
             "type": "string",
             "title": "Raw Key"
@@ -28465,6 +28521,39 @@
               }
             ],
             "title": "Installation Id"
+          },
+          "mcp_server_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Server Version"
+          },
+          "mcp_server_seen_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mcp Server Seen At"
+          },
+          "mcp_update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpUpdateNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",
@@ -43333,6 +43422,56 @@
         "type": "object",
         "title": "MappingUpdate"
       },
+      "McpServerRecommendation": {
+        "properties": {
+          "recommended_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recommended_version"
+        ],
+        "title": "McpServerRecommendation"
+      },
+      "McpUpdateNotice": {
+        "properties": {
+          "running_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Running Version"
+          },
+          "recommended_version": {
+            "type": "string",
+            "title": "Recommended Version"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "running_version",
+          "recommended_version",
+          "message"
+        ],
+        "title": "McpUpdateNotice"
+      },
       "MediaUploadRequest": {
         "properties": {
           "filename": {
@@ -43595,6 +43734,16 @@
             "type": "boolean",
             "title": "Workspace Note Decision Requests Available",
             "default": false
+          },
+          "mcp_update": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/McpUpdateNotice"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "type": "object",

@@ -4,6 +4,52 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.10.5] - 2026-12-12
+
+### Added
+
+- Every request to the Backplane API carries `X-Backplane-MCP-Version` with
+  this server's version, so the Backplane instance can tell when an install is
+  behind the version it recommends. Signed storage upload URLs never receive it.
+- Update notice. On the first tool call of a session the server asks the
+  Backplane instance once, in the background, whether it recommends a newer
+  `backplane-mcp`: the `mcp_update` field of `GET /api/me`, which `whoami`
+  returns as is. When it does, the first successful tool result after the
+  answer carries one extra text block, once per session:
+  `[Backplane MCP update] <message>`. The message names the version to set in
+  the MCP client configuration and asks the agent to tell the person. The block
+  comes after the tool's own content; `isError`, structured content and the
+  invocation record are unchanged. It is never added to a failed result, to the
+  private Resolution center and decision tools, or when `VALARIS_MCP_ALLOWLIST`
+  is set (a runner chooses its own version). Nothing updates by itself. The
+  check never runs at startup and never delays or fails a tool call.
+- `get_server_info` reports:
+  - `update`: `{"status": "available", "running_version", "recommended_version",
+    "message"}`, `{"status": "current"}` or `{"status": "unknown", "reason"}`.
+    A backend without the field reports `current`; an unreachable backend or a
+    refused request reports `unknown` with a short reason. A server started with
+    `MCP_TRANSPORT=streamable-http` does not check, because its operator updates it.
+  - `process_started_at`: when this process started (ISO 8601, UTC).
+  - `toolsets.startup`: `{"env_var": "VALARIS_MCP_TOOLSETS", "value",
+    "allowlist_set"}`, the toolsets value exactly as this process received it
+    (`null` when unset). `enable_toolsets` never changes it.
+
+### Changed
+
+- The `toolsets.hint` of `get_server_info` and the `_hint` of `enable_toolsets`
+  say that the startup environment belongs in the definition that actually
+  launches this server: when two definitions have the same server name, one
+  takes precedence (for example a Claude Code local-scope entry;
+  `claude mcp get <name>` shows the one in use). No tool description changed.
+
+### Upgrade notes
+
+- Install `backplane-mcp==0.10.5` and restart the MCP server/connection. The
+  notice needs a Backplane that reports `mcp_update` on `GET /api/me`; against
+  an older backend the server works as before and `update.status` reads
+  `current`. Hosted OAuth connections are unchanged. Deprecated alias removal
+  remains postponed to 0.11.0.
+
 ## [0.10.4] - 2026-12-11
 
 ### Added

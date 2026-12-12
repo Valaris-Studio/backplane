@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import delete, or_, select, update
 
+from app.models.agents.agent import Agent
 from app.models.api_key import ApiKey
 from app.models.companion import TOKEN_SCOPE_FULL, CompanionInstallation
 from app.repositories.base import BaseRepository
@@ -41,6 +42,39 @@ class ApiKeyRepository(BaseRepository[ApiKey]):
             .execution_options(synchronize_session=False)
         )
         return expect_never_used and stamped is not None
+
+    async def stamp_mcp_server(
+        self,
+        key_id: uuid.UUID,
+        version: str | None,
+        seen_at: datetime,
+        *,
+        older_than: datetime,
+    ) -> None:
+        """One conditional UPDATE, so concurrent invocations race in the
+        database: a row another request already refreshed with the same
+        version is left alone."""
+        await self.db.execute(
+            update(ApiKey)
+            .where(
+                ApiKey.id == key_id,
+                or_(
+                    ApiKey.mcp_server_version.is_distinct_from(version),
+                    ApiKey.mcp_server_seen_at.is_(None),
+                    ApiKey.mcp_server_seen_at < older_than,
+                ),
+            )
+            .values(mcp_server_version=version, mcp_server_seen_at=seen_at)
+            .execution_options(synchronize_session=False)
+        )
+
+    async def agent_linked_ids(self, key_ids: list[uuid.UUID]) -> set[uuid.UUID]:
+        if not key_ids:
+            return set()
+        result = await self.db.execute(
+            select(Agent.api_key_id).where(Agent.api_key_id.in_(key_ids))
+        )
+        return set(result.scalars().all())
 
     async def get_by_key_hash(self, key_hash: str) -> ApiKey | None:
         result = await self.db.execute(

@@ -76,10 +76,14 @@ export function notificationCopy(
   const titleKey = `notifications.category.${notification.category}.title`;
   const bodyKey = `notifications.category.${notification.category}.body`;
   // What an agent sent for a person uses the category's bodyFromAgent, when it has one.
+  // An MCP server too old to report its version has no version to name.
   const bodyKeys =
     notification.params.origin === "agent"
       ? [`notifications.category.${notification.category}.bodyFromAgent`, bodyKey]
-      : bodyKey;
+      : notification.category === "mcp_update_available" &&
+          notification.params.running_version == null
+        ? [`notifications.category.${notification.category}.bodyUnreported`, bodyKey]
+        : bodyKey;
   return {
     title: t(titleKey, { ...vars, defaultValue: humanizeKey(notification.category) }),
     body: t(bodyKeys, { ...vars, defaultValue: "" }),

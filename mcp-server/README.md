@@ -213,6 +213,30 @@ intersection; `enabled_tools` is the hand after it.
 
 ## Upgrading
 
+### Upgrading from 0.10.4
+
+0.10.5 tells your agent when your Backplane recommends a newer
+`backplane-mcp`. The server sends its version with every API request
+(`X-Backplane-MCP-Version`) and, once per session, adds a
+`[Backplane MCP update]` block to one tool result when an update is
+recommended; `get_server_info` reports the same in `update` at any time.
+Nothing updates by itself: set the recommended version in the MCP client
+configuration that launches the server (with `uvx`, args
+`["backplane-mcp==<version>"]`), then restart the MCP server/connection and
+start a new agent session. Runner launches (`VALARIS_MCP_ALLOWLIST` set) never
+get the notice, and a server started with `MCP_TRANSPORT=streamable-http` does
+not check.
+
+`get_server_info` also reports `process_started_at` and `toolsets.startup`,
+the `VALARIS_MCP_TOOLSETS` value this process received. If it shows fewer
+toolsets than your configuration file asks for, the server was launched from
+another definition with the same server name (for example a Claude Code
+local-scope entry; `claude mcp get <name>` shows the one in use) or started
+before the edit.
+
+Install `backplane-mcp==0.10.5` and restart the personal connection.
+Deprecated alias removal remains postponed to 0.11.0.
+
 ### Upgrading from 0.10.3
 
 0.10.4 adds four decision sections to

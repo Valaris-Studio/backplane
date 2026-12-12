@@ -27,6 +27,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.activity import ActivityAction, ActivityEntityType
+from app.models.notifications.notification import Notification
 from app.repositories.agents.agent import AgentRepository
 from app.repositories.kanban.board import BoardRepository
 from app.repositories.kanban.card import CardRepository
@@ -185,6 +186,72 @@ class NotificationService:
                 )
                 await channel.deliver(notification, recipient_id, self.db)
         promote_staged(self.db)
+
+    async def notify_directly(
+        self,
+        *,
+        recipient_user_id: uuid.UUID,
+        workspace_id: uuid.UUID,
+        category: str,
+        entity_type: str,
+        entity_id: uuid.UUID | None,
+        params: dict,
+        link: dict | None,
+        dedupe_key: str,
+        supersedes_unread_for_entity: bool = False,
+    ) -> Notification | None:
+        """For a producer with no activity event and one known recipient: the
+        same mute, preference, link and live-push rules as generate_for_event.
+        A duplicate is a quiet no-op (no second push), and the common case,
+        already notified, costs one read and no write. Returns the new row.
+
+        `supersedes_unread_for_entity`: a new row marks the recipient's older
+        unread rows of this category about the same entity as read, so only
+        the current one stays unread."""
+        if (
+            await self.notif_repo.find_by_dedupe(recipient_user_id, dedupe_key)
+            is not None
+        ):
+            return None
+        eff = self.resolver.resolve(
+            await self.pref_repo.get_for(recipient_user_id, workspace_id)
+        )
+        if eff.muted:
+            return None
+        channels = [
+            channel
+            for channel in CHANNEL_REGISTRY.values()
+            if channel.is_enabled_for(eff, category)
+        ]
+        if not channels:
+            return None
+        link = await self._resolvable_link(
+            link, workspace_id=workspace_id, board_id=None
+        )
+        reset_staged(self.db)
+        notification = await self.notif_repo.insert_if_absent(
+            recipient_user_id=recipient_user_id,
+            workspace_id=workspace_id,
+            board_id=None,
+            category=category,
+            actor_id=None,
+            is_agent_actor=False,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            params=params,
+            link=link,
+            dedupe_key=dedupe_key,
+        )
+        if notification is None:
+            return None
+        if supersedes_unread_for_entity and entity_id is not None:
+            await self.notif_repo.mark_superseded_read(
+                recipient_user_id, category, entity_id, notification.id
+            )
+        for channel in channels:
+            await channel.deliver(notification, recipient_user_id, self.db)
+        promote_staged(self.db)
+        return notification
 
     # Link kinds the FE resolves to a board-scoped route, so a missing board_id
     # makes them unresolvable. "note" is deliberately absent: a workspace-scoped
