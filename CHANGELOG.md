@@ -88,6 +88,13 @@ Merged changes that are not yet part of a published release.
   transcripts less often while keeping control checks responsive.
 - Read capture histories up to 16 MiB so valid larger histories are retained.
 
+#### Security
+
+- Update the desktop development server and test tools. The build no longer
+  pulls in `extract-zip` or `basic-ftp` through browser tooling.
+- Remove the unused ZIP dependency from the updater. macOS updates still
+  use signed tar archives.
+
 #### Known limitations
 
 - Signed macOS artifacts, clean installation, upgrade and native CPU checks are

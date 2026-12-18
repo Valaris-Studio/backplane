@@ -164,10 +164,14 @@ class VerifyMacosAppTest(unittest.TestCase):
         self.assertIn("FAIL  Contents/MacOS/beacon exists", result.stdout)
 
     def test_verify_fails_a_companion_that_is_not_universal_or_cannot_report_its_version(self):
-        self.build()
+        # System binaries can gain additional slices across macOS releases.
+        # arm64e must not count as arm64, even alongside x86_64.
+        self.build_complete(
+            architectures={"backplane-companion": ("x86_64", "arm64e")},
+            **{"backplane-companion": {"subcommand": "--help"}},
+        )
         result = self.verify()
         self.assertEqual(result.returncode, 1)
-        # /usr/bin/true is x86_64 + arm64e and has no `version` subcommand.
         self.assertIn("FAIL  companion is not universal (x86_64 arm64e)", result.stdout)
         self.assertIn("FAIL  backplane-companion version failed", result.stdout)
 

@@ -13,6 +13,10 @@ allowBuilds:
 # mocha 10's ^6.0.2 range because mocha 12 needs wdio 10; 7.x keeps the same
 # CommonJS entry and only raises the floor to node >= 20.
 overrides:
+  # WDIO 9 uses the v2 browser manager, which pulls in unpatched extract-zip
+  # and basic-ftp via proxy-agent. v3 keeps the imports used by WDIO. The
+  # Tauri smoke suite uses the embedded driver, without browser downloads.
+  '@wdio/utils@9.32.0>@puppeteer/browsers': 3.3.3
   source-map-js: 1.2.2
   serialize-javascript@<7.0.5: 7.0.7
 # typescript-eslint 8.71.0 was younger than pnpm 11's minimum release age when

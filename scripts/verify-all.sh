@@ -14,6 +14,8 @@
 #
 # Exit code is non-zero if ANY selected job fails; every job still runs, so one
 # failure does not hide the others.
+#
+# Audit the standalone desktop workspace with ./scripts/verify-all.sh companion-audit.
 
 set -uo pipefail
 
@@ -75,6 +77,11 @@ job_mcp() {
     uvx pip-audit --strict --no-deps -r "$gate_dir/requirements-darwin-x86_64.txt" --ignore-vuln PYSEC-2026-3552 --ignore-vuln PYSEC-2026-3553 --ignore-vuln PYSEC-2026-3554 || exit 1
     uv build --wheel --out-dir "$gate_dir/wheel" || exit 1
   )
+}
+
+job_companion_audit() {
+  # This is a separate pnpm workspace with its own build and test dependencies.
+  (cd companion/desktop && pnpm audit --audit-level high)
 }
 
 job_hermes_worker() {
@@ -143,6 +150,7 @@ job_secrets() {
 }
 
 run_job backend job_backend
+run_job companion-audit job_companion_audit
 run_job mcp job_mcp
 run_job hermes-worker job_hermes_worker
 run_job frontend job_frontend

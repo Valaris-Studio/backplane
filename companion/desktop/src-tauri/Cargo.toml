@@ -53,7 +53,7 @@ tauri-plugin-wdio-webdriver = { version = "=1.4.0", optional = true }
 [target.'cfg(target_os = "macos")'.dependencies]
 tauri-nspanel = "=2.1.0"
 # D6: in-app updates swap a signed macOS bundle; no updater elsewhere.
-tauri-plugin-updater = "=2.13.0"
+tauri-plugin-updater = { version = "=2.13.0", default-features = false, features = ["rustls-tls", "system-proxy"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = [
