@@ -17,7 +17,6 @@ export function ProTip({ title, children, className }: ProTipProps) {
       variant="protip"
       icon={Sparkles}
       title={title}
-      colorClass="border-emerald-400/60 text-emerald-900 dark:border-emerald-500/55 dark:text-emerald-100"
       className={className}
     >
       {children}

@@ -174,7 +174,9 @@ describe("KanbanCard — frozen board disables the card draggable", () => {
         onClick={vi.fn()}
       />,
     );
-    expect(container.querySelector('[aria-disabled="true"]')).not.toBeNull();
+    // The card root is no longer a dnd-kit "button" (it held nested controls),
+    // so the disabled draggable is read from the withheld pointer listeners.
+    expect(container.querySelector('[data-card-root][data-drag-disabled="true"]')).not.toBeNull();
   });
 
   it("leaves the card draggable when not frozen", () => {
@@ -185,6 +187,7 @@ describe("KanbanCard — frozen board disables the card draggable", () => {
         onClick={vi.fn()}
       />,
     );
-    expect(container.querySelector('[aria-disabled="true"]')).toBeNull();
+    expect(container.querySelector('[data-card-root][data-drag-disabled="true"]')).toBeNull();
+    expect(container.querySelector("[data-card-root]")).not.toBeNull();
   });
 });

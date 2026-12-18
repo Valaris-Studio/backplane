@@ -358,7 +358,9 @@ describe("hardcoded product copy guard", () => {
     const report = runHardcodedCopyGuard()
 
     expect(report.violations, formatGuardFailure(report)).toEqual([])
-  })
+    // Scan time grows with the diff against the base: a branch that touches most of
+    // the frontend takes over ten seconds, past the suite's default per-test limit.
+  }, 120_000)
 
   it("skips with an explicit reason outside a Git checkout", () => {
     const originalCwd = process.cwd()

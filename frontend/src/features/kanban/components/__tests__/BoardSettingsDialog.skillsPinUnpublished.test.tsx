@@ -160,8 +160,11 @@ async function settleSkillsSection(queryClient: ReturnType<typeof renderDialog>)
 
 function pinTriggers() {
   return [
-    ...screen.queryAllByRole("button", { name: /pinned version/i }),
-    ...screen.queryAllByRole("combobox", { name: /pinned version/i }),
+    // Exact name: the help button beside it is now named by its hint, which
+    // mentions "a pinned version".
+    // The trigger's name is these words followed by the version it shows.
+    ...screen.queryAllByRole("button", { name: /^pinned version\b/i }),
+    ...screen.queryAllByRole("combobox", { name: /^pinned version\b/i }),
   ];
 }
 

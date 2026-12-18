@@ -58,8 +58,11 @@ describe("KanbanCard — needs-advisor pill", () => {
     const advisorPill = screen.getByTestId("needs-advisor-pill");
     expect(advisorPill).toHaveTextContent(/needs.advisor/i);
 
-    const ordinaryPill = screen.getByText("docs");
-    expect(advisorPill.className).not.toBe(ordinaryPill.className);
+    // Waiting on a person, said with the waiting lamp; ordinary labels stay quiet text.
+    expect(advisorPill.querySelector('[data-status="waiting"]')).not.toBeNull();
+    const ordinaryLabels = screen.getByText("docs");
+    expect(ordinaryLabels.querySelector("[data-status]")).toBeNull();
+    expect(ordinaryLabels).not.toHaveTextContent(/needs.advisor/i);
   });
 
   it("ordinary labels keep the muted pill and never get the warning variant", () => {
@@ -67,8 +70,7 @@ describe("KanbanCard — needs-advisor pill", () => {
     renderWithSlug(makeCard({ labels: ["docs", "needs-advisor-review"] }));
 
     expect(screen.queryByTestId("needs-advisor-pill")).toBeNull();
-    expect(screen.getByText("docs")).toBeInTheDocument();
-    // Prefix lookalike must not match the exact park label.
-    expect(screen.getByText("needs-advisor-review")).toBeInTheDocument();
+    // Prefix lookalike must not match the exact park label: both stay ordinary labels.
+    expect(screen.getByText("docs · needs-advisor-review")).toBeInTheDocument();
   });
 });

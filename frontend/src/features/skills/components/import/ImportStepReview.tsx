@@ -134,7 +134,7 @@ export function ImportStepReview({
           >
             {t("skills.import.review.unchanged.title")}
           </h3>
-          <p className="text-sm leading-6 text-muted-foreground">
+          <p className="text-body leading-6 text-muted-foreground">
             {t("skills.import.review.unchanged.body", { name })}
           </p>
         </div>
@@ -161,7 +161,7 @@ export function ImportStepReview({
         <div className="space-y-3">
           {mayPublish === false && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {t("skills.import.review.needsPublisher")}
               </p>
               <Button
@@ -223,7 +223,7 @@ export function ImportStepReview({
             {t("skills.import.review.draftVersion", { version })}
           </Badge>
         </div>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <p className="text-body leading-6 text-muted-foreground">
           {!isNewVersion
             ? t("skills.import.review.created.body", {
                 name,
@@ -245,7 +245,7 @@ export function ImportStepReview({
         </p>
       </div>
 
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-body">
         <dt className="text-muted-foreground">
           {t("skills.import.errors.slugLabel")}
         </dt>
@@ -345,7 +345,7 @@ export function ImportStepReview({
             label={t("skills.import.review.links.label")}
             count={receipt.outbound_urls_total}
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t("skills.import.review.links.intro")}
             </p>
             {/* Plain text on purpose: nothing here was checked, so nothing
@@ -373,7 +373,7 @@ export function ImportStepReview({
             label={t("skills.import.review.commands.label")}
             count={receipt.shell_commands_total}
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t("skills.import.review.commands.intro")}
             </p>
             <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] p-2.5 font-mono text-xs text-foreground">
@@ -394,7 +394,7 @@ export function ImportStepReview({
             label={t("skills.import.review.notes.label")}
             count={receipt.warnings.length}
           >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t("skills.import.review.notes.intro")}
             </p>
             {/* Server-written and English-only: shown word for word. */}
@@ -456,7 +456,7 @@ function ReceiptDisclosure({
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => setOpen((current) => !current)}
-        className="flex w-full items-center gap-2 rounded-sm py-2.5 text-left text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex w-full items-center gap-2 rounded-sm py-2.5 text-left text-body transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronRight
           aria-hidden
@@ -469,10 +469,10 @@ function ReceiptDisclosure({
         {count !== undefined && (
           <span
             className={cn(
-              "rounded-full px-1.5 text-xs font-medium tabular-nums",
+              "rounded-sm px-1.5 font-data text-xs",
               needsAttention
-                ? "bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200"
-                : "bg-secondary text-secondary-foreground",
+                ? "bg-waiting-fill text-waiting-fill-foreground"
+                : "text-ink-2",
             )}
           >
             {count}

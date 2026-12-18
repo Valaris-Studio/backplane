@@ -14,9 +14,6 @@ export const TEMPLATE_EMOJI = [
   "🌱", "🌊", "🔥", "⭐", "✨", "💡", "🎨", "🏁",
 ] as const;
 
-/** Shown when a template has no emoji: an empty avatar reads as a bug. */
-export const FALLBACK_EMOJI = "🌀";
-
 /**
  * The first grapheme of `value`, or "" — an emoji is not one JS char.
  *

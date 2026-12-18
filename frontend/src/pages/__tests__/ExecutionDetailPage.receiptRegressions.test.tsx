@@ -129,6 +129,13 @@ async function openPrompt() {
 async function shownPrompt(text: string) {
   await waitFor(() => expect(screen.getByTestId("execution-prompt-body").textContent).toBe(text));
 }
+// A note opens for reading (its title is the sheet's heading); its title stays one
+// deliberate step from editable: Edit puts it back in a field.
+async function openedNoteWithEditableTitle(title: string) {
+  expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+  expect(await screen.findByDisplayValue(title)).toBeInTheDocument();
+}
 
 beforeEach(() => { transport.status = "connected"; stubReducedMotion(true); });
 afterEach(() => { cleanup(); stubReducedMotion(false); vi.restoreAllMocks(); });
@@ -193,7 +200,7 @@ describe("implementer-authored regressions: receipt history", () => {
     const link = within(panel()).getByRole("link", { name: new RegExp(NOTE_TITLE) });
     expect(link).toHaveAttribute("href", `/ws-a/boards/board-9/notes?note=${NOTE_ID}`);
     fireEvent.click(link);
-    expect(await screen.findByDisplayValue("Current title after rename")).toBeInTheDocument();
+    await openedNoteWithEditableTitle("Current title after rename");
     expect(screen.getByTestId("location").textContent).toBe(`/ws-a/boards/board-9/notes?note=${NOTE_ID}`);
     expect(screen.queryByText(/unavailable or you no longer have access/i)).not.toBeInTheDocument();
   });
@@ -295,7 +302,7 @@ describe("implementer-authored regressions: authorization loss and mis-scoped bo
     expect(cached).not.toContain("b".repeat(64));
     expect(cached).not.toContain("request-1");
     expect(within(panel()).queryAllByRole("option")).toEqual([]);
-    expect(within(panel()).getByRole("button", { name: "Retry" })).toBeEnabled();
+    expect(within(panel()).getByRole("button", { name: "Try again" })).toBeEnabled();
   });
 
   it("does not present a body whose identity differs from the selected invocation", async () => {
@@ -313,8 +320,8 @@ describe("implementer-authored regressions: authorization loss and mis-scoped bo
 
     server.use(http.get(RECEIPT_DETAIL, () =>
       HttpResponse.json({ ...receipt("ws-a", "exec-1", 1), execution_id: "exec-other" })));
-    fireEvent.click(within(panel()).getByRole("button", { name: "Retry" }));
-    await waitFor(() => expect(within(panel()).getByRole("button", { name: "Retry" })).toBeEnabled());
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(within(panel()).getByRole("button", { name: "Try again" })).toBeEnabled());
     await within(panel()).findByText(/Couldn't load this invocation snapshot/i);
     expect(screen.queryByTestId("execution-prompt-body")).not.toBeInTheDocument();
   });
@@ -388,17 +395,17 @@ describe("implementer-authored regressions: unavailable current note", () => {
     await screen.findByText(/This note is unavailable or you no longer have access/i);
     fireEvent.click(screen.getByText("Other listed note"));
     await waitFor(() => expect(otherDetailCalls).toHaveLength(1));
-    expect(await screen.findByDisplayValue("Other listed note")).toBeInTheDocument();
+    await openedNoteWithEditableTitle("Other listed note");
     expect(screen.queryByText(/This note is unavailable/i)).not.toBeInTheDocument();
     expect(screen.getByTestId("location").textContent).toBe("/ws-a/boards/board-9/notes?keep=1&view=list");
   });
 
   it("opens the note once a retried transient failure succeeds, keeping every param", async () => {
     const state = serveNote([503, 200]);
-    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
-    expect(await screen.findByDisplayValue("Recovered note")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Try again" }));
+    await openedNoteWithEditableTitle("Recovered note");
     expect(state.calls).toBe(2);
     expect(screen.getByTestId("location").textContent).toBe(PATH);
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
   });
 });

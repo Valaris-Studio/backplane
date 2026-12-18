@@ -18,7 +18,7 @@ import { loopTemplateKeys } from "@/lib/query-keys";
 //
 // Locator contract:
 // - "loop-template-detail-header"     — emoji/name/version/badges
-// - `loop-template-tab-<tab>`         — one nav link per sub-tab
+// - one nav link per sub-tab, named after it (the shared TabNav)
 // - "loop-template-detail-duplicate"  — admin only
 // - "loop-template-detail-archive"    — admin AND workspace-source only
 // - `loop-template-tabpanel-<tab>`    — the mounted tab body
@@ -183,21 +183,83 @@ describe("LoopTemplateDetailPage", () => {
   it("links every sub-tab as a ROUTE, so tabs are deep-linkable not local state", async () => {
     renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}`);
 
-    for (const tab of [
-      "profile",
-      "prompts",
-      "slots",
-      "rails",
-      "contract",
-      "versions",
-      "sharing",
+    for (const [tab, label] of [
+      ["profile", "Profile"],
+      ["prompts", "Prompts"],
+      ["slots", "Slots"],
+      ["rails", "Rails"],
+      ["contract", "Contract"],
+      ["versions", "Versions"],
+      ["sharing", "Sharing"],
     ]) {
-      const link = await screen.findByTestId(`loop-template-tab-${tab}`);
+      const link = await screen.findByRole("link", { name: label });
       expect(link).toHaveAttribute(
         "href",
         `/${SLUG}/runner/loops/${SYSTEM_REF}/${tab}`,
       );
     }
+  });
+
+  it("marks the open sub-tab as the current page, the profile when the URL names none", async () => {
+    const { unmount } = renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}`);
+    expect(await screen.findByRole("link", { name: "Profile" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    unmount();
+
+    renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}/rails`);
+    expect(await screen.findByRole("link", { name: "Rails" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Profile" })).not.toHaveAttribute(
+      "aria-current",
+    );
+  });
+
+  it("wraps the seven sub-tabs onto more lines rather than hiding the last ones off screen", async () => {
+    renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}`);
+
+    const sharing = await screen.findByRole("link", { name: "Sharing" });
+    // jsdom runs no layout, so the contract is the wrap mode the shared TabNav was given.
+    expect(sharing.closest("[data-tab-scroller]")?.className).toContain("flex-wrap");
+  });
+
+  it("names the sub-tab navigation so it is told apart from the console's tabs", async () => {
+    renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}`);
+
+    const nav = await screen.findByRole("navigation", { name: "Template sections" });
+    expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/loops/${SYSTEM_REF}/profile`,
+    );
+  });
+
+  it("invents no emoji in the title for a template without one", async () => {
+    serve(WORKSPACE_REF, { ...WORKSPACE_DETAIL, profile: { tagline: "Audit the docs tree", tags: [] } });
+    renderAt(`/${SLUG}/runner/loops/${WORKSPACE_REF}`);
+
+    const title = await screen.findByRole("heading", { level: 1 });
+    await waitFor(() => expect(title).toHaveTextContent("Docs Sweep"));
+    expect(title.textContent).toMatch(/^[\p{L}\p{N}\p{P}\p{Zs}]*$/u);
+  });
+
+  it("links back to the Loops library", async () => {
+    renderAt(`/${SLUG}/runner/loops/${SYSTEM_REF}`);
+
+    expect(await screen.findByRole("link", { name: "Loops" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/loops`,
+    );
+  });
+
+  it("says unpublished changes as a waiting lamp and its words", async () => {
+    renderAt(`/${SLUG}/runner/loops/${WORKSPACE_REF}`);
+
+    const pill = await screen.findByTestId("loop-template-draft-pill");
+    expect(pill.querySelector("[data-status]")).toHaveAttribute("data-status", "waiting");
+    expect(pill).toHaveTextContent("Unpublished changes");
   });
 
   it("hides Archive for a SYSTEM template — code-defined templates have no row to archive", async () => {
@@ -683,12 +745,12 @@ describe("LoopTemplateDetailPage draft store (card e5ecad48)", () => {
     // A real route change through the shell's own nav: the prompts tab
     // UNMOUNTS. With four stores its draft died here; with one shell-level
     // store it is still in memory.
-    await user.click(screen.getByTestId("loop-template-tab-slots"));
+    await user.click(screen.getByRole("link", { name: "Slots" }));
     expect(
       await screen.findByTestId("loop-template-slots-tab"),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByTestId("loop-template-tab-prompts"));
+    await user.click(screen.getByRole("link", { name: "Prompts" }));
     await waitFor(() =>
       expect(screen.getByTestId("loop-template-loop_prompt")).toHaveValue(
         "SURVIVES",
@@ -899,7 +961,7 @@ describe("LoopTemplateDetailPage no lost edits (card 0cbf1049)", () => {
     const field = await screen.findByTestId("loop-template-loop_prompt");
     await user.clear(field);
     await user.type(field, "BEATS THE DEBOUNCE");
-    await user.click(screen.getByTestId("loop-template-tab-rails"));
+    await user.click(screen.getByRole("link", { name: "Rails" }));
 
     await waitFor(() => expect(patches.length).toBeGreaterThan(0));
     expect(patches.at(-1)).toMatchObject({

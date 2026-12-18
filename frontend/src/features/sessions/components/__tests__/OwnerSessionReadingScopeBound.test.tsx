@@ -12,6 +12,7 @@ import { ownerSessionKeys } from "@/lib/query-keys";
 import { renderBrowserNavigationRouter } from "@/test/navigation-router";
 import { act, screen, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { HOME_TREND_PATH, homeActivityTrend } from "./home-activity-trend";
 import { findLiteralTextLink as findLink } from "@/test/literal-text-queries";
 import type { OwnerSession } from "@/types/owner-session";
 import { ownerSessionListScope } from "../../api/use-owner-sessions";
@@ -138,6 +139,10 @@ function mount(trace: PhaseJournal): Fixture {
     return HttpResponse.json(data);
   });
   server.use(
+    homeActivityTrend(() => window.location.pathname, (url) => {
+      ledger.requests.push({ path: url.pathname, search: url.search, phase: ledger.phase });
+      trace.record("http:handler", { path: url.pathname, fixturePhase: ledger.phase });
+    }),
     json("/api/auth/modes", {
       oidc_enabled: false, password_enabled: false, dev_mode: true,
       login_path: "/api/auth/oidc/login", logout_path: "/api/auth/oidc/logout",
@@ -170,6 +175,8 @@ function mount(trace: PhaseJournal): Fixture {
       ledger.requests.push({ path: url.pathname, search: url.search, phase: ledger.phase, ids: items.map((item) => item.id) });
       return HttpResponse.json({ items, next_cursor: query === finalQuery && cursor === null ? "after-final-40" : null });
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       ledger.unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       trace.record("http:unexpected-handler");
@@ -236,7 +243,7 @@ it("releases settled obsolete Global filter orders while preserving the current 
   trace.mark("operation-1:end");
   const originalHome = homeOrder();
   expect(originalHome).toHaveLength(3);
-  fireEvent.change(screen.getByRole("textbox", { name: "Search workspaces" }), { target: { value: "Acme" } });
+  fireEvent.change(screen.getByRole("textbox", { name: /^search workspaces/i }), { target: { value: "Acme" } });
   fixture.reorderHome();
   // A real refetch delivers changed metadata before departure. Consequently a
   // lost Home reading order cannot pass by merely reusing unchanged query data.
@@ -337,12 +344,12 @@ it("releases settled obsolete Global filter orders while preserving the current 
   await findLink("Home recent first");
   trace.mark("operation-19:end");
   expect(window.history.state.idx).toBe(0);
-  expect(screen.getByRole("textbox", { name: "Search workspaces" })).toHaveValue("Acme");
+  expect(screen.getByRole("textbox", { name: /^search workspaces/i })).toHaveValue("Acme");
   expect(homeOrder()).toEqual(originalHome);
   trace.mark("operation-20:begin");
   await waitFor(() => expect(screen.getByRole("link", { name: "View all sessions" })).toHaveFocus());
   trace.mark("operation-20:end");
   expect(fixture.ledger.unexpected).toEqual([]);
-  expect(fixture.ledger.requests.every((request) => ["/api/auth/modes", "/api/me", "/api/workspaces", "/api/me/sessions", "/api/me/sessions/overview"].includes(request.path))).toBe(true);
+  expect(fixture.ledger.requests.every((request) => ["/api/auth/modes", "/api/me", "/api/workspaces", "/api/me/sessions", "/api/me/sessions/overview", HOME_TREND_PATH].includes(request.path))).toBe(true);
   trace.mark("all-assertions-complete");
 }, READING_SCOPE_JOURNEY_TIMEOUT_MS);

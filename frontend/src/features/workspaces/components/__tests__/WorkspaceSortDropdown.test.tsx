@@ -36,6 +36,16 @@ describe("WorkspaceSortDropdown", () => {
     );
   });
 
+  it("names the trigger with the value it shows, so the visible word activates it (WCAG 2.5.3)", () => {
+    renderWithProviders(
+      <WorkspaceSortDropdown value="activity" onChange={vi.fn()} />,
+    );
+    const trigger = screen.getByRole("button", { name: "Sort by: Activity" });
+    // Visible text plus sr-only words, never an aria-label that replaces the text.
+    expect(trigger).not.toHaveAttribute("aria-label");
+    expect(trigger.querySelector(".sr-only")).toHaveTextContent("Sort by:");
+  });
+
   it("lists every sort mode and marks the active one", async () => {
     const user = userEvent.setup();
     renderWithProviders(

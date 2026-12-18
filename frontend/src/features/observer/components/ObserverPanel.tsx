@@ -9,15 +9,17 @@ import {
   type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { AlertTriangle, Eye, Pause, Play, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { shellUtilityClass } from "@/components/layout/shell-utility";
 import { Input } from "@/components/ui/input";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
-import { formatRelative } from "@/lib/date-format";
-import { formatDateTime } from "@/lib/format";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import type { ConnectionStatus } from "@/lib/websocket";
 import { cn } from "@/lib/utils";
 import {
@@ -73,10 +75,10 @@ export function ObserverPanel({ slug }: ObserverPanelProps) {
   // Keyed by workspace and principal: AppShell stays mounted across cached
   // workspace switches and across a /me change from a session switch in
   // another tab, so without a remount one capture would carry into the next.
-  return <ObserverPanelInner key={`${slug}:${membership?.user_id ?? ""}`} />;
+  return <ObserverPanelInner key={`${slug}:${membership?.user_id ?? ""}`} slug={slug} />;
 }
 
-function ObserverPanelInner() {
+function ObserverPanelInner({ slug }: { slug: string }) {
   const { t } = useTranslation();
   const { status, deniedPatterns, onHeartbeat } = useWebSocket();
   const [open, setOpen] = useState(false);
@@ -171,75 +173,51 @@ function ObserverPanelInner() {
   const heartbeatLabel =
     lastHeartbeatAt === null
       ? t("observer.diagnostics.noPing")
-      : t("observer.diagnostics.lastPing", {
-          time: formatRelative(new Date(lastHeartbeatAt).toISOString(), {
-            withSeconds: true,
-          }),
-        });
+      : t("observer.diagnostics.lastPing", { time: formatWhen(lastHeartbeatAt, { now }) });
   const badgeText =
     unreadCount > MAX_BADGE ? `${MAX_BADGE}+` : String(unreadCount);
 
   return (
     <>
       <RichTooltip avoidCollisions i18nKey="chrome.observerPanel.intro" side="bottom">
-        <Button
+        <button
+          type="button"
           data-testid="observer-trigger"
-          variant="ghost"
-          size="icon"
-          className="relative shrink-0"
+          className={shellUtilityClass}
           onClick={() => setOpen(!open)}
           aria-expanded={open}
           aria-label={t("observer.triggerAria", { count: unreadCount })}
         >
-          <Eye className="h-4 w-4" />
-          {/* Neutral, not primary: a diagnostic count beside the
-              NotificationBell must not borrow its urgency. */}
+          <Eye aria-hidden />
+          {t("observer.title")}
+          {/* A quiet diagnostic figure in muted ink: it must not borrow the bell's weight. */}
           {hasUnread ? (
-            <span
-              data-testid="observer-unread-badge"
-              className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full border border-border bg-muted px-1 text-[0.62rem] font-semibold leading-none text-foreground"
-            >
+            <span data-testid="observer-unread-badge" className="font-data text-fine text-ink-2">
               {badgeText}
             </span>
           ) : null}
-        </Button>
+        </button>
       </RichTooltip>
 
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           data-testid="observer-expanded"
           side="right"
-          className="w-[min(26rem,calc(100vw-2rem))] gap-0 p-0"
-          aria-label={t("observer.title")}
+          className="w-[min(400px,calc(100vw-32px))] gap-0 p-0"
         >
-          <header className="flex items-center gap-2 border-b border-border/60 bg-muted/30 px-3 py-2 pr-11">
-            <RichTooltip avoidCollisions i18nKey="chrome.observerPanel.intro" side="bottom">
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("observer.title")}
-              </h2>
-            </RichTooltip>
-            <div className="ml-auto flex items-center gap-1">
+          {/* A direct header child: the sheet keeps its close's corner clear of Pause and Clear. */}
+          <header className="flex items-center gap-[8px] border-b border-border py-[10px] pl-[16px]">
+            {/* The sheet is named by this heading, which is always there; the intro stays on the trigger. */}
+            <SheetTitle className="text-section">{t("observer.title")}</SheetTitle>
+            <div className="ml-auto flex items-center gap-[4px]">
               <RichTooltip avoidCollisions i18nKey="chrome.observerPanel.pause" side="bottom">
                 <Button
                   variant="ghost"
                   size="sm"
                   onClick={paused ? resume : pause}
-                  aria-label={
-                    paused
-                      ? t("observer.actions.resume")
-                      : t("observer.actions.pause")
-                  }
                 >
-                  {paused ? (
-                    <Play className="h-3.5 w-3.5" />
-                  ) : (
-                    <Pause className="h-3.5 w-3.5" />
-                  )}
-                  <span className="ml-1">
-                    {paused
-                      ? t("observer.actions.resume")
-                      : t("observer.actions.pause")}
-                  </span>
+                  {paused ? <Play aria-hidden className="size-[14px]" /> : <Pause aria-hidden className="size-[14px]" />}
+                  {paused ? t("observer.actions.resume") : t("observer.actions.pause")}
                 </Button>
               </RichTooltip>
               <RichTooltip avoidCollisions i18nKey="chrome.observerPanel.clear" side="bottom">
@@ -249,7 +227,7 @@ function ObserverPanelInner() {
                   onClick={clear}
                   aria-label={t("observer.actions.clear")}
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 aria-hidden className="size-[14px]" />
                 </Button>
               </RichTooltip>
             </div>
@@ -258,14 +236,14 @@ function ObserverPanelInner() {
           <div
             role="group"
             aria-label={t("observer.diagnostics.label")}
-            className="flex flex-col gap-1 border-b border-border/40 px-3 py-2 text-[0.7rem] text-muted-foreground"
+            className="flex flex-col gap-[4px] border-b border-border px-[16px] py-[10px] text-fine text-ink-2"
           >
             <p>
               {t("observer.scope.since", {
-                time: formatDateTime(captureStartedAt),
+                time: formatExactDateTime(captureStartedAt),
               })}
             </p>
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className="flex flex-wrap items-center gap-x-[8px] gap-y-[2px]">
               <span className="font-medium text-foreground">
                 {t(CONNECTION_LABEL_KEYS[status])}
               </span>
@@ -290,9 +268,18 @@ function ObserverPanelInner() {
             {evictedCount > 0 ? (
               <p>{t("observer.diagnostics.evicted", { count: evictedCount })}</p>
             ) : null}
+            {/* This tab's capture is not kept; the workspace's history is. The link lives on the
+                panel, not in the intro tip, so the keyboard reaches it. */}
+            <Link
+              to={`/${slug}/history`}
+              onClick={() => setOpen(false)}
+              className="self-start rounded-sm text-ink-2 underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:inline-flex pointer-coarse:min-h-[44px] pointer-coarse:items-center"
+            >
+              {t("observer.storedHistory")}
+            </Link>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1 border-b border-border/40 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-[4px] border-b border-border px-[16px] py-[10px]">
             <RichTooltip
               avoidCollisions
               i18nKey="chrome.observerPanel.namespaceFilter"
@@ -321,18 +308,18 @@ function ObserverPanelInner() {
             ) : null}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-b border-border/40 px-3 py-2">
+          <div className="flex flex-wrap items-center gap-[8px] border-b border-border px-[16px] py-[10px]">
             <Input
               data-testid="observer-search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t("observer.search.placeholder")}
               aria-label={t("observer.search.label")}
-              className="h-7 flex-1 text-xs"
+              className="h-[32px] min-w-[160px] flex-1 text-small"
             />
             <span
               data-testid="observer-counts"
-              className="shrink-0 text-[0.65rem] text-muted-foreground"
+              className="shrink-0 text-fine tabular-nums text-ink-2"
             >
               {t("observer.counts", {
                 shown: visibleEvents.length,
@@ -342,42 +329,34 @@ function ObserverPanelInner() {
             </span>
           </div>
 
-          <ul
-            data-testid="observer-event-list"
-            className="flex-1 overflow-auto"
-          >
+          <div data-testid="observer-event-list" className="flex-1 overflow-auto">
             {events.length === 0 ? (
-              <li className="flex flex-col items-center justify-center gap-1 px-4 py-10 text-center">
-                <p className="text-sm font-medium text-foreground">
-                  {t("observer.empty.title")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("observer.empty.hint")}
-                </p>
-              </li>
+              <EmptyState
+                headingLevel={3}
+                className="px-[16px]"
+                title={t("observer.empty.title")}
+                description={t("observer.empty.hint")}
+              />
             ) : visibleEvents.length === 0 ? (
-              <li className="flex flex-col items-center justify-center gap-1 px-4 py-10 text-center">
-                <p className="text-sm font-medium text-foreground">
-                  {t("observer.empty.filteredTitle")}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {t("observer.empty.filteredHint", { count: events.length })}
-                </p>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={clearFiltersAndSearch}
-                  className="mt-1 pointer-coarse:min-h-11"
-                >
-                  {t("observer.empty.clearFilters")}
-                </Button>
-              </li>
+              <EmptyState
+                headingLevel={3}
+                className="px-[16px]"
+                title={t("observer.empty.filteredTitle")}
+                description={t("observer.empty.filteredHint", { count: events.length })}
+                action={
+                  <Button variant="outline" onClick={clearFiltersAndSearch}>
+                    {t("observer.empty.clearFilters")}
+                  </Button>
+                }
+              />
             ) : (
-              visibleEvents.map((evt) => (
-                <ObserverEventRow key={evt.event_id} event={evt} now={now} />
-              ))
+              <ul role="list">
+                {visibleEvents.map((evt) => (
+                  <ObserverEventRow key={evt.event_id} event={evt} now={now} />
+                ))}
+              </ul>
             )}
-          </ul>
+          </div>
         </SheetContent>
       </Sheet>
     </>
@@ -386,8 +365,8 @@ function ObserverPanelInner() {
 
 function DiagnosticWarning({ children }: { children: ReactNode }) {
   return (
-    <p className="flex items-start gap-1.5 text-[color:var(--color-warning-foreground)]">
-      <AlertTriangle aria-hidden className="mt-px h-3 w-3 shrink-0" />
+    <p className="flex items-start gap-[6px] font-medium text-foreground">
+      <AlertTriangle aria-hidden className="mt-px size-[14px] shrink-0" />
       <span>{children}</span>
     </p>
   );
@@ -406,10 +385,11 @@ function FilterChip({ active, onClick, label }: FilterChipProps) {
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "rounded-full border px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11 pointer-coarse:px-3",
+        "inline-flex h-[28px] items-center rounded-[var(--radius-cap)] px-[10px] text-small transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px] pointer-coarse:px-[12px]",
+        // Pressed reads by weight and a 3:1 boundary, never by a tint alone.
         active
-          ? "border-primary/40 bg-primary/15 text-primary"
-          : "border-border/60 bg-transparent text-muted-foreground hover:bg-muted/40",
+          ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+          : "font-medium text-ink-2 hover:bg-accent hover:text-foreground",
       )}
     >
       {label}

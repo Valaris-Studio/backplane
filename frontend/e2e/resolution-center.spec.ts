@@ -142,9 +142,9 @@ test("two people read the same ask and only the tracker sees the private entry",
     owner.getByRole("heading", { name: privateLabel }),
   ).toBeVisible();
   await peer.getByRole("button", { name: "Cancel", exact: true }).click();
-  await expect(peer.getByText("No active watches.")).toBeVisible();
+  await expect(peer.getByText("No active watches")).toBeVisible();
   await expect(peer.getByText(privateLabel)).toHaveCount(0);
-  await owner.getByRole("button", { name: "Delete", exact: true }).click();
+  await owner.getByRole("button", { name: `Delete: ${privateLabel}`, exact: true }).click();
   await owner
     .getByRole("dialog")
     .getByRole("button", { name: "Cancel" })
@@ -153,7 +153,7 @@ test("two people read the same ask and only the tracker sees the private entry",
     owner.getByRole("heading", { name: privateLabel }),
   ).toBeVisible();
   await owner.getByRole("button", { name: "Close watch" }).press("Enter");
-  await expect(owner.getByText("No active watches.")).toBeVisible();
+  await expect(owner.getByText("No active watches")).toBeVisible();
   await owner
     .getByRole("button", { name: "Closed", exact: true })
     .press("Enter");
@@ -182,7 +182,7 @@ test("two people read the same ask and only the tracker sees the private entry",
   await owner
     .getByRole("link", { name: en.resolution.tracking, exact: true })
     .click();
-  await expect(owner.getByText("No active watches.")).toBeVisible();
+  await expect(owner.getByText("No active watches")).toBeVisible();
   await expect(owner.getByText(privateLabel)).toHaveCount(0);
   expect(readWrites).toEqual([]);
   expect(

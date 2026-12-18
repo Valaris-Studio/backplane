@@ -21,13 +21,13 @@ export function NoPreview({ resource, downloadUrl }: NoPreviewProps) {
         <FileText className="h-8 w-8 text-muted-foreground" />
       </div>
       <div className="space-y-1">
-        <p className="text-sm font-semibold text-foreground">{resource.name}</p>
+        <p className="text-body font-semibold text-foreground">{resource.name}</p>
         {resource.size_bytes != null && (
           <p className="text-xs text-muted-foreground">
             {formatBytes(resource.size_bytes)}
           </p>
         )}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("resources.noPreviewDescription")}
         </p>
       </div>

@@ -4,9 +4,10 @@
 from datetime import UTC, datetime
 from typing import get_args
 
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.exceptions import ResourceNotFoundError
+from app.exceptions import ResourceNotFoundError, ServiceUnavailableError
 from app.models.user import User
 from app.repositories.personal_briefing import PersonalSources, keyset_page
 from app.repositories.shared_questions import SharedQuestionRepository
@@ -19,6 +20,7 @@ from app.schemas.personal_briefing import (
 from app.schemas.resolution_center import (
     CenterQuery,
     CenterWatchPage,
+    QuestionCounts,
     QuestionPage,
     QuestionSection,
     ResolutionCenter,
@@ -49,6 +51,21 @@ class ResolutionCenterService:
         if workspace is not None:
             await self._check_membership(sources)
         return await SharedQuestionRepository(self.db).pending_count(sources)
+
+    async def question_counts(self, user: User) -> QuestionCounts:
+        require_personal_connection()
+        sources = PersonalSources(user.id)
+        checked_at = datetime.now(UTC)
+        try:
+            counts = await SharedQuestionRepository(self.db).pending_counts(sources)
+        except OperationalError as exc:
+            raise ServiceUnavailableError() from exc
+        return QuestionCounts(
+            status="complete",
+            checked_at=checked_at,
+            counts=counts,
+            total=sum(counts.values()),
+        )
 
     async def read(self, user: User, query: CenterQuery) -> ResolutionCenter:
         require_personal_connection()

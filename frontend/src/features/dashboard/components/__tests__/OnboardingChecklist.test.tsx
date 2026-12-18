@@ -192,7 +192,7 @@ describe("OnboardingChecklist — six areas derived from real workspace data", (
 });
 
 describe("OnboardingChecklist — runner footer", () => {
-  it("shows the runner footer as a non-step with an experimental badge and docs link", async () => {
+  it("shows the runner footer as a non-step line, experimental in words, with a docs link", async () => {
     installWorkspaceHandlers();
     const { container } = renderChecklist();
 
@@ -200,14 +200,16 @@ describe("OnboardingChecklist — runner footer", () => {
 
     const footer = container.querySelector<HTMLElement>("[data-onboarding-footer]");
     expect(footer).not.toBeNull();
-    expect(within(footer!).getByText("Runners")).toBeInTheDocument();
-    expect(within(footer!).getByText("experimental")).toBeInTheDocument();
-    expect(
-      within(footer!).getByText(/Autonomous agents that pick up cards and write code/),
-    ).toBeInTheDocument();
+    expect(footer).toHaveTextContent(/^Runners \(experimental\)\. Autonomous agents that pick up cards and write code/);
+    // Plain words, not a boxed tag.
+    for (const element of footer!.querySelectorAll("*")) {
+      expect(element.className.toString()).not.toMatch(/\bborder\b|\bbg-/);
+    }
 
-    // Links to the in-app runner documentation — nowhere else in the panel.
-    const docsLink = within(footer!).getByRole("link");
+    // Links to the in-app runner documentation, by its name.
+    const docsLink = within(footer!).getByRole("link", { name: "Runner documentation" });
+    // An inline link is at least 24px tall to a finger; the padding does not move the line.
+    expect(docsLink.className).toContain("pointer-coarse:py-[3px]");
     expect(docsLink.getAttribute("href")).toBe(
       `/${SLUG}/documentation/registering-a-runner`,
     );

@@ -1,58 +1,59 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Bot,
-  Code,
-  FileText,
-  Search,
-  Trash2,
-  UserPlus,
-  Wrench,
-  X,
-} from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Trash2, UserPlus, X } from "lucide-react";
 import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
 } from "@/components/ui/tooltip";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ExportButton } from "@/components/export/export-button";
 import { InfoTooltip } from "@/components/shared/InfoTooltip";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
+import {
+  Figure,
+  Lamp,
+  Row,
+  RowList,
+  SectionHeading,
+  StatusLabel,
+} from "@/components/signal";
 import { AddTeamMemberDialog } from "./AddTeamMemberDialog";
 import { PipelineDiagram } from "./PipelineDiagram";
 import { TeamCompositions } from "./TeamCompositions";
 import { useTeam, useDeactivateTeam, useRemoveTeamMember } from "../hooks/useTeams";
 import { usePipelineConfig } from "../hooks/usePipelineConfig";
 import { useBoards } from "@/features/kanban/api/use-boards";
-import type { LucideIcon } from "lucide-react";
 
-const ROLE_ICONS: Record<string, LucideIcon> = {
-  orchestrator: Wrench,
-  reviewer: Search,
-  documentator: FileText,
-};
-const DEFAULT_ROLE_ICON: LucideIcon = Code;
+const BACK_LINK =
+  "inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-body font-semibold text-ink-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+const TEXT_LINK =
+  "rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function BackToRunners({ slug }: { slug: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={`/${slug}/runner/runners`} className={BACK_LINK}>
+      <ArrowLeft className="size-[16px]" aria-hidden="true" />
+      {t("runnerTabs.runners")}
+    </Link>
+  );
+}
 
 export function TeamDetailPage() {
   const { slug = "", teamId = "" } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const [addOpen, setAddOpen] = useState(false);
+  const rolesHeadingId = useId();
+  const membersHeadingId = useId();
 
   const { data: team, isLoading, isError } = useTeam(slug, teamId);
   const { data: boards } = useBoards(slug);
@@ -60,10 +61,16 @@ export function TeamDetailPage() {
   const deactivate = useDeactivateTeam(slug);
   const removeMember = useRemoveTeamMember(slug);
 
-  const ROLE_CAPABILITIES = Object.entries(stagesByRole).map(([role, stage]) => ({
+  // A known role reads in words; a custom role is configuration and reads as configured.
+  const roleLabel = (role: string) => t(`teams.roles.${role}`, { defaultValue: role });
+  // Only the sample roles carry a description; any other role shows none rather than a raw key.
+  const roleDescription = (role: string) => {
+    const key = `teams.roleDescriptions.${role}`;
+    return i18n.exists(key) ? t(key) : null;
+  };
+
+  const pipelineRoles = Object.entries(stagesByRole).map(([role, stage]) => ({
     role,
-    icon: ROLE_ICONS[role] ?? DEFAULT_ROLE_ICON,
-    descriptionKey: `teams.roleDescriptions.${role}`,
     stages: [stage.llm.stage].filter(Boolean),
   }));
 
@@ -77,129 +84,118 @@ export function TeamDetailPage() {
 
   if (isError) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" onClick={() => navigate(`/${slug}/runner/runners`)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t("agents.title")}
-        </Button>
-        <p className="text-sm text-destructive">{t("common.loadError")}</p>
+      <div className="grid gap-[12px]">
+        <BackToRunners slug={slug} />
+        <div role="alert">
+          <EmptyState title={t("teams.loadErrorTitle")} description={t("common.loadError")} />
+        </div>
       </div>
     );
   }
 
   if (!team) {
     return (
-      <div className="space-y-4">
-        <Button variant="ghost" onClick={() => navigate(`/${slug}/runner/runners`)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t("agents.title")}
-        </Button>
-        <p className="text-sm text-muted-foreground">{t("common.notFound")}</p>
+      <div className="grid gap-[12px]">
+        <BackToRunners slug={slug} />
+        <EmptyState title={t("teams.notFoundTitle")} description={t("teams.notFoundHint")} />
       </div>
     );
   }
 
+  const addMemberButton = (
+    <Button size="sm" variant="outline" onClick={() => setAddOpen(true)}>
+      <UserPlus aria-hidden="true" />
+      {t("teams.addMember")}
+    </Button>
+  );
+  const hasMembers = team.members.length > 0;
+
   return (
-    <div className="space-y-[var(--page-section-gap)]">
-      <PageHeader
-        title={team.name}
-        description={team.description || undefined}
-        eyebrow={
-          <span className="flex items-center gap-2">
-            {t("teams.teamDetail")}
-            <Badge variant="outline" className="text-[0.6rem] normal-case tracking-normal">
-              {team.members.length} {t("teams.members")}
-            </Badge>
-            <Badge variant="secondary" className="text-[0.6rem] normal-case tracking-normal">
-              {t("teams.boardScope")}: {boardName ?? t("teams.allBoards")}
-            </Badge>
-            <InfoTooltip text={t("teams.boardScopeTooltip")} side="bottom" />
-          </span>
-        }
-        actions={
-          <div className="flex items-center gap-2">
-            {team.slug ? (
+    <div className="grid gap-[var(--page-section-gap)] pb-[24px]">
+      <div className="grid gap-[6px]">
+        <BackToRunners slug={slug} />
+        <PageHeader
+          title={team.name}
+          description={team.description || undefined}
+          status={
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-2">
+              <span>
+                <Figure className="text-figure text-foreground">{team.members.length}</Figure>{" "}
+                {t("teams.memberWord", { count: team.members.length })}
+              </span>
+              <span aria-hidden="true" className="text-muted-foreground">
+                ·
+              </span>
+              <span>
+                {t("teams.boardScope")}: <span className="font-semibold text-foreground">{boardName ?? t("teams.allBoards")}</span>
+              </span>
+              <InfoTooltip text={t("teams.boardScopeTooltip")} side="bottom" />
+            </p>
+          }
+          actions={
+            team.slug ? (
               <ExportButton
                 endpoint={`/workspaces/${slug}/teams/${team.slug}/export`}
                 defaultFilename={`${team.slug}.valaris.team.json`}
                 entityLabel={t("export.entity.team")}
               />
-            ) : null}
-            <Button variant="ghost" onClick={() => navigate(`/${slug}/runner/runners`)}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {t("agents.title")}
-            </Button>
-          </div>
-        }
-      />
-
-      {/* Role capability cards */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        {ROLE_CAPABILITIES.map((cap) => {
-          const members = team.members.filter((m) => m.roles.includes(cap.role));
-          return (
-            <Card key={cap.role}>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-sm">
-                  <cap.icon className="h-4 w-4" />
-                  {t(`teams.roles.${cap.role}`, { defaultValue: cap.role })}
-                  <InfoTooltip text={t(cap.descriptionKey)} side="bottom" />
-                  {members.length > 0 ? (
-                    <Badge variant="success" className="text-[0.6rem]">
-                      {t("teams.filled")}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[0.6rem]">
-                      {t("teams.vacant")}
-                    </Badge>
-                  )}
-                  {/* TODO(UX-1 follow-up): "executed in last 7d" badge. The
-                      existing /workspaces/{slug}/teams/{id} response does not
-                      include per-role recent activity counts. Plumb a derived
-                      `recent_executions_by_role` field through TeamRead (or fan
-                      out useExecutions filtered to this team's members) before
-                      rendering. Skipping the badge keeps the card honest in the
-                      meantime — better blank than fabricated. */}
-                  <span
-                    data-testid={`team-role-recent-todo-${cap.role}`}
-                    className="hidden"
-                    aria-hidden
-                  />
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p className="text-xs text-muted-foreground mb-3">
-                  {t(cap.descriptionKey)}
-                </p>
-                {members.map((member) => (
-                  <div key={member.agent_id} className="flex items-center gap-2 p-2 rounded bg-muted/50">
-                    <Bot className="h-3.5 w-3.5 text-muted-foreground" />
-                    <span className="text-sm font-medium">{member.agent_name}</span>
-                    <Badge variant="outline" className="text-[0.6rem]">
-                      {member.agent_type}
-                    </Badge>
-                  </div>
-                ))}
-                <div className="mt-3">
-                  <p className="text-[0.6rem] font-medium text-muted-foreground uppercase tracking-wider mb-1">
-                    {t("teams.promptStages")}
-                  </p>
-                  <div className="flex flex-wrap gap-1">
-                    {cap.stages.map((s) => (
-                      <code
-                        key={s}
-                        className="text-[0.6rem] bg-muted px-1 py-0.5 rounded"
-                      >
-                        {s}
-                      </code>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          );
-        })}
+            ) : null
+          }
+        />
       </div>
+
+      <section aria-labelledby={rolesHeadingId} className="grid">
+        <SectionHeading id={rolesHeadingId} title={t("teams.roles_label")} count={pipelineRoles.length} />
+        <RowList aria-labelledby={rolesHeadingId}>
+          {pipelineRoles.map(({ role, stages }) => {
+            const members = team.members.filter((m) => m.roles.includes(role));
+            const nameId = `${rolesHeadingId}-${role}`;
+            const description = roleDescription(role);
+            return (
+              <Row
+                key={role}
+                aria-labelledby={nameId}
+                className="grid-cols-1 gap-y-[4px] py-[10px] sm:grid-cols-[minmax(0,14rem)_8rem_minmax(0,1fr)] sm:items-center sm:gap-x-[18px]"
+              >
+                <span className="inline-flex items-center gap-[2px]">
+                  <span id={nameId} className="text-row font-semibold text-foreground">
+                    {roleLabel(role)}
+                  </span>
+                  {description && <InfoTooltip text={description} side="bottom" />}
+                </span>
+                <span className="text-small">
+                  {members.length > 0 ? (
+                    <StatusLabel kind="done">{t("teams.filled")}</StatusLabel>
+                  ) : (
+                    <StatusLabel kind="idle">{t("teams.vacant")}</StatusLabel>
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-wrap items-baseline gap-x-[14px] gap-y-[2px] text-small text-ink-2">
+                  {members.map((member) => (
+                    <span key={member.agent_id}>
+                      <span className="font-semibold text-foreground">{member.agent_name}</span>{" "}
+                      <span className="font-data text-figure">{member.agent_type}</span>
+                    </span>
+                  ))}
+                  {stages.length > 0 && (
+                    <span>
+                      {t("teams.promptStages")}:{" "}
+                      {stages.map((stage) => (
+                        <code key={stage} className="font-data text-figure text-foreground">
+                          {stage}
+                        </code>
+                      ))}
+                    </span>
+                  )}
+                </span>
+                {description && (
+                  <p className="max-w-[72ch] text-small text-ink-2 sm:col-span-3">{description}</p>
+                )}
+              </Row>
+            );
+          })}
+        </RowList>
+      </section>
 
       <PipelineDiagram />
 
@@ -207,55 +203,47 @@ export function TeamDetailPage() {
         currentRoles={team.members.flatMap((m) => m.roles)}
       />
 
-      {/* Members list */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center justify-between">
-            <span>{t("teams.members")}</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setAddOpen(true)}
-            >
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-              {t("teams.addMember")}
-            </Button>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {team.members.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-4 text-center">
-              {t("teams.empty")}
-            </p>
-          ) : (
-            team.members.map((member) => (
-              <div
+      <section aria-labelledby={membersHeadingId} className="grid">
+        <SectionHeading
+          id={membersHeadingId}
+          title={t("teams.membersTitle")}
+          count={team.members.length}
+          actions={hasMembers ? addMemberButton : undefined}
+        />
+        {!hasMembers ? (
+          <EmptyState
+            className="py-[16px]"
+            title={t("teams.noMembersTitle")}
+            description={t("teams.noMembersHint")}
+            action={addMemberButton}
+          />
+        ) : (
+          <RowList aria-labelledby={membersHeadingId}>
+            {team.members.map((member) => (
+              <Row
                 key={member.agent_id}
-                className="flex items-center justify-between py-2 border-b last:border-0"
+                className="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[18px] py-[6px]"
               >
-                <div className="flex items-center gap-2">
-                  <Bot className="h-4 w-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">{member.agent_name}</span>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-[12px] gap-y-[2px]">
+                  <span className="text-row font-semibold text-foreground">{member.agent_name}</span>
                   {member.roles.map((role) => {
                     const warning = member.role_warnings?.find(
                       (w) => w.role === role,
                     );
-                    const roleLabel = t(`teams.roles.${role}`, {
-                      defaultValue: role,
-                    });
                     return (
-                      <span key={role} className="inline-flex items-center gap-1">
-                        <Badge variant="secondary">{roleLabel}</Badge>
+                      <span key={role} className="inline-flex items-center gap-[6px] text-small text-ink-2">
+                        {roleLabel(role)}
                         {warning && (
                           <Tooltip>
-                            <TooltipTrigger>
-                              <AlertTriangle
-                                className="h-3.5 w-3.5 text-amber-500"
-                                aria-label={t(
-                                  "teams.roleWarnings.notInPipelineAria",
-                                  { role },
-                                )}
-                              />
+                            <TooltipTrigger asChild>
+                              <span
+                                role="img"
+                                tabIndex={0}
+                                aria-label={t("teams.roleWarnings.notInPipelineAria", { role })}
+                                className="inline-grid size-[24px] place-items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                              >
+                                <Lamp kind="waiting" />
+                              </span>
                             </TooltipTrigger>
                             <TooltipContent side="top" variant="info">
                               {t("teams.roleWarnings.notInPipeline")}
@@ -269,6 +257,7 @@ export function TeamDetailPage() {
                 <Button
                   size="icon"
                   variant="ghost"
+                  className="size-[30px] text-ink-2 hover:text-foreground"
                   onClick={() =>
                     removeMember.mutate({
                       teamId: team.id,
@@ -276,28 +265,23 @@ export function TeamDetailPage() {
                     })
                   }
                   title={t("teams.removeMember")}
-                  aria-label={t("a11y.agents.removeMember")}
+                  aria-label={t("a11y.agents.removeMemberNamed", { member: member.agent_name })}
                 >
-                  <X className="h-3.5 w-3.5" />
+                  <X aria-hidden="true" />
                 </Button>
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+              </Row>
+            ))}
+          </RowList>
+        )}
+      </section>
 
-      {/* Quick links */}
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          onClick={() => navigate(`/${slug}/runner/pipeline`)}
-        >
-          <Code className="mr-2 h-4 w-4" />
+      <div className="flex flex-wrap items-center gap-x-[18px] gap-y-[8px] border-t border-border pt-[14px]">
+        <Link to={`/${slug}/runner/pipeline`} className={TEXT_LINK}>
           {t("prompts.title")}
-        </Button>
+        </Link>
         <Button
           variant="outline"
-          className="text-destructive hover:text-destructive"
+          className="text-failure hover:text-failure"
           onClick={() => {
             deactivate.mutate(team.id, {
               onSuccess: () => navigate(`/${slug}/runner/runners`),
@@ -305,7 +289,7 @@ export function TeamDetailPage() {
           }}
           disabled={deactivate.isPending}
         >
-          <Trash2 className="mr-2 h-4 w-4" />
+          <Trash2 aria-hidden="true" />
           {t("teams.deactivate")}
         </Button>
       </div>
@@ -324,14 +308,20 @@ export function TeamDetailPage() {
 
 function TeamDetailSkeleton() {
   return (
-    <div className="space-y-[var(--page-section-gap)]">
-      <Skeleton className="h-24 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton key={i} className="h-48 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
+    <SkeletonRegion className="grid gap-[var(--page-section-gap)]">
+      <div className="grid gap-[10px]">
+        <Skeleton className="h-[20px] w-[6rem]" />
+        <Skeleton className="h-[34px] w-[16rem]" />
+        <Skeleton className="h-[18px] w-[22rem] max-w-full" />
+      </div>
+      <div className="grid">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex min-h-[44px] items-center gap-[18px] border-b border-border">
+            <Skeleton className="h-[16px] w-[25%]" />
+            <Skeleton className="h-[14px] w-[15%]" />
+          </div>
         ))}
       </div>
-      <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-    </div>
+    </SkeletonRegion>
   );
 }

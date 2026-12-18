@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { TOUCH_TARGET } from "@/features/dashboard/utils/link-styles";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
 import { useWorkspaces } from "@/features/workspaces/api/use-workspaces";
 import type { OwnerSession } from "@/types/owner-session";
@@ -73,15 +74,16 @@ export function OwnerSessionOverview() {
 
   return (
     <OwnerSessionPreview viewAllHref={enabled ? "/-/sessions" : undefined}>
-      {loading ? <div className="space-y-1.5" aria-busy="true"><Skeleton className="h-14" /><Skeleton className="h-14" /></div>
-        : !enabled ? <p className="text-xs text-muted-foreground">{t("sessions.discovery.captureOff")}</p>
-        : denied || (failed && !current) ? <div role="alert" aria-busy={retrying} className="flex flex-wrap items-center gap-3 text-sm"><p>{t(accessDenied || !failed ? "sessions.discovery.accessLost" : "sessions.discovery.loadError")}</p><Button variant="outline" size="sm" onClick={retry} disabled={retrying}>{t(retrying ? "common.loading" : "sessions.loadError.retry")}</Button></div>
+      {loading ? <div className="grid gap-[8px] py-[11px]" aria-busy="true"><Skeleton className="h-[44px]" /><Skeleton className="h-[44px]" /></div>
+        : !enabled ? <p className="py-[11px] text-small text-ink-2">{t("sessions.discovery.captureOff")}</p>
+        : denied || (failed && !current) ? <div role="alert" aria-busy={retrying} className="flex flex-wrap items-center gap-[12px] py-[11px] text-body"><p>{t(accessDenied || !failed ? "sessions.discovery.accessLost" : "sessions.discovery.loadError")}</p><Button variant="outline" size="sm" className={TOUCH_TARGET} onClick={retry} disabled={retrying}>{t(retrying ? "common.loading" : "sessions.loadError.retry")}</Button></div>
         : <>
-          {failed ? <p role="status" className="text-xs text-muted-foreground">{t("sessions.discovery.staleError")}</p> : null}
-          {latest.refreshAvailable ? <div className="flex flex-wrap items-center gap-2 text-xs"><span role="status">{t("sessions.discovery.refreshAvailable")}</span><Button variant="outline" size="sm" onClick={latest.showLatest}><RefreshCw className="size-3.5" aria-hidden />{t("sessions.discovery.showLatest")}</Button></div> : null}
-          {latest.hasRetainedMetadata ? <p role="status" className="text-xs text-muted-foreground">{t("sessions.discovery.retainedMetadata")}</p> : null}
-          {latest.shown.length ? <ul className="divide-y divide-border/70 overflow-hidden rounded-[var(--radius-lg)] border border-border/70 bg-[color:var(--color-surface-1)]">{latest.shown.map((session) => <OwnerSessionCompactRow key={session.id} session={session} />)}</ul>
-            : incoming ? null : <p className="text-xs text-muted-foreground">{t("sessions.discovery.empty")}</p>}
+          {failed ? <p role="status" className="pt-[8px] text-small text-ink-2">{t("sessions.discovery.staleError")}</p> : null}
+          {latest.refreshAvailable ? <div className="flex flex-wrap items-center gap-[8px] pt-[8px] text-small"><span role="status">{t("sessions.discovery.refreshAvailable")}</span><Button variant="outline" size="sm" className={TOUCH_TARGET} onClick={latest.showLatest}><RefreshCw className="size-[14px]" aria-hidden />{t("sessions.discovery.showLatest")}</Button></div> : null}
+          {latest.hasRetainedMetadata ? <p role="status" className="pt-[8px] text-small text-ink-2">{t("sessions.discovery.retainedMetadata")}</p> : null}
+          {/* role="list": WebKit drops the implicit role once list styling is removed. */}
+          {latest.shown.length ? <ul role="list" className="grid">{latest.shown.map((session) => <OwnerSessionCompactRow key={session.id} session={session} />)}</ul>
+            : incoming ? null : <p className="py-[11px] text-small text-ink-2">{t("sessions.discovery.empty")}</p>}
         </>}
     </OwnerSessionPreview>
   );

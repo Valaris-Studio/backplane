@@ -134,6 +134,16 @@ describe("RunnerRoleBindingCard", () => {
     ).toBeInTheDocument();
   });
 
+  it("names the team picker by its field, then the value it shows, once", async () => {
+    teamsData = [teamWith([])];
+
+    renderWithProviders(
+      <RunnerRoleBindingCard slug={SLUG} agentId={AGENT_ID} agentName="alpha-bot" />,
+    );
+
+    expect(await screen.findByRole("button", { name: "Team Select a team..." })).toBeInTheDocument();
+  });
+
   it("shows the create-team explanation when no teams exist at all", () => {
     teamsData = [];
 

@@ -42,6 +42,43 @@ function mockRunnerConfig(boardId: string) {
 }
 
 describe("RunnerLaunchPanel", () => {
+  it("names each copy button after the command it copies, and copies that command", async () => {
+    mockBoards([board("b1", "Board One")]);
+    mockRunnerConfig("b1");
+
+    renderWithProviders(
+      <RunnerLaunchPanel slug={SLUG} agentId="ag-1" agentName="frogger" />,
+      { routerProps: { initialEntries: [`/${SLUG}/runner/runners/ag-1`] } },
+    );
+
+    const copyHeadless = await screen.findByRole("button", {
+      name: "Copy: Headless launch command",
+    });
+    expect(
+      screen.getByRole("button", { name: "Copy: Interactive setup" }),
+    ).toBeInTheDocument();
+
+    copyHeadless.click();
+    await waitFor(() =>
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
+        expect.stringContaining("-config runner-frogger.yaml"),
+      ),
+    );
+  });
+
+  it("lists the prerequisites as numbered steps in words", async () => {
+    mockBoards([board("b1", "Board One")]);
+    mockRunnerConfig("b1");
+
+    renderWithProviders(
+      <RunnerLaunchPanel slug={SLUG} agentId="ag-1" agentName="frogger" />,
+      { routerProps: { initialEntries: [`/${SLUG}/runner/runners/ag-1`] } },
+    );
+
+    const step = await screen.findByText(/Go 1\.22 on PATH/);
+    expect(step.closest("ol")).not.toBeNull();
+  });
+
   it("renders prerequisites and both config downloads for the selected board", async () => {
     mockBoards([board("b1", "Board One")]);
     mockRunnerConfig("b1");

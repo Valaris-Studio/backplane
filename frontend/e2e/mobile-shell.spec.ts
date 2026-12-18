@@ -15,6 +15,10 @@ test("mobile shell preserves controls and confines board scrolling", async ({ pa
     const response = await page.request.post(`/api/workspaces/${slug}/boards`, { data: { name: "Mobile board" } });
     expect(response.status()).toBe(201);
     const board = await response.json();
+    const detail = await (await page.request.get(`/api/workspaces/${slug}/boards/${board.id}`)).json() as
+      { columns: { name: string; position: number }[] };
+    const columnNames = [...detail.columns].sort((a, b) => a.position - b.position).map((column) => column.name);
+    expect(columnNames.length).toBeGreaterThan(1);
 
     for (const [language, labels] of [["en", en], ["es", es], ["pt-BR", pt]] as const) {
       await page.addInitScript((locale) => localStorage.setItem("i18n-lang", locale), language);
@@ -25,9 +29,12 @@ test("mobile shell preserves controls and confines board scrolling", async ({ pa
           await page.goto(route);
           await expect(page.getByRole("heading", { name: route.endsWith("/kanban") ? /^Mobile board/ : labels.resources.workspaceTitle })).toBeVisible();
           const account = page.getByRole("button", { name: labels.a11y.account.menu, exact: true });
+          // Under 768px the compact top bar has no rail toggle: the bottom bar's "More" opens the full rail.
+          const openRail = page.getByRole("navigation", { name: labels.shell.mobileNav.label })
+            .getByRole("button", { name: labels.shell.mobileNav.more, exact: true });
           await expect(account).toBeVisible();
           await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-          for (const control of [account, page.getByRole("button", { name: labels.a11y.topbar.toggleSidebar })]) {
+          for (const control of [account, openRail]) {
             const bounds = await control.boundingBox();
             expect(bounds).not.toBeNull();
             expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -44,16 +51,38 @@ test("mobile shell preserves controls and confines board scrolling", async ({ pa
           await account.click();
           await expect(page.getByRole("menuitem").first()).toBeVisible();
           await page.keyboard.press("Escape");
-          await page.getByRole("button", { name: labels.a11y.topbar.toggleSidebar }).click();
+          await openRail.click();
           await expect(page.getByRole("button", { name: labels.a11y.sidebar.closeMobile })).toBeVisible();
-          await page.getByRole("button", { name: labels.a11y.sidebar.closeMobile }).click({ position: { x: width - 8, y: 100 } });
+          // Tapping outside the drawer closes it.
+          await page.mouse.click(width - 8, 100);
           await expect(page.getByRole("button", { name: labels.a11y.sidebar.closeMobile })).not.toBeVisible();
+          // The drawer is a modal dialog: its own close button closes it, and so does Escape,
+          // which hands focus back to "More".
+          const drawer = page.getByRole("dialog", { name: labels.shell.drawer.label, exact: true });
+          await openRail.click();
+          await drawer.getByRole("button", { name: labels.a11y.sidebar.closeMobile, exact: true }).click();
+          await expect(drawer).toBeHidden();
+          await openRail.click();
+          // The open drawer takes focus; only then is it the dialog Escape belongs to.
+          await expect(drawer).toBeFocused();
+          await page.keyboard.press("Escape");
+          await expect(drawer).toBeHidden();
+          await expect(openRail).toBeFocused();
           if (route.endsWith("/kanban")) {
-            // The board remains wider than its own viewport, without widening the document.
-            const localScrollers = await page.locator("main .overflow-x-auto").evaluateAll((nodes) =>
-              nodes.filter((node) => node.scrollWidth > node.clientWidth).length,
-            );
-            expect(localScrollers).toBeGreaterThan(0);
+            // Under 768px the board shows one column at a time; its column picker reaches
+            // every other column, still without widening the document.
+            const main = page.getByRole("main");
+            const pickerName = (current: number) => labels.kanban.board.column.picker
+              .replace("{{current}}", String(current)).replace("{{total}}", String(columnNames.length));
+            const picker = main.getByRole("navigation", { name: pickerName(1), exact: true });
+            const columnButton = (name: string) => picker.getByRole("button", { name: new RegExp(`^${name} \\d`) });
+            for (const name of columnNames) await expect(columnButton(name)).toHaveCount(1);
+            await expect(main.getByRole("region")).toHaveCount(1);
+            const lastColumn = columnNames[columnNames.length - 1]!;
+            await columnButton(lastColumn).click();
+            await expect(main.getByRole("region", { name: lastColumn, exact: true })).toBeVisible();
+            await expect(main.getByRole("navigation", { name: pickerName(columnNames.length), exact: true })).toBeVisible();
+            await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
           }
           if (width === 320) await page.screenshot({ path: test.info().outputPath(`${language}-${route.endsWith("/kanban") ? "kanban" : "resources"}.png`) });
         }

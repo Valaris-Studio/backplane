@@ -3,6 +3,7 @@
 
 import type { CSSProperties } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 import { Toaster } from "sonner";
 import { useTheme } from "@/hooks/use-theme";
 
@@ -13,12 +14,13 @@ import { useTheme } from "@/hooks/use-theme";
 const toasterTokenVars = {
   "--normal-bg": "var(--color-popover)",
   "--normal-text": "var(--color-popover-foreground)",
-  "--normal-border": "var(--color-border)",
+  "--normal-border": "var(--color-control)",
   "--border-radius": "var(--radius-lg)",
 } as CSSProperties;
 
 export function ThemedToaster() {
   const { resolvedTheme } = useTheme();
+  const { t } = useTranslation();
 
   // Beside the dialogs, which portal to <body>: inside #root, which isolates
   // its stacking, every toast sat under an open dialog's overlay, unreadable.
@@ -27,19 +29,22 @@ export function ThemedToaster() {
       theme={resolvedTheme}
       position="bottom-right"
       closeButton
+      // Sonner's own labels are English; the region names its hotkey itself.
+      customAriaLabel={t("notifications.toastRegion")}
       style={toasterTokenVars}
       toastOptions={{
         // Sonner hardcodes its toast box-shadow in CSS with attribute-selector
         // specificity; inline style is the only reliable override.
         style: { boxShadow: "var(--shadow-panel)" },
+        closeButtonAriaLabel: t("notifications.toastClose"),
+        // A notice is a quiet line bounded at control contrast (comp
+        // 09-estados). Success stays unlit; only failure takes its colour.
         classNames: {
           toast:
-            "bg-popover text-popover-foreground border-border rounded-[var(--radius-lg)]",
+            "bg-popover text-popover-foreground border-control rounded-[var(--radius-lg)] text-body",
           description: "text-muted-foreground",
-          success:
-            "[--normal-bg:color-mix(in_oklab,var(--color-success)_14%,var(--color-popover))] [--normal-border:color-mix(in_oklab,var(--color-success)_40%,var(--color-border))]",
           error:
-            "[--normal-bg:color-mix(in_oklab,var(--color-destructive)_14%,var(--color-popover))] [--normal-border:color-mix(in_oklab,var(--color-destructive)_40%,var(--color-border))]",
+            "[--normal-bg:var(--color-failure-soft)] [--normal-text:var(--color-failure-soft-foreground)] [--normal-border:var(--color-failure)]",
         },
       }}
     />,

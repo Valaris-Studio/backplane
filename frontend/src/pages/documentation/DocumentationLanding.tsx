@@ -1,17 +1,23 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, BookOpen, Compass } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { ArrowRight } from "lucide-react";
+import { Row, RowList, SectionHeading } from "@/components/signal";
 import {
   LANDING_FEATURED_SLUG,
   findSection,
   getDocGroups,
   sectionsByGroup,
+  type DocGroupId,
 } from "./routes";
 import { useDocumentationCopy } from "./use-documentation-copy";
 import { useDocsBasePath } from "./use-docs-base-path";
+
+// 44px touch targets on a phone, the comps' 40px rows from the small breakpoint up.
+const ROW_LINK =
+  "flex min-h-[44px] items-center rounded-sm px-1 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-[40px]";
 
 export function DocumentationLanding() {
   const basePath = useDocsBasePath();
@@ -21,83 +27,60 @@ export function DocumentationLanding() {
 
   return (
     <div className="space-y-10">
-      <section className="space-y-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.22em] text-primary/70">
-          {copy.landing.eyebrow}
-        </p>
-        <h1 className="text-balance text-3xl font-bold text-foreground sm:text-4xl">
-          {copy.landing.title}
-        </h1>
-        <p className="max-w-3xl text-base leading-7 text-muted-foreground">
-          {copy.landing.description}
-        </p>
-      </section>
+      <div className="max-w-[68ch] space-y-2">
+        <p className="text-lead font-medium text-pretty text-foreground">{copy.landing.title}</p>
+        <p className="text-body text-pretty text-ink-2">{copy.landing.description}</p>
+      </div>
 
       {featured ? (
         <Link
           to={`${basePath}/${featured.slug}`}
-          className={cn(
-            "group flex items-center gap-4 rounded-[var(--radius-xl)] border border-primary/50 bg-[linear-gradient(120deg,color-mix(in_oklab,var(--color-primary)_14%,transparent),color-mix(in_oklab,var(--color-surface-1)_85%,transparent))] p-5 shadow-soft transition-transform hover:-translate-y-0.5",
-          )}
+          className="block max-w-[780px] border-y border-border px-1 py-3 transition-colors duration-150 ease-out hover:border-control hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-primary/40 bg-[color:var(--color-surface-1)] text-primary">
-            <Compass className="h-5 w-5" aria-hidden />
+          {/* Where to start is part of the link's own words, not a label above it. */}
+          <span className="flex items-center gap-2 text-row font-semibold text-foreground">
+            {copy.landing.featuredLink.replace("{{title}}", featured.title)}
+            <ArrowRight className="size-4 shrink-0 text-ink-2" aria-hidden />
           </span>
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-primary">
-              {copy.landing.featuredLabel}
-            </p>
-            <p className="text-lg font-semibold tracking-[-0.02em] text-foreground">
-              {featured.title}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {copy.landing.featuredDescription}
-            </p>
-          </div>
-          <ArrowRight
-            className="h-5 w-5 shrink-0 text-primary transition-transform group-hover:translate-x-1"
-            aria-hidden
-          />
+          <span className="mt-0.5 block text-small text-ink-2">{copy.landing.featuredDescription}</span>
         </Link>
       ) : null}
 
-      <div className="grid gap-8 md:grid-cols-2">
-        {groups.map((group) => {
-          const sections = sectionsByGroup(group.id, locale);
-          return (
-            <section key={group.id} className="space-y-3">
-              <div className="flex items-center gap-2">
-                <BookOpen
-                  className="h-4 w-4 text-muted-foreground"
-                  aria-hidden
-                />
-                <h2 className="text-lg font-semibold tracking-[-0.02em] text-foreground">
-                  {group.title}
-                </h2>
-              </div>
-              <ul className="space-y-1.5">
-                {sections.map((section) => (
-                  <li key={section.slug}>
-                    <Link
-                      to={`${basePath}/${section.slug}`}
-                      className={cn(
-                        "group flex items-center justify-between gap-3 rounded-md px-3 py-2 text-sm text-foreground/85 transition-colors",
-                        "hover:bg-[color:var(--color-accent)] hover:text-accent-foreground",
-                      )}
-                    >
-                      <span className="truncate">{section.title}</span>
-                      <ArrowRight
-                        className="h-3.5 w-3.5 shrink-0 opacity-0 transition-all group-hover:translate-x-0.5 group-hover:opacity-100"
-                        aria-hidden
-                      />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          );
-        })}
+      <div className="grid gap-x-12 gap-y-9 md:grid-cols-2">
+        {groups.map((group) => (
+          <LandingGroup key={group.id} groupId={group.id} title={group.title} locale={locale} basePath={basePath} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function LandingGroup({
+  groupId,
+  title,
+  locale,
+  basePath,
+}: {
+  groupId: DocGroupId;
+  title: string;
+  locale: string;
+  basePath: string;
+}) {
+  const headingId = useId();
+  const sections = sectionsByGroup(groupId, locale);
+
+  return (
+    <section aria-labelledby={headingId} className="min-w-0">
+      <SectionHeading as="h2" id={headingId} title={title} count={sections.length} />
+      <RowList>
+        {sections.map((section) => (
+          <Row key={section.slug} className="min-h-[44px] sm:min-h-[40px]">
+            <Link to={`${basePath}/${section.slug}`} className={ROW_LINK}>
+              {section.title}
+            </Link>
+          </Row>
+        ))}
+      </RowList>
+    </section>
   );
 }

@@ -16,16 +16,29 @@ import { parseContent } from "@/lib/editor-utils";
 interface RichTextRendererProps {
   content: string;
   className?: string;
+  /** tiptap makes the surface a textbox, and a textbox needs a name ("Note text"). */
+  ariaLabel?: string;
 }
 
-export function RichTextRenderer({ content, className }: RichTextRendererProps) {
+export function RichTextRenderer({ content, className, ariaLabel }: RichTextRendererProps) {
   const editor = useEditor({
+    editorProps: {
+      // Passing attributes drops tiptap's own role, so it is restated here.
+      attributes: {
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-readonly": "true",
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
+      },
+    },
     extensions: [
       // codeBlock is disabled here and re-added as MermaidCodeBlock so
       // read-only surfaces (card descriptions, note bodies) draw diagrams too.
       // This list has no mechanical link to the editor's — keep them in step.
       StarterKit.configure({
-        heading: { levels: [1, 2, 3] },
+        // tabindex -1: a reading outline can move focus to a heading; never a tab stop.
+        // The scroll margin stops it clear of a sheet's close control, its outline whole.
+        heading: { levels: [1, 2, 3], HTMLAttributes: { tabindex: "-1", class: "scroll-mt-[48px]" } },
         link: false,
         codeBlock: false,
       }),
@@ -55,7 +68,7 @@ export function RichTextRenderer({ content, className }: RichTextRendererProps) 
   return (
     <EditorContent
       editor={editor}
-      className={cn("tiptap-editor text-sm", className)}
+      className={cn("tiptap-editor text-body", className)}
     />
   );
 }

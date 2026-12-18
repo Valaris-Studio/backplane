@@ -77,10 +77,10 @@ const COPY = {
   never: "Never checked for updates.",
   checking: "Checking anthropics/skills on GitHub",
   upToDateDefault:
-    "Up to date with the default branch. Checked 5 minutes ago by Dana.",
-  upToDateRef: "Up to date with v2. Checked 5 minutes ago by Dana.",
+    "Up to date with the default branch. Checked 5 min. ago by Dana.",
+  upToDateRef: "Up to date with v2. Checked 5 min. ago by Dana.",
   available:
-    "The source has changed since this import (e4bb5d9). Checked 5 minutes ago.",
+    "The source has changed since this import (e4bb5d9). Checked 5 min. ago.",
   goneRepository: "anthropics/skills no longer exists or is now private.",
   goneRef: "anthropics/skills no longer has v2.",
   gonePath: "The skill is no longer at skills/brand-guidelines in anthropics/skills.",

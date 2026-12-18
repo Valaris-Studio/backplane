@@ -4,13 +4,8 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, Check, Copy, Download, KeyRound } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Check, Copy, Download, KeyRound } from "lucide-react";
+import { SectionHeading, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import { useRotateAgentKey } from "../hooks/useAgentMetrics";
 import { downloadAgentConfigBundle } from "../utils/exportConfig";
 import type { AgentCreated } from "../api/agents";
@@ -82,28 +77,26 @@ export function DangerZoneCard({
     }
   };
 
-  const rotatedLabel = lastKeyRotatedAt
-    ? t("agents.lastRotatedAt", {
-        when: formatDateTime(lastKeyRotatedAt),
-      })
-    : t("agents.neverRotated");
+  const rotatedLabel = lastKeyRotatedAt ? (
+    <time dateTime={lastKeyRotatedAt} title={formatExactDateTime(lastKeyRotatedAt, { seconds: true })}>
+      <span>{t("agents.lastRotatedAt", { when: formatWhen(lastKeyRotatedAt) })}</span>
+      <span className="sr-only"> {formatExactDateTime(lastKeyRotatedAt, { seconds: true })}</span>
+    </time>
+  ) : (
+    t("agents.neverRotated")
+  );
 
   return (
-    <Card className="border-destructive/40 bg-destructive/5">
-      <CardHeader>
-        <CardTitle
-          role="heading"
-          aria-level={3}
-          className="flex items-center gap-2 text-lg text-destructive"
-        >
-          <AlertTriangle className="h-4 w-4" />
-          {t("agents.dangerZone")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
+    <section aria-labelledby={`runner-danger-${agentId}`} className="space-y-4">
+      <SectionHeading
+        as="h3"
+        id={`runner-danger-${agentId}`}
+        title={<StatusLabel kind="failure">{t("agents.dangerZone")}</StatusLabel>}
+      />
+      <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-body font-semibold text-foreground">
               {t("agents.rotateApiKey")}
             </p>
             <p className="text-xs text-muted-foreground">
@@ -123,7 +116,7 @@ export function DangerZoneCard({
             {t("agents.rotateApiKey")}
           </Button>
         </div>
-      </CardContent>
+      </div>
 
       <Dialog open={open} onOpenChange={(next) => (next ? setOpen(true) : resetDialog())}>
         <DialogContent>
@@ -159,22 +152,22 @@ export function DangerZoneCard({
 
               <div className="space-y-4">
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-foreground">
+                  <label className="mb-1.5 block text-fine font-semibold text-foreground">
                     {t("agents.apiKey")}
                   </label>
                   <div className="flex items-center gap-2">
-                    <code className="flex-1 overflow-x-auto rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs">
+                    <code className="flex-1 overflow-x-auto rounded-sm border border-control bg-surface-1 px-3 py-2 font-mono text-xs text-foreground">
                       {rotated?.raw_api_key}
                     </code>
                     <Button
                       variant="outline"
                       size="icon"
                       onClick={handleCopy}
-                      className="h-9 w-9 flex-shrink-0"
+                      className="size-[36px] flex-shrink-0"
                       aria-label={t("a11y.agents.copyToken")}
                     >
                       {copied ? (
-                        <Check className="h-3.5 w-3.5 text-[color:var(--color-success-foreground)]" />
+                        <Check className="h-3.5 w-3.5 text-live" />
                       ) : (
                         <Copy className="h-3.5 w-3.5" />
                       )}
@@ -199,6 +192,6 @@ export function DangerZoneCard({
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </section>
   );
 }

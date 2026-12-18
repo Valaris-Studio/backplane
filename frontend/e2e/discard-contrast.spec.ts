@@ -3,7 +3,7 @@
 
 import { expect, test, type Locator } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
-import { installNavigationFixture, noteHref } from "./fixtures/uxc-navigation-fixture";
+import { installNavigationFixture, noteHref, originalNoteTitle } from "./fixtures/uxc-navigation-fixture";
 
 async function textContrast(button: Locator) {
   return button.evaluate(async (element) => {
@@ -43,6 +43,9 @@ for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: mode === "system" ? scheme : opposite, reducedMotion: "reduce" });
       await installNavigationFixture(page, "en", mode);
       await page.goto(noteHref);
+      // A note opens for reading; its "Edit" turns the sheet into the editor.
+      await page.getByRole("dialog", { name: `${en.notes.reading.sheetLabel} ${originalNoteTitle}`, exact: true })
+        .getByRole("button", { name: en.notes.reading.edit, exact: true }).click();
       const editor = page.getByRole("dialog", { name: en.notes.editTitle });
       await editor.getByRole("textbox", { name: en.cards.titleLabel }).fill("Unsaved title");
       await page.keyboard.press("Escape");

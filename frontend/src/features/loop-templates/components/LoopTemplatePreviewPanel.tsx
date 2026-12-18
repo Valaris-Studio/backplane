@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useMutation } from "@tanstack/react-query";
-import { Check, Copy, Play } from "lucide-react";
+import { Check, Copy, Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/ui/pill";
+import { Lamp } from "@/components/signal";
+import { cn } from "@/lib/utils";
+import { PROMPT_READING_VOICE } from "../lib/prompt-voice";
 import {
   Select,
   SelectContent,
@@ -57,6 +59,7 @@ export function LoopTemplatePreviewPanel({
 }) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<PreviewMode>("example");
+  const boardLabelId = useId();
   const [boardId, setBoardId] = useState<string>("");
   const { data: boards } = useBoards(slug);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -85,17 +88,21 @@ export function LoopTemplatePreviewPanel({
   return (
     <section
       data-testid="loop-template-preview-panel"
-      className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-border/70 bg-surface-1/40 p-3"
+      aria-labelledby="loop-template-preview-title"
+      className="flex flex-col gap-[12px]"
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">
+      <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] border-b border-border pb-[10px]">
+        <h2
+          id="loop-template-preview-title"
+          className="mr-auto font-display text-section font-semibold tracking-[-0.005em] text-foreground"
+        >
           {t("loopTemplates.prompts.preview.title")}
-        </h3>
+        </h2>
 
         <div
           role="radiogroup"
           aria-label={t("loopTemplates.prompts.preview.modeLabel")}
-          className="flex gap-1"
+          className="flex gap-[2px]"
         >
           {(["board", "example"] as const).map((value) => (
             <button
@@ -105,11 +112,12 @@ export function LoopTemplatePreviewPanel({
               aria-checked={mode === value}
               data-testid={`loop-template-preview-mode-${value}`}
               onClick={() => setMode(value)}
-              className={
+              className={cn(
+                "h-[28px] rounded-[var(--radius-cap)] px-[10px] text-[12.5px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-[44px]",
                 mode === value
-                  ? "rounded-[var(--radius-sm)] bg-primary px-2 py-1 text-xs text-primary-foreground"
-                  : "rounded-[var(--radius-sm)] px-2 py-1 text-xs text-muted-foreground hover:text-foreground"
-              }
+                  ? "bg-surface-1 font-bold text-foreground ring-1 ring-inset ring-control"
+                  : "font-medium text-ink-2 hover:text-foreground",
+              )}
             >
               {t(`loopTemplates.prompts.preview.mode.${value}`)}
             </button>
@@ -117,11 +125,17 @@ export function LoopTemplatePreviewPanel({
         </div>
 
         {mode === "board" && (
+          <span id={boardLabelId} className="sr-only">
+            {t("loopTemplates.prompts.preview.boardLabel")}
+          </span>
+        )}
+        {mode === "board" && (
+          // Named by its label; the Select primitive adds the board it shows after it.
           <Select value={boardId} onValueChange={setBoardId}>
             <SelectTrigger
-              className="h-8 w-56 text-xs"
+              className="w-[16rem] max-w-full"
               data-testid="loop-template-preview-board"
-              aria-label={t("loopTemplates.prompts.preview.boardLabel")}
+              aria-labelledby={boardLabelId}
             >
               <SelectValue
                 placeholder={t(
@@ -147,7 +161,7 @@ export function LoopTemplatePreviewPanel({
           onClick={() => preview.mutate()}
           data-testid="loop-template-preview-run"
         >
-          <Play className="mr-1.5 h-3.5 w-3.5" />
+          <Play aria-hidden="true" />
           {t("loopTemplates.prompts.preview.run")}
         </Button>
       </div>
@@ -156,8 +170,9 @@ export function LoopTemplatePreviewPanel({
         <div
           data-testid="loop-template-preview-pending"
           role="status"
-          className="animate-pulse text-xs text-muted-foreground"
+          className="flex items-center gap-[8px] text-small text-ink-2"
         >
+          <Loader2 aria-hidden="true" className="size-[14px] animate-spin" />
           {t("loopTemplates.prompts.preview.pending")}
         </div>
       )}
@@ -166,9 +181,10 @@ export function LoopTemplatePreviewPanel({
         <div
           data-testid="loop-template-preview-error"
           role="alert"
-          className="rounded-[var(--radius-sm)] border border-danger/40 bg-danger/10 p-2 text-xs text-danger"
+          className="flex items-start gap-[8px] text-small text-failure"
         >
-          {previewErrorMessage(preview.error, t)}
+          <Lamp kind="failure" className="mt-[4px]" />
+          <span className="min-w-0 break-words">{previewErrorMessage(preview.error, t)}</span>
         </div>
       )}
 
@@ -184,15 +200,20 @@ export function LoopTemplatePreviewPanel({
         >
           {!!result.findings.length && (
             <ul
+              role="list"
               data-testid="loop-template-preview-findings"
-              className="flex flex-col gap-1"
+              className="grid border-t border-border"
             >
               {result.findings.map((finding) => (
                 <li
                   key={`${finding.code}:${finding.field}`}
-                  className="text-xs text-muted-foreground"
+                  className="flex items-baseline gap-[8px] border-b border-border py-[8px] text-small text-ink-2"
                 >
-                  <Pill tint="warning">{finding.field}</Pill> {finding.message}
+                  <Lamp kind="waiting" className="self-center" />
+                  <span className="min-w-0">
+                    <span className="font-data text-figure text-foreground">{finding.field}</span>{" "}
+                    {finding.message}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -203,17 +224,17 @@ export function LoopTemplatePreviewPanel({
           {mode === "board" && !!Object.keys(result.used_values).length && (
             <dl
               data-testid="loop-template-preview-used-values"
-              className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs"
+              className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-[14px] gap-y-[4px] text-small"
             >
               {Object.entries(result.used_values).map(([name, used]) => (
                 <div key={name} className="contents">
-                  <dt className="font-mono text-muted-foreground">{name}</dt>
-                  <dd className="truncate">
+                  <dt className="font-data text-figure text-ink-2">{name}</dt>
+                  <dd className="truncate font-data text-figure text-foreground">
                     {String(used?.value ?? "")}
                     {used?.source && (
                       <span
                         data-testid={`loop-template-preview-source-${name}`}
-                        className="ml-1.5 text-muted-foreground"
+                        className="ml-[6px] font-sans text-small text-ink-2"
                       >
                         ({used.source})
                       </span>
@@ -306,9 +327,9 @@ function PreviewPane({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-muted-foreground">
+    <div className="flex flex-col gap-[6px]">
+      <div className="flex items-center justify-between gap-[8px]">
+        <span className="text-small font-semibold text-ink-2">
           {label}
         </span>
         <Button
@@ -319,11 +340,7 @@ function PreviewPane({
           data-testid={copyTestId}
           aria-label={copyLabel}
         >
-          {copied ? (
-            <Check className="mr-1.5 h-3.5 w-3.5" />
-          ) : (
-            <Copy className="mr-1.5 h-3.5 w-3.5" />
-          )}
+          {copied ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
           {t(
             copied
               ? "loopTemplates.prompts.preview.copied"
@@ -336,7 +353,7 @@ function PreviewPane({
           text={text}
           slots={slots}
           runnerVars={runnerVars}
-          className="max-h-72"
+          className={cn(PROMPT_READING_VOICE, "max-h-[28rem]")}
         />
       </div>
     </div>

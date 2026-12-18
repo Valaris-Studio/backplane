@@ -30,7 +30,7 @@ export function CardNotesFilter({ value, onChange, id }: Props) {
       value={selectValue}
       onValueChange={(v) => onChange(v === ANY_KIND_SENTINEL ? "" : v)}
     >
-      <SelectTrigger id={id} className="h-9 text-xs">
+      <SelectTrigger id={id}>
         <SelectValue>
           {value || t("pipelineBuilder.llm.contextSources.filter.cardNotes.anyKind")}
         </SelectValue>

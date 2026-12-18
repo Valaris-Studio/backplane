@@ -3,28 +3,30 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { ShieldAlert } from "lucide-react";
-import { badgeVariants } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Notice } from "@/features/auth/components/Notice";
 import { cn } from "@/lib/utils";
 import type { AccessibleWorkspace, WorkspaceAccess, WorkspaceAccessSelection } from "../workspace-access";
 
 // Chooses, per workspace, whether an agent reaches it and which of its boards:
 // some of them, or all of them including boards created later. Native inputs
 // in reading order and no key handling of its own, so Tab and Space do it all;
-// focus stays on whatever the person toggled.
+// focus stays on whatever the person toggled. One workspace per row, on fine
+// rules: a chosen row opens its board choices under its name.
 export function WorkspaceAccessPicker({
   workspaces,
   value,
   onChange,
   disabled = false,
   allBoardsWarning,
+  className,
 }: {
   workspaces: readonly AccessibleWorkspace[];
   value: WorkspaceAccessSelection;
   onChange: (next: WorkspaceAccessSelection) => void;
   disabled?: boolean;
   allBoardsWarning?: string;
+  className?: string;
 }) {
   const changeAccess = (workspaceId: string, access: WorkspaceAccess | null) => {
     const next = new Map(value);
@@ -34,7 +36,7 @@ export function WorkspaceAccessPicker({
   };
 
   return (
-    <div className="space-y-2">
+    <div className={cn("border-t border-border", className)}>
       {workspaces.map((workspace) => (
         <WorkspaceChoice
           key={workspace.id}
@@ -85,15 +87,10 @@ function WorkspaceChoice({
     });
 
   return (
-    <fieldset
-      className={cn(
-        "min-w-0 rounded-md border px-3 py-2 transition-colors",
-        ticked ? "border-primary bg-primary/5" : "border-border/60",
-      )}
-    >
-      {/* Floated so the legend sits inside the border rather than on it. */}
+    <fieldset className="min-w-0 border-b border-border py-2">
+      {/* Floated so the legend lays out as a row inside the fieldset rather than on its edge. */}
       <legend className="float-left w-full">
-        <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1 py-0.5">
+        <span className="flex min-h-[32px] flex-wrap items-center gap-x-2.5 gap-y-1">
           <input
             id={checkboxId}
             type="checkbox"
@@ -104,19 +101,20 @@ function WorkspaceChoice({
             onChange={(event) =>
               onAccessChange(event.target.checked ? { allBoards: false, boardIds: new Set() } : null)
             }
-            className="h-4 w-4 shrink-0 accent-primary disabled:cursor-not-allowed"
+            className="size-4 shrink-0 accent-primary disabled:cursor-not-allowed"
           />
           <label
             htmlFor={checkboxId}
             className={cn(
-              "min-w-0 flex-1 cursor-pointer text-sm font-medium wrap-anywhere",
+              "min-w-0 flex-1 cursor-pointer text-body wrap-anywhere",
+              ticked ? "font-semibold" : "font-medium",
               disabled && "cursor-not-allowed opacity-60",
             )}
           >
             {workspace.name}
           </label>
           {workspace.canWrite ? null : (
-            <span id={readOnlyId} className={badgeVariants({ variant: "outline", size: "sm" })}>
+            <span id={readOnlyId} className="text-small text-muted-foreground">
               {t("mcpConnect.readOnlyHere")}
             </span>
           )}
@@ -124,7 +122,7 @@ function WorkspaceChoice({
       </legend>
 
       {access ? (
-        <div id={choicesId} className="clear-left space-y-2 pt-2 pl-6.5">
+        <div id={choicesId} className="clear-left space-y-2.5 pt-1.5 pb-1 pl-[26px] [&_label]:text-body">
           <Checkbox
             checked={access.allBoards}
             onCheckedChange={tickAllBoards}
@@ -133,19 +131,15 @@ function WorkspaceChoice({
           />
           {access.allBoards ? (
             <>
-              <p className="text-sm text-muted-foreground wrap-anywhere">
+              <p className="text-small text-ink-2 wrap-anywhere">
                 {t("mcpConnect.allBoardsHelp", { workspace: workspace.name })}
               </p>
-              <p
-                role="note"
-                className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm"
-              >
-                <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                <span>{allBoardsWarning ?? t("mcpConnect.allBoardsWarning")}</span>
-              </p>
+              <Notice kind="waiting" role="note">
+                {allBoardsWarning ?? t("mcpConnect.allBoardsWarning")}
+              </Notice>
             </>
           ) : workspace.boards.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("mcpConnect.noBoards")}</p>
+            <p className="text-small text-muted-foreground">{t("mcpConnect.noBoards")}</p>
           ) : (
             workspace.boards.map((board) => (
               <Checkbox

@@ -8,10 +8,13 @@ export function GettingStartedCreatingYourFirstWorkspace() {
   return (
     <SectionPage title="Creating Your First Workspace" eyebrow="Getting Started">
       <p>
-        After login, the root route shows the workspace picker. It lists every
-        workspace your account can access and offers Create workspace. The
-        global language switcher currently offers English, Spanish, and
-        Brazilian Portuguese.
+        After login, the Workspaces page lists every workspace you can access.
+        If the list is empty, choose Create workspace. Otherwise, use the plus
+        button (New workspace) beside the heading. Select a workspace
+        name to enter, its pending question count to open the
+        Resolution center for that workspace, or the rest of the row
+        to preview its summary. The language switcher offers English,
+        Spanish, and Brazilian Portuguese.
       </p>
 
       <h2 id="create">Name and slug</h2>

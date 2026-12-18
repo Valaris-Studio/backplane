@@ -41,7 +41,7 @@ function FailureNote({ error, onRetry }: { error: unknown; onRetry: () => void }
     failed: t("sessions.contents.body.failed"),
   }[failure];
   return (
-    <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.84rem] text-muted-foreground">
+    <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13.5px] text-ink-2">
       {message}
       {failure === "storage" || failure === "failed" ? (
         <Button variant="outline" size="sm" className="max-sm:min-h-[44px]" onClick={onRetry}>
@@ -53,14 +53,15 @@ function FailureNote({ error, onRetry }: { error: unknown; onRetry: () => void }
   );
 }
 
-const TEXT_CLASSES = "max-w-[76ch] whitespace-pre-wrap wrap-anywhere text-[0.92rem] leading-relaxed";
+// Plain captured text is prose too: the reading voice, at the reading measure.
+const TEXT_CLASSES = "max-w-[68ch] whitespace-pre-wrap wrap-anywhere font-prose text-[17px] leading-[27px]";
 
 function TextBlock({ text, markdown, emphasis }: { text: string; markdown: boolean; emphasis?: boolean }) {
   const hidden = usePromptsHidden();
   // Presenting, markdown would format text the blur is meant to hide.
-  if (markdown && !hidden) return <ContentMarkdown text={text} className={cn("max-w-[76ch] wrap-anywhere", emphasis && "font-semibold")} />;
+  if (markdown && !hidden) return <ContentMarkdown text={text} className={cn("max-w-[68ch] wrap-anywhere", emphasis && "font-medium")} />;
   return (
-    <p className={cn(TEXT_CLASSES, emphasis && "font-semibold")}>
+    <p className={cn(TEXT_CLASSES, emphasis && "font-medium")}>
       <CallContentText text={text} />
     </p>
   );
@@ -68,7 +69,7 @@ function TextBlock({ text, markdown, emphasis }: { text: string; markdown: boole
 
 function MonoBlock({ text }: { text: string }) {
   return (
-    <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-cap)] bg-card p-2 font-mono text-[0.8rem] leading-relaxed">
+    <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-cap)] bg-surface-1 p-2.5 font-mono text-[13px] leading-relaxed">
       <CallContentText text={text} />
     </pre>
   );
@@ -122,12 +123,12 @@ function TextContent({ slug, sessionId, content, prose, emphasis, match }: Conte
   const text = loaded.length ? loaded.map((page) => page.text).join("") : (content.preview?.text ?? "");
   const range = match && highlight && match.available ? { ...match, offset: loaded[0]?.offset ?? 0 } : undefined;
   // A retained body stays source text when Find moves to another tab or match.
-  const block = sourceMode || match?.available ? <pre className={cn(TEXT_CLASSES, "max-h-[32rem] overflow-auto rounded-[var(--radius-cap)] p-2", !prose && "bg-card font-mono text-[0.8rem]")}><SessionMatchText text={text} range={range} /></pre>
+  const block = sourceMode || match?.available ? <pre className={cn(TEXT_CLASSES, "max-h-[32rem] overflow-auto rounded-[var(--radius-cap)] p-2", !prose && "bg-surface-1 font-mono text-[13px]")}><SessionMatchText text={text} range={range} /></pre>
     : text ? markdown || prose ? <TextBlock text={text} markdown={markdown} emphasis={emphasis} /> : <MonoBlock text={text} /> : null;
 
   return (
     <div className="grid gap-1.5" data-body-pending={fetching || waiting ? "true" : undefined}>
-      {match && !match.available ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.find.sourceUnavailable")}</p> : block}
+      {match && !match.available ? <p role="status" className="text-body text-muted-foreground">{t("sessions.find.sourceUnavailable")}</p> : block}
       {match?.available && offsets.length > 0 && highlight ? <Button variant="outline" size="sm" className="min-h-[44px] min-w-[44px] justify-self-start" onClick={() => { setHighlight(false); setOffsets([0]); }}>{t("sessions.find.beginning")}</Button> : null}
       {failed ? <FailureNote error={failed.error} onRetry={() => void failed.refetch()} /> : null}
       {expandable ? (
@@ -139,7 +140,7 @@ function TextContent({ slug, sessionId, content, prose, emphasis, match }: Conte
           ) : (
             <>
               {fetching || waiting ? (
-                <span role="status" className="text-[0.8rem] text-muted-foreground">
+                <span role="status" className="text-[13px] text-ink-2">
                   {waiting ? t("sessions.contents.body.offline") : t("sessions.contents.body.loading")}
                 </span>
               ) : null}
@@ -171,7 +172,7 @@ export function MediaFacts({ content }: { content: SessionContent }) {
   const { t } = useTranslation();
   const bytes = content.byte_count ?? content.original_byte_count;
   return (
-    <p className="font-mono text-[0.8rem] text-muted-foreground">
+    <p className="font-mono text-[13px] text-ink-2">
       {bytes == null ? content.media_type : t("sessions.contents.media", { type: content.media_type, size: formatBytes(bytes) })}
     </p>
   );
@@ -211,7 +212,7 @@ function ImageContent({ slug, sessionId, content }: Omit<ContentBodyProps, "pros
           className={cn("max-h-80 max-w-full rounded-[var(--radius-cap)] border border-border object-contain", hidden && "blur-xl")}
         />
       ) : (
-        <span aria-hidden className="block h-40 w-60 max-w-full rounded-[var(--radius-cap)] bg-[color:var(--color-surface-3)]" />
+        <span aria-hidden className="block h-40 w-60 max-w-full rounded-[var(--radius-cap)] bg-surface-2" />
       )}
       <FileContent slug={slug} sessionId={sessionId} content={content} />
     </div>
@@ -249,7 +250,7 @@ export function CoverageNote({ item, showCaptured = false }: { item: SessionCont
           ? t(`sessions.contents.reasons.${reason}`)
           : null;
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.84rem] text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13.5px] text-ink-2">
       <CoverageBadge coverage={item.coverage} />
       {explanation ? <span>{explanation}</span> : null}
     </p>
@@ -259,7 +260,7 @@ export function CoverageNote({ item, showCaptured = false }: { item: SessionCont
 export function CoverageBadge({ coverage }: { coverage: ContentCoverage }) {
   const { t } = useTranslation();
   return (
-    <span className="inline-flex shrink-0 items-center rounded-[var(--radius-cap)] border border-dashed border-muted-foreground/45 px-1.5 py-px text-[0.76rem] font-semibold text-muted-foreground">
+    <span className="inline-flex shrink-0 items-center rounded-[var(--radius-cap)] border border-dashed border-control px-1.5 py-px text-xs font-semibold text-ink-2">
       {t(`sessions.contents.coverage.${coverage}`)}
     </span>
   );

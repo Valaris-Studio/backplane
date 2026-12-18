@@ -7,7 +7,7 @@ import { ownerSessionKeys, workspaceKeys } from "@/lib/query-keys";
 import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
 import { useWorkspace } from "@/features/workspaces/api/use-workspace";
 import { useCompanionEnabled } from "../api/use-sessions";
@@ -82,16 +82,16 @@ export function WorkspaceOwnerSessions({ slug }: { slug: string }) {
 
   return (
     <OwnerSessionPreview viewAllHref={workspace.data ? `/-/sessions?workspace_id=${encodeURIComponent(workspace.data.id)}` : undefined}>
-      {denied || (failed && !rows.length) ? <div role="alert" aria-busy={retrying} className="flex flex-wrap items-center gap-3 text-sm">
+      {denied || (failed && !rows.length) ? <div role="alert" aria-busy={retrying} className="flex flex-wrap items-center gap-3 text-body">
         <p>{t(accessDenied || !failed ? "sessions.discovery.accessLost" : "sessions.discovery.loadError")}</p>
         <Button variant="outline" size="sm" onClick={retry} disabled={retrying}>{t(retrying ? "common.loading" : "sessions.loadError.retry")}</Button>
-      </div> : loading ? <div className="space-y-1.5" aria-busy="true"><Skeleton className="h-14" /><Skeleton className="h-14" /></div> : <>
+      </div> : loading ? <SkeletonRegion label={t("sessions.loading")} className="grid gap-[8px] py-[11px]"><Skeleton className="h-[44px]" /><Skeleton className="h-[44px]" /></SkeletonRegion> : <>
         {failed ? <p role="status" className="text-xs text-muted-foreground">{t("sessions.discovery.staleError")}</p> : null}
         {snapshot.refreshAvailable ? <div className="flex flex-wrap items-center gap-2 text-xs">
           <span role="status">{t("sessions.discovery.refreshAvailable")}</span>
           <Button variant="outline" size="sm" onClick={snapshot.showLatest}><RefreshCw className="size-3.5" aria-hidden />{t("sessions.discovery.showLatest")}</Button>
         </div> : null}
-        {snapshot.shown.length ? <ul className="divide-y divide-border/70 overflow-hidden rounded-[var(--radius-lg)] border border-border/70 bg-[color:var(--color-surface-1)]">
+        {snapshot.shown.length ? <ul role="list" className="grid">
           {snapshot.shown.slice(0, 5).map((session) => <OwnerSessionCompactRow key={session.id} session={session} />)}
         </ul> : <p className="text-xs text-muted-foreground">{t("sessions.discovery.empty")}</p>}
       </>}

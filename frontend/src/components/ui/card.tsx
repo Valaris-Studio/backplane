@@ -11,7 +11,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-[var(--radius-lg)] border border-border/70 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-card)_92%,transparent),color-mix(in_oklab,var(--color-surface-1)_78%,transparent))] text-card-foreground shadow-soft transition-[transform,box-shadow,border-color,background-color] duration-200",
+      "rounded-[var(--radius-lg)] border border-border bg-card text-card-foreground",
       className,
     )}
     {...props}
@@ -38,7 +38,7 @@ const CardTitle = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "font-semibold leading-tight tracking-[-0.03em]",
+      "font-display font-semibold leading-tight tracking-[-0.01em]",
       className,
     )}
     {...props}
@@ -52,7 +52,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm leading-6 text-muted-foreground", className)}
+    className={cn("text-small text-muted-foreground", className)}
     {...props}
   />
 ));

@@ -56,7 +56,7 @@ export function CreateBoardDialog({ slug, open, onOpenChange }: Props) {
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("createBoard.namePlaceholder")}</label>
+              <label className="text-small font-medium">{t("createBoard.namePlaceholder")}</label>
               <Input
                 placeholder={t("createBoard.namePlaceholder")}
                 value={name}
@@ -65,7 +65,7 @@ export function CreateBoardDialog({ slug, open, onOpenChange }: Props) {
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("common.descriptionOptional")}</label>
+              <label className="text-small font-medium">{t("common.descriptionOptional")}</label>
               <Textarea
                 placeholder={t("createBoard.descriptionPlaceholder")}
                 value={description}

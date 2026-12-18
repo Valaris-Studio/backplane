@@ -20,6 +20,8 @@ import { resolveApiErrorMessage } from "@/lib/localized-errors";
 import { cn } from "@/lib/utils";
 import type { Note } from "@/types/note";
 
+const MARGIN_CONTROL = "h-auto min-h-[44px] px-0 text-[13px] font-medium text-ink-2 sm:min-h-[32px]";
+
 interface NoteCardLinkControlProps {
   note: Note;
   slug: string;
@@ -84,22 +86,22 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
   }
 
   return (
-    <span className="flex items-center gap-1.5">
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       {note.card_id ? (
         <>
           <Button
-            variant="ghost"
+            variant="link"
             size="sm"
-            className="h-6 px-2 text-xs"
+            className={MARGIN_CONTROL}
             disabled={updateNote.isPending}
             onClick={() => handleOpenChange(true)}
           >
             {t("notes.cardLink.change")}
           </Button>
           <Button
-            variant="ghost"
+            variant="link"
             size="sm"
-            className="h-6 px-2 text-xs"
+            className={MARGIN_CONTROL}
             disabled={updateNote.isPending}
             onClick={() => saveLink(null)}
           >
@@ -108,9 +110,9 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
         </>
       ) : (
         <Button
-          variant="ghost"
+          variant="link"
           size="sm"
-          className="h-6 px-2 text-xs"
+          className={MARGIN_CONTROL}
           disabled={updateNote.isPending}
           onClick={() => handleOpenChange(true)}
         >
@@ -121,7 +123,7 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
       {/* Unlink failures happen with the picker closed — the dialog renders
           its own copy of this message while open. */}
       {linkErrorMessage && !pickerOpen ? (
-        <span role="alert" className="text-xs text-destructive">
+        <span role="alert" className="basis-full text-[13px] leading-5 text-failure">
           {linkErrorMessage}
         </span>
       ) : null}
@@ -142,11 +144,11 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
           />
           <div className="max-h-72 overflow-y-auto">
             {candidates.length === 0 ? (
-              <p className="px-1 py-4 text-sm text-muted-foreground">
+              <p className="px-1 py-4 text-body text-muted-foreground">
                 {t("notes.cardLink.pickerEmpty")}
               </p>
             ) : (
-              <ul className="space-y-1">
+              <ul role="list" className="grid gap-0.5">
                 {candidates.map((card) => {
                   const selected = selectedCardId === card.id;
                   return (
@@ -155,12 +157,12 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
                         type="button"
                         onClick={() => setSelectedCardId(card.id)}
                         className={cn(
-                          "flex w-full items-center gap-2 rounded-md border border-transparent px-3 py-2 text-left hover:border-border/75 hover:bg-muted/30",
-                          selected && "border-primary/30 bg-primary/5",
+                          "flex min-h-[44px] w-full items-center gap-2 rounded-[var(--radius-cap)] border border-transparent px-3 text-left transition-colors duration-150 ease-out hover:bg-surface-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                          selected && "border-control bg-surface-1 font-semibold",
                         )}
                         aria-pressed={selected}
                       >
-                        <span className="truncate text-sm">{card.title}</span>
+                        <span className="truncate text-body">{card.title}</span>
                       </button>
                     </li>
                   );
@@ -169,7 +171,7 @@ export function NoteCardLinkControl({ note, slug }: NoteCardLinkControlProps) {
             )}
           </div>
           {linkErrorMessage ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-body text-failure">
               {linkErrorMessage}
             </p>
           ) : null}

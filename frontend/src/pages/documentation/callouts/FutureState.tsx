@@ -17,7 +17,6 @@ export function FutureState({ title, children, className }: FutureStateProps) {
       variant="future"
       icon={Clock}
       title={title}
-      colorClass="border-indigo-400/60 text-indigo-900 dark:border-indigo-500/55 dark:text-indigo-100"
       className={className}
     >
       {children}

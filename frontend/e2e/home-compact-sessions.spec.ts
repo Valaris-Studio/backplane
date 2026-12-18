@@ -37,11 +37,14 @@ for (const variant of [
       height: item.getBoundingClientRect().height,
       width: item.getBoundingClientRect().width,
     })));
-    expect(geometry.every((row) => row.height <= 84)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
-    const workspace = page.locator("[data-workspace-card]").first();
+    const workspace = page.locator("[data-workspace-row]").first();
     await expect(workspace).toBeVisible();
     expect((await workspace.boundingBox())!.y).toBeLessThan(variant.height - 80);
+    // Sessions sit beside the directory (wide) or under it (narrow), never above it,
+    // so however tall their rows grow they cannot push the workspaces down.
+    const directoryRow = (await workspace.boundingBox())!, firstSession = (await rows.first().boundingBox())!;
+    expect(firstSession.x >= directoryRow.x + directoryRow.width || firstSession.y >= directoryRow.y).toBe(true);
     await page.screenshot({ path: info.outputPath("home-collapsed.png"), fullPage: true });
     const linkedRow = page.locator(`#owner-session-${state.rows[1]!.id}`);
     const toggle = linkedRow.getByRole("button", { expanded: false });

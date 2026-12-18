@@ -58,11 +58,11 @@ export function AddRoleDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
+        <div className="space-y-[16px]">
           <div>
             <label
               htmlFor="lifecycle-add-role-name"
-              className="mb-1 block text-xs font-medium text-muted-foreground"
+              className="mb-[6px] block text-fine font-semibold text-ink-2"
             >
               {t("pipeline.lifecycle.role.nameLabel")}
             </label>
@@ -76,7 +76,7 @@ export function AddRoleDialog({
             />
             {duplicate && (
               <p
-                className="mt-1 text-xs text-destructive"
+                className="mt-[6px] text-small text-failure"
                 data-testid="lifecycle-add-role-duplicate"
               >
                 {t("pipeline.lifecycle.errors.duplicateRoleName", { role: trimmed })}
@@ -84,22 +84,23 @@ export function AddRoleDialog({
             )}
           </div>
 
-          <fieldset className="space-y-1.5">
-            <legend className="text-xs font-medium text-muted-foreground">
+          <fieldset className="space-y-[6px]">
+            <legend className="mb-[6px] text-fine font-semibold text-ink-2">
               {t("pipeline.lifecycle.template.label")}
             </legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-[8px] sm:grid-cols-2">
               {LIFECYCLE_TEMPLATE_KEYS.map((key) => (
                 <button
                   key={key}
                   type="button"
                   onClick={() => setTemplate(key)}
+                  aria-pressed={template === key}
                   data-testid={`lifecycle-template-${key}`}
                   className={cn(
-                    "rounded-md border p-3 text-left text-xs transition-colors",
+                    "min-h-[44px] rounded-[var(--radius-cap)] border px-[12px] py-[8px] text-left text-small transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     template === key
-                      ? "border-primary bg-primary/10"
-                      : "border-border hover:border-border/80 hover:bg-muted/50",
+                      ? "border-control bg-surface-1 font-bold text-foreground ring-1 ring-control"
+                      : "border-border text-ink-2 hover:border-control hover:bg-surface-1",
                   )}
                 >
                   {t(`pipeline.lifecycle.template.${key}`)}

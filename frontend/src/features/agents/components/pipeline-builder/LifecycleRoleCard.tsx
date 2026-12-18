@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   DndContext,
@@ -12,9 +12,9 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Info, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Plus, Trash2 } from "lucide-react";
+import { HelpIcon } from "./HelpIcon";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import {
   Dialog,
@@ -84,6 +84,7 @@ export function LifecycleRoleCard({
 }: LifecycleRoleCardProps) {
   const { t } = useTranslation();
   const [pendingDelete, setPendingDelete] = useState<number | null>(null);
+  const headingId = useId();
   const {
     attributes,
     listeners,
@@ -193,49 +194,45 @@ export function LifecycleRoleCard({
   const tooltipKey = ROLE_TOOLTIP_KEYS[stage.role];
 
   return (
-    <Card
+    <section
       ref={setNodeRef}
       style={style}
       data-testid={`lifecycle-role-${stage.role}`}
-      // Each role gets its own thicker border + header band so the boundary
-      // between roles is unmistakable. The role cards fill the whole pipeline
-      // view, so an opaque `bg-card` body reads as a lighter "background" than
-      // the rest of the console (overview/graph sit on `--color-background`).
-      // Override the Card gradient with a background-toned surface so the form
-      // consolidates to the same dark base. `bg-muted/30` tints the header strip
-      // against it — re-uses existing tokens, no new design tokens introduced.
-      className={cn(
-        "border-2 border-border/80 bg-background [background-image:none] shadow-sm",
-        isDragging && "opacity-60",
-      )}
+      aria-labelledby={headingId}
+      className={cn("min-w-0", isDragging && "opacity-60")}
     >
-      <CardHeader className="flex flex-row items-center justify-between rounded-t-[min(var(--radius-cap),calc(var(--radius-xl)-2px))] border-b border-border/60 bg-muted/30 pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[6px] border-b border-rule-strong pb-[10px]">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-[10px] gap-y-[4px]">
           <button
             type="button"
             {...attributes}
             {...listeners}
-            className="cursor-grab rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing"
+            className="inline-flex size-[30px] shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-cap)] text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:size-[44px]"
             aria-label={t("pipeline.lifecycle.role.dragHandle")}
           >
-            <GripVertical className="h-4 w-4" />
+            <GripVertical className="size-[16px]" />
           </button>
-          <h3 className="text-sm font-semibold">{stage.role}</h3>
+          <h3
+            id={headingId}
+            className="min-w-0 font-display text-section font-semibold tracking-[-0.005em] text-foreground [overflow-wrap:anywhere]"
+          >
+            {stage.role}
+          </h3>
           {tooltipKey && (
             <RichTooltip i18nKey={tooltipKey} side="bottom">
-              <Info
-                data-testid={`lifecycle-role-tooltip-${stage.role}`}
-                className="h-3.5 w-3.5 text-muted-foreground/70"
-                aria-hidden
+              <HelpIcon
+                topic={stage.role}
+                testId={`lifecycle-role-tooltip-${stage.role}`}
+                className="size-[14px]"
               />
             </RichTooltip>
           )}
-          <span className="text-xs text-muted-foreground">
+          <span className="text-small text-ink-2">
             {t("pipeline.lifecycle.role.stepsCount", { count: stepCount })}
           </span>
           <LLMStepSummary count={llmStepCount} slugs={llmPromptSlugs} />
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-[8px]">
           <Button
             type="button"
             size="sm"
@@ -243,23 +240,25 @@ export function LifecycleRoleCard({
             onClick={addStep}
             data-testid={`lifecycle-add-step-${stage.role}`}
           >
-            <Plus className="mr-1 h-3.5 w-3.5" />
+            <Plus />
             {t("pipeline.lifecycle.step.add")}
           </Button>
           <Button
             type="button"
             variant="ghost"
-            size="sm"
+            size="icon"
             onClick={onDelete}
-            className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+            className="text-muted-foreground hover:text-failure"
             aria-label={t("pipeline.lifecycle.role.delete")}
             data-testid={`lifecycle-role-delete-${stage.role}`}
           >
-            <Trash2 className="h-4 w-4" />
+            <Trash2 />
           </Button>
         </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
+      </div>
+      {/* Each step draws its own top rule; the first one sits on the header's
+          strong rule, so it drops its own instead of doubling the line. */}
+      <div className="[&>div:first-child>div]:border-t-0">
         <DndContext sensors={sensors} onDragEnd={handleStepDragEnd}>
           <SortableContext
             items={steps.map((s) => s._dndId)}
@@ -292,7 +291,7 @@ export function LifecycleRoleCard({
           </SortableContext>
         </DndContext>
         {stepCount === 0 && (
-          <p className="py-6 text-center text-xs text-muted-foreground">
+          <p className="py-[18px] text-small text-muted-foreground">
             {t("pipeline.lifecycle.builder.empty")}
           </p>
         )}
@@ -300,17 +299,14 @@ export function LifecycleRoleCard({
         {hasLLMStage && (
           <div
             data-testid="role-context-sources"
-            className="rounded-md border border-border/60 bg-muted/20 p-3"
+            className="border-t border-border pb-[4px] pt-[12px]"
           >
-            <div className="mb-2 flex items-center gap-1">
-              <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-[8px] flex items-center gap-[6px]">
+              <h4 className="text-body font-semibold text-foreground">
                 {t("pipelineBuilder.llm.contextSources.sectionLabel")}
-              </span>
+              </h4>
               <RichTooltip i18nKey="pipelineContextSources" side="top">
-                <Info
-                  className="h-3 w-3 text-muted-foreground/70"
-                  aria-hidden
-                />
+                <HelpIcon topic={t("pipelineBuilder.llm.contextSources.sectionLabel")} />
               </RichTooltip>
             </div>
             <ContextSourcePicker
@@ -323,17 +319,14 @@ export function LifecycleRoleCard({
         {hasLLMStage && (
           <div
             data-testid="role-tool-deny"
-            className="rounded-md border border-border/60 bg-muted/20 p-3"
+            className="border-t border-border pb-[4px] pt-[12px]"
           >
-            <div className="mb-2 flex items-center gap-1">
-              <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="mb-[8px] flex items-center gap-[6px]">
+              <h4 className="text-body font-semibold text-foreground">
                 {t("pipelineBuilder.llm.toolPolicy.sectionLabel")}
-              </span>
+              </h4>
               <RichTooltip i18nKey="pipelineToolPolicy" side="top">
-                <Info
-                  className="h-3 w-3 text-muted-foreground/70"
-                  aria-hidden
-                />
+                <HelpIcon topic={t("pipelineBuilder.llm.toolPolicy.sectionLabel")} />
               </RichTooltip>
             </div>
             <ToolDenyEditor
@@ -342,14 +335,14 @@ export function LifecycleRoleCard({
             />
           </div>
         )}
-      </CardContent>
+      </div>
 
       <DeleteStepDialog
         step={pendingDelete != null ? steps[pendingDelete] ?? null : null}
         onCancel={() => setPendingDelete(null)}
         onConfirm={confirmDelete}
       />
-    </Card>
+    </section>
   );
 }
 
@@ -399,7 +392,7 @@ function LLMStepSummary({ count, slugs }: { count: number; slugs: string[] }) {
   return (
     <span
       data-testid="lifecycle-role-llm-summary"
-      className="text-xs text-muted-foreground"
+      className="text-small text-ink-2"
     >
       {label}
       {promptList && <span className="ml-1">{`· ${promptList}`}</span>}

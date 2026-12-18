@@ -166,59 +166,74 @@ test("beginning, latest and exact anchor replace one bounded window and keep exi
   expect(byteRequests(state)).toEqual([]);
 });
 
-test("off-window selection builds the same frozen handoff after unknown save and source loss", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 1000 });
-  const state = await setup(page);
-  const reader = await transcript(page);
-  const recent = reader.locator(`#content-${contentId(10001)}`);
-  await recent.locator("label").click();
-  await expect(recent.getByRole("checkbox")).toBeChecked();
-  await reader.getByRole("button", { name: "Beginning", exact: true }).click();
-  const beginning = reader.locator(`#content-${contentId(1)}`);
-  await beginning.locator("label").click();
-  await expect(beginning.getByRole("checkbox")).toBeChecked();
-  await expect(reader.locator(`#content-${contentId(10001)}`)).toHaveCount(0);
-  expect(byteRequests(state)).toEqual([]);
-  const previewStart = state.requests.length;
-  await reader.getByRole("button", { name: s.contents.excerpt.preview, exact: true }).click();
-  const preview = page.getByRole("dialog", { name: s.contents.excerpt.title, exact: true });
-  const previewText = preview.getByRole("textbox", { name: s.contents.excerpt.previewLabel, exact: true });
-  await expect(previewText).toHaveValue(new RegExp(bodyText(10001)));
-  const value = await previewText.inputValue();
-  expect(value.indexOf(bodyText(1))).toBeLessThan(value.indexOf(bodyText(10001)));
-  const metadata = contentRequests(state, previewStart).filter((request) => request.path.endsWith("/metadata"));
-  expect(metadata).toHaveLength(1);
-  expect(metadata[0].ids?.toSorted()).toEqual([contentId(1), contentId(10001)].toSorted());
-  expect(byteRequests(state, previewStart)).toHaveLength(2);
-  expect(state.requests.indexOf(metadata[0])).toBeLessThan(state.requests.indexOf(byteRequests(state, previewStart)[0]));
-  await preview.getByRole("button", { name: s.contents.excerpt.note.share, exact: true }).click();
-  const draft = page.getByRole("dialog", { name: s.contents.excerpt.note.share, exact: true });
-  await draft.getByRole("textbox", { name: s.contents.excerpt.note.title, exact: true }).fill("Synthetic reviewed reader handoff");
-  await draft.getByRole("combobox", { name: /^Workspace/ }).selectOption(slug);
-  await draft.getByRole("combobox", { name: /^Board/ }).selectOption(boardId);
-  await draft.getByRole("combobox", { name: /^Card/ }).selectOption(cardId);
-  const editor = draft.getByRole("region", { name: s.contents.excerpt.note.content, exact: true }).locator("[contenteditable]");
-  const reviewedBody = await editor.innerText();
-  await draft.getByRole("button", { name: s.contents.excerpt.note.save, exact: true }).click();
-  await expect(draft.getByRole("alert")).toContainText("may have been saved");
-  const writes = () => state.requests.filter((request) => request.path.endsWith("/notes/from-excerpt"));
-  expect(writes()).toHaveLength(1);
-  const frozen = writes()[0].payload;
-  await draft.getByRole("button", { name: s.contents.excerpt.note.hide, exact: true }).click();
-  state.unavailableIds.add(contentId(10001));
-  await page.getByRole("button", { name: s.evidence.refresh, exact: true }).click();
-  await settle(state);
-  await reader.getByRole("button", { name: s.contents.excerpt.note.resume, exact: true }).click();
-  await expect(editor).toHaveAttribute("contenteditable", "false");
-  expect(await editor.innerText()).toEqual(reviewedBody);
-  await expect(draft.getByRole("textbox", { name: s.contents.excerpt.note.title, exact: true })).toBeDisabled();
-  const beforeRetry = state.requests.length;
-  await draft.getByRole("button", { name: s.contents.excerpt.note.retry, exact: true }).click();
-  await expect.poll(() => writes().length).toBe(2);
-  expect(writes()[1].payload).toEqual(frozen);
-  expect(contentRequests(state, beforeRetry)).toEqual([]);
-  await page.screenshot({ path: test.info().outputPath("off-window-frozen-retry.png") });
-});
+for (const withdrawn of [false, true]) {
+  test(`off-window selection after unknown save: ${withdrawn ? "source withdrawal purges the draft" : "temporary failure keeps the exact retry"}`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 1000 });
+    const state = await setup(page);
+    const reader = await transcript(page);
+    const recent = reader.locator(`#content-${contentId(10001)}`);
+    await recent.locator("label").click();
+    await expect(recent.getByRole("checkbox")).toBeChecked();
+    await reader.getByRole("button", { name: "Beginning", exact: true }).click();
+    const beginning = reader.locator(`#content-${contentId(1)}`);
+    await beginning.locator("label").click();
+    await expect(beginning.getByRole("checkbox")).toBeChecked();
+    await expect(reader.locator(`#content-${contentId(10001)}`)).toHaveCount(0);
+    expect(byteRequests(state)).toEqual([]);
+    const previewStart = state.requests.length;
+    await reader.getByRole("button", { name: s.contents.excerpt.preview, exact: true }).click();
+    const preview = page.getByRole("dialog", { name: s.contents.excerpt.title, exact: true });
+    const previewText = preview.getByRole("textbox", { name: s.contents.excerpt.previewLabel, exact: true });
+    await expect(previewText).toHaveValue(new RegExp(bodyText(10001)));
+    const value = await previewText.inputValue();
+    expect(value.indexOf(bodyText(1))).toBeLessThan(value.indexOf(bodyText(10001)));
+    const metadata = contentRequests(state, previewStart).filter((request) => request.path.endsWith("/metadata"));
+    expect(metadata).toHaveLength(1);
+    expect(metadata[0].ids?.toSorted()).toEqual([contentId(1), contentId(10001)].toSorted());
+    expect(byteRequests(state, previewStart)).toHaveLength(2);
+    expect(state.requests.indexOf(metadata[0])).toBeLessThan(state.requests.indexOf(byteRequests(state, previewStart)[0]));
+    await preview.getByRole("button", { name: s.contents.excerpt.note.share, exact: true }).click();
+    const draft = page.getByRole("dialog", { name: s.contents.excerpt.note.share, exact: true });
+    await draft.getByRole("textbox", { name: s.contents.excerpt.note.title, exact: true }).fill("Synthetic reviewed reader handoff");
+    await draft.getByRole("combobox", { name: /^Workspace/ }).selectOption(slug);
+    await draft.getByRole("combobox", { name: /^Board/ }).selectOption(boardId);
+    await draft.getByRole("combobox", { name: /^Card/ }).selectOption(cardId);
+    const editor = draft.getByRole("region", { name: s.contents.excerpt.note.content, exact: true }).locator("[contenteditable]");
+    const reviewedBody = await editor.innerText();
+    await draft.getByRole("button", { name: s.contents.excerpt.note.save, exact: true }).click();
+    await expect(draft.getByRole("alert")).toContainText("may have been saved");
+    const writes = () => state.requests.filter((request) => request.path.endsWith("/notes/from-excerpt"));
+    expect(writes()).toHaveLength(1);
+    const frozen = writes()[0].payload;
+    await draft.getByRole("button", { name: s.contents.excerpt.note.hide, exact: true }).click();
+    const refreshStart = state.requests.length;
+    if (withdrawn) state.unavailableIds.add(contentId(10001));
+    else state.metadataStatus = 503;
+    await page.getByRole("button", { name: s.evidence.refresh, exact: true }).click();
+    await expect.poll(() => contentRequests(state, refreshStart).some((request) =>
+      request.path.endsWith("/metadata") && request.ids?.includes(contentId(10001))
+        && request.status === (withdrawn ? 200 : 503))).toBe(true);
+    await settle(state);
+    if (withdrawn) {
+      await expect(reader.getByRole("button", { name: s.contents.excerpt.note.resume, exact: true })).toHaveCount(0);
+      await expect(beginning.getByRole("checkbox")).not.toBeChecked();
+      await expect(reader.getByRole("button", { name: s.contents.excerpt.preview, exact: true })).toBeDisabled();
+      expect(writes()).toHaveLength(1);
+      expect(byteRequests(state, refreshStart)).toEqual([]);
+      return;
+    }
+    await reader.getByRole("button", { name: s.contents.excerpt.note.resume, exact: true }).click();
+    await expect(editor).toHaveAttribute("contenteditable", "false");
+    expect(await editor.innerText()).toEqual(reviewedBody);
+    await expect(draft.getByRole("textbox", { name: s.contents.excerpt.note.title, exact: true })).toBeDisabled();
+    const beforeRetry = state.requests.length;
+    await draft.getByRole("button", { name: s.contents.excerpt.note.retry, exact: true }).click();
+    await expect.poll(() => writes().length).toBe(2);
+    expect(writes()[1].payload).toEqual(frozen);
+    expect(contentRequests(state, beforeRetry)).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("off-window-frozen-retry.png") });
+  });
+}
 
 test("a finite live burst refreshes only the visible window; authority loss cancels a pending private read", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 1000 });

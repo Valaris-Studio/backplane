@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { ShowcaseCard } from "./component-list/ShowcaseCard";
 import { PLACEHOLDER_COMPONENTS } from "./component-list/components/placeholders";
+import { SignalShowcase } from "./component-list/signal/SignalShowcase";
 
 function LoadingState() {
   return (
@@ -73,7 +74,6 @@ export function ComponentListPage() {
       <PageHeader
         title="Component List"
         description="A sandbox for animated components that explain what the platform does."
-        eyebrow="Internal / Experimental"
         actions={<Badge variant="warning">Internal / Experimental</Badge>}
       />
 
@@ -91,6 +91,8 @@ export function ComponentListPage() {
           just not one that does anything yet.
         </p>
       </section>
+
+      <SignalShowcase />
 
       <div className="flex flex-col gap-[var(--page-section-gap)] lg:flex-row lg:items-start">
         <nav

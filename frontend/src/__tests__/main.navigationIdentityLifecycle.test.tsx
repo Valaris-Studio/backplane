@@ -204,6 +204,12 @@ function expectEmptyHandoff() {
   expect(owned.handoff!.state.selected.size).toBe(0);
 }
 
+// The deep-linked note opens for reading; these cases are about its editor, one Edit away.
+async function openNoteEditor() {
+  await screen.findByRole("heading", { name: note.title });
+  fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
+}
+
 async function expectPreviousNoteHidden() {
   await waitFor(() => expect(document.querySelector('[contenteditable="true"]')).not.toBeInTheDocument());
   expect(screen.queryByDisplayValue(note.title)).not.toBeInTheDocument();
@@ -231,6 +237,7 @@ describe("main-owned identity lifecycle", () => {
   it("hides A's fetched note before B's held workspace authorization and rejects a late A response", async () => {
     const traffic = serve();
     const client = await mount(true);
+    await openNoteEditor();
     await screen.findByDisplayValue(note.title);
     await waitFor(() => expect(document.querySelector('[contenteditable="true"]')).toHaveTextContent("Authorized note body."));
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -265,9 +272,48 @@ describe("main-owned identity lifecycle", () => {
     expect(traffic.unexpected).toEqual([]);
   });
 
+  // Notes open for reading first; these two pairs cover that view as the edit-mode cases cover the editor.
+  it.each([401, 403])("hides a note open for reading after /me returns %s before workspace reauthorization", async (status) => {
+    const traffic = serve();
+    const client = await mount(true);
+    await screen.findByRole("heading", { name: note.title });
+    // The body shows in the reading view (and in the list's preview behind it).
+    expect((await screen.findAllByText("Authorized note body.")).length).toBeGreaterThan(0);
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    const authority = holdResponse();
+    traffic.workspaceGate = authority;
+    traffic.workspaceStatus = 403;
+    traffic.status = status;
+    await refreshIdentity(client);
+    expect(client.getQueryState(meKeys.me())?.status).toBe("error");
+    await expectPreviousNoteHidden();
+    expect(screen.queryByRole("heading", { name: note.title })).not.toBeInTheDocument();
+    await act(async () => { authority.release(); });
+    await screen.findByTestId("workspace-not-found");
+    await expectPreviousNoteHidden();
+    expect(traffic.writes).toEqual([]);
+    expect(traffic.unexpected).toEqual([]);
+  });
+
+  it.each([200, 503])("keeps a note open for reading after same-principal /me status %s", async (status) => {
+    const traffic = serve();
+    const client = await mount(true);
+    await screen.findByRole("heading", { name: note.title });
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    traffic.status = status;
+    await refreshIdentity(client);
+    expect(client.getQueryState(meKeys.me())?.status).toBe(status === 200 ? "success" : "error");
+    expect(screen.getByRole("heading", { name: note.title })).toBeVisible();
+    expect(screen.getAllByText("Authorized note body.")[0]).toBeVisible();
+    expect(screen.queryByTestId("workspace-not-found")).not.toBeInTheDocument();
+    expect(traffic.writes).toEqual([]);
+    expect(traffic.unexpected).toEqual([]);
+  });
+
   it.each([401, 403])("hides the previously authenticated note after /me returns %s before workspace reauthorization", async (status) => {
     const traffic = serve();
     const client = await mount(true);
+    await openNoteEditor();
     await screen.findByDisplayValue(note.title);
     await waitFor(() => expect(document.querySelector('[contenteditable="true"]')).toHaveTextContent("Authorized note body."));
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -290,6 +336,7 @@ describe("main-owned identity lifecycle", () => {
   it.each([200, 503])("preserves the authorized dirty note and focus after same-principal /me status %s", async (status) => {
     const traffic = serve();
     const client = await mount(true);
+    await openNoteEditor();
     const title = await screen.findByDisplayValue(note.title);
     await waitFor(() => expect(client.isFetching()).toBe(0));
     fireEvent.change(title, { target: { value: "Owner A unsaved title" } });
@@ -395,6 +442,7 @@ describe("main-owned identity lifecycle", () => {
   it("keeps null-identity handoff and return memory unavailable when first /me denies an independently authorized note editor", async () => {
     const traffic = serve(true);
     const client = await mount(true);
+    await openNoteEditor();
     const title = await screen.findByDisplayValue(note.title);
     await waitFor(() => expect(document.querySelector('[contenteditable="true"]')).toHaveTextContent("Authorized note body."));
     expect(client.getQueryData(meKeys.me())).toBeUndefined();

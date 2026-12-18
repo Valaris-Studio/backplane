@@ -3,10 +3,12 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Download, LoaderCircle } from "lucide-react";
+import { Copy, Download } from "lucide-react";
 import { toast } from "sonner";
+import { Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { copyTextToClipboard } from "@/lib/clipboard";
@@ -18,6 +20,7 @@ import { excerptNoteDocument, EXCERPT_NOTE_MAX_ITEMS, type ExcerptNoteDraft } fr
 import { selectedSourceFingerprint } from "../utils/selected-content";
 import { useHandoffDraft, type HandoffDraftController } from "../hooks/use-handoff-drafts";
 import { ExcerptNoteDialog } from "./ExcerptNoteDialog";
+import { FAILURE_LINE } from "./controls";
 
 export function ExcerptCheckbox({ item, selected, onSelect }: {
   item: SessionContent; selected: ReadonlySet<string>; onSelect: (id: string, checked: boolean) => void;
@@ -178,11 +181,15 @@ export function SessionExcerpt({ slug, session, items, selected, hasMore, draft,
   }
 
   return <>
-    <div ref={actions} className="sticky top-[calc(var(--topbar-height)+0.5rem)] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border/60 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-2">
-      <p className="min-w-0 flex-1 basis-full text-sm tabular-nums sm:basis-auto" aria-live="polite">{t(loadedCount === undefined ? "sessions.contents.excerpt.count" : "sessions.contents.excerpt.windowCount", { selected: selected.size, loaded: loadedCount ?? items.length, count: loadedCount ?? items.length })}</p>
+    <div ref={actions} className="sticky top-[calc(var(--topbar-height)+0.5rem)] z-10 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border bg-background py-2">
+      <p className="min-w-0 flex-1 basis-full text-body tabular-nums sm:basis-auto" aria-live="polite">{t(loadedCount === undefined ? "sessions.contents.excerpt.count" : "sessions.contents.excerpt.windowCount", { selected: selected.size, loaded: loadedCount ?? items.length, count: loadedCount ?? items.length })}</p>
       <div className="ml-auto flex shrink-0 items-center gap-2">
         {selected.size > 0 ? <Button variant="ghost" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" disabled={displayedDraft !== null} onClick={onClear}>{t("sessions.contents.excerpt.clear")}</Button> : null}
-        <Button variant="outline" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" disabled={!selected.size || missingSelection || (revalidateSources && validation.changed) || displayedDraft !== null || isValidating} onClick={() => void preview()}>{t("sessions.contents.excerpt.preview")}</Button>
+        {/* Keep the trigger focused until the dialog can capture its return target.
+            preview() guards repeated activation while metadata is in flight. */}
+        <Button variant="outline" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]"
+          disabled={!selected.size || missingSelection || (revalidateSources && validation.changed) || displayedDraft !== null}
+          aria-disabled={isValidating || undefined} onClick={() => void preview()}>{t("sessions.contents.excerpt.preview")}</Button>
       </div>
       {isValidating ? <p role="status" className="basis-full text-xs text-muted-foreground">{t("sessions.contents.excerpt.validating")}</p> : null}
       {displayedDraft ? <ExcerptNoteDialog draft={displayedDraft} handoff={handoff} onComplete={completeDraft} stale={missingSelection || (revalidateSources && validation.changed) || displayedDraft.fingerprint !== fingerprint}
@@ -192,18 +199,18 @@ export function SessionExcerpt({ slug, session, items, selected, hasMore, draft,
     <div className="grid gap-2 border-b border-border/60 px-[var(--card-padding)] py-3">
       <p className="text-xs text-muted-foreground">{t("sessions.contents.excerpt.excludedAttachments")}</p>
       {hasMore ? <p className="text-xs text-muted-foreground">{t(revalidateSources ? "sessions.contents.excerpt.moreWindows" : "sessions.contents.excerpt.moreItems")}</p> : null}
-      {unavailable && !draft ? <p role="alert" className="text-sm text-destructive">{t(validation.isError ? "sessions.contents.excerpt.validationFailed" : "sessions.contents.excerpt.unavailable")}</p> : null}
+      {unavailable && !draft ? <p role="alert" className={FAILURE_LINE}><Lamp kind="failure" />{t(validation.isError ? "sessions.contents.excerpt.validationFailed" : "sessions.contents.excerpt.unavailable")}</p> : null}
     </div>
     {open ? <Dialog open onOpenChange={(next) => { if (!next) close(); }}>
       <DialogContent className="max-w-3xl max-sm:[&>button]:min-h-[44px] max-sm:[&>button]:min-w-[44px]" aria-describedby={privacyId}>
         <DialogHeader className="max-sm:min-h-[44px] max-sm:pr-[44px]">
           <DialogTitle>{t("sessions.contents.excerpt.title")}</DialogTitle>
-          <p id={privacyId} className="pr-6 text-sm text-muted-foreground">{t("sessions.contents.excerpt.privacy")}</p>
+          <p id={privacyId} className="pr-6 text-body text-muted-foreground">{t("sessions.contents.excerpt.privacy")}</p>
         </DialogHeader>
-        {isPending ? <p role="status" className="flex items-center gap-2 py-8 text-sm text-muted-foreground"><LoaderCircle aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />{t("sessions.contents.excerpt.loading")}</p> : null}
-        {error ? <p role="alert" className="text-sm text-destructive">{t(error instanceof ExcerptTooLarge ? "sessions.contents.excerpt.tooLarge" : "sessions.contents.excerpt.failed")}</p> : null}
+        {isPending ? <SkeletonRegion label={t("sessions.contents.excerpt.loading")}><Skeleton className="h-[min(50dvh,448px)] w-full" /></SkeletonRegion> : null}
+        {error ? <p role="alert" className={FAILURE_LINE}><Lamp kind="failure" />{t(error instanceof ExcerptTooLarge ? "sessions.contents.excerpt.tooLarge" : "sessions.contents.excerpt.failed")}</p> : null}
         {data !== undefined && !isPending && !error ? <Textarea readOnly spellCheck={false} aria-label={t("sessions.contents.excerpt.previewLabel")} value={data.markdown} className="h-[min(50dvh,32rem)] resize-y font-mono text-xs leading-relaxed" /> : null}
-        {selectedItems.length > EXCERPT_NOTE_MAX_ITEMS ? <p role="alert" className="text-sm text-destructive">{t("sessions.contents.excerpt.note.tooMany")}</p> : null}
+        {selectedItems.length > EXCERPT_NOTE_MAX_ITEMS ? <p role="alert" className={FAILURE_LINE}><Lamp kind="failure" />{t("sessions.contents.excerpt.note.tooMany")}</p> : null}
         <DialogFooter className="sm:flex-wrap max-sm:[&>button]:min-h-[44px] max-sm:[&>button]:min-w-[44px]">
           <Button variant="ghost" onClick={close}>{t("sessions.contents.excerpt.cancel")}</Button>
           <Button variant="outline" onClick={() => void copy()} disabled={data === undefined || isPending || !!error}><Copy aria-hidden />{t("sessions.contents.excerpt.copy")}</Button>

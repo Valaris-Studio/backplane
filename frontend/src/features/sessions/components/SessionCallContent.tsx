@@ -11,6 +11,7 @@ import type { SessionContent } from "@/types/agent-session";
 import { useSessionContents } from "../api/use-session-contents";
 import { formatClock } from "../utils/format";
 import { ContentBody, CoverageNote } from "./ContentBody";
+import { LinePlaceholders } from "./SessionStates";
 import { useReaderValue } from "../hooks/use-find-navigation";
 
 interface SessionCallContentProps {
@@ -52,11 +53,11 @@ function CapturedCallRecords({ id, slug, sessionId, callId }: SessionCallContent
   const unavailable = status === 404 || status === 410;
 
   return <section id={id} aria-labelledby={headingId} className="min-w-0 pt-3">
-    <h3 id={headingId} className="text-sm font-semibold">{t("sessions.contents.call.title")}</h3>
+    <h3 id={headingId} className="text-body font-semibold">{t("sessions.contents.call.title")}</h3>
     {contents.isPending ? (
-      <p role="status" className="py-3 text-sm text-muted-foreground">{t("sessions.contents.call.loading")}</p>
+      <LinePlaceholders label={t("sessions.contents.call.loading")} />
     ) : contents.isError ? (
-      <div className="grid justify-items-start gap-2 py-3 text-sm text-muted-foreground">
+      <div className="grid justify-items-start gap-2 py-3 text-body text-muted-foreground">
         <p role="status">{t(refused ? "sessions.contents.refused" : unavailable ? "sessions.contents.call.unavailable" : "sessions.contents.call.loadError")}</p>
         {!refused && !unavailable ? <Button variant="outline" size="sm" className="max-sm:min-h-[44px]" onClick={() => void contents.refetch()}>
           <RotateCw aria-hidden />
@@ -65,7 +66,7 @@ function CapturedCallRecords({ id, slug, sessionId, callId }: SessionCallContent
       </div>
     ) : (
       <>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-body text-muted-foreground">
           <p>{t("sessions.contents.call.loaded", { count: items.length })}</p>
           {nativeCount > 0 ? <>
             {!showNative ? <p>{t("sessions.contents.call.nativeHidden", { count: nativeCount })}</p> : null}
@@ -74,7 +75,7 @@ function CapturedCallRecords({ id, slug, sessionId, callId }: SessionCallContent
             </Button>
           </> : null}
         </div>
-        {!items.length && !contents.hasNextPage ? <p className="py-2 text-sm text-muted-foreground">{t("sessions.contents.call.empty")}</p> : null}
+        {!items.length && !contents.hasNextPage ? <p className="py-2 text-body text-muted-foreground">{t("sessions.contents.call.empty")}</p> : null}
         {visible.length ? <ol aria-labelledby={headingId} className="min-w-0 divide-y divide-border">
           {visible.map((item) => <CapturedCallRecord key={JSON.stringify([item.id, item.sha256, item.render])} slug={slug} sessionId={sessionId} item={item} />)}
         </ol> : null}
@@ -98,10 +99,10 @@ function CapturedCallRecord({ slug, sessionId, item }: { slug: string; sessionId
   const label = t(item.channel === "prompt" ? "sessions.contents.labels.you" : item.channel === "reply" ? "sessions.contents.labels.agent" : [`sessions.contents.labels.${item.channel}`, `sessions.contents.parts.${item.channel}`]);
   return <li aria-labelledby={labelId} className="grid min-w-0 gap-2 py-3">
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <h4 id={labelId} className="text-sm font-semibold">{label}</h4>
-      {item.display_path ? <span className="min-w-0 wrap-anywhere font-mono text-sm">{item.display_path}</span> : null}
-      <span className="text-sm text-muted-foreground">{t("sessions.contents.source.reference", { source: t(`sessions.contents.source.${item.source.kind}`), order: item.source.order })}</span>
-      <time dateTime={item.occurred_at} className="ml-auto text-sm tabular-nums text-muted-foreground">{formatClock(item.occurred_at)}</time>
+      <h4 id={labelId} className="text-body font-semibold">{label}</h4>
+      {item.display_path ? <span className="min-w-0 wrap-anywhere font-mono text-body">{item.display_path}</span> : null}
+      <span className="text-body text-muted-foreground">{t("sessions.contents.source.reference", { source: t(`sessions.contents.source.${item.source.kind}`), order: item.source.order })}</span>
+      <time dateTime={item.occurred_at} className="ml-auto text-body tabular-nums text-muted-foreground">{formatClock(item.occurred_at)}</time>
     </div>
     <div className="justify-self-start"><CoverageNote item={item} showCaptured /></div>
     <ContentBody slug={slug} sessionId={sessionId} content={item} prose={false} />

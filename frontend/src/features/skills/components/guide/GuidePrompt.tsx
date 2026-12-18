@@ -122,7 +122,7 @@ export function CopyablePrompt({
         {copied ? t("skills.guide.promptCopied") : ""}
       </p>
       {copyFailed ? (
-        <p role="alert" className="px-3 pb-2 text-sm text-destructive">
+        <p role="alert" className="px-3 pb-2 text-body text-destructive">
           {t("mcpOnboarding.copyFailed")}
         </p>
       ) : null}
@@ -130,7 +130,7 @@ export function CopyablePrompt({
         id={textId}
         hidden={!isShown}
         tabIndex={0}
-        className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t border-border/60 bg-[color:var(--color-muted)] px-3 py-2.5 font-mono text-[0.78rem] leading-[1.6] text-foreground"
+        className="max-h-64 overflow-auto whitespace-pre-wrap break-words border-t border-border bg-surface-1 px-3 py-2.5 font-mono text-xs leading-[1.6] text-foreground"
       >
         {prompt}
       </pre>

@@ -17,19 +17,21 @@ function OverflowEntry({ label, value }: { label: string; value: unknown }) {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="rounded-lg border border-border/60 bg-muted/30">
+    <div className="border-b border-border">
       <button
         type="button"
-        className="flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-medium text-foreground/80"
+        aria-expanded={open}
+        className="flex min-h-[44px] w-full items-center justify-between rounded-sm text-left text-body font-semibold text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         onClick={() => setOpen(!open)}
       >
         {label}
         <ChevronDown
-          className={`h-3.5 w-3.5 text-muted-foreground transition-transform duration-200 ${open ? "" : "-rotate-90"}`}
+          aria-hidden="true"
+          className={`h-3.5 w-3.5 text-ink-2 transition-transform duration-150 ease-out ${open ? "" : "-rotate-90"}`}
         />
       </button>
       {open && (
-        <pre className="overflow-x-auto border-t border-border/50 px-4 py-3 text-xs text-muted-foreground">
+        <pre className="mb-3 overflow-x-auto rounded-[var(--radius-sm)] bg-surface-1 px-4 py-3 font-mono text-xs text-ink-2">
           {typeof value === "string" ? value : JSON.stringify(value, null, 2)}
         </pre>
       )}
@@ -45,10 +47,10 @@ export function OverflowSection({ overflow }: OverflowSectionProps) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-[13px] leading-5 text-ink-2">
         {t("definitions.hints.overflow")}
       </p>
-      <div className="space-y-2">
+      <div className="border-t border-border">
         {entries.map(([key, value]) => (
           <OverflowEntry key={key} label={formatKey(key)} value={value} />
         ))}

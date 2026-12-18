@@ -25,9 +25,7 @@ export function RemoveLabelEditor({
         value={params.label ?? ""}
         disabled={disabled}
         placeholder={t("pipelineBuilder.lifecycle.kinds.remove_label.params.label.placeholder")}
-        onChange={(e) => onChange({ ...params, label: e.target.value })}
-        className="h-9 text-xs"
-      />
+        onChange={(e) => onChange({ ...params, label: e.target.value })}      />
     </div>
   );
 }

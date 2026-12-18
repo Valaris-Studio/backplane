@@ -41,23 +41,23 @@ export function Screenshot({
     <figure
       data-screenshot
       data-alt={alt}
-      data-stagger-item
-      className={cn("my-6 space-y-2", className)}
+      className={cn("my-6 space-y-2 font-sans", className)}
     >
+      {/* A dashed control boundary says "picture still to come" without a fill or a tint. */}
       <div
         data-screenshot-frame
         className={cn(
-          "relative flex w-full items-center justify-center rounded-[var(--radius-lg)] border-2 border-dashed border-border bg-[color:var(--color-surface-2)]/60 px-4 pb-6 pt-12 sm:px-6",
+          "relative flex w-full items-center justify-center rounded-sm border border-dashed border-control px-4 pb-6 pt-12 sm:px-6",
           minHeightClassByRatio[aspectRatio],
         )}
       >
-        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-[color:var(--color-surface-1)] px-2.5 py-1 text-[0.65rem] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-          <ImageIcon className="h-3 w-3" aria-hidden />
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 text-fine font-semibold text-ink-2">
+          <ImageIcon className="size-3.5" aria-hidden />
           {copy.shell.screenshotPlaceholder}
         </span>
-        <div className="max-w-prose text-sm leading-6 text-muted-foreground">
+        <div className="max-w-prose text-small text-ink-2">
           {descriptionItems ? (
-            <ul className="list-disc space-y-1 pl-5">
+            <ul className="list-disc space-y-1 pl-5 marker:text-muted-foreground">
               {descriptionItems.map((item, index) => (
                 <li key={index}>{item}</li>
               ))}
@@ -67,7 +67,7 @@ export function Screenshot({
           )}
         </div>
       </div>
-      <figcaption className="text-xs leading-5 text-muted-foreground">
+      <figcaption className="text-small text-muted-foreground">
         {caption}
       </figcaption>
     </figure>

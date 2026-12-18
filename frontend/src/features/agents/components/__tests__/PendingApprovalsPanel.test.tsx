@@ -129,3 +129,42 @@ describe("PendingApprovalsPanel", () => {
     });
   });
 });
+
+describe("PendingApprovalsPanel rows", () => {
+  it("makes every pending request a link that opens it to decide", async () => {
+    server.use(http.get(BASE, () => HttpResponse.json([PENDING, PENDING_2])));
+
+    renderWithProviders(<PendingApprovalsPanel slug={SLUG} />);
+
+    expect(
+      await screen.findByRole("link", { name: /Delete 15 stale cards/ }),
+    ).toHaveAttribute("href", `/${SLUG}/approvals?approval=apr-1`);
+    expect(screen.getByRole("link", { name: /Reassign 10 cards/ })).toHaveAttribute(
+      "href",
+      `/${SLUG}/approvals?approval=apr-2`,
+    );
+  });
+
+  it("marks each request as waiting with a lamp and its word", async () => {
+    server.use(http.get(BASE, () => HttpResponse.json([PENDING])));
+
+    renderWithProviders(<PendingApprovalsPanel slug={SLUG} />);
+
+    const row = await screen.findByRole("link", { name: /Delete 15 stale cards/ });
+    expect(row.querySelector('[data-status="waiting"]')).toHaveTextContent("Pending");
+  });
+
+  it("never states a false exact count at the backend's 50-row cap", async () => {
+    const fiftyPending = Array.from({ length: 50 }, (_, index) => ({
+      ...PENDING,
+      id: `apr-cap-${index}`,
+      action_description: `Capped request ${index}`,
+    }));
+    server.use(http.get(BASE, () => HttpResponse.json(fiftyPending)));
+
+    renderWithProviders(<PendingApprovalsPanel slug={SLUG} />);
+
+    const heading = await screen.findByRole("heading", { name: "Pending approvals" });
+    await waitFor(() => expect(heading.parentElement).toHaveTextContent("50+"));
+  });
+});

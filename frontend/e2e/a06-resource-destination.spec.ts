@@ -216,12 +216,14 @@ test("cold exact target resolves outside the returned folder/filter, then reload
   await shellReady(page, fixture);
   await expect(item(page, key.report(0))).toBeVisible();
   await expect.poll(() => fixture.pendingDetails.get(key.hidden)?.length ?? 0).toBe(1);
-  await expect(page.getByRole("main").getByRole("status", { name: "" }).filter({ hasText: en.common.loading })).toBeVisible();
+  const loading = page.getByRole("main").getByRole("status").filter({ hasText: en.resources.loadingDestination });
+  await expect(loading).toBeVisible();
   expect(signRequests(fixture)).toEqual([]);
   expect(byteRequests(fixture)).toEqual([]);
   await observe(page, "exact-target-loading");
   fixture.releaseDetail(key.hidden);
   await preview(page, fixture, key.hidden, "Hidden evidence.txt");
+  await expect(loading).toBeHidden();
   await expect.poll(() => new URL(page.url()).searchParams.get("folder")).toBe(key.other);
   expect(fixture.resourceRequests.filter((request) => request.kind === "collection").every((request) => !request.ids?.includes(key.hidden))).toBe(true);
   const resolvedURL = path(page);
@@ -280,7 +282,7 @@ test("live resource metadata moves and renames the exact preview; deletion remov
   await observe(page, "moved-renamed-current-target");
   fixture.detailStatus.set(key.hidden, 404);
   fixture.emitResource(key.hidden);
-  await expect(sheet(page, en.resources.unavailableTitle).getByRole("alert")).toContainText(en.resources.resourceUnavailable);
+  await expect(sheet(page, en.resources.unavailableTitle).getByRole("status")).toContainText(en.resources.resourceUnavailable);
   await expect(page.locator("pre").filter({ hasText: bodyFor(key.hidden) })).toHaveCount(0);
   await expect(sheet(page, en.resources.unavailableTitle).getByRole("button", { name: en.common.download, exact: true })).toHaveCount(0);
   await settled(fixture);
@@ -298,7 +300,7 @@ test("a late old target cannot replace the newly chosen denied identity", async 
   await expect.poll(() => fixture.pendingDetails.get(key.hidden)?.length ?? 0).toBe(1);
   await item(page, key.alternate).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("resource")).toBe(key.alternate);
-  await expect(sheet(page, en.resources.unavailableTitle).getByRole("alert")).toContainText(en.resources.resourceUnavailable);
+  await expect(sheet(page, en.resources.unavailableTitle).getByRole("status")).toContainText(en.resources.resourceUnavailable);
   fixture.releaseDetail(key.hidden);
   await settled(fixture);
   expect(new URL(page.url()).searchParams.get("resource")).toBe(key.alternate);

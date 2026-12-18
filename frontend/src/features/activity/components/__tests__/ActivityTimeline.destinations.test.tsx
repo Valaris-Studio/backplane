@@ -93,7 +93,7 @@ function renderHistory(items: WireActivity[]) {
 }
 
 function activityRow(summary: string) {
-  const row = screen.getByText(summary, { exact: false }).closest<HTMLElement>("[data-stagger-item]");
+  const row = screen.getByText(summary, { exact: false }).closest<HTMLElement>("[data-activity-row]");
   if (!row) throw new Error(`Missing activity row: ${summary}`);
   return row;
 }
@@ -121,6 +121,19 @@ async function summaryReadsOnly(view: ReturnType<typeof renderBrowserNavigationR
 }
 
 describe("ActivityTimeline exact destinations", () => {
+  it("announces the loaded matches after a search settles, including zero", async () => {
+    renderHistory(current.map(({ item }) => item));
+    const search = await screen.findByPlaceholderText(i18n.t("activity.searchPlaceholder"));
+    await screen.findByText(current[0]!.item.summary, { exact: false });
+    const status = screen.getByRole("status");
+    expect(status).toBeEmptyDOMElement();
+    fireEvent.change(search, { target: { value: "Workspace evidence" } });
+    await waitFor(() => expect(status).toHaveTextContent("2 events shown"), { timeout: 2200 });
+    fireEvent.change(search, { target: { value: "absent" } });
+    await waitFor(() => expect(status).toBeEmptyDOMElement());
+    await waitFor(() => expect(status).toHaveTextContent("0 events shown"), { timeout: 2200 });
+  });
+
   it("uses authorized summary identities for card, note and resource anchors without needing titles or a loaded resource list", async () => {
     const view = renderHistory(current.map(({ item }) => item));
     await screen.findByText(current[0]!.item.summary, { exact: false });

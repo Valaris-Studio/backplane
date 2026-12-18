@@ -15,7 +15,7 @@ export function GettingStartedYourFirstBoardAndCard() {
 
       <h2 id="create-the-board">Create the board</h2>
       <p>
-        Open /&#123;slug&#125;/boards and choose Create board. The current dialog
+        Open /&#123;slug&#125;/boards and choose New board. The current dialog
         asks for a name and an optional description; it does not ask for board
         tags. After creation, Backplane opens the kanban view.
       </p>

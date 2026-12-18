@@ -17,7 +17,6 @@ export function ImportantNote({ title, children, className }: ImportantNoteProps
       variant="important"
       icon={AlertCircle}
       title={title}
-      colorClass="border-amber-400/60 text-amber-900 dark:border-amber-500/55 dark:text-amber-100"
       className={className}
     >
       {children}

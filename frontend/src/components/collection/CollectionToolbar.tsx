@@ -57,14 +57,14 @@ export function CollectionToolbar<T>({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-0 flex-1 sm:max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <div className="relative min-w-0 basis-full sm:max-w-md sm:flex-1 sm:basis-auto">
+          <Search className="pointer-events-none absolute left-[12px] top-1/2 size-[16px] -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={searchPlaceholder ?? t("collection.searchPlaceholder")}
-            className="pl-9"
+            className="pl-[38px]"
             aria-label={searchPlaceholder ?? t("collection.searchPlaceholder")}
           />
         </div>
@@ -72,7 +72,7 @@ export function CollectionToolbar<T>({
         <DropdownMenu>
           <DropdownMenuTrigger
             className={cn(
-              "inline-flex h-9 items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-border/80 bg-card px-3 text-sm font-medium text-foreground hover:bg-accent",
+              "inline-flex h-[var(--control-height-md)] items-center gap-2 rounded-[var(--radius-cap)] border border-control px-3 text-small font-medium text-foreground hover:bg-accent pointer-coarse:min-h-[44px]",
             )}
           >
             <span className="text-muted-foreground">{t("collection.sortBy")}:</span>
@@ -84,7 +84,7 @@ export function CollectionToolbar<T>({
               <DropdownMenuItem
                 key={s.id}
                 onClick={() => setSortId(s.id)}
-                className={cn(s.id === sortId && "bg-accent/60")}
+                className={cn(s.id === sortId && "font-semibold ring-1 ring-inset ring-control")}
               >
                 {s.label}
               </DropdownMenuItem>
@@ -92,9 +92,9 @@ export function CollectionToolbar<T>({
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={toggleSortDirection}>
               {sortDirection === "asc" ? (
-                <ArrowUp className="h-4 w-4" />
+                <ArrowUp className="size-[16px]" />
               ) : (
-                <ArrowDown className="h-4 w-4" />
+                <ArrowDown className="size-[16px]" />
               )}
               {sortDirection === "asc"
                 ? t("collection.ascending")
@@ -115,18 +115,18 @@ export function CollectionToolbar<T>({
           }
         >
           {sortDirection === "asc" ? (
-            <ArrowUp className="h-4 w-4" />
+            <ArrowUp className="size-[16px]" />
           ) : (
-            <ArrowDown className="h-4 w-4" />
+            <ArrowDown className="size-[16px]" />
           )}
         </Button>
 
         <div className="ml-auto flex items-center gap-2">
           {resultLabel ? (
-            <span className="text-xs text-muted-foreground">{resultLabel}</span>
+            <span className="text-small text-muted-foreground">{resultLabel}</span>
           ) : null}
           <div
-            className="inline-flex h-9 items-center rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-border/80 bg-card p-0.5"
+            className="inline-flex h-[var(--control-height-md)] items-center gap-0.5"
             role="group"
             aria-label={t("collection.viewMode")}
           >
@@ -136,11 +136,11 @@ export function CollectionToolbar<T>({
               aria-pressed={viewMode === "grid"}
               aria-label={t("collection.grid")}
               className={cn(
-                "inline-flex h-8 items-center justify-center rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] px-2 text-muted-foreground transition-colors",
-                viewMode === "grid" && "bg-accent text-foreground shadow-soft",
+                "inline-flex size-[36px] items-center justify-center rounded-[var(--radius-cap)] text-ink-2 pointer-coarse:size-[44px] transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                viewMode === "grid" && "bg-surface-1 text-foreground ring-1 ring-inset ring-control",
               )}
             >
-              <LayoutGrid className="h-4 w-4" />
+              <LayoutGrid className="size-[16px]" />
             </button>
             <button
               type="button"
@@ -148,11 +148,11 @@ export function CollectionToolbar<T>({
               aria-pressed={viewMode === "list"}
               aria-label={t("collection.list")}
               className={cn(
-                "inline-flex h-8 items-center justify-center rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] px-2 text-muted-foreground transition-colors",
-                viewMode === "list" && "bg-accent text-foreground shadow-soft",
+                "inline-flex size-[36px] items-center justify-center rounded-[var(--radius-cap)] text-ink-2 pointer-coarse:size-[44px] transition-colors duration-150 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                viewMode === "list" && "bg-surface-1 text-foreground ring-1 ring-inset ring-control",
               )}
             >
-              <List className="h-4 w-4" />
+              <List className="size-[16px]" />
             </button>
           </div>
         </div>
@@ -169,7 +169,7 @@ export function CollectionToolbar<T>({
               onClick={resetFilters}
               className="text-muted-foreground"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="size-[14px]" />
               {t("collection.clear")}
             </Button>
           ) : null}

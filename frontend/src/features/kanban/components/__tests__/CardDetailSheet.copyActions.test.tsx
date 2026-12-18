@@ -118,12 +118,11 @@ describe("CardDetailSheet kebab menu", () => {
     expect(copyTextToClipboard).toHaveBeenCalledWith("card-123");
   });
 
-  it("copies the absolute buildCardLink URL via Copy link", async () => {
+  it("copies the absolute buildCardLink URL from the head's own copy-link control", async () => {
     const user = userEvent.setup();
     renderSheet(makeCard({ id: "card-123" }));
 
-    await user.click(await screen.findByRole("button", { name: /card actions/i }));
-    await user.click(await screen.findByText(/copy link/i));
+    await user.click(await screen.findByRole("button", { name: "Copy card link" }));
 
     expect(copyTextToClipboard).toHaveBeenCalledWith(
       `${window.location.origin}/acme/boards/board-1/kanban?card=card-123`,

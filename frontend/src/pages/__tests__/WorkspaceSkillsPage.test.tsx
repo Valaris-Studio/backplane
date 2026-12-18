@@ -111,6 +111,36 @@ function renderPage(search = "") {
 }
 
 describe("Workspace Skills page", () => {
+  it("lets a first-time reader skip the expanded guide and clear a successful search", async () => {
+    const user = userEvent.setup();
+    stubLibrary({ skills: [] });
+    renderPage();
+    await findSection("catalog");
+    await user.click(screen.getByRole("button", { name: "Search library" }));
+    expect(searchBox()).toHaveFocus();
+    await user.type(searchBox(), "postmortem{ArrowDown}");
+    expect(searchBox()).toHaveAttribute("aria-activedescendant");
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(searchBox()).toHaveValue("");
+    expect(searchBox()).toHaveFocus();
+    expect(searchBox()).not.toHaveAttribute("aria-activedescendant");
+  });
+
+  it("offers a retry when the skills list failed instead of claiming the workspace is empty", async () => {
+    const user = userEvent.setup();
+    stubLibrary();
+    let failed = true;
+    server.use(http.get(SKILLS_URL, () => failed
+      ? new HttpResponse(null, { status: 503 })
+      : HttpResponse.json({ skills: [RELEASE_CHECKLIST], count: 1 })));
+    renderPage();
+    const error = await screen.findByRole("alert");
+    expect(screen.queryByText("No skills yet")).not.toBeInTheDocument();
+    failed = false;
+    await user.click(within(error).getByRole("button", { name: /retry|try again/i }));
+    expect(await findRow("workspace", "Release Checklist")).toBeInTheDocument();
+  });
+
   it("mounts at /:slug/skills and lists the workspace's skills", async () => {
     stubSkillEndpoints();
     renderPage();
@@ -128,15 +158,17 @@ describe("Workspace Skills page", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows the subtitle as plain wrapping text, never as a marquee", async () => {
+  // No descriptive subtitle under a page title (ENCARGO ruling 26.5): what
+  // skills are is said once, by the "How skills work" guide right below.
+  it("puts no subtitle under the title, and nothing in a marquee", async () => {
     stubSkillEndpoints();
     renderPage();
 
-    const subtitle = await screen.findByText(SUBTITLE);
+    await screen.findByText("Release Checklist");
 
-    expect(subtitle.closest(`[data-testid="${MARQUEE}"]`)).toBeNull();
+    expect(screen.queryByText(SUBTITLE)).not.toBeInTheDocument();
     expect(screen.queryByTestId(MARQUEE)).not.toBeInTheDocument();
-    expect(subtitle.textContent).not.toMatch(/\u2014/);
+    expect(screen.getByRole("region", { name: "How skills work" })).toBeInTheDocument();
   });
 
   it("lays the library out as one list with its sections, not as tabs", async () => {
@@ -146,7 +178,7 @@ describe("Workspace Skills page", () => {
     expect(
       await screen.findByRole("group", { name: /^In this workspace/ }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("combobox")).toHaveAttribute(
+    expect(screen.getByRole("searchbox")).toHaveAttribute(
       "placeholder",
       "Search skills, the catalog and sources",
     );

@@ -314,7 +314,7 @@ describe("timeline exact destinations and retained navigation", () => {
     const view = mountTimeline(history, `${TIMELINE_PATH}?at=${sequence(450)}`);
     const error = await screen.findByTestId("timeline-error");
     await waitFor(() => expect(view.client.isFetching()).toBe(0));
-    expect(within(error).getByRole("button", { name: "Retry" })).toBeInTheDocument();
+    expect(within(error).getByRole("button", { name: "Try again" })).toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: "Timeline position" })).not.toBeInTheDocument();
     const step = screen.queryByTestId("step-panel");
     if (step) expect(step).not.toBeVisible();

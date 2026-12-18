@@ -31,7 +31,7 @@ vi.mock("@/features/notes/api/use-notes", () => ({
 import { CardDetailSheet } from "../CardDetailSheet";
 
 const STORAGE_KEY = "sheet-width:card-detail";
-const DEFAULT_WIDTH = 896;
+const DEFAULT_WIDTH = 704;
 
 function setViewportWidth(width: number) {
   Object.defineProperty(window, "innerWidth", {

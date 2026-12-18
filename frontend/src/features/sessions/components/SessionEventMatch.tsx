@@ -10,6 +10,7 @@ import { useSessionReaderActive } from "../api/use-session-contents";
 import type { FindDestination } from "../hooks/use-find-navigation";
 import { eventField } from "../utils/find-ranges";
 import { SessionMatchText } from "./SessionMatchText";
+import { LinePlaceholders } from "./SessionStates";
 import { CallContentText } from "./PromptText";
 
 export function SessionEventMatch({ slug, sessionId, destination }: { slug: string; sessionId: string; destination: FindDestination }) {
@@ -25,15 +26,15 @@ export function SessionEventMatch({ slug, sessionId, destination }: { slug: stri
   useEffect(() => {
     if (active && (text !== null || unavailable)) (target.current?.querySelector("mark") ?? target.current)?.scrollIntoView?.({ block: "nearest" });
   }, [active, text, unavailable, destination.request]);
-  return <section aria-labelledby={id} className="grid min-w-0 gap-3 rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-1)] p-[var(--card-padding)]">
+  return <section aria-labelledby={id} className="grid min-w-0 gap-3 border-y border-border py-3.5">
     <h2 id={id} className="text-base font-bold">{t("sessions.find.match")}</h2>
     <p className="wrap-anywhere font-mono text-xs text-muted-foreground"><CallContentText text={hit.field} /></p>
     <div ref={target} className="scroll-mt-[calc(var(--topbar-height)+1rem)]">
-      {unavailable ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.find.sourceUnavailable")}</p>
-        : call.isError ? <div className="grid justify-items-start gap-2"><p role="status" className="text-sm text-muted-foreground">{t("sessions.contents.loadError")}</p>
+      {unavailable ? <p role="status" className="text-body text-muted-foreground">{t("sessions.find.sourceUnavailable")}</p>
+        : call.isError ? <div className="grid justify-items-start gap-2"><p role="status" className="text-body text-muted-foreground">{t("sessions.contents.loadError")}</p>
           <Button variant="outline" className="min-h-[44px] min-w-[44px]" onClick={() => void call.refetch()}>{t("sessions.contents.retry")}</Button></div>
-          : text !== null ? <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-[var(--radius-cap)] bg-card p-3 font-mono text-sm"><SessionMatchText text={text} range={{ byteStart: hit.byte_start, byteEnd: hit.byte_end, offset: 0 }} /></pre>
-            : <p role="status" className="text-sm text-muted-foreground">{t("sessions.contents.body.loading")}</p>}
+          : text !== null ? <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap wrap-anywhere rounded-[var(--radius-cap)] bg-card p-3 font-mono text-body"><SessionMatchText text={text} range={{ byteStart: hit.byte_start, byteEnd: hit.byte_end, offset: 0 }} /></pre>
+            : <LinePlaceholders label={t("sessions.contents.body.loading")} />}
     </div>
   </section>;
 }

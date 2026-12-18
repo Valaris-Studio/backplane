@@ -66,7 +66,7 @@ function OffscreenSpotlightChip({
   const towardEdge = edge === "left" ? -1 : 1;
 
   const chipClass =
-    "pointer-events-auto flex items-center gap-0.5 rounded-full px-2 py-1.5 text-[0.65rem] font-semibold shadow-soft";
+    "pointer-events-auto flex items-center gap-0.5 rounded-full px-2 py-1.5 text-xs font-semibold shadow-float focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
   const chipStyle = {
     background: `color-mix(in oklab, var(${accentToken}) 22%, var(--color-card))`,
     color: `var(${accentToken})`,

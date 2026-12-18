@@ -17,7 +17,6 @@ export function HonestRemark({ title, children, className }: HonestRemarkProps) 
       variant="honest"
       icon={MessageCircleWarning}
       title={title}
-      colorClass="border-slate-400/50 text-slate-700 dark:border-slate-500/50 dark:text-slate-200"
       className={className}
     >
       {children}

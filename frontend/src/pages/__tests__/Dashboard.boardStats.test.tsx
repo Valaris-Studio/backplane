@@ -4,7 +4,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
-import { renderWithProviders } from "@/test/test-utils";
+import { renderWithProviders, userEvent } from "@/test/test-utils";
 import type { DashboardSummary } from "@/types/dashboard";
 
 const summary: DashboardSummary = {
@@ -89,5 +89,16 @@ describe("Dashboard board stats", () => {
     const badges = screen.getAllByTestId("overdue-badge");
     expect(badges).toHaveLength(1);
     expect(badges[0]).toHaveTextContent("2");
+  });
+
+  it("opens every board from the overdue clause and moves focus to the boards table", async () => {
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(
+      await screen.findByRole("button", { name: "2 overdue cards, see them on each board" }),
+    );
+
+    expect(screen.getByRole("table", { name: "Boards" })).toHaveFocus();
   });
 });

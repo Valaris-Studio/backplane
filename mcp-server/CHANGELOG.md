@@ -36,6 +36,8 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 
 ### Changed
 
+- On a shared delivery limit, `request_decision` preserves the API error
+  and adds guidance for keeping a private draft and retrying with approval.
 - The `toolsets.hint` of `get_server_info` and the `_hint` of `enable_toolsets`
   say that the startup environment belongs in the definition that actually
   launches this server: when two definitions have the same server name, one

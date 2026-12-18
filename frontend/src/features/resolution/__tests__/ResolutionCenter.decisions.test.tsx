@@ -16,6 +16,14 @@ import { ResolutionCenter } from "../ResolutionCenter";
 
 afterEach(() => vi.restoreAllMocks());
 
+// The workspace scope is the product's Select: a labelled button that opens a
+// listbox, named by its label and the scope it shows.
+const scope = () => screen.getByRole("button", { name: /^Workspace\b/ });
+async function chooseScope(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(scope());
+  await user.click(await screen.findByRole("option", { name }));
+}
+
 const request = {
   id: "request",
   workspace: "team",
@@ -68,14 +76,11 @@ it("opens with all workspaces and Alex's previously sent questions even when his
   const user = userEvent.setup();
   renderWithProviders(<ResolutionCenter />);
   const sent = await screen.findByRole("link", { name: request.question });
-  expect(screen.getByRole("combobox", { name: "Workspace" })).toHaveValue("");
-  expect(screen.getByText("No decisions need your answer.")).toBeVisible();
+  expect(scope()).toHaveTextContent("All workspaces");
+  expect(screen.getByText("No decisions need your answer")).toBeVisible();
   expect(within(sent.closest("li")!).getByText("To Ana")).toBeVisible();
   expect(within(sent.closest("li")!).getByText("Project team")).toBeVisible();
-  await user.selectOptions(
-    screen.getByRole("combobox", { name: "Workspace" }),
-    "team",
-  );
+  await chooseScope(user, "Project team");
   await user.click(await screen.findByRole("link", { name: "History" }));
   await user.click(await screen.findByRole("link", { name: closed.question }));
   expect(await screen.findByText(closed.answer)).toBeVisible();
@@ -84,9 +89,7 @@ it("opens with all workspaces and Alex's previously sent questions even when his
   expect(
     await screen.findByRole("link", { name: closed.question }),
   ).toBeVisible();
-  expect(screen.getByRole("combobox", { name: "Workspace" })).toHaveValue(
-    "team",
-  );
+  expect(scope()).toHaveTextContent("Project team");
   expect(
     read.mock.calls.some(([url]) => url.endsWith("/decision-requests/closed")),
   ).toBe(true);
@@ -115,9 +118,7 @@ it("changes the navigation count with the workspace and hides zero even when the
   renderWithProviders(<ResolutionCenter />);
   const link = await screen.findByRole("link", { name: /Decisions/ });
   expect(await within(link).findByText("2")).toBeVisible();
-  await userEvent
-    .setup()
-    .selectOptions(screen.getByRole("combobox", { name: "Workspace" }), "team");
+  await chooseScope(userEvent.setup(), "Project team");
   await screen.findByRole("link", { name: request.question });
   expect(read).toHaveBeenCalledWith(
     "/me/resolution-center/question-count",
@@ -164,9 +165,14 @@ it("rechecks the profile with the badge mounted and clears the previous owner's 
     expect(read).toHaveBeenCalledWith("/me");
   }
   await switchOwner("blair");
+  // Blair's inventory has loaded once the old owner's question reads as unavailable; only then
+  // does opening the scope list show Blair's workspaces.
+  await screen.findByText(/no longer available or you don’t have access/i);
+  await userEvent.click(scope());
   expect(
     await screen.findByRole("option", { name: "another-team" }),
   ).toBeVisible();
+  await userEvent.keyboard("{Escape}");
   expect(screen.queryByText(request.question)).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
   await switchOwner("ana");
@@ -208,7 +214,7 @@ it("keeps an authorized reply draft while its board is paused, and drops it afte
   current.board_frozen = true;
   await back();
   await open();
-  expect(await screen.findByText(request.question)).toBeVisible();
+  expect(within(await screen.findByRole("article")).getByText(request.question)).toBeVisible();
   expect(screen.queryByRole("textbox")).toBeNull();
   current.board_frozen = false;
   await back();

@@ -8,6 +8,7 @@ import { createBrowserRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, type TestContext } from "vitest";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { findLiteralTextLink } from "@/test/literal-text-queries";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
@@ -98,6 +99,9 @@ function mount(context: TestContext, mode: "keyset" | "authority", surface: Surf
   };
 
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      requests.push({ path: url.pathname, search: url.search, phase, status: 200 });
+    }),
     http.get("/api/auth/modes", () => HttpResponse.json({
       oidc_enabled: false, password_enabled: false, dev_mode: true,
       login_path: "/api/auth/oidc/login", logout_path: "/api/auth/oidc/logout",
@@ -159,6 +163,8 @@ function mount(context: TestContext, mode: "keyset" | "authority", surface: Surf
         ? HttpResponse.json({ detail: "Discovery access withdrawn" }, { status })
         : HttpResponse.json({ active: [], recent, active_more: false, recent_more: false, generated_at: new Date().toISOString() });
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected fresh-authority fixture request" }, { status: 500 });

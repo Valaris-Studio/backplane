@@ -8,6 +8,7 @@ import {
   renderWithProviders,
   screen,
   waitFor,
+  within,
 } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 // The IA split may rename this component/file to WorkspaceSettingsPage —
@@ -48,6 +49,12 @@ function renderPage() {
   return queryClient;
 }
 
+function sectionById(id: string) {
+  const section = document.getElementById(id);
+  expect(section).not.toBeNull();
+  return section!;
+}
+
 async function settleQueries(queryClient: ReturnType<typeof renderPage>) {
   // Let all fetches finish before absence assertions — otherwise they would
   // pass vacuously while the old cards are still mounting.
@@ -65,10 +72,13 @@ describe("Workspace Settings page (post IA split)", () => {
       await screen.findByRole("heading", { name: /workspace settings/i }),
     ).toBeInTheDocument();
     // "Git Connections", not "Integrations" — the docs' name for the panel,
-    // renamed so operators can actually find what the docs point at.
-    expect(screen.getByText("Git Connections")).toBeInTheDocument();
-    expect(screen.getByText("Notification Preferences")).toBeInTheDocument();
-    expect(screen.getByText(/danger zone/i)).toBeInTheDocument();
+    // renamed so operators can actually find what the docs point at. Each name
+    // also appears in the section index, so look inside the section itself.
+    expect(
+      within(sectionById("integrations")).getByRole("heading", { name: "Git connections" }),
+    ).toBeInTheDocument();
+    expect(within(sectionById("notifications")).getByText("Notification preferences")).toBeInTheDocument();
+    expect(within(sectionById("danger-zone")).getByText(/danger zone/i)).toBeInTheDocument();
   });
 
   it("links to the in-app MCP install documentation instead of embedding it", async () => {

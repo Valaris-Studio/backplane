@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState, useCallback } from "react";
+import { useCallback, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Lamp } from "@/components/signal";
 import {
   Dialog,
   DialogContent,
@@ -44,6 +45,7 @@ export function AddTeamMemberDialog({
   existingMembers,
 }: AddTeamMemberDialogProps) {
   const { t, i18n } = useTranslation();
+  const runnerLabelId = useId();
   const [agentId, setAgentId] = useState("");
   const [selectedRoles, setSelectedRoles] = useState<TeamRole[]>([]);
   const [error, setError] = useState<unknown>(null);
@@ -107,11 +109,14 @@ export function AddTeamMemberDialog({
           <DialogTitle>{t("teams.addMember")}</DialogTitle>
           <DialogDescription>{t("teams.addMemberDescription")}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">{t("teams.selectAgent")}</label>
+        <form onSubmit={handleSubmit} className="grid gap-[14px]">
+          <div className="grid gap-[6px]">
+            <span id={runnerLabelId} className="text-small font-semibold text-foreground">
+              {t("teams.selectAgent")}
+            </span>
             <Select value={agentId} onValueChange={handleAgentChange}>
-              <SelectTrigger>
+              {/* Named by its label; the Select primitive adds the runner it shows after it. */}
+              <SelectTrigger aria-labelledby={runnerLabelId}>
                 <SelectValue placeholder={t("teams.selectAgentPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -123,13 +128,13 @@ export function AddTeamMemberDialog({
               </SelectContent>
             </Select>
             {existingMember && (
-              <p className="text-xs text-muted-foreground">
+              <p className="text-small text-ink-2">
                 {t("teams.multiRole")}
               </p>
             )}
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium" htmlFor="role-combobox">
+          <div className="grid gap-[6px]">
+            <label className="text-small font-semibold text-foreground" htmlFor="role-combobox">
               {t("teams.roles_label")}
             </label>
             <RoleCombobox
@@ -138,12 +143,15 @@ export function AddTeamMemberDialog({
               onAdd={addRole}
               onRemove={removeRole}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-small text-ink-2">
               {t("teams.addMember.customRoleHint")}
             </p>
           </div>
           {errorMessage && (
-            <p className="text-sm text-destructive">{errorMessage}</p>
+            <p role="alert" className="flex items-start gap-[8px] text-body text-failure">
+              <Lamp kind="failure" className="mt-[5px]" />
+              {errorMessage}
+            </p>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>

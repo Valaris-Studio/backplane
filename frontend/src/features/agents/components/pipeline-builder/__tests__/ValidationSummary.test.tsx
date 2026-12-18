@@ -73,15 +73,29 @@ describe("ValidationSummary", () => {
     expect(screen.getByTestId("validation-warnings")).toBeInTheDocument();
   });
 
-  it("styles the warning box with the semantic warning token, not hard-coded amber", () => {
+  it("says the state with a lamp and a word: waiting for warnings, failure for errors", () => {
     renderWithProviders(
       <ValidationSummary
-        errors={[{ code: "w", field: "g", message: "soft", severity: "warning" }]}
+        errors={[
+          { code: "e", field: "f", message: "hard", severity: "error" },
+          { code: "w", field: "g", message: "soft", severity: "warning" },
+        ]}
       />,
     );
-    const box = screen.getByTestId("validation-warnings");
-    // The token auto-flips in dark mode; a raw amber-500 class does not.
-    expect(box.className).toContain("var(--color-warning)");
-    expect(box.className).not.toMatch(/amber-\d/);
+    const warnings = screen.getByTestId("validation-warnings");
+    const errors = screen.getByTestId("validation-summary");
+    expect(warnings.querySelector('[data-status="waiting"]')).toHaveTextContent("Wiring warnings");
+    expect(errors.querySelector('[data-status="failure"]')).toHaveTextContent("Validation errors");
+    // Tokens flip with the theme; a raw palette class does not.
+    expect(warnings.innerHTML).not.toMatch(/amber-\d|red-\d/);
+  });
+
+  it("shows each finding's field as code next to its message", () => {
+    renderWithProviders(
+      <ValidationSummary
+        errors={[{ code: "e", field: "stages[0].role", message: "hard" }]}
+      />,
+    );
+    expect(screen.getByText("stages[0].role").tagName).toBe("CODE");
   });
 });

@@ -54,7 +54,7 @@ export function DwellBars({ dwellByColumn, columnNames }: Props) {
   }, [rowsKey, reducedMotion]);
 
   if (rows.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("timeline.detail.noDwell")}</p>;
+    return <p className="text-body text-muted-foreground">{t("timeline.detail.noDwell")}</p>;
   }
 
   const max = rows[0]?.[1] ?? 1;
@@ -82,7 +82,7 @@ export function DwellBars({ dwellByColumn, columnNames }: Props) {
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <div
                 data-dwell-fill
-                className="h-full rounded-full bg-gradient-to-r from-primary/55 to-primary/30"
+                className="h-full rounded-full bg-share-review"
                 style={{ width: `${pct}%` }}
               />
             </div>

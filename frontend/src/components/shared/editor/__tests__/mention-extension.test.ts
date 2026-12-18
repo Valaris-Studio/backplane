@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { Editor, type JSONContent } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Mention } from "../mention-extension";
@@ -18,6 +18,24 @@ function makeEditor() {
     content: "",
   });
 }
+
+it("does not reopen the picker when a React render reapplies the same editor state", () => {
+  const renderer = { onStart: vi.fn(), onUpdate: vi.fn(), onExit: vi.fn(), onKeyDown: () => false };
+  const editor = new Editor({
+    extensions: [StarterKit, Mention.configure({ buildRenderer: () => renderer })],
+  });
+  try {
+    vi.spyOn(editor.view, "hasFocus").mockReturnValue(true);
+    editor.commands.insertContent("@");
+    expect(renderer.onStart).toHaveBeenCalledOnce();
+    editor.setOptions({ editable: true });
+    expect(renderer.onUpdate).not.toHaveBeenCalled();
+    editor.commands.insertContent("a");
+    expect(renderer.onUpdate).toHaveBeenCalledWith(expect.objectContaining({ query: "a" }));
+  } finally {
+    editor.destroy();
+  }
+});
 
 describe("Mention extension — schema", () => {
   it("registers an inline atom node named 'mention'", () => {

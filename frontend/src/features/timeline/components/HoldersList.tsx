@@ -18,7 +18,7 @@ export function HoldersList({ holders }: Props) {
   const { t } = useTranslation();
 
   if (holders.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("timeline.detail.noHolders")}</p>;
+    return <p className="text-body text-muted-foreground">{t("timeline.detail.noHolders")}</p>;
   }
 
   return (
@@ -29,7 +29,7 @@ export function HoldersList({ holders }: Props) {
             <AvatarFallback>{initials(holder.name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm text-foreground">{holder.name}</p>
+            <p className="truncate text-body text-foreground">{holder.name}</p>
             <p className="truncate text-xs text-muted-foreground">
               {humanizeRole(holder.role, t as TFunction)}
             </p>

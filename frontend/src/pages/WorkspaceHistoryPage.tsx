@@ -62,10 +62,7 @@ function WorkspaceHistoryView({
 
   return (
     <div className="space-y-[var(--page-section-gap)]">
-      <PageHeader
-        eyebrow={t("common.workspace")}
-        title={t("activity.workspaceHistory")}
-      />
+      <PageHeader title={t("activity.workspaceHistory")} />
       <ActivityFiltersBar
         filters={filters}
         onChange={updateFilters}

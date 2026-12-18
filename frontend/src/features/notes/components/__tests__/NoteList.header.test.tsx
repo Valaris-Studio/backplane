@@ -37,8 +37,9 @@ describe("NoteList — header density by context", () => {
     expect(screen.queryByText(/capture working notes/i)).not.toBeInTheDocument();
   });
 
-  it("workspace page keeps the full header with subtitle", () => {
+  it("workspace page titles the place with no descriptive subtitle under it (ruling 5)", () => {
     renderWithProviders(<NoteList slug="acme" />);
-    expect(screen.getByText(/capture working notes/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Workspace notes" })).toBeInTheDocument();
+    expect(screen.queryByText(/capture working notes/i)).not.toBeInTheDocument();
   });
 });

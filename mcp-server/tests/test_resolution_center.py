@@ -313,25 +313,51 @@ async def test_request_decision_unknown_responder_says_nothing_was_sent(mock_cli
 
 
 @pytest.mark.anyio
-async def test_request_decision_other_refusals_pass_through_unchanged(mock_client, ctx):
+async def test_request_decision_delivery_limit_keeps_error_and_discourages_automatic_retry(
+    mock_client, ctx
+):
     from valaris_mcp.tools.resolution_center import request_decision
 
     mock_client.post.side_effect = backend_refusal(
-        429,
-        {"detail": "The responder has too many open requests.", "error_code": "decision_limit_reached"},
+        429, {"detail": "Request was not sent. Try later.", "error_code": "decision_limit_reached"}
     )
+    refusal = json.loads(
+        await request_decision("studio", "note", uuid4(), "Alex", "Continue?", ctx=ctx)
+    )
+    mock_client.post.assert_awaited_once()
+    assert refusal["status"] == 429
+    assert refusal["error_code"] == "decision_limit_reached"
+    assert refusal["message"] == "Request was not sent. Try later."
+    hint = refusal["_hint"]
+    assert "Nothing was sent or queued" in hint
+    assert "shared across projects" in hint
+    assert "privately" in hint and "Do not automatically retry" in hint
+    assert "client_request_id" in hint
 
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("status", "code"), [(429, "rate_limited"), (503, "decision_limit_reached")]
+)
+async def test_request_decision_other_refusals_pass_through_unchanged(
+    mock_client, ctx, status, code
+):
+    from valaris_mcp.tools.resolution_center import request_decision
+
+    mock_client.post.side_effect = backend_refusal(
+        status, {"detail": "Unavailable", "error_code": code}
+    )
     refusal = json.loads(
         await request_decision(
-            "studio", "card", uuid4(), "Sebastián", "Continue?", board_id="pilot-board", ctx=ctx
+            "studio", "card", uuid4(), "Alex", "Continue?", board_id="pilot-board", ctx=ctx
         )
     )
-
+    mock_client.post.assert_awaited_once()
     assert refusal == {
         "error": True,
-        "status": 429,
-        "message": "The responder has too many open requests.",
-        "error_code": "decision_limit_reached",
+        "status": status,
+        "message": "Unavailable",
+        "error_code": code,
     }
 
 

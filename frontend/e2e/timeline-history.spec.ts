@@ -79,6 +79,6 @@ test("interrupted preparation retries into the same historical view", async ({ p
   await page.getByRole("button", { name: "Return to replay" }).click();
   await page.getByRole("button", { name: "Check progress" }).click();
   await expect(page.getByText("Historical preparation interrupted")).toBeVisible();
-  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByTestId("replay-board").getByText("Recorded draft")).toBeVisible();
 });

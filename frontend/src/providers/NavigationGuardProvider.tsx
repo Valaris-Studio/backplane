@@ -120,10 +120,26 @@ export function NavigationGuardProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// Without the provider a guard registers nowhere and leaving with unsaved
+// changes is never blocked, silently. Development says so, once per hook. The
+// dev server can cause it: a module re-stamped mid-load reaches a page under two
+// URLs, each with its own context. A production build keeps quiet.
+function useReportMissingProvider(missing: boolean, hook: string) {
+  const reported = useRef(false);
+  useEffect(() => {
+    if (!missing || reported.current || !import.meta.env.DEV) return;
+    reported.current = true;
+    console.error(
+      `${hook} found no NavigationGuardProvider above it, so leaving the page with unsaved changes will not be blocked.`,
+    );
+  }, [missing, hook]);
+}
+
 export function useNavigationGuard(guard: NavigationGuard) {
   const register = useContext(NavigationGuardContext);
   const id = useId();
   const current = useRef(guard);
   current.current = guard;
+  useReportMissingProvider(register === null, "useNavigationGuard");
   useEffect(() => register?.(id, () => current.current), [register, id, guard.isDirty, guard.canSave]);
 }

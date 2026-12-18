@@ -123,8 +123,25 @@ describe("AgentStatusBar — runner liveness (card 40424fb3)", () => {
     mockInFlight([{ agent_id: "a1", board_id: "b1", status: "running" }]);
 
     renderWithProviders(<AgentStatusBar slug="acme" boardId="b1" />);
-    // "{{count}} runner working" with count=1.
-    expect(screen.getByText(/1\s+runner/i)).toBeInTheDocument();
+    // The figure and "runner working" for count=1.
+    expect(screen.getByTestId("agent-bar-working")).toHaveTextContent(/^1\s+runner working$/);
+  });
+
+  it("links the working clause, like every other clause: to the one runner, or to the runner console", () => {
+    (useAgentMetrics as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      data: [makeAgent({ agent_id: "a1", liveness: "alive" }), makeAgent({ agent_id: "a2", liveness: "alive" })],
+    });
+    mockInFlight([{ agent_id: "a1", board_id: "b1", status: "running" }]);
+    const { unmount } = renderWithProviders(<AgentStatusBar slug="acme" boardId="b1" />);
+    expect(screen.getByRole("link", { name: /^1\s+runner working$/ })).toHaveAttribute("href", "/acme/runner/runners/a1");
+    unmount();
+
+    mockInFlight([
+      { agent_id: "a1", board_id: "b1", status: "running" },
+      { agent_id: "a2", board_id: "b1", status: "running" },
+    ]);
+    renderWithProviders(<AgentStatusBar slug="acme" boardId="b1" />);
+    expect(screen.getByRole("link", { name: /^2\s+runners working$/ })).toHaveAttribute("href", "/acme/runner/overview");
   });
 
   it("keeps the liveness badge for an agent that is NOT working", () => {

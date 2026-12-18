@@ -83,23 +83,21 @@ export function WelcomeModal({ slug, boardCount }: WelcomeModalProps) {
           <DialogDescription>{t("onboarding.welcome.subtitle")}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <ul role="list" className="grid grid-cols-1 gap-x-[24px] sm:grid-cols-2">
           {FEATURE_GLYPHS.map(({ icon: Icon, labelKey }) => (
-            <div
+            <li
               key={labelKey}
-              className="flex items-center gap-3 rounded-[calc(var(--radius-md))] border border-border/60 bg-[color:var(--color-surface-1)] px-3 py-2.5"
+              className="flex min-h-[40px] items-center gap-[10px] border-b border-border"
             >
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/10 text-primary">
-                <Icon className="h-4 w-4" />
-              </div>
-              <span className="text-sm font-medium text-foreground">
+              <Icon className="size-[16px] shrink-0 text-ink-2" aria-hidden="true" />
+              <span className="text-body font-medium text-foreground">
                 {t(labelKey)}
               </span>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs leading-relaxed text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-[8px] text-fine text-ink-2">
           <Badge variant="outline">{t("onboarding.experimentalBadge")}</Badge>
           {t("onboarding.welcome.runnerFootnote")}
         </div>

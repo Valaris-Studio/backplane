@@ -185,6 +185,20 @@ describe("LoopTemplatePreviewPanel — on board", () => {
     expect(boardBodies[0]).toEqual({ slot_values: {} });
   });
 
+  it("names the board picker with its label and the board it shows", async () => {
+    serve();
+    const user = userEvent.setup();
+    renderPanel();
+
+    await user.click(screen.getByTestId("loop-template-preview-mode-board"));
+    await user.click(await screen.findByTestId("loop-template-preview-board"));
+    await user.click(await screen.findByRole("option", { name: "Backplane" }));
+
+    expect(screen.getByTestId("loop-template-preview-board")).toHaveAccessibleName(
+      "Preview board Backplane",
+    );
+  });
+
   it("cannot run before a board is chosen", async () => {
     serve();
     const user = userEvent.setup();

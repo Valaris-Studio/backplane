@@ -198,7 +198,7 @@ function setup(options: { note?: Note; userId?: string; identityPending?: boolea
   const socket = connection();
   const onOpenChange = vi.fn();
   const view = (nextNote = note, slug = SLUG, status: ConnectionStatus = "connected") => <WebSocketContext.Provider value={{ ...socket, status }}>
-    <NoteEditor note={nextNote} slug={slug} boardId={options.workspaceRoute ? undefined : nextNote.board_id ?? undefined} open onOpenChange={onOpenChange} />
+    <NoteEditor initialMode="edit" note={nextNote} slug={slug} boardId={options.workspaceRoute ? undefined : nextNote.board_id ?? undefined} open onOpenChange={onOpenChange} />
   </WebSocketContext.Provider>;
   const rendered = renderWithProviders(view(), { queryClient: client });
   return { ...rendered, state, client, socket, identity, onOpenChange,
@@ -356,7 +356,7 @@ describe("NoteEditor publication revision — deliberate saved-note inspection",
     await settled(client);
     expect(state.revisionRequests).toHaveLength(1);
     state.status = 200;
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(copy("matches"))).toBeVisible();
     expect(state.revisionRequests).toHaveLength(2);
     expectReadOnly(state);

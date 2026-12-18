@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, userEvent } from "@/test/test-utils";
+import { screen, userEvent, waitFor } from "@/test/test-utils";
 
 // The "How skills work" guide sits between the page header and the list. Its
 // header button is there for every role and is the only way back to a guide
@@ -31,6 +31,12 @@ function guideButton() {
   return screen.getByRole("button", GUIDE);
 }
 
+// While the guide shows, its own row expands and collapses it; the header
+// button exists only to bring back a guide someone hid.
+function guideToggle() {
+  return screen.getByRole("button", { name: "Collapse or expand the guide" });
+}
+
 beforeEach(() => {
   adminState.current.role = "admin";
   // The guide state is per workspace and outlives a render.
@@ -48,7 +54,9 @@ describe("SkillsLibrary guide", () => {
 
     const pageTitle = screen.getByRole("heading", { name: "Skills", level: 1 });
     const guide = screen.getByRole("region", GUIDE);
-    const list = screen.getByRole("listbox");
+    const list = screen.getByRole("group", {
+      name: "Skills, catalog entries and sources",
+    });
 
     expect(
       pageTitle.compareDocumentPosition(guide) &
@@ -68,7 +76,7 @@ describe("SkillsLibrary guide", () => {
     expect(screen.getAllByRole("tab").length).toBeGreaterThan(0);
   }
 
-  it("starts collapsed on a first visit to a workspace that has skills, and the header button's first click expands it", async () => {
+  it("starts collapsed on a first visit to a workspace that has skills, and its toggle's first click expands it", async () => {
     stubLibrary();
     const user = userEvent.setup();
     renderLibrary();
@@ -77,11 +85,27 @@ describe("SkillsLibrary guide", () => {
     await findSection("workspace");
     expectGuideCollapsed();
 
-    await user.click(guideButton());
+    await user.click(guideToggle());
     expectGuideExpanded();
 
-    await user.click(guideButton());
+    await user.click(guideToggle());
     expectGuideCollapsed();
+  });
+
+  it("names How skills work once: the guide's own row while it shows, the header button only once it is hidden", async () => {
+    stubLibrary();
+    const user = userEvent.setup();
+    renderLibrary();
+    await findSection("workspace");
+
+    expect(screen.getByRole("region", GUIDE)).toBeInTheDocument();
+    expect(screen.queryByRole("button", GUIDE)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Hide the guide" }));
+
+    // The guide plays its exit before it leaves the document.
+    await waitFor(() => expect(screen.queryByRole("region", GUIDE)).not.toBeInTheDocument());
+    expect(guideButton()).toBeInTheDocument();
   });
 
   it("starts expanded on a first visit to a workspace with no skills", async () => {
@@ -110,7 +134,7 @@ describe("SkillsLibrary guide", () => {
     const user = userEvent.setup();
     const firstVisit = renderLibrary();
     await findSection("workspace");
-    await user.click(guideButton());
+    await user.click(guideToggle());
     expectGuideExpanded();
     firstVisit.unmount();
 
@@ -134,8 +158,9 @@ describe("SkillsLibrary guide", () => {
     expect(screen.getAllByRole("tab").length).toBeGreaterThan(0);
   });
 
-  it("offers the header button to someone who can only read", async () => {
+  it("offers the guide and its way back to someone who can only read", async () => {
     adminState.current.role = "viewer";
+    window.localStorage.setItem(GUIDE_STATE_KEY, "dismissed");
     stubLibrary();
     renderLibrary();
     await findSection("workspace");

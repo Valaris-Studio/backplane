@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
-import { boardId, boardPath, cardA, cardB, cardHref, cardNames, installCardNavigationFixture, originalCards, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
+import { boardId, boardPath, cardA, cardB, cardHref, cardNames, cardSheetName, installCardNavigationFixture, originalCards, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
 
 test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Set BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE=1 for synthetic built-AppShell qualification");
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -19,7 +19,7 @@ const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head?
 type Observation = { name: string; url: string; title: string | null; body: string | null; focus: unknown; unloadWarns: boolean; writes: unknown };
 const states = new Map<Page, { fixture: CardNavigationFixture; before: ReturnType<typeof hashes>; observations: Observation[] }>();
 
-function editor(page: Page) { return page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true }); }
+function editor(page: Page) { return page.getByRole("dialog", { name: cardSheetName(), includeHidden: true }); }
 function body(page: Page) { return editor(page).locator('[contenteditable="true"]'); }
 function prompt(page: Page) { return page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true }); }
 function activate(control: Locator, width: number) { return width === 390 ? control.tap() : control.click(); }
@@ -76,7 +76,10 @@ async function setup(page: Page, width: number, firstCard: string) {
   await settled(fixture);
   // Exercise actual board controls; board search is in-memory and sorting is
   // persisted collection state, not invented URL filter parameters.
-  await activate(page.getByRole("button", { name: en.kanban.filterBar.toggle, exact: true }), width);
+  // Search and sort sit behind "More filters" beside the quick filters; on a phone the
+  // board head's "Filters" button opens the same panel.
+  const filterToggle = width === 390 ? en.kanban.board.head.filters : en.kanban.board.quickFilters.moreFilters;
+  await activate(page.getByRole("button", { name: filterToggle, exact: true }), width);
   await page.getByRole("searchbox", { name: en.kanban.filterBar.searchPlaceholder, exact: true }).fill("Synthetic card");
   await activate(page.getByRole("button", { name: `${en.collection.sortBy}: ${en.kanban.filterBar.sort.manual}`, exact: true }), width);
   await activate(page.getByRole("menuitem", { name: en.kanban.filterBar.sort.title, exact: true }), width);
@@ -213,6 +216,10 @@ for (const width of [1440, 390]) {
         expect(await entry(page)).toEqual(aEntry);
         await observe(page, `n1-${outcome}-before-discard`);
         await activate(prompt(page).getByRole("button", { name: en.unsavedChanges.discard, exact: true }), width);
+        // B's history entry remembers the Related tab it was left on; its description is on the Card tab.
+        const relatedTab = editor(page).getByRole("tab", { name: en.cards.sheet.related, exact: true });
+        await expect(relatedTab).toHaveAttribute("aria-selected", "true");
+        await activate(editor(page).getByRole("tab", { name: en.cards.sheet.card, exact: true }), width);
         await loaded(page, cardB);
         expect(await entry(page)).toEqual(bEntry);
         const draftB = `SYNTHETIC PRIVATE DRAFT B ${width} ${outcome}`;

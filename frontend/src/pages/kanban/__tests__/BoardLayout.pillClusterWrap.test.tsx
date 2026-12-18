@@ -68,11 +68,10 @@ function renderLayout() {
 // Guarded by an assertion that the board name really lives there, so a future
 // restructure surfaces as a failure rather than as a silently-passing test on
 // some unrelated ancestor.
-function pillCluster(): HTMLElement {
-  const cluster = screen.getByTestId("loop-status-chip")
-    .parentElement as HTMLElement;
-  expect(cluster.textContent).toContain(BOARD_NAME);
-  return cluster;
+function statusLine(): HTMLElement {
+  const line = screen.getByTestId("board-status-line");
+  expect(line).toContainElement(screen.getByTestId("loop-status-chip"));
+  return line;
 }
 
 beforeEach(() => {
@@ -84,24 +83,22 @@ beforeEach(() => {
 // element, which is the strongest available signal in this environment (same
 // limitation and treatment as marquee.test.tsx:23-26). The mobile-width pixel
 // result was confirmed by eye in a browser.
-describe("BoardLayout — header pill cluster wraps BETWEEN pills", () => {
-  // shrink-0 on each pill means an overflowing row can no longer compress a
-  // pill; without flex-wrap on the cluster the row would simply overflow its
-  // box instead. flex-wrap is the escape valve that makes shrink-0 safe.
-  it("lets the title cluster wrap so whole pills move to the next row", () => {
+// The head's state lives in one status line under the title, not as pills
+// inside the h1. Each clause keeps its own width (shrink-0, nowrap), so the
+// line must wrap BETWEEN whole clauses and space the wrapped rows.
+describe("BoardLayout: the status line wraps between whole clauses", () => {
+  it("lets the status line wrap so whole clauses move to the next row", () => {
     renderLayout();
-    expect(pillCluster().className).toContain("flex-wrap");
+    expect(statusLine().className).toContain("flex-wrap");
   });
 
-  // Row gap only matters once wrapping is possible: without it the wrapped
-  // rows collide, since `gap-2` on a nowrap row never expressed a y-gap.
   it("spaces wrapped rows so they do not collide", () => {
     renderLayout();
-    expect(pillCluster().className).toContain("gap-y-1.5");
+    expect(statusLine().className).toMatch(/gap-y-/);
   });
 
-  it("still renders the pills it is wrapping", () => {
+  it("keeps the h1 to the board's name: state never rides inside the heading", () => {
     renderLayout();
-    expect(screen.getByTestId("loop-status-chip")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(new RegExp(`^${BOARD_NAME}$`));
   });
 });

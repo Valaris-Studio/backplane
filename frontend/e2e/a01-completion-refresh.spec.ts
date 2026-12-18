@@ -8,7 +8,7 @@ import type { BoardDetail, Card } from "../src/types/kanban";
 import type { CompletionPolicy, CompletionPolicyResolution } from "../src/types/completion";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha, stamp, type RequestReceipt } from "./fixtures/session-window-fixture";
-import { boardId, slug, boardPath, cardA, cardB, cardHref, cardNames, originalCards,
+import { boardId, slug, boardPath, cardA, cardB, cardHref, cardNames, cardSheetName, originalCards,
   installCardNavigationFixture, type CardNavigationFixture, type CardWrite } from "./fixtures/uxc-card-navigation-review";
 
 test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Requires synthetic built-AppShell fixture opt-in");
@@ -50,7 +50,7 @@ interface Fixture extends CardNavigationFixture {
   acceptCompletion: () => void;
 }
 const states = new Map<Page, { fixture: Fixture; inputsBefore: ReturnType<typeof hashes>; productionBefore: ReturnType<typeof hashes>; observations: unknown[] }>();
-const sheet = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+const sheet = (page: Page) => page.getByRole("dialog", { name: cardSheetName(), includeHidden: true });
 const title = (page: Page) => sheet(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true });
 const body = (page: Page) => sheet(page).locator('[contenteditable="true"]');
 const save = (page: Page) => sheet(page).getByRole("button", { name: en.common.save, exact: true });
@@ -203,7 +203,8 @@ for (const [timing, width] of [["before-save", 1440], ["during-write", 390]] as 
       expect(fixture.detailReads).toHaveLength(1); expect(fixture.detailReads[0]!.snapshot).toEqual(originalCards[0]);
       await expect(save(page)).toBeDisabled(); expect(await unloadWarns(page)).toBe(false);
       await activate(sheet(page).getByRole("tab", { name: en.cards.sheet.card, exact: true }), width);
-      await activate(sheet(page).getByRole("button", { name: en.cards.sheet.properties }), width);
+      // The margin is always shown; "Edit properties" opens its fields.
+      await activate(sheet(page).getByRole("button", { name: en.cards.sheet.editProperties }), width);
       await expect(column(page)).toHaveText("In progress");
       await activate(priority(page), width);
       await activate(page.getByRole("option", { name: en.cards.priorities.high, exact: true }), width);

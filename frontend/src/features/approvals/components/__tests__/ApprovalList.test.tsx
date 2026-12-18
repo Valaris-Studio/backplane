@@ -3,13 +3,16 @@
 
 import { describe, it, expect } from "vitest";
 import {
+  act,
   renderWithProviders,
   screen,
   waitFor,
+  within,
   userEvent,
 } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { ApprovalList } from "../ApprovalList";
+import { INLINE_TOUCH_TARGET } from "@/features/dashboard/utils/link-styles";
 import type { Approval } from "@/types/approval";
 
 const SLUG = "test-workspace";
@@ -143,12 +146,14 @@ describe("ApprovalList", () => {
     await user.click(screen.getByText("View"));
 
     await waitFor(() => {
-      expect(screen.getByText("Approval Details")).toBeInTheDocument();
+      expect(screen.getByText("Approval details")).toBeInTheDocument();
     });
 
     // The decision summary surfaces the reviewer + reason; no action buttons.
     expect(screen.getByText(/Alice Reviewer/)).toBeInTheDocument();
     expect(screen.getByText("Looks good")).toBeInTheDocument();
+    // The decision time keeps its seconds, as the base showed them.
+    expect(screen.getByRole("dialog").querySelector("time")?.textContent).toMatch(/\d{1,2}:\d{2}:\d{2}/);
     expect(screen.queryByText("Approve")).toBeNull();
   });
 
@@ -311,29 +316,28 @@ describe("ApprovalList", () => {
     });
   });
 
-  it("renders table column headers", async () => {
+  it("labels the facts on each row that would be ambiguous alone", async () => {
     server.use(
       http.get(BASE, () => HttpResponse.json([PENDING_APPROVAL])),
     );
 
     renderWithProviders(<ApprovalList slug={SLUG} />);
 
-    // "Status"/"Category" also label the filter pills, so assert the table's
-    // column headers specifically (columnheader role) to disambiguate.
-    await waitFor(() => {
-      expect(
-        screen.getByRole("columnheader", { name: "Status" }),
-      ).toBeInTheDocument();
-    });
-
-    expect(screen.getByRole("columnheader", { name: "Category" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Description" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Risk Score" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Runner" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Created" })).toBeInTheDocument();
+    const row = await findApprovalRow("Delete 15 stale cards from backlog");
+    expect(within(row).getByText("Runner")).toBeInTheDocument();
+    expect(within(row).getByText("coder-bot")).toBeInTheDocument();
+    expect(within(row).getByText("Risk score")).toBeInTheDocument();
+    expect(within(row).getByText("75")).toBeInTheDocument();
+    expect(within(row).getByText("Deletion")).toBeInTheDocument();
+    expect(within(row).getByText("Created")).toBeInTheDocument();
+    // The short date reads in words; the exact moment stays available on hover and to screen readers.
+    const time = within(row).getByText(/^Apr 10(, 2026)?$/).closest("time")!;
+    expect(time).toHaveAttribute("dateTime", PENDING_APPROVAL.created_at);
+    expect(time).toHaveAttribute("title", expect.stringMatching(/Apr 10, 2026/));
+    expect(within(time).getByText(/Apr 10, 2026, /)).toHaveClass("sr-only");
   });
 
-  it("renders loading skeletons before data loads", () => {
+  it("keeps the title and marks the list busy before data loads", () => {
     server.use(
       http.get(BASE, async () => {
         await new Promise(() => {}); // never resolves
@@ -342,8 +346,8 @@ describe("ApprovalList", () => {
 
     renderWithProviders(<ApprovalList slug={SLUG} />);
 
-    const skeletons = document.querySelectorAll("[class*='animate-shimmer']");
-    expect(skeletons.length).toBeGreaterThan(0);
+    expect(screen.getByRole("heading", { name: "Approvals" })).toBeInTheDocument();
+    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 
   it("opens decide dialog when Decide button is clicked", async () => {
@@ -361,7 +365,7 @@ describe("ApprovalList", () => {
     await user.click(screen.getByText("Decide"));
 
     await waitFor(() => {
-      expect(screen.getByText("Decide on Approval")).toBeInTheDocument();
+      expect(screen.getByText("Decide on approval")).toBeInTheDocument();
     });
 
     // Description appears in both table and dialog
@@ -386,19 +390,15 @@ describe("ApprovalList", () => {
       expect(screen.getByText("Reject")).toBeInTheDocument();
     });
 
-    // The Reject button is wrapped by a RichTooltip trigger; clicking the
-    // wrapper (parent span) opens the tooltip modal rather than firing the
-    // mutation.
-    const rejectButton = screen.getByText("Reject");
-    const rejectTrigger = rejectButton.closest("span[role='button']");
-    expect(rejectTrigger).not.toBeNull();
-    await user.click(rejectTrigger!);
+    // The Reject button is the tip's own trigger (no wrapper control, ENCARGO
+    // 29.2): it keeps its click for the decision, and the warning reads inside
+    // the tip on hover or focus.
+    const rejectButton = screen.getByRole("button", { name: "Reject" });
+    expect(rejectButton.closest("[role='button']:not(button)")).toBeNull();
+    await user.hover(rejectButton);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("rt-backdrop")).toBeInTheDocument();
-    });
-
-    const callouts = screen.getByTestId("rt-callouts");
+    const tip = await screen.findByRole("tooltip");
+    const callouts = within(tip).getByTestId("rt-callouts");
     // Terminal-reject callout uses the warn variant.
     expect(callouts.querySelector("[data-variant='warn']")).not.toBeNull();
     expect(callouts).toHaveTextContent(/does not undo/i);
@@ -461,10 +461,8 @@ describe("ApprovalList", () => {
       expect(screen.getByText("Delete 15 stale cards from backlog")).toBeInTheDocument();
     });
 
-    // created_at is rendered via toLocaleDateString; match the day token.
-    const createdCell = screen.getByText(
-      new Date(PENDING_APPROVAL.created_at).toLocaleDateString(),
-    );
+    // created_at reads as the product's short date ("Apr 10", year added when not this year).
+    const createdCell = screen.getByText(/^Apr 10(, 2026)?$/);
     await user.click(createdCell);
 
     await waitFor(() => {
@@ -472,5 +470,194 @@ describe("ApprovalList", () => {
     });
 
     expect(screen.getByRole("dialog")).toHaveTextContent(/24 hours/);
+  });
+});
+
+async function findApprovalRow(description: string) {
+  await screen.findByText(description);
+  const row = screen
+    .getAllByRole("listitem")
+    .find((candidate) => within(candidate).queryByText(description));
+  expect(row, `no row shows "${description}"`).toBeDefined();
+  return row!;
+}
+
+function pendingOnly(approvals: Approval[]) {
+  return http.get(BASE, ({ request }) => {
+    const status = new URL(request.url).searchParams.get("status");
+    return HttpResponse.json(
+      status ? approvals.filter((approval) => approval.status === status) : approvals,
+    );
+  });
+}
+
+describe("ApprovalList head and rows", () => {
+  it("states how many approvals await a decision, from the same query the rail badge reads", async () => {
+    server.use(pendingOnly([PENDING_APPROVAL, APPROVED_APPROVAL]));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    const sentence = await screen.findByRole("navigation", { name: "Approvals status" });
+    expect(sentence).toHaveTextContent("1 approval awaiting a decision");
+  });
+
+  it("filters the list to exactly the pending approvals the sentence counts", async () => {
+    server.use(pendingOnly([PENDING_APPROVAL, APPROVED_APPROVAL]));
+
+    const user = userEvent.setup();
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    await screen.findByText("Update priority on 10 cards");
+    await user.type(screen.getByPlaceholderText(/search approvals/i), "priority");
+    await user.click(
+      await screen.findByRole("button", { name: /1 approval awaiting a decision/ }),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText("Update priority on 10 cards")).toBeNull();
+    });
+    expect(screen.getByText("Delete 15 stale cards from backlog")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Status/ })).toHaveTextContent("1");
+  });
+
+  it("never states a false exact figure above the backend's 50-row cap", async () => {
+    const fiftyPending = Array.from({ length: 50 }, (_, index) => ({
+      ...PENDING_APPROVAL,
+      id: `apr-cap-${index}`,
+      action_description: `Capped request ${index}`,
+    }));
+    server.use(pendingOnly(fiftyPending));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    const sentence = await screen.findByRole("navigation", { name: "Approvals status" });
+    expect(sentence).toHaveTextContent("50+ approvals awaiting a decision");
+  });
+
+  it("never reads as calm while the pending figure is still loading", async () => {
+    server.use(
+      http.get(BASE, async ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") === "pending") {
+          await new Promise(() => {});
+        }
+        return HttpResponse.json([PENDING_APPROVAL]);
+      }),
+    );
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    await screen.findByText("Delete 15 stale cards from backlog");
+    expect(screen.queryByText("No approval is awaiting a decision.")).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Approvals status" })).toBeNull();
+  });
+
+  it("says the pending figure could not be checked when its request failed, with a retry", async () => {
+    let pendingCalls = 0;
+    server.use(
+      http.get(BASE, ({ request }) => {
+        if (new URL(request.url).searchParams.get("status") === "pending") {
+          pendingCalls += 1;
+          return HttpResponse.json({ detail: "boom" }, { status: 500 });
+        }
+        return HttpResponse.json([PENDING_APPROVAL]);
+      }),
+    );
+
+    const user = userEvent.setup();
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    expect(await screen.findByText("Could not check pending approvals.")).toBeInTheDocument();
+    expect(screen.queryByText("No approval is awaiting a decision.")).toBeNull();
+    const callsBeforeRetry = pendingCalls;
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(pendingCalls).toBeGreaterThan(callsBeforeRetry));
+  });
+
+  it("stays quiet when nothing awaits a decision", async () => {
+    server.use(pendingOnly([APPROVED_APPROVAL]));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    expect(await screen.findByText("No approval is awaiting a decision.")).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Approvals status" })).toBeNull();
+  });
+
+  it("lists what awaits a decision before what was already decided", async () => {
+    const newerDecided = { ...APPROVED_APPROVAL, created_at: "2026-04-10T09:30:00Z" };
+    server.use(http.get(BASE, () => HttpResponse.json([newerDecided, PENDING_APPROVAL])));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    await screen.findByText("Delete 15 stale cards from backlog");
+    const list = screen.getByRole("list", { name: "Approval requests" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Delete 15 stale cards from backlog");
+    expect(rows[1]).toHaveTextContent("Update priority on 10 cards");
+  });
+
+  it("shows each status as a lamp and its word, coloring only what waits", async () => {
+    server.use(http.get(BASE, () => HttpResponse.json([PENDING_APPROVAL, APPROVED_APPROVAL])));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    const pendingRow = await findApprovalRow("Delete 15 stale cards from backlog");
+    const approvedRow = await findApprovalRow("Update priority on 10 cards");
+    expect(pendingRow.querySelector('[data-status="waiting"]')).toHaveTextContent("Pending");
+    expect(approvedRow.querySelector('[data-status="done"]')).toHaveTextContent("Approved");
+  });
+
+  it("names each row action after the request it acts on", async () => {
+    server.use(http.get(BASE, () => HttpResponse.json([PENDING_APPROVAL, APPROVED_APPROVAL])));
+
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    expect(
+      await screen.findByRole("button", { name: "Decide: Delete 15 stale cards from backlog" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "View: Update priority on 10 cards" }),
+    ).toBeInTheDocument();
+  });
+
+  // ENCARGO 29.2 (as corrected) and 29.5: each fact opens a detail panel, so the words
+  // themselves are the one control, a button named by them that says it opens a dialog,
+  // with nothing interactive inside. Its help shows on hover and on focus. Under touch
+  // each fact in the line of facts gets a 24px hit area from inline padding, which does
+  // not move the line, and wrapped lines sit far enough apart that neighbouring hit areas
+  // never overlap.
+  it.each([
+    ["category", /^Deletion$/, /delete a card, note, or resource/],
+    ["risk score", /Risk score/, /category-weighted heuristic/],
+    ["created", /^Created/, /expire 24 hours after creation/],
+  ])("opens the %s help on hover and on focus, from a 24px inline touch area", async (_name, words, help) => {
+    server.use(http.get(BASE, () => HttpResponse.json([PENDING_APPROVAL])));
+    const user = userEvent.setup();
+    renderWithProviders(<ApprovalList slug={SLUG} />);
+
+    const row = await findApprovalRow("Delete 15 stale cards from backlog");
+    const trigger = within(row)
+      .getAllByText(words)
+      .map((element) => element.closest<HTMLElement>('[tabindex="0"]'))
+      .find(Boolean)!;
+    expect(trigger).toBeTruthy();
+    expect(within(row).getByRole("button", { name: words })).toBe(trigger);
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger.parentElement!.closest("button, [role='button']")).toBeNull();
+    expect(trigger.querySelector("a[href], button, input, select, textarea, [tabindex]")).toBeNull();
+    const touchArea = trigger.querySelector<HTMLElement>(`span[class~='${INLINE_TOUCH_TARGET}']`);
+    expect(touchArea).not.toBeNull();
+    expect(touchArea!.textContent).toMatch(words);
+    expect(trigger.parentElement!.className).not.toContain("min-h-[44px]");
+    expect(trigger.closest("[class~='pointer-coarse:gap-y-[8px]']")).not.toBeNull();
+
+    await user.hover(trigger);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(help);
+    await user.unhover(trigger);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+    act(() => trigger.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(help);
+    expect(trigger.getAttribute("aria-describedby")).toBe(screen.getByRole("tooltip").id);
   });
 });

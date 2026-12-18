@@ -134,7 +134,9 @@ describe("KanbanTableView — frozen board disables drag & drop", () => {
   // The sensor list stays constant across freeze state — shortening it under
   // the mounted DndContext is what React rejects as a changed-size effect
   // dependency. Frozen instead disables the row draggables, which dnd-kit
-  // surfaces by withholding the drag listeners (no role="button" activator).
+  // surfaces by withholding the drag listeners; the row mirrors that in
+  // data-drag-enabled (the row is no longer a focusable role="button" activator,
+  // so aria-disabled is not the signal any more).
   it("keeps its sensor list non-empty when frozen (length must stay stable)", () => {
     setup({ isFrozen: true });
     expect(lastDndProps().sensors?.length).toBeGreaterThan(0);
@@ -142,16 +144,14 @@ describe("KanbanTableView — frozen board disables drag & drop", () => {
 
   it("frozen: card rows are disabled draggables", () => {
     const { container } = setup({ isFrozen: true });
-    expect(
-      container.querySelector('[role="row"][aria-disabled="true"]'),
-    ).not.toBeNull();
+    expect(container.querySelector('tr[data-card-row][data-drag-enabled="false"]')).not.toBeNull();
+    expect(container.querySelector('tr[data-card-row][data-drag-enabled="true"]')).toBeNull();
   });
 
   it("not frozen: card rows are live draggables", () => {
     const { container } = setup({ isFrozen: false });
-    expect(
-      container.querySelector('[role="row"][aria-disabled="true"]'),
-    ).toBeNull();
+    expect(container.querySelector('tr[data-card-row][data-drag-enabled="true"]')).not.toBeNull();
+    expect(container.querySelector('tr[data-card-row][data-drag-enabled="false"]')).toBeNull();
   });
 
   it("frozen: a synthetic drag-end fires no card move", () => {

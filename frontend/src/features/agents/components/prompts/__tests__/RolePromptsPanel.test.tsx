@@ -156,6 +156,89 @@ describe("RolePromptsPanel", () => {
     ).toBeInTheDocument();
   });
 
+  it("keeps the row's facts beside its toggle, never nested inside it", () => {
+    hookMocks.defaults = {
+      data: [stageDefault({ slug: "reviewer-review", role: "reviewer", stage: "review" })],
+      isLoading: false,
+    };
+    renderPanel();
+
+    const toggle = screen.getByText("review").closest("button")!;
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle.querySelector("button, a[href], [role='button']")).toBeNull();
+    expect(screen.getByTestId("prompt-wired-reviewer-review")).toHaveTextContent(/wired/i);
+  });
+
+  it("says whether a stage is wired with a lamp and a word", () => {
+    hookMocks.defaults = {
+      data: [
+        stageDefault({ slug: "reviewer-review", role: "reviewer", stage: "review" }),
+        stageDefault({ slug: "reviewer-triage", role: "reviewer", stage: "triage" }),
+      ],
+      isLoading: false,
+    };
+    renderPanel();
+
+    expect(
+      screen.getByTestId("prompt-wired-reviewer-review").querySelector("[data-status]"),
+    ).toHaveAttribute("data-status", "done");
+    expect(
+      screen.getByTestId("prompt-orphan-reviewer-triage").querySelector("[data-status]"),
+    ).toHaveAttribute("data-status", "idle");
+  });
+
+  it("while editing, each template variable is a button that inserts it into the prompt", async () => {
+    hookMocks.defaults = {
+      data: [
+        stageDefault({
+          slug: "reviewer-review",
+          role: "reviewer",
+          stage: "review",
+          template_variables: ["CardTitle"],
+          default_content: "Base",
+        }),
+      ],
+      isLoading: false,
+    };
+    renderPanel();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByText("review").closest("button")!);
+    expect(screen.queryByRole("button", { name: /insert.*\{\{\.CardTitle\}\}/i })).toBeNull();
+
+    // RichTooltip's trigger wraps the button and shares its name; click the real button.
+    await user.click(
+      screen
+        .getAllByRole("button", { name: /create custom override/i })
+        .find((el) => el.tagName === "BUTTON")!,
+    );
+    const insert = screen.getByRole("button", { name: /insert.*\{\{\.CardTitle\}\}/i });
+    insert.focus();
+    await user.keyboard("{Enter}");
+
+    expect(screen.getByRole("textbox")).toHaveValue("Base{{.CardTitle}}");
+  });
+
+  it("shows the prompt itself as readable prose with its template actions as code", async () => {
+    hookMocks.defaults = {
+      data: [
+        stageDefault({
+          slug: "reviewer-review",
+          role: "reviewer",
+          stage: "review",
+          default_content: "Read card {{.CardID}} carefully.",
+        }),
+      ],
+      isLoading: false,
+    };
+    renderPanel();
+    const user = userEvent.setup();
+
+    await user.click(screen.getByText("review").closest("button")!);
+    expect(screen.getByText("{{.CardID}}").tagName).toBe("CODE");
+    expect(screen.getByText("{{.CardID}}").closest(".font-prose")).not.toBeNull();
+  });
+
   it("preserves the server description for an unknown custom slug", () => {
     hookMocks.defaults = {
       data: [

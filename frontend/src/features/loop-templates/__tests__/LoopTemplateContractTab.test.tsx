@@ -98,6 +98,24 @@ beforeEach(() => {
 });
 
 describe("LoopTemplateContractTab", () => {
+  it("puts each flag's and each list's help beside its label, never inside it", async () => {
+    serve(detail());
+    renderTab();
+
+    await screen.findByTestId("loop-template-contract-tab");
+    for (const name of ["requires_run_label", "definition_keys"]) {
+      const help = screen.getByRole("button", { name: `More about ${name}` });
+      expect(help.closest("label")).toBeNull();
+    }
+    // The flag's own label still toggles its checkbox; the list's label still names its field.
+    expect(screen.getByLabelText("requires_run_label")).toBe(
+      screen.getByTestId("loop-template-contract-flag-requires_run_label"),
+    );
+    expect(screen.getByLabelText("definition_keys")).toBe(
+      screen.getByTestId("loop-template-contract-list-definition_keys"),
+    );
+  });
+
   it("offers exactly the real ColumnType enum for required column types", async () => {
     serve(detail());
     renderTab();

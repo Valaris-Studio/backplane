@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { cn } from "@/lib/utils";
+import { Prose } from "@/components/signal";
 
 // Captured content is untrusted evidence. It may format text, but it never
 // fetches, runs or embeds anything: not MarkdownPreview, which renders <img>.
@@ -60,24 +61,14 @@ const COMPONENTS: Components = {
   img: ({ src, alt }) => <OutboundLink href={typeof src === "string" ? src : undefined}>{alt || src}</OutboundLink>,
 };
 
-// The app ships no typography plugin; these give captured markdown its structure.
-const MARKDOWN_CLASSES = [
-  "grid gap-2 break-words text-[0.92rem] leading-relaxed",
-  "[&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_li]:my-0.5",
-  "[&_h1]:text-[1.02rem] [&_h1]:font-bold [&_h2]:text-[0.98rem] [&_h2]:font-bold [&_h3]:font-semibold",
-  "[&_a]:font-semibold [&_a]:underline [&_a]:underline-offset-[0.18em]",
-  "[&_code]:rounded-[3px] [&_code]:bg-[color:var(--color-surface-2)] [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.85em]",
-  "[&_pre]:overflow-auto [&_pre]:rounded-[var(--radius-cap)] [&_pre]:bg-card [&_pre]:p-2 [&_pre_code]:bg-transparent [&_pre_code]:p-0",
-  "[&_blockquote]:border-l [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground",
-  "[&_table]:block [&_table]:overflow-x-auto [&_td]:border [&_td]:border-border [&_td]:px-2 [&_th]:border [&_th]:border-border [&_th]:px-2",
-].join(" ");
-
+// Captured markdown is prose a person or an agent wrote, so it reads in the prose voice; a wide
+// table scrolls inside the measure instead of widening the transcript.
 export function ContentMarkdown({ text, className }: { text: string; className?: string }) {
   return (
-    <div className={cn(MARKDOWN_CLASSES, className)}>
+    <Prose className={cn("min-w-0 [&_table]:block [&_table]:overflow-x-auto", className)}>
       <ReactMarkdown remarkPlugins={[remarkGfm, htmlAsText, proseLineBreaks]} urlTransform={safeUrl} components={COMPONENTS}>
         {text}
       </ReactMarkdown>
-    </div>
+    </Prose>
   );
 }

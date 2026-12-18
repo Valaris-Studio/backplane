@@ -3,8 +3,10 @@
 
 import { afterEach, expect, it, vi } from "vitest";
 import { Route, Routes, useNavigate } from "react-router-dom";
+import { QueryClient } from "@tanstack/react-query";
 import type { WebSocketEvent } from "@/lib/websocket";
 import { api } from "@/lib/api";
+import { workspaceKeys } from "@/lib/query-keys";
 import { WorkspaceResolvedProvider } from "@/features/workspaces/hooks/use-workspace-resolved";
 import { decisionLink } from "@/features/resolution/decision-links";
 import { ResolutionCenter } from "@/features/resolution/ResolutionCenter";
@@ -19,6 +21,10 @@ import { AccountMenu } from "../AccountMenu";
 import { Sidebar } from "../Sidebar";
 
 afterEach(() => vi.restoreAllMocks());
+
+// The resolution center's workspace scope: the product Select, a labelled
+// button that opens a listbox, named by its label and the scope it shows.
+const scope = () => screen.getByRole("button", { name: /^Workspace\b/ });
 
 const listeners = new Map<string, Set<(event: WebSocketEvent) => void>>();
 function subscribe(pattern: string, listener: (event: WebSocketEvent) => void) {
@@ -71,6 +77,12 @@ function CenterWithBrowserBack() {
 }
 
 function openWorkspace({ mobile = false, resolved = true } = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } } });
+  // A resolved workspace is in the cache: WorkspaceLayout's own query keeps it there.
+  if (resolved) {
+    queryClient.setQueryDefaults(workspaceKeys.bySlug("team"), { gcTime: Infinity });
+    queryClient.setQueryData(workspaceKeys.bySlug("team"), { id: "team", slug: "team", name: "Project team" });
+  }
   return renderWithProviders(
     <Routes>
       <Route
@@ -89,7 +101,7 @@ function openWorkspace({ mobile = false, resolved = true } = {}) {
       />
       <Route path="/-/resolution-center" element={<CenterWithBrowserBack />} />
     </Routes>,
-    { routerProps: { initialEntries: ["/team/notes"] } },
+    { queryClient, routerProps: { initialEntries: ["/team/notes"] } },
   );
 }
 
@@ -105,14 +117,14 @@ it.each([false, true])(
     );
     const user = userEvent.setup();
     await user.click(link);
-    const scope = await screen.findByRole("combobox", { name: "Workspace" });
-    expect(scope).toHaveValue("team");
-    await user.selectOptions(scope, "");
+    expect(await screen.findByRole("button", { name: "Workspace Project team" })).toHaveTextContent("Project team");
+    await user.click(scope());
+    await user.click(await screen.findByRole("option", { name: "All workspaces" }));
     await user.click(screen.getByRole("link", { name: "History" }));
     await user.click(screen.getByRole("button", { name: "Go back" }));
-    expect(scope).toHaveValue("");
+    expect(scope()).toHaveTextContent("All workspaces");
     await user.click(screen.getByRole("button", { name: "Go back" }));
-    expect(scope).toHaveValue("team");
+    expect(scope()).toHaveTextContent("Project team");
     expect(read).toHaveBeenCalledWith(
       "/me/resolution-center/question-count",
       expect.objectContaining({ params: { workspace: "team" } }),
@@ -192,15 +204,21 @@ it("keeps a revoked scope selected and lets the person explicitly switch to All 
   renderWithProviders(<ResolutionCenter />, {
     routerProps: { initialEntries: ["/-/resolution-center?scope=removed"] },
   });
-  const scope = await screen.findByRole("combobox", { name: "Workspace" });
   await screen.findByText(/no longer available or you don’t have access/i);
-  expect(scope).toHaveValue("removed");
-  expect(read.mock.calls.some(([url]) => url.endsWith("/question-count"))).toBe(
-    false,
-  );
-  await userEvent.selectOptions(scope, "");
+  expect(scope()).toHaveTextContent("Workspace unavailable");
+  // The page's global bar may read the all-workspaces count; nothing may
+  // read a count for the workspace the person lost.
   expect(
-    await screen.findByText("No decisions need your answer."),
+    read.mock.calls.some(
+      ([url, config]) =>
+        url.endsWith("/question-count") &&
+        (config?.params as { workspace?: string } | undefined)?.workspace === "removed",
+    ),
+  ).toBe(false);
+  await userEvent.click(scope());
+  await userEvent.click(await screen.findByRole("option", { name: "All workspaces" }));
+  expect(
+    await screen.findByText("No decisions need your answer"),
   ).toBeVisible();
 });
 
@@ -223,8 +241,6 @@ it.each([null, "board"])(
     );
     expect(back).toHaveAttribute("href", "/-/resolution-center?scope=team");
     await userEvent.click(back);
-    expect(screen.getByRole("combobox", { name: "Workspace" })).toHaveValue(
-      "team",
-    );
+    expect(scope()).toHaveTextContent("Project team");
   },
 );

@@ -3,6 +3,8 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { Figure, Lamp } from "@/components/signal";
+import { cn } from "@/lib/utils";
 import { useCompanionEnabled, useSessionSummary } from "../api/use-sessions";
 import { useNow } from "../hooks/use-now";
 import { periodStart } from "../hooks/use-session-filters";
@@ -11,9 +13,9 @@ import { periodStart } from "../hooks/use-session-filters";
 // event; poll at this pace so the count drops without one.
 const LIVE_POLL_MS = 60_000;
 
-// Beside "My sessions" in the sidebar, only while something is live. Motion
-// is reserved for the live state, and reduced motion keeps the dot still.
-export function SessionsLiveCount({ slug }: { slug: string }) {
+// Beside "My sessions" in the rail, only while something is live. `compact`:
+// the collapsed rail, the figure alone on the icon's corner.
+export function SessionsLiveCount({ slug, compact = false }: { slug: string; compact?: boolean }) {
   const { t } = useTranslation();
   const enabled = useCompanionEnabled() === true;
   const now = useNow();
@@ -23,14 +25,16 @@ export function SessionsLiveCount({ slug }: { slug: string }) {
   if (!live) return null;
 
   return (
-    <span className="ml-auto inline-flex items-center gap-1.5 text-[0.75rem] font-bold text-sidebar-primary">
-      <span aria-hidden className="relative inline-flex size-1.5">
-        <span className="absolute inset-0 rounded-full bg-current opacity-60 motion-safe:animate-ping" />
-        <span className="relative size-1.5 rounded-full bg-current" />
-      </span>
-      <span aria-hidden className="tabular-nums">
-        {live}
-      </span>
+    <span
+      className={cn(
+        "inline-flex shrink-0 items-center gap-[7px] text-figure",
+        compact ? "absolute -right-[4px] -top-[4px] rounded-sm bg-sidebar-background px-[2px] leading-[16px]" : "ml-auto",
+      )}
+    >
+      {compact ? null : <Lamp kind="live" />}
+      <Figure>
+        <span aria-hidden="true">{live}</span>
+      </Figure>
       <span className="sr-only">{t("sessions.liveCount", { count: live })}</span>
     </span>
   );

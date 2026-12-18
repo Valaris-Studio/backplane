@@ -22,16 +22,16 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarImage } from "@/components/ui/avatar";
 import { ContextLink } from "@/components/shared/ContextLink";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { buildEntityLink } from "@/lib/entity-link";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { resolveActivityMessage } from "@/features/activity/utils/resolve-activity-message";
 import { deriveCaption } from "../utils/caption";
 import { formatDuration } from "../utils/format-duration";
-import { humanizeRole, initials } from "../utils/humanize";
+import { humanizeRole } from "../utils/humanize";
 import type { StepDescriptor } from "../utils/event-descriptor";
 import { resolveStepRole, type AgentRoleIndex } from "../utils/step-role";
 import type { CardSnapshot, TimelineEvent } from "../types";
@@ -157,7 +157,7 @@ export function StepPanel({
       ? snapshot.title
       : noteTitle || event.entity_title || "";
 
-  const timestamp = formatDateTime(event.created_at);
+  const timestamp = formatExactDateTime(event.created_at, { seconds: true });
   const displaySummary = resolveActivityMessage(event, t);
   const caption = deriveCaption(event, t, columnNames);
 
@@ -214,7 +214,7 @@ export function StepPanel({
         >
           <Icon className="h-3 w-3" />
         </MotionIconChip>
-        <p className="flex min-w-0 flex-1 items-baseline gap-x-1 text-sm leading-5">
+        <p className="flex min-w-0 flex-1 items-baseline gap-x-1 text-body">
           {attribution ? (
             <>
               <span data-testid="step-actor" className="max-w-[40%] min-w-[5ch] shrink-0 truncate font-medium text-foreground" title={attribution}>
@@ -238,13 +238,14 @@ export function StepPanel({
           <span
             data-testid="step-role"
             title={stepRole.name ? `${stepRole.name} · ${humanizeRole(stepRole.role, t)}` : humanizeRole(stepRole.role, t)}
-            className="flex max-w-[35%] min-w-0 shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-[0.65rem] font-medium text-foreground"
+            className="flex max-w-[35%] min-w-0 shrink-0 items-center gap-1 rounded-full px-1.5 py-px text-xs font-medium text-foreground"
             style={{ background: `color-mix(in oklab, ${accent} 16%, transparent)` }}
           >
-            {stepRole.name ? (
-              <Avatar className="h-3.5 w-3.5 shrink-0">
-                {stepRole.avatarUrl ? <AvatarImage src={stepRole.avatarUrl} alt={stepRole.name} /> : null}
-                <AvatarFallback className="text-[0.45rem]">{initials(stepRole.name)}</AvatarFallback>
+            {/* The role is beside it and the name in the title, so the picture shows only when
+                there is one: initials at this size would fall under the 12px floor. */}
+            {stepRole.name && stepRole.avatarUrl ? (
+              <Avatar className="size-[14px] shrink-0">
+                <AvatarImage src={stepRole.avatarUrl} alt={stepRole.name} />
               </Avatar>
             ) : null}
             <span className="truncate">{humanizeRole(stepRole.role, t)}</span>
@@ -253,11 +254,11 @@ export function StepPanel({
       </div>
 
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden pr-18">
-        <time dateTime={event.created_at} title={timestamp} className="min-w-0 truncate text-[0.7rem] leading-4 tabular-nums text-muted-foreground">
+        <time dateTime={event.created_at} title={timestamp} className="min-w-0 truncate text-xs leading-4 tabular-nums text-muted-foreground">
           {timestamp}
         </time>
         {dayNumber !== null ? (
-          <span data-testid="step-day-chip" className="shrink-0 rounded-full bg-muted px-1.5 py-px text-[0.65rem] leading-4 font-medium tabular-nums text-muted-foreground">
+          <span data-testid="step-day-chip" className="shrink-0 rounded-sm px-1 py-px font-data text-xs leading-4 font-medium tabular-nums text-muted-foreground">
             {t("timeline.step.dayChip", { n: dayNumber })}
           </span>
         ) : null}
@@ -265,7 +266,7 @@ export function StepPanel({
           <MotionGapChip
             {...gapChipMotion}
             data-testid="step-gap-chip"
-            className="shrink-0 rounded-full px-1.5 py-px text-[0.65rem] leading-4 font-medium tabular-nums text-foreground"
+            className="shrink-0 rounded-full px-1.5 py-px text-xs leading-4 font-medium tabular-nums text-foreground"
             style={{ background: `color-mix(in oklab, ${accent} 16%, transparent)` }}
           >
             {t("timeline.step.gapLater", { duration: formatDuration(gapMs, t as TFunction) })}
@@ -306,14 +307,14 @@ export function StepPanel({
             if (onDetailsOpenChange) onDetailsOpenChange(!detailsOpen);
             else setLocalDetailsOpen(!detailsOpen);
           }}
-          className="absolute right-2 bottom-1 flex h-5 items-center gap-1 rounded px-1.5 text-[0.7rem] font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="absolute right-2 bottom-1 flex h-5 items-center gap-1 rounded px-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("timeline.step.details")}
           <ChevronDown aria-hidden className={cn("h-3 w-3 transition-transform motion-reduce:transition-none", detailsOpen && "rotate-180")} />
         </button>
       </div>
       {detailsOpen ? (
-        <section id={detailsId} role="region" aria-label={t("timeline.step.eventDetails")} className="space-y-2 border-t border-border/70 px-3 py-3 text-sm [overflow-wrap:anywhere]">
+        <section id={detailsId} role="region" aria-label={t("timeline.step.eventDetails")} className="space-y-2 border-t border-border/70 px-3 py-3 text-small [overflow-wrap:anywhere]">
           <p className="font-medium text-foreground">{attribution}</p>
           {entityTitle ? <h3 className="font-semibold text-foreground">{entityTitle}</h3> : null}
           <p className="whitespace-pre-wrap text-muted-foreground">{caption}</p>
@@ -330,7 +331,7 @@ export function StepPanel({
                 onClick={(click) => {
                   if (!click.defaultPrevented && click.button === 0 && !click.metaKey && !click.ctrlKey && !click.altKey && !click.shiftKey && click.currentTarget.target !== "_blank") onOpenCurrent?.();
                 }}
-                className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center rounded px-2 text-small font-medium text-foreground underline decoration-control underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t(`timeline.current.${currentEntityType}`)}
               </ContextLink>
@@ -468,14 +469,14 @@ function ChangedFields({ fields, accent, event, expanded = false }: { fields: st
   });
   return (
     <div className={cn("flex items-center gap-1", expanded ? "flex-wrap" : "flex-nowrap overflow-hidden")}>
-      <span className="shrink-0 text-[0.7rem] uppercase tracking-wide text-muted-foreground">
+      <span className="shrink-0 text-xs text-muted-foreground">
         {t("timeline.step.changedFields")}
       </span>
       {(expanded ? changes : changes.slice(0, 3)).map(({ field, label, delta, title }) => (
         <span
           key={field}
           title={title}
-          className={cn("rounded-full px-2 py-px text-[0.7rem] leading-4 font-medium text-foreground", expanded ? "min-w-0 [overflow-wrap:anywhere]" : "max-w-72 shrink-0 truncate")}
+          className={cn("rounded-full px-2 py-px text-xs leading-4 font-medium text-foreground", expanded ? "min-w-0 [overflow-wrap:anywhere]" : "max-w-72 shrink-0 truncate")}
           style={{
             background: `color-mix(in oklab, ${accent} 14%, transparent)`,
           }}
@@ -485,7 +486,7 @@ function ChangedFields({ fields, accent, event, expanded = false }: { fields: st
         </span>
       ))}
       {!expanded && changes.length > 3 ? (
-        <span className="shrink-0 text-[0.7rem] text-muted-foreground" title={changes.slice(3).map((change) => change.title).join(" · ")}>
+        <span className="shrink-0 text-xs text-muted-foreground" title={changes.slice(3).map((change) => change.title).join(" · ")}>
           +{changes.length - 3}
         </span>
       ) : null}

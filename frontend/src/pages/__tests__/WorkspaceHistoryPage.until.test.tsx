@@ -160,6 +160,13 @@ describe("WorkspaceHistoryPage ?until=<day>", () => {
     },
   );
 
+  it("titles the page with the place's name and no eyebrow above it", async () => {
+    renderHistoryAt("/acme/history");
+
+    const title = await screen.findByRole("heading", { level: 1, name: "Workspace history" });
+    expect(title.previousElementSibling).toBeNull();
+  });
+
   it("keeps the type, action and search filters working alongside the day", async () => {
     const user = userEvent.setup();
     renderHistoryAt("/acme/history?until=2026-11-14");

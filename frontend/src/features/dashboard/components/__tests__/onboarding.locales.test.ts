@@ -11,8 +11,8 @@ import es from "@/i18n/locales/es.json";
 // i.e. be hand-written Spanish, not a copied English string.
 //
 // Deliberately excluded: keys whose es value is legitimately identical
-// (onboarding.experimentalBadge "experimental", checklist.footerRunners
-// "Runners" — runner vocabulary stays in English by convention).
+// (onboarding.experimentalBadge "experimental": runner vocabulary stays in
+// English by convention).
 
 const SAMPLE_KEYS = [
   // Welcome modal

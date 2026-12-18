@@ -4,8 +4,9 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Lamp, StatusLabel } from "@/components/signal";
 import {
   Dialog,
   DialogContent,
@@ -114,11 +115,10 @@ export function LoopTemplatePublishAction({
     <>
       <Button
         type="button"
-        size="sm"
         onClick={() => setOpen(true)}
         data-testid="loop-template-publish-open"
       >
-        <Upload className="mr-1.5 h-4 w-4" />
+        <Upload aria-hidden="true" />
         {t("loopTemplates.draft.publish")}
       </Button>
 
@@ -131,52 +131,59 @@ export function LoopTemplatePublishAction({
             </DialogDescription>
           </DialogHeader>
 
-          <label
-            className="text-sm font-medium"
-            htmlFor="loop-template-publish-note"
-          >
-            {t("loopTemplates.draft.note")}
-          </label>
-          <Textarea
-            id="loop-template-publish-note"
-            data-testid="loop-template-publish-note"
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            placeholder={t("loopTemplates.draft.notePlaceholder")}
-            rows={3}
-          />
+          <div className="grid gap-[6px]">
+            <label
+              className="text-small font-semibold text-foreground"
+              htmlFor="loop-template-publish-note"
+            >
+              {t("loopTemplates.draft.note")}
+            </label>
+            <Textarea
+              id="loop-template-publish-note"
+              data-testid="loop-template-publish-note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder={t("loopTemplates.draft.notePlaceholder")}
+              rows={3}
+            />
+          </div>
 
           {conflict && (
             <p
               role="alert"
               data-testid="loop-template-publish-conflict"
-              className="flex items-center gap-2 rounded-md bg-destructive/10 p-2 text-sm text-destructive"
+              className="flex items-start gap-[8px] text-body text-failure"
             >
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <Lamp kind="failure" className="mt-[5px]" />
               {t("loopTemplates.draft.conflict")}
             </p>
           )}
 
           {findings.length > 0 && (
-            <div data-testid="loop-template-findings" role="alert">
-              <p className="mb-1 text-sm font-medium">
-                {t("loopTemplates.draft.findingsTitle", {
-                  count: findings.length,
-                })}
+            <div data-testid="loop-template-findings" role="alert" className="grid gap-[6px]">
+              <p className="text-body">
+                <StatusLabel kind="failure">
+                  {t("loopTemplates.draft.findingsTitle", {
+                    count: findings.length,
+                  })}
+                </StatusLabel>
               </p>
-              <ul className="space-y-1">
+              <ul role="list" className="grid border-t border-border">
                 {findings.map((finding, index) => (
-                  <li key={`${finding.field}-${finding.code}-${index}`}>
+                  <li
+                    key={`${finding.field}-${finding.code}-${index}`}
+                    className="border-b border-border"
+                  >
                     <button
                       type="button"
                       data-testid={`loop-template-finding-${index}`}
                       onClick={() => goToFinding(finding)}
-                      className="w-full rounded px-2 py-1 text-left text-sm hover:bg-muted"
+                      className="grid min-h-[40px] w-full gap-[2px] px-[4px] py-[8px] text-left text-small text-ink-2 transition-colors duration-150 hover:bg-surface-1 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
                     >
-                      <span className="font-mono text-xs text-muted-foreground">
+                      <span className="font-data text-figure text-foreground">
                         {finding.field}
-                      </span>{" "}
-                      {finding.message}
+                      </span>
+                      <span>{finding.message}</span>
                     </button>
                   </li>
                 ))}

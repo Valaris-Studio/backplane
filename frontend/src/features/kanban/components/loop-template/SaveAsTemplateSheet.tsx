@@ -298,7 +298,7 @@ export function SaveAsTemplateSheet({
       {step === "identity" && (
         <div className="space-y-4" data-testid="save-as-template-identity">
           <div className="space-y-2">
-            <label htmlFor="save-as-name" className="text-sm font-medium">
+            <label htmlFor="save-as-name" className="text-small font-medium">
               {t("loopTemplates.saveAs.nameLabel")}
             </label>
             <Input
@@ -309,7 +309,7 @@ export function SaveAsTemplateSheet({
             />
           </div>
           <div className="space-y-2">
-            <label htmlFor="save-as-emoji" className="text-sm font-medium">
+            <label htmlFor="save-as-emoji" className="text-small font-medium">
               {t("loopTemplates.saveAs.emojiLabel")}
             </label>
             <Input
@@ -320,7 +320,7 @@ export function SaveAsTemplateSheet({
             />
           </div>
           <div className="space-y-2">
-            <label htmlFor="save-as-tagline" className="text-sm font-medium">
+            <label htmlFor="save-as-tagline" className="text-small font-medium">
               {t("loopTemplates.saveAs.taglineLabel")}
             </label>
             <Input
@@ -355,7 +355,7 @@ export function SaveAsTemplateSheet({
               className="space-y-2 rounded-md border border-border/70 p-2"
               data-testid="slot-name-prompt"
             >
-              <label htmlFor="slot-name-input" className="text-sm font-medium">
+              <label htmlFor="slot-name-input" className="text-small font-medium">
                 {t("loopTemplates.saveAs.slotNameLabel")}
               </label>
               <Input
@@ -380,7 +380,7 @@ export function SaveAsTemplateSheet({
                 onChange={(event) =>
                   setSlotKind(event.target.value as MarkedKind)
                 }
-                className="w-full rounded-md border border-border bg-transparent p-1 text-sm"
+                className="w-full rounded-md border border-border bg-transparent p-1 text-small"
               >
                 <option value="scalar">
                   {t("loopTemplates.saveAs.kindScalar")}

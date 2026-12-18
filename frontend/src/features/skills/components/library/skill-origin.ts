@@ -3,7 +3,7 @@
 
 import type { i18n, TFunction } from "i18next";
 import { isApiError } from "@/lib/api-error";
-import { formatRelativeTime, formatTime } from "@/lib/format";
+import { formatTime, formatWhen } from "@/lib/format";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
 import type {
   SkillImportedSource,
@@ -71,25 +71,14 @@ export function compareUrl(repository: string, check: SkillUpstreamCheck) {
   );
 }
 
-const SECONDS_PER_UNIT: [Intl.RelativeTimeFormatUnit, number][] = [
-  ["year", 365 * 24 * 60 * 60],
-  ["month", 30 * 24 * 60 * 60],
-  ["week", 7 * 24 * 60 * 60],
-  ["day", 24 * 60 * 60],
-  ["hour", 60 * 60],
-  ["minute", 60],
-];
+const MINUTE_MS = 60_000;
 
-/** "5 minutes ago", in whole units, so a re-render within the same minute
- * never changes the words. Under a minute it is `justNow`. */
+/** The product's one way to say when ("5 min ago", "yesterday", "16 Oct"), in whole
+ * units, so a re-render within the same minute never changes the words. Under a
+ * minute it is `justNow`. */
 export function timeAgo(isoDate: string, justNow: string): string {
-  const elapsedSeconds = (Date.now() - new Date(isoDate).getTime()) / 1000;
-  for (const [unit, unitSeconds] of SECONDS_PER_UNIT) {
-    if (elapsedSeconds >= unitSeconds) {
-      return formatRelativeTime(-Math.floor(elapsedSeconds / unitSeconds), unit);
-    }
-  }
-  return justNow;
+  if (Date.now() - new Date(isoDate).getTime() < MINUTE_MS) return justNow;
+  return formatWhen(isoDate);
 }
 
 export type UpstreamCheckFailureView =

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { AlertTriangle } from "lucide-react";
+import { Figure, StatusLabel, type LampKind } from "@/components/signal";
 import { resolvePipelineValidationMessage } from "@/lib/localized-errors";
 import type { PipelineValidationError } from "../../api/pipelineConfig";
 
@@ -15,60 +15,68 @@ interface ValidationSummaryProps {
 }
 
 export function ValidationSummary({ errors }: ValidationSummaryProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const blocking = errors.filter((e) => (e.severity ?? "error") === "error");
   const warnings = errors.filter((e) => e.severity === "warning");
   if (blocking.length === 0 && warnings.length === 0) return null;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-[16px]">
       {blocking.length > 0 && (
-        <div
+        <FindingList
           role="alert"
-          data-testid="validation-summary"
-          className="rounded-md border border-destructive/40 bg-destructive/10 p-3"
-        >
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-destructive">
-            <AlertTriangle className="h-4 w-4" />
-            {t("pipelineBuilder.validationErrors")} ({blocking.length})
-          </div>
-          <ul className="space-y-1 text-xs">
-            {blocking.map((err, idx) => (
-              <li key={`${err.code}-${idx}`} className="text-destructive/90">
-                <code className="mr-2 rounded bg-destructive/20 px-1 py-0.5 text-[0.65rem]">
-                  {err.field || "(root)"}
-                </code>
-                {resolvePipelineValidationMessage(err, t, i18n)}
-              </li>
-            ))}
-          </ul>
-        </div>
+          testId="validation-summary"
+          lamp="failure"
+          title={t("pipelineBuilder.validationErrors")}
+          findings={blocking}
+        />
       )}
       {warnings.length > 0 && (
-        <div
+        <FindingList
           role="status"
-          data-testid="validation-warnings"
-          className="rounded-md border border-[color:var(--color-warning)]/40 bg-[color:var(--color-warning)]/10 p-3"
-        >
-          <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[color:var(--color-warning-foreground)]">
-            <AlertTriangle className="h-4 w-4" />
-            {t("pipelineBuilder.validationWarnings")} ({warnings.length})
-          </div>
-          <ul className="space-y-1 text-xs">
-            {warnings.map((err, idx) => (
-              <li
-                key={`${err.code}-${idx}`}
-                className="text-[color:var(--color-warning-foreground)]/90"
-              >
-                <code className="mr-2 rounded bg-[color:var(--color-warning)]/20 px-1 py-0.5 text-[0.65rem]">
-                  {err.field || "(root)"}
-                </code>
-                {resolvePipelineValidationMessage(err, t, i18n)}
-              </li>
-            ))}
-          </ul>
-        </div>
+          testId="validation-warnings"
+          lamp="waiting"
+          title={t("pipelineBuilder.validationWarnings")}
+          findings={warnings}
+        />
       )}
+    </div>
+  );
+}
+
+function FindingList({
+  role,
+  testId,
+  lamp,
+  title,
+  findings,
+}: {
+  role: "alert" | "status";
+  testId: string;
+  lamp: LampKind;
+  title: string;
+  findings: Finding[];
+}) {
+  const { t, i18n } = useTranslation();
+  return (
+    <div role={role} data-testid={testId}>
+      <p className="flex items-center gap-[8px] border-b border-border pb-[8px] text-body">
+        <StatusLabel kind={lamp}>{title}</StatusLabel>
+        <Figure className="text-figure text-foreground">{findings.length}</Figure>
+      </p>
+      <ul role="list">
+        {findings.map((err, idx) => (
+          <li
+            key={`${err.code}-${idx}`}
+            className="flex flex-wrap items-baseline gap-x-[10px] gap-y-[2px] border-b border-border py-[8px] text-small text-foreground"
+          >
+            <code className="font-mono text-fine text-ink-2 [overflow-wrap:anywhere]">
+              {err.field || "(root)"}
+            </code>
+            <span className="min-w-0">{resolvePipelineValidationMessage(err, t, i18n)}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

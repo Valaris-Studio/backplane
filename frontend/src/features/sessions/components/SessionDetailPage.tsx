@@ -4,12 +4,12 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Link, useLocation, useNavigationType, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ChevronLeft, RotateCw, SearchX } from "lucide-react";
+import { ChevronLeft, RotateCw } from "lucide-react";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ReturnLink } from "@/components/shared/ContextLink";
 import { useReturnNavigation } from "@/providers/ReturnNavigationProvider";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { isApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -40,7 +40,7 @@ export function SessionDetailPage() {
       <ReturnLink
         to={`/${slug}/sessions`}
         returnLabel={<><ChevronLeft aria-hidden className="size-4" />{t("navigation.returnToPrevious")}</>}
-        className="inline-flex w-fit items-center gap-1 rounded-[var(--radius-cap)] text-sm font-semibold text-foreground/75 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 w-fit items-center gap-1 rounded-[var(--radius-cap)] text-body font-semibold text-ink-2 transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <ChevronLeft aria-hidden className="size-4" />
         {t("sessions.detail.back")}
@@ -57,7 +57,6 @@ export function SessionNotFound({ accessLost = false }: { accessLost?: boolean }
   const { slug = "" } = useParams();
   return (
     <EmptyState
-      icon={SearchX}
       title={t(accessLost ? "sessions.detail.accessLost.title" : "sessions.detail.notFound.title")}
       description={t(accessLost ? "sessions.detail.accessLost.description" : "sessions.detail.notFound.description")}
       action={
@@ -70,18 +69,21 @@ export function SessionNotFound({ accessLost = false }: { accessLost?: boolean }
 }
 
 export function SessionDetailSkeleton() {
+  const { t } = useTranslation();
   return (
-    <div aria-hidden data-testid="session-detail-skeleton" className="flex flex-col gap-4">
-      <Skeleton className="h-24 w-full" />
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="flex flex-col gap-3">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
+    <SkeletonRegion label={t("sessions.detail.loading")}>
+      <div aria-hidden data-testid="session-detail-skeleton" className="flex flex-col gap-[12px]">
+        <Skeleton className="h-[74px] w-full" />
+        <div className="grid gap-[12px] xl:grid-cols-[minmax(0,1fr)_322px]">
+          <div className="flex flex-col gap-[10px]">
+            <Skeleton className="h-[86px] w-full" />
+            <Skeleton className="h-[86px] w-full" />
+            <Skeleton className="h-[86px] w-full" />
+          </div>
+          <Skeleton className="hidden h-[222px] w-full xl:block" />
         </div>
-        <Skeleton className="hidden h-72 w-full xl:block" />
       </div>
-    </div>
+    </SkeletonRegion>
   );
 }
 
@@ -104,10 +106,10 @@ function SessionDetail() {
   if (session.data === null && !session.isError) return <SessionNotFound accessLost />;
   return <>
     {session.isError ? retainSession ? (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-cap)] border border-border px-[var(--card-padding)] py-3">
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
         <div className="min-w-0">
-          <h2 className="text-sm font-semibold">{t("sessions.detail.loadError.title")}</h2>
-          <p className="text-sm text-muted-foreground">{t("sessions.detail.loadError.description")}</p>
+          <h2 className="text-body font-semibold">{t("sessions.detail.loadError.title")}</h2>
+          <p className="text-body text-ink-2">{t("sessions.detail.loadError.description")}</p>
         </div>
         <Button variant="outline" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" onClick={() => void session.refetch()} disabled={session.isFetching}>
           <RotateCw aria-hidden className={session.isFetching ? "motion-safe:animate-spin" : undefined} />
@@ -242,7 +244,7 @@ function SessionDetailBody({ slug, session }: { slug: string; session: AgentSess
         </Button>
       </div>
       <SessionFind slug={slug} sessionId={session.id} onNavigate={findNavigation.navigate} onOpen={findNavigation.prepare} />
-      {findNavigation.originalMissing ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.find.originalUnavailable")}</p> : null}
+      {findNavigation.originalMissing ? <p role="status" className="text-body text-ink-2">{t("sessions.find.originalUnavailable")}</p> : null}
       {findNavigation.checkpoint ? <Button variant="outline" size="sm" className="min-h-[44px] min-w-[44px] self-start" onClick={() => findNavigation.restore()}>{t("sessions.find.back")}</Button> : null}
       <SessionPanels slug={slug} session={session} timeline={timeline} transcript={<SessionTranscript slug={slug} session={session} active={tab === "transcript"} headingRef={setReaderTarget}
         destination={findNavigation.destination} restoration={findNavigation.restoration?.checkpoint.tab === "transcript" ? findNavigation.restoration : null} onRestored={findNavigation.finishRestore} onReturnAnchor={() => findNavigation.restore(true)} />} compact={compact} tab={tab} onTabChange={setTab}
@@ -264,11 +266,12 @@ function SessionStatStrip({ session }: { session: AgentSession }) {
     },
   ];
   return (
-    <dl className="grid grid-cols-3 divide-x divide-border overflow-hidden rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-1)]">
+    // One line of facts, not tiles: each figure in the data face beside its word.
+    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-[13.5px] text-ink-2">
       {cells.map((cell) => (
-        <div key={cell.label} className="flex flex-col-reverse px-3 py-2.5">
-          <dt className="text-[0.78rem] text-muted-foreground">{cell.label}</dt>
-          <dd className="font-display text-lg font-bold tabular-nums tracking-[-0.03em]">{cell.value}</dd>
+        <div key={cell.label} className="flex flex-row-reverse items-baseline gap-1.5">
+          <dt>{cell.label}</dt>
+          <dd className="font-data text-[13px] font-bold text-foreground">{cell.value}</dd>
         </div>
       ))}
     </dl>
@@ -302,8 +305,8 @@ function SessionPanels({ slug, session, timeline, transcript, compact, tab, onTa
           <button key={candidate.id} id={`${baseId}-${candidate.id}-tab`} type="button" role="tab"
             aria-selected={tab === candidate.id} aria-controls={`${baseId}-${candidate.id}-panel`}
             tabIndex={tab === candidate.id ? 0 : -1} onClick={() => onTabChange(candidate.id)}
-            className={cn("-mb-px min-h-[44px] min-w-[44px] flex-1 border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none",
-              tab === candidate.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}>
+            className={cn("-mb-px min-h-[44px] min-w-[44px] flex-1 border-b-2 px-3 py-2.5 text-body transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-none",
+              tab === candidate.id ? "border-foreground font-bold text-foreground" : "border-transparent font-medium text-ink-2 hover:border-control hover:text-foreground")}>
             {candidate.label}
           </button>
         ))}

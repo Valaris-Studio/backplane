@@ -18,8 +18,8 @@ import { server, http, HttpResponse } from "@/test/msw-server";
 // - "loop-template-search"        — the ?q= search input
 // - "loop-template-sort"          — the ?sort= select trigger
 // - "loop-template-new"           — "New template" (admin only)
-// - `loop-template-card-<id>`     — one summary card per template
-// - `loop-template-duplicate-<id>`— per-card Duplicate (admin only)
+// - `loop-template-row-<id>`      — one row per template
+// - `loop-template-duplicate-<id>`— per-row Duplicate (admin only)
 
 const adminState = { current: { role: null as string | null } };
 vi.mock("@/hooks/useWorkspaceAdmin", () => ({
@@ -132,24 +132,24 @@ describe("LoopTemplateLibrary — sections and badges", () => {
 
     // Cards land in their own section, keyed by id.
     expect(
-      await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`),
+      await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`),
     ).toBeInTheDocument();
     expect(
-      screen.getByTestId(`loop-template-card-${MINE_PUBLISHED.id}`),
+      screen.getByTestId(`loop-template-row-${MINE_PUBLISHED.id}`),
     ).toBeInTheDocument();
 
     const systemSection = screen.getByTestId("loop-template-section-system");
     const mineSection = screen.getByTestId("loop-template-section-workspace");
 
     expect(systemSection).toContainElement(
-      screen.getByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`),
+      screen.getByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`),
     );
     expect(mineSection).toContainElement(
-      screen.getByTestId(`loop-template-card-${MINE_PUBLISHED.id}`),
+      screen.getByTestId(`loop-template-row-${MINE_PUBLISHED.id}`),
     );
     // A system template must never leak into "My templates".
     expect(mineSection).not.toContainElement(
-      screen.getByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`),
+      screen.getByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`),
     );
   });
 
@@ -158,7 +158,7 @@ describe("LoopTemplateLibrary — sections and badges", () => {
     renderLibrary();
 
     const card = await screen.findByTestId(
-      `loop-template-card-${SYSTEM_TEMPLATE.id}`,
+      `loop-template-row-${SYSTEM_TEMPLATE.id}`,
     );
     expect(card).toHaveTextContent("Coding Loop");
     expect(card).toHaveTextContent("Ship one card per iteration");
@@ -173,14 +173,14 @@ describe("LoopTemplateLibrary — sections and badges", () => {
     renderLibrary();
 
     const draftCard = await screen.findByTestId(
-      `loop-template-card-${MINE_DRAFT.id}`,
+      `loop-template-row-${MINE_DRAFT.id}`,
     );
     expect(
       within(draftCard).getByTestId("loop-template-draft-badge"),
     ).toBeInTheDocument();
 
     const publishedCard = screen.getByTestId(
-      `loop-template-card-${MINE_PUBLISHED.id}`,
+      `loop-template-row-${MINE_PUBLISHED.id}`,
     );
     expect(
       within(publishedCard).queryByTestId("loop-template-draft-badge"),
@@ -191,7 +191,7 @@ describe("LoopTemplateLibrary — sections and badges", () => {
     serveList([SYSTEM_TEMPLATE]);
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     // Only the workspace half is empty — the system section still has content.
     expect(
       screen.getByTestId("loop-template-empty-workspace"),
@@ -208,7 +208,7 @@ describe("LoopTemplateLibrary — admin gating", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     expect(screen.queryByTestId("loop-template-new")).not.toBeInTheDocument();
     expect(
       screen.queryByTestId(`loop-template-duplicate-${SYSTEM_TEMPLATE.id}`),
@@ -231,7 +231,7 @@ describe("LoopTemplateLibrary — admin gating", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     // System templates are code-defined — there is no row to archive.
     expect(
       screen.queryByTestId(`loop-template-archive-${SYSTEM_TEMPLATE.id}`),
@@ -274,7 +274,7 @@ describe("LoopTemplateLibrary — search and sort", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     await user.type(screen.getByTestId("loop-template-search"), "docs");
 
     await waitFor(() => {
@@ -289,7 +289,7 @@ describe("LoopTemplateLibrary — search and sort", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     const before = listRequests.length;
     await user.type(screen.getByTestId("loop-template-search"), "docs");
 
@@ -313,7 +313,7 @@ describe("LoopTemplateLibrary — search and sort", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     // An empty `?q=` is not the same request as no q — it would make the
     // backend run a LIKE '%%' scan for every first paint.
     expect(listRequests.every((u) => !u.searchParams.has("q"))).toBe(true);
@@ -324,7 +324,7 @@ describe("LoopTemplateLibrary — search and sort", () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
     // Pin that a request happened at all, so the `?.` below cannot pass
     // vacuously on an empty array.
     expect(listRequests.length).toBeGreaterThan(0);
@@ -535,16 +535,146 @@ describe("LoopTemplateLibrary — create and duplicate", () => {
   });
 });
 
-describe("LoopTemplateLibrary — layout", () => {
-  it("stacks to one column below md and two from md up", async () => {
+describe("LoopTemplateLibrary — rows", () => {
+  it("lists each section's templates as rows of an explicit list, with its count", async () => {
     serveList();
     renderLibrary();
 
-    await screen.findByTestId(`loop-template-card-${SYSTEM_TEMPLATE.id}`);
-    const grid = screen.getByTestId("loop-template-grid-system");
-    // jsdom does not evaluate media queries, so the responsive contract can
-    // only be asserted as the utility classes that encode it.
-    expect(grid.className).toContain("grid-cols-1");
-    expect(grid.className).toContain("md:grid-cols-2");
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
+    const workspaceList = screen.getByTestId("loop-template-list-workspace");
+    expect(workspaceList).toHaveAttribute("role", "list");
+    expect(within(workspaceList).getAllByRole("listitem")).toHaveLength(2);
+    expect(
+      within(screen.getByTestId("loop-template-section-workspace")).getByRole(
+        "heading",
+        { name: "My templates" },
+      ).parentElement,
+    ).toHaveTextContent("2");
+  });
+
+  it("leads a row with the template's own emoji and invents none when it has none", async () => {
+    serveList([SYSTEM_TEMPLATE, { ...MINE_PUBLISHED, profile: { emoji: "", tagline: "Audit", tags: [] } }]);
+    renderLibrary();
+
+    const faceless = await screen.findByTestId(`loop-template-row-${MINE_PUBLISHED.id}`);
+    expect(faceless).toHaveTextContent("Docs Sweep");
+    expect(faceless.textContent).toMatch(/^[\p{L}\p{N}\p{P}\p{Zs}]*$/u);
+    expect(screen.getByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`)).toHaveTextContent("🔁");
+  });
+
+  it("says when a template was last used the one shared way, with the exact moment on hover", async () => {
+    serveList();
+    renderLibrary();
+
+    const row = await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
+    const when = row.querySelector("time");
+    expect(when).not.toBeNull();
+    expect(when).toHaveAttribute("datetime", SYSTEM_TEMPLATE.last_used_at);
+    expect(when?.getAttribute("title")).toMatch(/2026/);
+    // formatWhen's short forms, never a numeric 17/8/2026.
+    expect(row.textContent).not.toMatch(/\d+\/\d+\/\d+/);
+  });
+
+  it("names the sort control with the order it shows, so the visible word is part of its name", async () => {
+    serveList();
+    renderLibrary();
+
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
+    expect(screen.getByTestId("loop-template-sort")).toHaveAccessibleName("Sort by Name");
+  });
+
+  it("makes each template's name a real link to its detail page", async () => {
+    serveList();
+    renderLibrary();
+
+    const link = await screen.findByRole("link", { name: "Coding Loop" });
+    expect(link).toHaveAttribute("href", `/${SLUG}/runner/loops/coding-loop`);
+    expect(
+      screen.getByRole("link", { name: "Docs Sweep" }),
+    ).toHaveAttribute("href", `/${SLUG}/runner/loops/${MINE_PUBLISHED.id}`);
+  });
+
+  it("says each template's state as a lamp and a word", async () => {
+    serveList([
+      SYSTEM_TEMPLATE,
+      MINE_DRAFT,
+      { ...MINE_PUBLISHED, has_unpublished_changes: true },
+    ]);
+    renderLibrary();
+
+    const draft = await screen.findByTestId(`loop-template-row-${MINE_DRAFT.id}`);
+    expect(within(draft).getByText("Draft").closest("[data-status]")).toHaveAttribute(
+      "data-status",
+      "idle",
+    );
+    const edited = screen.getByTestId(`loop-template-row-${MINE_PUBLISHED.id}`);
+    expect(
+      within(edited).getByText("Unpublished changes").closest("[data-status]"),
+    ).toHaveAttribute("data-status", "waiting");
+    const system = screen.getByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
+    expect(within(system).getByText("Published").closest("[data-status]")).toHaveAttribute(
+      "data-status",
+      "done",
+    );
+  });
+
+  it("names each row action after its template, beside the link rather than inside it", async () => {
+    serveList();
+    renderLibrary();
+
+    const duplicate = await screen.findByRole("button", { name: "Duplicate Docs Sweep" });
+    const archive = screen.getByRole("button", { name: "Archive Docs Sweep" });
+    const link = screen.getByRole("link", { name: "Docs Sweep" });
+    expect(link).not.toContainElement(duplicate);
+    expect(link).not.toContainElement(archive);
+  });
+});
+
+describe("LoopTemplateLibrary — states", () => {
+  it("names a failed load and offers a retry instead of claiming the library is empty", async () => {
+    let failing = true;
+    server.use(
+      http.get(LIST_URL, () =>
+        failing
+          ? HttpResponse.json({ detail: "boom" }, { status: 500 })
+          : HttpResponse.json({ templates: ALL, meta: META }),
+      ),
+    );
+    renderLibrary();
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("heading", { name: "Could not load the templates" })).toBeInTheDocument();
+    expect(alert).toHaveTextContent(/check your connection/i);
+    expect(screen.queryByTestId("loop-template-empty-workspace")).not.toBeInTheDocument();
+
+    failing = false;
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
+    expect(
+      await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`),
+    ).toBeInTheDocument();
+  });
+
+  it("says when a search matches nothing and clears it in one action", async () => {
+    server.use(
+      http.get(LIST_URL, ({ request }) => {
+        const q = new URL(request.url).searchParams.get("q");
+        return HttpResponse.json({ templates: q ? [] : ALL, meta: META });
+      }),
+    );
+    const user = userEvent.setup();
+    renderLibrary();
+
+    await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`);
+    await user.type(screen.getByTestId("loop-template-search"), "zzz");
+
+    const noMatch = await screen.findByTestId("loop-template-no-match", {}, { timeout: 3000 });
+    expect(noMatch).toHaveTextContent("zzz");
+    expect(screen.queryByTestId("loop-template-empty-workspace")).not.toBeInTheDocument();
+
+    await user.click(within(noMatch).getByRole("button", { name: "Clear search" }));
+    expect(screen.getByTestId("loop-template-search")).toHaveValue("");
+    expect(
+      await screen.findByTestId(`loop-template-row-${SYSTEM_TEMPLATE.id}`),
+    ).toBeInTheDocument();
   });
 });

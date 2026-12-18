@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect as baseExpect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import type { ContentBodyPage, SessionContentPage } from "../src/types/agent-session";
+import type { ContentBodyPage, SessionContentWindow } from "../src/types/agent-session";
 
 // Uses the existing synthetic HTTP fixture, never an authenticated session.
 // Start session-excerpt-server.py and Vite with API_URL pointing to that server.
@@ -33,20 +33,29 @@ for (const width of [375, 1024, 1440]) {
   test(`keeps excerpt review and selection count reachable at both ends of a long reader at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/e2e/fixtures/session-excerpt.html?locale=en&theme=light");
-    const first = page.getByRole("checkbox", { name: "Select You, source item 1", exact: true });
+    await page.getByRole("button", { name: "Beginning", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Later records", exact: true })).toBeEnabled();
+    const first = page.getByRole("checkbox", { name: "Select Prompt, source item 1", exact: true });
     await first.press("Space");
     const review = page.getByRole("button", { name: "Preview excerpt", exact: true });
     await expect(review).toBeEnabled();
     await expect(review).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText("1 selected from 6 loaded items", { exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Selected: 1 · 6 records in this window", { exact: true })).toBeInViewport({ ratio: 1 });
 
-    await expandCapturedReply(page);
-    await page.getByRole("button", { name: "Load more", exact: true }).click();
+    await page.getByRole("button", { name: "Later records", exact: true }).click();
     const last = page.getByRole("checkbox", { name: "Select Agent, source item 7", exact: true });
+    await expect(last).toBeVisible();
+    await expect(first).toHaveCount(0);
+    await expect(last).not.toBeChecked();
+    await expect(page.getByText("Selected: 1 · 1 record in this window", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Latest", exact: true }).click();
+    await expect(first).toBeChecked();
+    await expandCapturedReply(page);
+    await last.scrollIntoViewIfNeeded();
     await expect(last).not.toBeChecked();
     await last.press("Space");
     await expect(last).toBeChecked();
-    const count = page.getByText("2 selected from 7 loaded items", { exact: true });
+    const count = page.getByText("Selected: 2 · 7 records in this window", { exact: true });
     await expect(count).toBeVisible();
     await testInfo.attach(`last-loaded-item-${width}`, { body: await page.screenshot(), contentType: "image/png" });
     await expect.soft(review, "review remains visible while reading the last selected item").toBeInViewport({ ratio: 1 });
@@ -87,10 +96,9 @@ test.describe("resized loaded-content navigation", () => {
   test("keeps a far source anchor below excerpt actions after a narrow-to-wide resize", async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto("/e2e/fixtures/session-excerpt.html?locale=en&theme=light");
-    const first = page.getByRole("checkbox", { name: "Select You, source item 1", exact: true });
+    const first = page.getByRole("checkbox", { name: "Select Prompt, source item 1", exact: true });
     await first.press("Space");
     await expandCapturedReply(page);
-    await page.getByRole("button", { name: "Load more", exact: true }).click();
     const navigation = page.getByRole("combobox", { name: "Jump to loaded content", exact: true });
     const settled = async (id: string) => page.locator(`#content-${id}`).evaluate(async (target) => {
       const bar = target.closest("section")!.querySelector(".sticky")!;
@@ -144,53 +152,39 @@ test.describe("loaded-content navigation beneath the real app header", () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/e2e/fixtures/session-excerpt.html?locale=en&theme=light&chrome=topbar");
     await page.evaluate(() => document.fonts.ready);
-    const selected = page.getByRole("checkbox", { name: "Select You, source item 1", exact: true });
+    const selected = page.getByRole("checkbox", { name: "Select Prompt, source item 1", exact: true });
     await selected.press("Space");
     await expandCapturedReply(page);
-    // Setup may have scrolled the page. Let the real hysteresis/transition
-    // return to its expanded state before the first navigation under test.
-    await page.evaluate(async () => {
-      window.scrollTo({ top: 0, behavior: "instant" });
-      const header = document.querySelector("header.sticky")!;
-      const inner = header.firstElementChild!;
-      const expanded = parseFloat(getComputedStyle(header).getPropertyValue("--topbar-height")) * parseFloat(getComputedStyle(document.documentElement).fontSize);
-      let stable = 0;
-      for (let frame = 0; frame < 180; frame += 1) {
-        window.dispatchEvent(new Event("scroll"));
-        await new Promise(requestAnimationFrame);
-        stable = scrollY === 0 && Math.abs(inner.getBoundingClientRect().height - expanded) < 0.1 ? stable + 1 : 0;
-        if (stable >= 4) return;
-      }
-      throw new Error("App header did not return to its expanded state");
-    });
+    // Start the first navigation at the top, beneath the real sticky bar.
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
+    await expect(page.locator("header.sticky")).toBeInViewport({ ratio: 1 });
     return selected;
   }
 
   async function settledHeaderGeometry(target: Locator) {
     return target.evaluate(async (element) => {
       const header = document.querySelector("header.sticky")!;
-      const inner = header.firstElementChild!;
       const actions = element.closest("section")!.querySelector(".sticky")!;
       const main = header.nextElementSibling!;
-      const expanded = parseFloat(getComputedStyle(header).getPropertyValue("--topbar-height")) * parseFloat(getComputedStyle(document.documentElement).fontSize);
       let previous = "", stable = 0;
       const frames = [];
       for (let frame = 0; frame < 180; frame += 1) {
         await new Promise(requestAnimationFrame);
         const value = { top: element.getBoundingClientRect().top, barBottom: actions.getBoundingClientRect().bottom,
-          headerHeight: header.getBoundingClientRect().height, innerHeight: inner.getBoundingClientRect().height,
+          headerHeight: header.getBoundingClientRect().height, headerBottom: header.getBoundingClientRect().bottom,
+          barTop: actions.getBoundingClientRect().top,
           mainDocumentTop: main.getBoundingClientRect().top + scrollY, scrollY };
         frames.push(value);
         const signature = JSON.stringify(value);
         stable = signature === previous ? stable + 1 : 0;
         previous = signature;
-        if (stable >= 4 && value.innerHeight < expanded - 1) return { ...value, frames };
+        if (stable >= 4 && value.scrollY > 0) return { ...value, frames };
       }
-      throw new Error("Compacted app header and loaded-content geometry did not settle");
+      throw new Error("Sticky app header and loaded-content geometry did not settle");
     });
   }
 
-  test("keeps the first source jump visible while the app header compacts", async ({ page }, testInfo) => {
+  test("keeps the first source jump visible beneath the sticky app header", async ({ page }, testInfo) => {
     const selected = await prepareHeaderReader(page);
     expect(await page.evaluate(() => scrollY)).toBe(0);
     await page.getByRole("combobox", { name: "Jump to loaded content", exact: true }).selectOption("reply-long");
@@ -198,40 +192,37 @@ test.describe("loaded-content navigation beneath the real app header", () => {
     await expect(target).toBeFocused();
     const geometry = await settledHeaderGeometry(target);
     await testInfo.attach("first-jump-header-geometry", { body: JSON.stringify(geometry, null, 2), contentType: "application/json" });
-    expect(geometry.top, "the focused source heading clears the actions after header compaction").toBeGreaterThanOrEqual(geometry.barBottom);
+    expect(geometry.barTop).toBeGreaterThanOrEqual(geometry.headerBottom);
+    expect(geometry.top, "the focused source heading clears the sticky actions").toBeGreaterThanOrEqual(geometry.barBottom);
     expect(geometry.top).toBeLessThan(900);
     await expect(selected).toBeChecked();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test("keeps document flow stable and the compact header's transparent strip click-through", async ({ page }, testInfo) => {
+  test("keeps document flow stable and the area below the sticky header interactive", async ({ page }, testInfo) => {
     await prepareHeaderReader(page);
     const before = await page.locator("header.sticky").evaluate((header) => ({
       outerHeight: header.getBoundingClientRect().height,
-      innerHeight: header.firstElementChild!.getBoundingClientRect().height,
       mainDocumentTop: header.nextElementSibling!.getBoundingClientRect().top + scrollY,
     }));
     await page.evaluate(() => window.scrollTo({ top: 1000, behavior: "instant" }));
     const after = await settledHeaderGeometry(page.locator("#content-reply-long"));
     const hits = await page.locator("header.sticky").evaluate((header) => {
       const outer = header.getBoundingClientRect();
-      const inner = header.firstElementChild!;
-      const chrome = inner.getBoundingClientRect();
-      const button = inner.querySelector("button")!;
+      const button = header.querySelector("button")!;
       const control = button.getBoundingClientRect();
-      const stripY = (chrome.bottom + outer.bottom) / 2;
-      const stripHit = document.elementFromPoint(chrome.left + chrome.width / 2, stripY);
+      const stripHit = document.elementFromPoint(outer.left + outer.width / 2, outer.bottom + 1);
       const controlHit = document.elementFromPoint(control.left + control.width / 2, control.top + control.height / 2);
-      return { stripHeight: outer.bottom - chrome.bottom, stripHitsHeader: stripHit !== null && header.contains(stripHit),
+      return { stripHitsHeader: stripHit !== null && header.contains(stripHit),
         stripHasUnderlyingElement: stripHit !== null, innerControlReceivesHit: controlHit !== null && button.contains(controlHit) };
     });
     await testInfo.attach("header-flow-and-hit-testing", { body: JSON.stringify({ before, after, hits }, null, 2), contentType: "application/json" });
-    expect.soft(after.innerHeight).toBeLessThan(before.innerHeight);
-    expect.soft(after.mainDocumentTop, "compaction preserves the document coordinates used by source navigation").toBe(before.mainDocumentTop);
+    expect.soft(after.headerBottom).toBe(after.headerHeight);
+    expect.soft(after.mainDocumentTop, "scrolling preserves the document coordinates used by source navigation").toBe(before.mainDocumentTop);
     expect.soft(after.headerHeight).toBe(before.outerHeight);
-    expect.soft(hits.stripHeight).toBeGreaterThan(0);
+    expect.soft(after.barTop).toBeGreaterThanOrEqual(after.headerBottom);
     expect.soft(hits.stripHasUnderlyingElement).toBe(true);
-    expect.soft(hits.stripHitsHeader, "the transparent compacted strip does not intercept page input").toBe(false);
+    expect.soft(hits.stripHitsHeader, "the sticky header does not intercept input below its bottom edge").toBe(false);
     expect(hits.innerControlReceivesHit).toBe(true);
   });
 });
@@ -240,9 +231,9 @@ test("wraps an unbroken captured prose token without widening the mobile reader"
   const token = "x".repeat(300);
   let mediaType = "text/plain";
   await page.route("**/sessions/selected-demo/contents**", async (route) => {
-    if (!new URL(route.request().url()).pathname.endsWith("/contents")) return route.fallback();
+    if (!new URL(route.request().url()).pathname.endsWith("/contents/window")) return route.fallback();
     const response = await route.fetch();
-    const contents = await response.json() as SessionContentPage;
+    const contents = await response.json() as SessionContentWindow;
     await route.fulfill({ response, json: { ...contents, items: contents.items.map((item) => item.id === "reply-long"
       ? { ...item, media_type: mediaType, byte_count: token.length, original_byte_count: token.length, coverage: "captured", coverage_reason: null, preview: { text: token, truncated: false } }
       : item) } });
@@ -264,16 +255,16 @@ for (const width of [375, 1512]) {
   test(`keeps long tool arguments inside the reader without losing their text at ${width}px`, async ({ page }, testInfo) => {
     const argumentsText = JSON.stringify({ command: "inspect", argument: "synthetic-argument-".repeat(300) + "🧭 END" });
     await page.route("**/sessions/selected-demo/contents**", async (route) => {
-      if (!new URL(route.request().url()).pathname.endsWith("/contents")) return route.fallback();
+      if (!new URL(route.request().url()).pathname.endsWith("/contents/window")) return route.fallback();
       const response = await route.fetch();
-      const contents = await response.json() as SessionContentPage;
+      const contents = await response.json() as SessionContentWindow;
       await route.fulfill({ response, json: { ...contents, items: contents.items.map((item) => item.id === "tool-input"
         ? { ...item, byte_count: Buffer.byteLength(argumentsText), original_byte_count: Buffer.byteLength(argumentsText), preview: { text: argumentsText, truncated: false } }
         : item) } });
     });
     await page.setViewportSize({ width, height: 900 });
     await page.goto("/e2e/fixtures/session-excerpt.html?locale=en&theme=light");
-    const selected = page.getByRole("checkbox", { name: "Select You, source item 1", exact: true });
+    const selected = page.getByRole("checkbox", { name: "Select Prompt, source item 1", exact: true });
     await selected.press("Space");
     const call = page.locator("#content-tool-input");
     const toggle = call.getByRole("button", { name: /^Tool call call-fixture/ });
@@ -328,11 +319,7 @@ async function serveNoteDestinations(page: Page) {
   let response: "rejected" | "saved" = "rejected";
   await page.route("**/api/**", async (route) => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname.endsWith("/sessions/selected-demo/contents")) {
-      const actual = await route.fetch();
-      const contents = await actual.json() as SessionContentPage;
-      await route.fulfill({ response: actual, json: { ...contents, items: contents.items.map((item) => ({ ...item, sha256: "a".repeat(64) })) } });
-    } else if (pathname === "/api/workspaces") await route.fulfill({ json: [workspace] });
+    if (pathname === "/api/workspaces") await route.fulfill({ json: [workspace] });
     else if (pathname === "/api/me") await route.fulfill({ json: { id: "owner", name: "Owner", email: "owner@example.test" } });
     else if (pathname.endsWith("/members")) await route.fulfill({ json: [{ user_id: "owner", role: "owner" }] });
     else if (pathname === "/api/workspaces/touch-targets/boards") await route.fulfill({ json: [board] });
@@ -350,7 +337,7 @@ for (const width of [375, 639]) {
     const destination = await serveNoteDestinations(page);
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/e2e/fixtures/session-excerpt.html?locale=en&theme=light");
-    const first = page.getByRole("checkbox", { name: "Select You, source item 1", exact: true });
+    const first = page.getByRole("checkbox", { name: "Select Prompt, source item 1", exact: true });
     const selectionTarget = page.locator("label").filter({ has: first });
     await expect(selectionTarget).toBeVisible();
     await selectionTarget.scrollIntoViewIfNeeded();

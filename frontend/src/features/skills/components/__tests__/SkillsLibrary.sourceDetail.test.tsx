@@ -19,6 +19,7 @@ vi.mock("@/hooks/useWorkspaceAdmin", () => ({
 import {
   ANTHROPIC_SOURCE,
   PINNED_SOURCE,
+  findRow,
   findRowItem,
   renderLibrary,
   stubLibrary,
@@ -96,8 +97,13 @@ describe("SkillsLibrary suggested source detail", () => {
     const row = await findRowItem("sources", PINNED_SOURCE.name);
 
     expect(within(pane).queryByRole("tooltip")).not.toBeInTheDocument();
-    // Browse is the row's only control.
-    expect(within(row).getAllByRole("button")).toHaveLength(1);
+    // Beside the row's own button, Browse is its only control.
+    const rowButton = await findRow("sources", PINNED_SOURCE.name);
+    expect(
+      within(row)
+        .getAllByRole("button")
+        .filter((button) => button !== rowButton),
+    ).toHaveLength(1);
   });
 
   it("starts an import from Browse skills in the pane", async () => {

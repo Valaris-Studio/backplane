@@ -3,6 +3,7 @@
 
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { Figure } from "@/components/signal";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import type { SessionPeriodSummary } from "@/types/agent-session";
 import { formatTokens, formatUsd, formatWallTime } from "../utils/format";
@@ -53,28 +54,27 @@ export function PeriodTotals({ summary, periodPhrase, partial }: PeriodTotalsPro
     // Three cells on a phone: count, wall time and the first cost basis.
     const cells = [facts[0], facts[1], costs[0] ?? facts[2]].filter((cell) => cell !== undefined);
     return (
-      <div role="group" aria-label={label} className="flex w-full basis-full flex-col gap-1.5">
-        <dl className="grid w-full grid-cols-3 divide-x divide-border overflow-hidden rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-1)]">
+      <div role="group" aria-label={label} className="flex w-full basis-full flex-col gap-1">
+        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px] text-ink-2">
           {cells.map((cell) => (
-            <div key={cell.key} className="flex flex-col-reverse px-3 py-2">
-              <dt className="text-[0.75rem] text-muted-foreground">{cell.label}</dt>
-              <dd className="font-display text-lg font-bold tabular-nums tracking-[-0.03em]">{cell.value}</dd>
-            </div>
+            <span key={cell.key} className="whitespace-nowrap">
+              <Figure className="font-bold text-foreground">{cell.value}</Figure> {cell.label}
+            </span>
           ))}
-        </dl>
-        {notes.length ? <p className="text-[0.75rem] text-muted-foreground">{notes.join(" ")}</p> : null}
+        </p>
+        {notes.length ? <p className="text-xs text-ink-2">{notes.join(" ")}</p> : null}
       </div>
     );
   }
 
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[0.88rem] text-muted-foreground">
+    <div role="group" aria-label={label} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[13.5px] text-ink-2">
       {facts.map((fact) => (
-        <span key={fact.key}>
-          <b className="text-[1.02rem] font-bold tabular-nums text-foreground">{fact.value}</b> {fact.label}
+        <span key={fact.key} className="whitespace-nowrap">
+          <Figure className="text-[13px] font-bold text-foreground">{fact.value}</Figure> {fact.label}
         </span>
       ))}
-      {notes.length ? <span className="text-[0.78rem]">{notes.join(" ")}</span> : null}
+      {notes.length ? <span className="text-xs">{notes.join(" ")}</span> : null}
     </div>
   );
 }

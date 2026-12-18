@@ -3,14 +3,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Check, Copy, KeyRound } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { fadeInUp } from "@/lib/animations";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/features/auth/components/Notice";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
 import { useCreateApiKey } from "@/features/settings/api/use-api-keys";
 import type { ApiKey } from "@/types/api-key";
@@ -28,7 +28,7 @@ function defaultKeyName(name?: string, email?: string): string {
   const firstName = name?.trim().split(/\s+/)[0];
   const fallback = email?.split("@")[0];
   const identity = firstName || fallback;
-  return identity ? `claude-code — ${identity}` : "claude-code";
+  return identity ? `claude-code (${identity})` : "claude-code";
 }
 
 export function StepKey({
@@ -90,9 +90,7 @@ export function StepKey({
 
   return (
     <div className="space-y-4" data-testid="wizard-step-key">
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        {t("mcpOnboarding.keyIntro")}
-      </p>
+      <p className="text-body text-ink-2">{t("mcpOnboarding.keyIntro")}</p>
 
       {existingKeys.length > 0 ? (
         <ExistingKeys
@@ -113,22 +111,18 @@ export function StepKey({
             create();
           }}
         >
-          <div className="flex items-start gap-2 rounded-[var(--radius-md)] border border-border/60 bg-muted/30 px-3 py-2.5">
-            <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t("mcpOnboarding.keyIdentityHint")}
-            </p>
-          </div>
           <div>
             <label
               htmlFor="wizard-key-name"
-              className="mb-1.5 block text-sm font-medium text-foreground"
+              className="mb-[6px] block text-small font-semibold text-foreground"
             >
               {t("mcpOnboarding.keyNameLabel")}
             </label>
             <Input
               id="wizard-key-name"
               data-testid="wizard-key-name"
+              aria-describedby="wizard-key-name-hint"
+              className="h-[40px] text-body md:text-body"
               value={name}
               onChange={(event) => {
                 setNameEdited(true);
@@ -136,16 +130,12 @@ export function StepKey({
               }}
               placeholder={t("mcpOnboarding.keyNamePlaceholder")}
             />
+            <p id="wizard-key-name-hint" className="mt-[6px] text-fine text-muted-foreground">
+              {t("mcpOnboarding.keyIdentityHint")}
+            </p>
           </div>
           {createKey.isError ? (
-            <p
-              data-testid="wizard-key-error"
-              role="alert"
-              className="flex items-start gap-2 text-sm leading-relaxed text-destructive"
-            >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-              {t("mcpOnboarding.keyCreateError")}
-            </p>
+            <Notice testId="wizard-key-error">{t("mcpOnboarding.keyCreateError")}</Notice>
           ) : null}
           <Button
             type="submit"
@@ -164,7 +154,7 @@ export function StepKey({
           type="button"
           onClick={() => setCreatingNew(true)}
           data-testid="wizard-create-new-key"
-          className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="rounded-sm text-body font-medium text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("mcpOnboarding.keyCreateNewAction")}
         </button>
@@ -194,49 +184,49 @@ function ExistingKeys({
   const { t } = useTranslation();
 
   return (
-    <div className="space-y-2">
-      <h3 className="text-sm font-semibold text-foreground">
+    <div>
+      <h3 className="font-display text-lead leading-[21px] font-semibold text-foreground">
         {t("mcpOnboarding.keyExistingHeading")}
       </h3>
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-1 text-small text-muted-foreground">
         {t("mcpOnboarding.keyExistingHint")}
       </p>
-      <ul className="space-y-1.5">
-        {keys.map((key) => (
-          <li key={key.id}>
-            <button
-              type="button"
-              onClick={() => onPick(key)}
-              data-testid={`wizard-pick-key-${key.id}`}
-              aria-pressed={selectedId === key.id}
-              className={cn(
-                "flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border px-3 py-2 text-left transition-colors",
-                selectedId === key.id
-                  ? "border-primary/50 bg-primary/5"
-                  : "border-border/60 hover:border-border",
-              )}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-foreground">
-                  {key.name}
+      <ul role="list" className="mt-2.5 border-t border-border">
+        {keys.map((key) => {
+          const picked = selectedId === key.id;
+          return (
+            <li key={key.id} className="border-b border-border">
+              {/* The pick shows by fill, control boundary and weight, plus the check. */}
+              <button
+                type="button"
+                onClick={() => onPick(key)}
+                data-testid={`wizard-pick-key-${key.id}`}
+                aria-pressed={picked}
+                className={cn(
+                  "flex min-h-[44px] w-full items-center justify-between gap-3 rounded-sm px-2.5 py-2 text-left transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  picked ? "bg-surface-2 shadow-[inset_0_0_0_1px_var(--color-control)]" : "hover:bg-surface-1",
+                )}
+              >
+                <span className="min-w-0">
+                  <span className={cn("block truncate text-body text-foreground", picked ? "font-bold" : "font-medium")}>
+                    {key.name}
+                  </span>
+                  <span className="block font-data text-figure tracking-[-0.01em] text-muted-foreground">
+                    {key.key_prefix}…
+                  </span>
                 </span>
-                <span className="block font-mono text-xs text-muted-foreground">
-                  {key.key_prefix}…
+                <span className="flex shrink-0 items-center gap-2">
+                  <span className="text-small text-muted-foreground">
+                    {t("mcpOnboarding.keyCreatedOn", {
+                      date: formatDate(key.created_at),
+                    })}
+                  </span>
+                  {picked ? <Check className="size-4 text-foreground" aria-hidden /> : null}
                 </span>
-              </span>
-              <span className="flex items-center gap-2 shrink-0">
-                <span className="text-xs text-muted-foreground">
-                  {t("mcpOnboarding.keyCreatedOn", {
-                    date: formatDate(key.created_at),
-                  })}
-                </span>
-                {selectedId === key.id ? (
-                  <Check className="h-4 w-4 text-primary" aria-hidden />
-                ) : null}
-              </span>
-            </button>
-          </li>
-        ))}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
@@ -246,16 +236,8 @@ function RevealedKey({ rawKey }: { rawKey: string }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const revealRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => () => clearTimeout(resetTimer.current), []);
-
-  // The form → key swap is the step's one-time reveal; bridge it instead of
-  // teleporting.
-  useEffect(() => {
-    if (!revealRef.current) return;
-    fadeInUp(revealRef.current, { offset: 6, duration: 0.2 });
-  }, []);
 
   const copy = async () => {
     const copiedSuccessfully = await copyTextToClipboard(rawKey);
@@ -265,14 +247,14 @@ function RevealedKey({ rawKey }: { rawKey: string }) {
   };
 
   return (
-    <div ref={revealRef} className="space-y-3">
-      <h3 className="text-sm font-semibold text-foreground">
+    <div className="space-y-3">
+      <h3 className="font-display text-lead leading-[21px] font-semibold text-foreground">
         {t("mcpOnboarding.keyRevealTitle")}
       </h3>
       <div className="flex items-center gap-2">
         <code
           data-testid="wizard-raw-key"
-          className="flex-1 overflow-x-auto rounded-[var(--radius-sm)] border border-border/70 bg-[color:var(--color-surface-1)] px-3 py-2.5 font-mono text-xs select-all"
+          className="flex-1 overflow-x-auto rounded-sm bg-surface-1 px-3 py-2.5 font-mono text-figure select-all shadow-[inset_0_0_0_1px_var(--color-control)]"
         >
           {rawKey}
         </code>
@@ -280,20 +262,18 @@ function RevealedKey({ rawKey }: { rawKey: string }) {
           variant="outline"
           size="icon"
           onClick={copy}
-          className="shrink-0"
+          className="size-[40px] shrink-0"
           aria-label={t("a11y.mcpOnboarding.copyApiKey")}
         >
-          {copied ? (
-            <Check className="h-4 w-4 text-success motion-safe:animate-pop-in" />
-          ) : (
-            <Copy className="h-4 w-4" />
-          )}
+          {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
         </Button>
+        <span aria-live="polite" className="sr-only">
+          {copied ? t("mcpOnboarding.copied") : ""}
+        </span>
       </div>
-      <p className="flex items-start gap-2 text-sm leading-relaxed text-[color:var(--color-warning)]">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+      <Notice kind="waiting" className="text-body font-medium">
         {t("mcpOnboarding.keyRevealWarning")}
-      </p>
+      </Notice>
     </div>
   );
 }

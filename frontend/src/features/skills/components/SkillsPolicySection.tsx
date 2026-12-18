@@ -5,14 +5,6 @@ import { useId } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { GraduationCap } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -22,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { InfoTooltip } from "@/components/shared/InfoTooltip";
+import { SettingsSection } from "@/features/settings/components/SettingsSection";
 import type { SkillsPolicy } from "@/features/agents/api/pipelineConfig";
 import {
   useUpdateWorkspaceConfig,
@@ -68,56 +61,52 @@ export function SkillsPolicySection({ slug }: Props) {
     );
   }
 
+  // The help icon sits after the description, outside the title: the title
+  // names the select, and the icon must not join that name.
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-primary/10">
-            <GraduationCap className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            {/* The info icon stays outside the title: the title labels the
-                select, and the icon must not join that name. */}
-            <div className="flex items-center gap-1.5">
-              <CardTitle id={titleId}>{t("skills.policy.title")}</CardTitle>
-              <InfoTooltip text={t("skills.policy.help")} side="bottom" />
-            </div>
-            <CardDescription>{t("skills.policy.description")}</CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        {configQuery.isLoading ? (
-          <Skeleton className="h-11 w-full sm:max-w-sm" />
-        ) : (
-          <>
-            <Select value={shownPolicy} onValueChange={savePolicy}>
-              <SelectTrigger
-                aria-labelledby={titleId}
-                disabled={!isAdmin || updateConfig.isPending}
-                className="sm:max-w-sm"
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SKILLS_POLICIES.map((policy) => (
-                  <SelectItem key={policy} value={policy}>
-                    {t(`skills.policy.options.${policy}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs leading-relaxed text-muted-foreground">
-              {t(`skills.policy.hints.${shownPolicy}`)}
+    <SettingsSection
+      id="skills-policy"
+      headingId={titleId}
+      title={t("skills.policy.title")}
+      description={
+        <p>
+          {t("skills.policy.description")}{" "}
+          <span className="inline-flex translate-y-[0.15em] align-baseline">
+            <InfoTooltip text={t("skills.policy.help")} side="bottom" />
+          </span>
+        </p>
+      }
+    >
+      {configQuery.isLoading ? (
+        <Skeleton className="h-10 w-full sm:max-w-sm" />
+      ) : (
+        <div className="space-y-2">
+          <Select value={shownPolicy} onValueChange={savePolicy}>
+            <SelectTrigger
+              aria-labelledby={titleId}
+              disabled={!isAdmin || updateConfig.isPending}
+              className="sm:max-w-sm"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {SKILLS_POLICIES.map((policy) => (
+                <SelectItem key={policy} value={policy}>
+                  {t(`skills.policy.options.${policy}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="max-w-[65ch] text-small text-ink-2">
+            {t(`skills.policy.hints.${shownPolicy}`)}
+          </p>
+          {!isAdmin && (
+            <p className="max-w-[65ch] text-small text-muted-foreground">
+              {t("skills.policy.adminOnly")}
             </p>
-            {!isAdmin && (
-              <p className="text-xs leading-relaxed text-muted-foreground">
-                {t("skills.policy.adminOnly")}
-              </p>
-            )}
-          </>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </div>
+      )}
+    </SettingsSection>
   );
 }

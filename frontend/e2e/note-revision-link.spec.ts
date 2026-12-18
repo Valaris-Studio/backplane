@@ -3,24 +3,31 @@
 
 import { expect, test, type Page } from "@playwright/test";
 import { publicationOwner, publicationRoute } from "./fixtures/uxc-publication-fixture";
-import { historyNote, installHistoryFixture } from "./note-history-fixtures";
+import { historyNote, installHistoryFixture, revisionDetail } from "./note-history-fixtures";
 
 test.use({ storageState: { cookies: [], origins: [] }, serviceWorkers: "block" });
 
 const noteURL = `${publicationRoute}?note=${historyNote.id}`;
 const savedParagraph = (revision: number) => `Synthetic long note paragraph 1: revision ${revision}.`;
 
+// A note link opens the note for reading; "Edit" turns the same sheet into the editor.
+const readingSheet = (page: Page, revision: number) =>
+  page.getByRole("dialog", { name: `Note ${revisionDetail(revision).title}`, exact: true });
+
 async function plainNoteAt(page: Page, currentRevision: number) {
   const fixture = await installHistoryFixture(page, "en", { currentRevision, workspaceScoped: true });
   await page.goto(noteURL);
-  const editor = page.locator(".tiptap[contenteditable=true]");
-  await expect(editor).toContainText(savedParagraph(currentRevision));
+  await expect(readingSheet(page, currentRevision)).toContainText(savedParagraph(currentRevision));
   return fixture;
 }
 
 test("ordinary note links keep opening the current saved body", async ({ page }) => {
   const fixture = await plainNoteAt(page, 3);
-  await expect(page.locator(".tiptap[contenteditable=true]")).not.toContainText(savedParagraph(2));
+  await expect(readingSheet(page, 3)).not.toContainText(savedParagraph(2));
+  await readingSheet(page, 3).getByRole("button", { name: "Edit", exact: true }).click();
+  const editor = page.locator(".tiptap[contenteditable=true]");
+  await expect(editor).toContainText(savedParagraph(3));
+  await expect(editor).not.toContainText(savedParagraph(2));
   expect(fixture.unexpected).toEqual([]);
 });
 

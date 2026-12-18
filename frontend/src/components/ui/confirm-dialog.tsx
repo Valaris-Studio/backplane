@@ -79,7 +79,7 @@ export function ConfirmDialog({
           <div className="space-y-2">
             <label
               htmlFor={inputId}
-              className="text-sm font-medium text-muted-foreground"
+              className="text-small font-semibold text-ink-2"
             >
               {requirePhraseLabel}
             </label>

@@ -3,24 +3,16 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Github,
-  GitBranch,
-  HelpCircle,
-  Trash2,
-  XCircle,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Github, GitBranch } from "lucide-react";
+import { Lamp, Row, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { formatExactDateTime, formatShortDate } from "@/lib/format";
 import {
   useDeleteGitConnection,
   useVerifyGitConnection,
 } from "../api/use-git-connections";
 import { formatScopeList } from "../utils/format-scope";
+import { CONNECTION_HEALTH_LAMP, resolveConnectionHealth } from "../utils/connection-health";
 import { GitHubTokenGuidance } from "./GitHubTokenGuidance";
 import type {
   GitConnection,
@@ -46,53 +38,6 @@ const PROVIDER_ICONS: Record<GitProvider, typeof Github> = {
   other: GitBranch,
 };
 
-type HealthState =
-  | "healthy"
-  | "scopesUnconfirmed"
-  | "failing"
-  | "unverified";
-
-// Health is read straight off the row the server last wrote — no client timers,
-// no inference. `last_error` outranks `last_verified_at` because a connection
-// that verified once and failed since is broken NOW, and an operator reading
-// "working" on a dead credential is worse than no chip at all.
-const HEALTH_STYLES: Record<
-  HealthState,
-  { className: string; Icon: typeof CheckCircle2 }
-> = {
-  healthy: {
-    className:
-      "border-transparent bg-success/16 text-[color:var(--color-success-foreground)]",
-    Icon: CheckCircle2,
-  },
-  scopesUnconfirmed: {
-    className:
-      "border-transparent bg-warning/18 text-[color:var(--color-warning-foreground)]",
-    Icon: AlertTriangle,
-  },
-  failing: {
-    className:
-      "border-transparent bg-destructive/14 text-[color:var(--color-error-foreground)]",
-    Icon: AlertTriangle,
-  },
-  unverified: {
-    className: "border-border/70 bg-muted/40 text-muted-foreground",
-    Icon: HelpCircle,
-  },
-};
-
-function resolveHealth(connection: GitConnection): HealthState {
-  if (connection.last_error) return "failing";
-  // Explicitly false only: null means no probe ever assessed the scopes, and
-  // warning on that would flag every row written before the verdict existed.
-  if (connection.scopes_confirmed === false) return "scopesUnconfirmed";
-  return connection.last_verified_at ? "healthy" : "unverified";
-}
-
-function formatConnectedAt(iso: string): string {
-  return formatDate(iso);
-}
-
 function shortenUuid(uuid: string): string {
   return uuid.slice(0, 8);
 }
@@ -110,12 +55,18 @@ export function ConnectionRow({
   const verifyConnection = useVerifyGitConnection(slug);
 
   const ProviderIcon = PROVIDER_ICONS[connection.provider] ?? GitBranch;
+  const name = connection.account_login;
   const connectedByName =
     resolveUserName?.(connection.connected_by) ??
     shortenUuid(connection.connected_by);
   const scopesLabel = formatScopeList(connection.scopes);
-  const health = resolveHealth(connection);
-  const { className: healthClassName, Icon: HealthIcon } = HEALTH_STYLES[health];
+  const health = resolveConnectionHealth(connection);
+  const facts = [
+    t(`gitRepos.providers.${connection.provider}`),
+    t(`integrations.accountType.${connection.account_type}`),
+    t(`integrations.authKind.${connection.auth_kind}`),
+    scopesLabel,
+  ].filter(Boolean);
 
   async function handleConfirmDelete() {
     await deleteConnection.mutateAsync(connection.id);
@@ -130,150 +81,146 @@ export function ConnectionRow({
   }
 
   return (
-    <div
-      data-testid="integration-connection-row"
-      className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-4 py-3"
-    >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 flex-1 items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-primary/10 text-primary">
-            <ProviderIcon className="h-5 w-5" />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="truncate text-sm font-semibold text-foreground">
-                {connection.account_login}
-              </p>
-              <Badge variant="outline">
-                {t(`integrations.accountType.${connection.account_type}`)}
-              </Badge>
-              <Badge variant="outline">
-                {t(`integrations.authKind.${connection.auth_kind}`)}
-              </Badge>
-              <span
-                data-testid="connection-health-chip"
-                className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[0.67rem] font-semibold uppercase tracking-[0.16em]",
-                  healthClassName,
-                )}
-              >
-                <HealthIcon className="h-3 w-3" />
-                {t(`integrations.health.${health}`)}
+    <Row data-testid="integration-connection-row" className="py-3.5">
+      <div className="min-w-0 space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="flex min-w-0 items-center gap-2 text-row font-semibold text-foreground">
+                <ProviderIcon aria-hidden className="size-4 shrink-0 text-ink-2" />
+                <span className="truncate">{name}</span>
+              </h3>
+              <span data-testid="connection-health-chip" className="text-small">
+                <StatusLabel kind={CONNECTION_HEALTH_LAMP[health]}>
+                  {t(`integrations.health.${health}`)}
+                </StatusLabel>
               </span>
             </div>
+            <p className="flex flex-wrap gap-x-2 text-small text-ink-2">
+              {facts.map((fact, index) => (
+                <span key={fact} className="inline-flex gap-x-2">
+                  {index > 0 ? <span aria-hidden className="text-muted-foreground">·</span> : null}
+                  <span>{fact}</span>
+                </span>
+              ))}
+            </p>
             {connection.base_url ? (
-              <p className="truncate text-xs text-muted-foreground">
+              <p className="truncate font-data text-figure text-ink-2">
                 {connection.base_url}
               </p>
             ) : null}
-            {scopesLabel ? (
-              <p className="text-xs text-muted-foreground">{scopesLabel}</p>
-            ) : null}
-            <p className="text-xs text-muted-foreground">
+            <p className="text-small text-muted-foreground" title={formatExactDateTime(connection.created_at)}>
               {t("integrations.connectedBy", {
                 name: connectedByName,
-                date: formatConnectedAt(connection.created_at),
+                date: formatShortDate(connection.created_at),
               })}
+              <span className="sr-only"> ({formatExactDateTime(connection.created_at)})</span>
             </p>
             {connection.last_error ? (
-              <p className="text-xs text-destructive">{connection.last_error}</p>
+              <div className="max-w-[65ch] space-y-0.5 pt-1 text-small">
+                <p className="text-failure">{connection.last_error}</p>
+                <p className="text-ink-2">{t("integrations.failingRecovery")}</p>
+              </div>
             ) : null}
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {isAdmin && confirming ? (
+              <>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={handleConfirmDelete}
+                  disabled={deleteConnection.isPending}
+                >
+                  {t("integrations.deleteConnection")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setConfirming(false)}
+                  disabled={deleteConnection.isPending}
+                >
+                  {t("common.cancel")}
+                </Button>
+              </>
+            ) : (
+              <>
+                {/* Visible-but-disabled for members (matching the panel CTAs);
+                    delete stays admin-only hidden — a control you can never
+                    use for a destructive act is noise, not information. */}
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleVerify}
+                  disabled={!isAdmin || verifyConnection.isPending}
+                  aria-label={t(
+                    verifyConnection.isPending ? "integrations.verifyingNamed" : "integrations.verifyNamed",
+                    { name },
+                  )}
+                >
+                  {verifyConnection.isPending
+                    ? t("integrations.verifying")
+                    : t("integrations.verify")}
+                </Button>
+                {isAdmin ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setConfirming(true)}
+                    aria-label={t("integrations.disconnectNamed", { name })}
+                  >
+                    {t("integrations.deleteConnection")}
+                  </Button>
+                ) : null}
+              </>
+            )}
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          {isAdmin && confirming ? (
-            <>
-              <Button
-                variant="destructive"
-                size="sm"
-                onClick={handleConfirmDelete}
-                disabled={deleteConnection.isPending}
-              >
-                {t("integrations.deleteConnection")}
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setConfirming(false)}
-                disabled={deleteConnection.isPending}
-              >
-                {t("common.cancel")}
-              </Button>
-            </>
-          ) : (
-            <>
-              {/* Visible-but-disabled for members (matching the panel CTAs);
-                  delete stays admin-only hidden — a control you can never
-                  use for a destructive act is noise, not information. */}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleVerify}
-                disabled={!isAdmin || verifyConnection.isPending}
-              >
-                {verifyConnection.isPending
-                  ? t("integrations.verifying")
-                  : t("integrations.verify")}
-              </Button>
-              {isAdmin ? (
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setConfirming(true)}
-                  className="text-muted-foreground hover:text-destructive"
-                  aria-label={t("integrations.deleteConnection")}
+        {connection.provider === "github" &&
+        connection.auth_kind === "pat" &&
+        connection.scopes_confirmed === false ? (
+          <GitHubTokenGuidance headingLevel="h4" />
+        ) : null}
+
+        {checks ? (
+          <div className="space-y-2 border-l border-control pl-4">
+            <h4 className="text-small font-semibold text-ink-2">
+              {t("integrations.checksTitle")}
+            </h4>
+            <ul role="list" className="space-y-2">
+              {checks.map((check) => (
+                <li
+                  key={check.name}
+                  data-testid="connection-check"
+                  data-ok={check.ok}
+                  className="flex items-start gap-2 text-small"
                 >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              ) : null}
-            </>
-          )}
-        </div>
+                  <Lamp kind={check.ok ? "done" : "failure"} className="mt-[0.3em]" />
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-semibold text-foreground">
+                      {/* Backend check names use ":" (scope:repo), which is
+                          i18next's NAMESPACE separator — keys hold "_" and the
+                          name is normalized here, or lookup silently falls
+                          through to the raw key. */}
+                      {t(
+                        `integrations.checkName.${check.name.replace(/:/g, "_")}`,
+                        { defaultValue: check.name },
+                      )}
+                      <span className="sr-only">
+                        {", "}
+                        {t(check.ok ? "integrations.checkPassed" : "integrations.checkFailed")}
+                      </span>
+                    </p>
+                    <p className={check.ok ? "text-ink-2" : "text-failure"}>{check.guidance}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
-
-      {connection.provider === "github" &&
-      connection.auth_kind === "pat" &&
-      connection.scopes_confirmed === false ? (
-        <GitHubTokenGuidance />
-      ) : null}
-
-      {checks ? (
-        <div className="space-y-2 rounded-[var(--radius-md)] border border-border/60 bg-background/60 px-4 py-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-            {t("integrations.checksTitle")}
-          </p>
-          <ul className="space-y-2">
-            {checks.map((check) => (
-              <li
-                key={check.name}
-                data-testid="connection-check"
-                data-ok={check.ok}
-                className="flex items-start gap-2 text-xs"
-              >
-                {check.ok ? (
-                  <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[color:var(--color-success-foreground)]" />
-                ) : (
-                  <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-destructive" />
-                )}
-                <div className="min-w-0 space-y-0.5">
-                  <p className="font-medium text-foreground">
-                    {/* Backend check names use ":" (scope:repo), which is
-                        i18next's NAMESPACE separator — keys hold "_" and the
-                        name is normalized here, or lookup silently falls
-                        through to the raw key. */}
-                    {t(
-                      `integrations.checkName.${check.name.replace(/:/g, "_")}`,
-                      { defaultValue: check.name },
-                    )}
-                  </p>
-                  <p className="text-muted-foreground">{check.guidance}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
-    </div>
+    </Row>
   );
 }

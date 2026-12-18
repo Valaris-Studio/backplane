@@ -1,16 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  ExternalLink,
-  GitBranch,
-  KeyRound,
-  Plus,
-  Rocket,
-  SquarePen,
-} from "lucide-react";
+import { ExternalLink, GitBranch, Plus, Rocket } from "lucide-react";
 import { CreateGitRepoDialog } from "./CreateGitRepoDialog";
 import { GitRepoEditor } from "./GitRepoEditor";
 import { RunnerConfigDialog } from "./RunnerConfigDialog";
@@ -20,22 +13,10 @@ import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { FrozenActionTooltip } from "@/features/kanban/components/FrozenActionTooltip";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Badge } from "@/components/ui/badge";
+import { Row, RowList } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Pill } from "@/components/ui/pill";
-import { Skeleton } from "@/components/ui/skeleton";
-import { scaleIn, staggerChildren } from "@/lib/animations";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import type { GitProvider, GitRepo } from "@/types/git";
-
-const providerStyles: Record<GitProvider, string> = {
-  github: "bg-muted text-foreground",
-  gitlab: "bg-[color:color-mix(in_oklab,var(--color-data-4)_20%,transparent)] text-[color:var(--color-data-4)]",
-  gitea: "bg-success/16 text-[color:var(--color-success-foreground)]",
-  bitbucket: "bg-info/16 text-[color:var(--color-info-foreground)]",
-  other: "bg-secondary text-secondary-foreground",
-};
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import type { GitRepo } from "@/types/git";
 
 interface GitRepoListProps {
   slug: string;
@@ -52,12 +33,10 @@ export function GitRepoList({ slug, boardId, isFrozen = false }: GitRepoListProp
   const [editorOpen, setEditorOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [runnerConfigOpen, setRunnerConfigOpen] = useState(false);
-  const reducedMotion = useReducedMotion();
-  const gridRef = useRef<HTMLDivElement>(null);
 
-  // Names the bound credential on the card. Returns null while connections are
+  // Names the bound credential on the row. Returns null while connections are
   // still loading or when the id points at a connection this member cannot see,
-  // so a half-loaded page never renders a misleading badge.
+  // so a half-loaded page never names a misleading credential.
   function resolveConnectionLogin(connectionId: string | null): string | null {
     if (!connectionId) return null;
     return (
@@ -66,49 +45,36 @@ export function GitRepoList({ slug, boardId, isFrozen = false }: GitRepoListProp
     );
   }
 
-  useEffect(() => {
-    if (isLoading || reducedMotion) return;
-    const tween = staggerChildren(
-      gridRef.current,
-      "[data-stagger-item]",
-      scaleIn,
-      { stagger: 0.05, duration: 0.2, maxStaggered: 12 },
-    );
-    // progress(1) BEFORE kill: the entrance starts cards at autoAlpha 0, so a
-    // bare mid-flight kill strands them invisible.
-    return () => { tween?.progress(1).kill(); };
-  }, [isLoading, reducedMotion, repos?.length]);
-
   if (isLoading) {
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <SkeletonRegion label={t("gitRepos.loading")} className="space-y-5">
+        <Skeleton className="h-[30px] w-64" />
+        <div className="border-t border-border">
           {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton
-              key={index}
-              className="h-56 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]"
-            />
+            <div key={index} className="space-y-2 border-b border-border py-3">
+              <Skeleton className="h-4 w-48" />
+              <Skeleton className="h-3 w-72 max-w-full" />
+            </div>
           ))}
         </div>
-      </div>
+      </SkeletonRegion>
     );
   }
 
   return (
-    <div className="space-y-[var(--page-section-gap)]">
+    <div className="space-y-5">
       <PageHeader
         slim
         title={t("gitRepos.title")}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button variant="outline" onClick={() => setRunnerConfigOpen(true)}>
-              <Rocket className="h-4 w-4" />
+              <Rocket aria-hidden className="h-4 w-4" />
               {t("runnerConfig.action")}
             </Button>
             <FrozenActionTooltip frozen={isFrozen}>
               <Button onClick={() => setCreateOpen(true)} disabled={isFrozen}>
-                <Plus className="h-4 w-4" />
+                <Plus aria-hidden className="h-4 w-4" />
                 {t("gitRepos.addRepo")}
               </Button>
             </FrozenActionTooltip>
@@ -118,99 +84,98 @@ export function GitRepoList({ slug, boardId, isFrozen = false }: GitRepoListProp
 
       {!repos?.length ? (
         <EmptyState
-          icon={GitBranch}
-          title={t("gitRepos.title")}
-          description={t("gitRepos.empty")}
+          title={t("gitRepos.empty")}
+          description={t("gitRepos.emptyHint")}
           action={
             <FrozenActionTooltip frozen={isFrozen}>
               <Button
-                size="lg"
                 onClick={() => setCreateOpen(true)}
                 disabled={isFrozen}
               >
-                <Plus className="h-4 w-4" />
+                <Plus aria-hidden className="h-4 w-4" />
                 {t("gitRepos.addRepo")}
               </Button>
             </FrozenActionTooltip>
           }
         />
       ) : (
-        <div
-          ref={gridRef}
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3"
-        >
-          {repos.map((repo) => (
-            <button
-              key={repo.id}
-              type="button"
-              data-stagger-item
-              onClick={() => {
-                setSelectedRepo(repo);
-                setEditorOpen(true);
-              }}
-              className="text-left"
-            >
-              <Card className="group h-full border-border/75 hover:-translate-y-1 hover:border-primary/20 hover:shadow-panel">
-                <CardHeader className="gap-5">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-cap)] bg-primary/10 text-primary shadow-soft">
-                      <GitBranch className="h-5 w-5" />
-                    </div>
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full border border-border/70 bg-card/70 text-muted-foreground opacity-0 transition-all duration-200 group-hover:opacity-100">
-                      <SquarePen className="h-4 w-4" />
-                    </div>
-                  </div>
-
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <CardTitle className="line-clamp-2 text-lg">
-                        {repo.name}
-                      </CardTitle>
-                      <Pill className={providerStyles[repo.provider]}>
-                        {t(`gitRepos.providers.${repo.provider}`)}
-                      </Pill>
-                    </div>
-
-                    <a
-                      href={repo.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
-                      onClick={(event) => event.stopPropagation()}
+        <RowList role="list" aria-label={t("gitRepos.title")} className="border-t border-border">
+          {repos.map((repo) => {
+            const connectionLogin = resolveConnectionLogin(repo.connection_id);
+            const factsId = `git-repo-${repo.id}-facts`;
+            const descriptionId = `git-repo-${repo.id}-description`;
+            const addressId = `git-repo-${repo.id}-address`;
+            const provider = t(`gitRepos.providers.${repo.provider}`);
+            // The button is named by the name it shows; everything else the row shows reaches assistive technology as its description.
+            const rowDescription = [factsId, repo.description ? descriptionId : null, addressId]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <Row key={repo.id}>
+                {/* The edit button is the row; the repository's own link sits beside it. */}
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-center gap-x-6 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)]">
+                  <div className="relative min-h-[44px] min-w-0 py-2.5 sm:pr-2">
+                    {/* Its ::after stretches the hit area over the facts below it. */}
+                    <button
+                      type="button"
+                      aria-describedby={rowDescription}
+                      onClick={() => {
+                        setSelectedRepo(repo);
+                        setEditorOpen(true);
+                      }}
+                      className="block text-left text-row font-semibold break-words text-foreground after:absolute after:inset-0 after:rounded-sm focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
                     >
-                      {repo.url}
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant="outline">
-                        <GitBranch className="h-3 w-3" />
-                        {repo.default_branch}
-                      </Badge>
-                      {/* Only shown when bound — an unbound repo falls back to
-                          the platform token, which is the silent default and
-                          needs no badge of its own. */}
-                      {resolveConnectionLogin(repo.connection_id) ? (
-                        <Badge variant="outline">
-                          <KeyRound className="h-3 w-3" />
-                          {t("gitRepos.connectionBadge", {
-                            login: resolveConnectionLogin(repo.connection_id),
-                          })}
-                        </Badge>
+                      <span className="sr-only">{t("common.edit")}</span>{" "}
+                      {repo.name}
+                    </button>
+                    <span
+                      id={factsId}
+                      className="mt-0.5 flex flex-wrap items-baseline gap-x-2 text-small text-ink-2"
+                    >
+                      <span>{provider}</span>
+                      <span aria-hidden className="text-muted-foreground">·</span>
+                      <span className="inline-flex items-baseline gap-1">
+                        <GitBranch aria-hidden className="size-3 self-center text-muted-foreground" />
+                        <span className="font-data text-figure">{repo.default_branch}</span>
+                      </span>
+                      {/* Only named when bound: an unbound repo falls back to
+                          the platform token, which is the silent default. */}
+                      {connectionLogin ? (
+                        <>
+                          <span aria-hidden className="text-muted-foreground">·</span>
+                          <span>{t("gitRepos.connectionBadge", { login: connectionLogin })}</span>
+                        </>
                       ) : null}
-                    </div>
-
+                    </span>
                     {repo.description ? (
-                      <CardDescription className="line-clamp-2">
+                      <span
+                        id={descriptionId}
+                        className="mt-0.5 line-clamp-2 block max-w-[70ch] text-small text-muted-foreground"
+                      >
                         {repo.description}
-                      </CardDescription>
+                      </span>
                     ) : null}
                   </div>
-                </CardHeader>
-              </Card>
-            </button>
-          ))}
-        </div>
+                  <a
+                    href={repo.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mb-2 inline-flex min-h-[44px] max-w-full min-w-0 items-center gap-1 justify-self-start rounded-sm font-data text-figure text-ink-2 underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:mb-0 sm:justify-self-end"
+                  >
+                    {/* The name says what the link does and still holds the address shown, scheme included. */}
+                    <span className="sr-only">
+                      {t("gitRepos.openNamed", { name: repo.name, provider })}{" "}
+                    </span>
+                    <span id={addressId} className="truncate">
+                      {repo.url}
+                    </span>
+                    <ExternalLink aria-hidden className="size-3.5 shrink-0" />
+                  </a>
+                </div>
+              </Row>
+            );
+          })}
+        </RowList>
       )}
 
       <CreateGitRepoDialog

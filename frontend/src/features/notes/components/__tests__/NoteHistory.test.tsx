@@ -6,6 +6,7 @@ import { cleanup, fireEvent } from "@testing-library/react";
 import { act, screen, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import i18n from "@/i18n/config";
 import { SUPPORTED_LANGUAGES } from "@/i18n/supported-languages";
+import { formatExactDateTime } from "@/lib/format";
 import { clearHistoryFixtures, deferred, expectReadOnly, historyName, makeNote, mountHistory,
   openHistory, OWNER, revision, selectRevision, settled } from "./note-history-fixtures";
 
@@ -24,6 +25,19 @@ afterEach(async () => {
   clearHistoryFixtures();
   stubReducedMotion(false);
   await i18n.changeLanguage("en");
+});
+
+describe("note history action", () => {
+  it("stays one line, its retention sentence behind an explanation control and as the action's description", async () => {
+    const { client } = mountHistory({ note: makeNote({ board_id: null, card_id: null }) });
+    await settled(client);
+
+    const action = screen.getByRole("button", { name: historyName() });
+    expect(action).toHaveAccessibleDescription(/earlier|previous|retained|history/i);
+    const sentence = document.getElementById(action.getAttribute("aria-describedby")!);
+    expect(sentence).toHaveClass("sr-only");
+    expect(screen.getByRole("button", { name: /deleting.*(?:current|today)|(?:current|today).*delet/i })).toBeInTheDocument();
+  });
 });
 
 describe("note history through the editor", () => {
@@ -87,7 +101,14 @@ describe("note history through the editor", () => {
     expect(await within(dialog).findByText(/Inez Soto/)).toBeVisible();
     expect(within(dialog).getByText(/MCP.*reported|reported.*MCP/i)).toBeVisible();
     expect(within(dialog).queryByText(/verified.*MCP|attested|edited in (?:the )?UI/i)).not.toBeInTheDocument();
-    expect(dialog.querySelector('time[datetime="2026-10-23T11:47:19Z"]')).toBeInTheDocument();
+    const recordedAt = dialog.querySelector('time[datetime="2026-10-23T11:47:19Z"]');
+    expect(recordedAt).toBeInTheDocument();
+    // A revision's moment is the datum itself: the exact form with seconds, as the base showed,
+    // so two revisions saved in the same minute stay apart (section 27).
+    expect(recordedAt).toHaveTextContent(formatExactDateTime("2026-10-23T11:47:19Z", { seconds: true }));
+    expect(recordedAt?.textContent).toMatch(/19/);
+    // Times and dates stay in the UI face; the data face is for figures and machine values.
+    expect(recordedAt?.className).not.toMatch(/\bfont-data\b/);
     expect(within(dialog).getAllByText(/unknown (?:author|actor)/i).length).toBeGreaterThanOrEqual(2);
     expect(within(dialog).getByText(/history (?:starts|begins)|earlier changes.*(?:not|unavailable)/i)).toBeVisible();
     expect(within(dialog).getByText(/unrecorded changes|gap in/i)).toBeVisible();
@@ -155,9 +176,12 @@ describe("note history through the editor", () => {
     const gate = deferred();
     state.listGate = gate;
     const { dialog } = await openHistory();
-    expect(within(dialog).getByRole("status")).toHaveTextContent(/load/i);
+    // The shared loading region: placeholders now, the sentence only after two seconds.
+    expect(dialog.querySelector('[aria-busy="true"]')).not.toBeNull();
     await act(async () => gate.release());
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/could not|unavailable|failed/i);
+    const failure = await within(dialog).findByRole("alert");
+    expect(failure).toHaveTextContent(/could not|unavailable|failed/i);
+    expect(within(failure).getByRole("heading", { level: 3 })).toHaveTextContent("History did not load");
     expect(within(dialog).queryByText(/no (?:history|revisions)/i)).not.toBeInTheDocument();
     expect(within(dialog).queryByText("Current saved body")).not.toBeInTheDocument();
     state.listStatus = 200;
@@ -192,6 +216,10 @@ describe("note history through the editor", () => {
     expect(within(dialog).queryByText(secret)).not.toBeInTheDocument();
     expect(JSON.stringify(client.getQueryCache().getAll().map((query) => query.state.data))).not.toContain(secret);
     expect(within(dialog).getByText(/access.*lost|no longer available|unavailable.*access/i)).toBeVisible();
+    // No access is the default shape: a heading, the sentence, and the way back.
+    expect(within(dialog).getByRole("heading", { level: 3, name: "History unavailable" })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1)!);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /history/i })).not.toBeInTheDocument());
     expectReadOnly(state);
   });
 

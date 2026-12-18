@@ -86,8 +86,6 @@ const SAMPLE_KEYS = [
   "verifyDocsLink",
   // Dashboard activation callout
   "calloutHeadline",
-  "calloutBody",
-  "calloutAction",
 ];
 
 function lookup(locale: Record<string, unknown>, path: string): unknown {

@@ -1,0 +1,45 @@
+/* Copyright (c) 2026 Valaris Studio
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Panel width is independent of the viewport. Retain the table's semantics
+   and add detail only where the actual column has room. */
+[data-directory-preview] {
+  container-type: inline-size;
+
+  table { display: table; min-width: 0; }
+  colgroup { display: table-column-group; }
+  thead { display: table-header-group; }
+  tbody { display: table-row-group; }
+  tr { display: table-row; }
+  th, td { display: table-cell; }
+  th:first-child { padding-left: 6px; }
+  th:last-child { padding-left: 0; padding-right: 5px; }
+  th[scope="row"] {
+    height: 48px;
+    padding-block: 4px;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  th[scope="row"] > span:not([hidden], .sr-only) {
+    display: block;
+    margin: -3px 0 5px;
+  }
+  @container (width < 1000px) {
+    :is(col, th, td):is(:nth-child(2), :nth-child(3), :nth-child(5)) { display: none; }
+    col:nth-child(4) { width: 114px; }
+    :is(th, td):nth-child(4) {
+      padding-inline: 4px;
+      text-align: right;
+      white-space: normal;
+    }
+    :is(th, td):nth-child(4) > div { display: block; }
+    :is(th, td):nth-child(4) > div > :last-child { display: none; }
+    th:last-child button svg { display: none; }
+  }
+  @container (width < 390px) {
+    :is(col, th, td):nth-child(4) { display: none; }
+    col:last-child { width: 77px; }
+    th:last-child button { gap: 2px; }
+  }
+}

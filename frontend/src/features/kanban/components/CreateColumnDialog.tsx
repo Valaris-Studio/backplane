@@ -64,7 +64,7 @@ export function CreateColumnDialog({
           </DialogHeader>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t("columns.nameLabel")}</label>
+            <label className="text-small font-medium">{t("columns.nameLabel")}</label>
             <Input
               placeholder={t("columns.namePlaceholder")}
               value={name}

@@ -62,7 +62,7 @@ describe("KanbanColumn — add-card button vs RichTooltip", () => {
     await user.click(addCardButton!);
 
     // CreateCardDialog is open.
-    await screen.findByRole("dialog", { name: "Create Card" });
+    await screen.findByRole("dialog", { name: "Create card" });
 
     // No hover tooltip and no RichTooltip expanded modal coexist with it. The ui
     // Dialog now carries role="dialog" itself, so the RichTooltip modal can no

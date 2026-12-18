@@ -25,7 +25,7 @@ export function BoardHistoryPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3 rounded-[calc(var(--radius-lg))] border border-border/70 bg-[color:var(--color-surface-1)] px-4 py-3">
-        <p className="text-sm text-muted-foreground">{t("timeline.historyCallout")}</p>
+        <p className="text-small text-muted-foreground">{t("timeline.historyCallout")}</p>
         <Link to={`/${slug}/boards/${boardId}/timeline`}>
           <Button variant="outline" className="gap-2">
             <Clapperboard className="h-4 w-4" />

@@ -160,11 +160,11 @@ describe("Dashboard — welcome modal hands off to the checklist", () => {
     await waitFor(() =>
       expect(screen.queryByText("Welcome to Backplane")).toBeNull(),
     );
-    // The checklist is open when its rail is on screen. Query the rail
+    // The checklist is open when its step rows are on screen. Query the rows
     // directly: a name-based match would also hit the "Create board" button
     // inside a step modal.
     await waitFor(() =>
-      expect(document.querySelector("[data-onboarding-rail]")).not.toBeNull(),
+      expect(document.querySelector("[data-onboarding-step]")).not.toBeNull(),
     );
   });
 

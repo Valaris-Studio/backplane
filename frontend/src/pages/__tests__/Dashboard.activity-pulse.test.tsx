@@ -3,13 +3,13 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { Route, Routes } from "react-router-dom";
-import { renderWithProviders, screen } from "@/test/test-utils";
+import { renderWithProviders, screen, within } from "@/test/test-utils";
 import i18n from "@/i18n/config";
 import type { DashboardSummary } from "@/types/dashboard";
 import type { Activity } from "@/types/activity";
 
-// Spy on gsap so we can assert WHICH elements get pulsed. Single-element
-// fromTo calls = the live pulse; array-target calls = the mount stagger.
+// Spy on gsap to prove no activity entry is ever tweened: single-element
+// fromTo calls were the old live pulse, array-target calls the old stagger.
 const { fromToSpy } = vi.hoisted(() => ({
   // `progress` returns the tween so cleanup can chain progress(1).kill(), the
   // real GSAP contract the entrance cleanups rely on.
@@ -115,7 +115,7 @@ function renderDashboard() {
 }
 
 /** fromTo calls whose target is a single activity item element. */
-function pulseCallsFor(attr: string) {
+function tweensTargeting(attr: string) {
   return fromToSpy.mock.calls.filter(([target]) => {
     return (
       target instanceof HTMLElement &&
@@ -130,16 +130,18 @@ beforeEach(async () => {
   await i18n.changeLanguage("en");
 });
 
-describe("Dashboard — recent-activity live pulse", () => {
-  it("does not pulse items present on first data render (mount stagger owns the entrance)", () => {
+// Nothing on the panel moves on its own: arrivals from the live feed (often an
+// agent's work) replace the list in place. No entrance, no glow, no stagger.
+describe("Dashboard — recent activity arrives without motion", () => {
+  it("renders the first data without animating any entry", () => {
     setSummary([makeActivity("a1", "first"), makeActivity("a2", "second")]);
     renderDashboard();
 
-    expect(pulseCallsFor("data-activity-id")).toHaveLength(0);
-    expect(pulseCallsFor("data-activity-glow")).toHaveLength(0);
+    expect(tweensTargeting("data-activity-id")).toHaveLength(0);
+    expect(fromToSpy.mock.calls.filter(([target]) => Array.isArray(target))).toHaveLength(0);
   });
 
-  it("pulses only newly arrived activity items, with plain opacity and a glow-overlay fade", () => {
+  it("shows newly arrived activity in place without animating it", () => {
     setSummary([makeActivity("a1", "first"), makeActivity("a2", "second")]);
     const { rerender, container } = renderDashboard();
     fromToSpy.mockClear();
@@ -151,64 +153,20 @@ describe("Dashboard — recent-activity live pulse", () => {
     ]);
     rerender(dashboardUi());
 
-    const itemCalls = fromToSpy.mock.calls.filter(
-      ([target]) =>
-        target instanceof HTMLElement && target.hasAttribute("data-activity-id"),
-    );
-    expect(itemCalls).toHaveLength(1);
-    const [itemEl, itemFrom] = itemCalls[0]! as [
-      HTMLElement,
-      Record<string, unknown>,
-    ];
-    expect(itemEl.getAttribute("data-activity-id")).toBe("a3");
-    // Entrance must use plain opacity — autoAlpha sets visibility:hidden,
-    // which drops the item from the accessibility tree mid-animation.
-    expect(itemFrom).toMatchObject({ opacity: 0 });
-    expect(itemFrom).not.toHaveProperty("autoAlpha");
-
-    const glowCalls = fromToSpy.mock.calls.filter(
-      ([target]) =>
-        target instanceof HTMLElement &&
-        target.hasAttribute("data-activity-glow"),
-    );
-    expect(glowCalls).toHaveLength(1);
-    const [glowEl, glowFrom, glowTo] = glowCalls[0]! as [
-      HTMLElement,
-      Record<string, unknown>,
-      Record<string, unknown>,
-    ];
-    expect(glowEl.closest('[data-activity-id="a3"]')).not.toBeNull();
-    // The glow decays by fading a STATIC overlay — gsap must never
-    // string-tween a color-mix()/var() boxShadow.
-    expect(glowFrom).toMatchObject({ opacity: 1 });
-    expect(glowTo).toMatchObject({ opacity: 0 });
-
-    // The mount stagger (array-target fromTo) must NOT retrigger on refetch.
-    const arrayCalls = fromToSpy.mock.calls.filter(([target]) =>
-      Array.isArray(target),
-    );
-    expect(arrayCalls).toHaveLength(0);
-
-    // Existing items stay untouched.
-    for (const [target] of itemCalls) {
-      const el = target as HTMLElement;
-      expect(["a1", "a2"]).not.toContain(el.getAttribute("data-activity-id"));
-    }
     expect(container.textContent).toContain("brand new");
+    expect(container.querySelector('[data-activity-id="a3"]')).not.toBeNull();
+    expect(tweensTargeting("data-activity-id")).toHaveLength(0);
   });
 
-  it("renders the glow overlay statically hidden so existing items never show it", () => {
+  it("draws no glow overlay on any entry", () => {
     setSummary([makeActivity("a1", "first")]);
     const { container } = renderDashboard();
 
-    const glow = container.querySelector("[data-activity-glow]");
-    expect(glow).not.toBeNull();
-    expect(glow!.getAttribute("aria-hidden")).toBe("true");
-    expect(glow!.className).toContain("opacity-0");
-    expect(glow!.className).toContain("pointer-events-none");
+    expect(container.querySelector("[data-activity-id]")).not.toBeNull();
+    expect(container.querySelector("[data-activity-glow]")).toBeNull();
   });
 
-  it("skips both tweens under reduced motion — new items still appear", () => {
+  it("behaves the same under reduced motion: new items simply appear", () => {
     stubMatchMedia(true);
     setSummary([makeActivity("a1", "first")]);
     const { rerender, container } = renderDashboard();
@@ -217,8 +175,7 @@ describe("Dashboard — recent-activity live pulse", () => {
     setSummary([makeActivity("a2", "quiet arrival"), makeActivity("a1", "first")]);
     rerender(dashboardUi());
 
-    expect(pulseCallsFor("data-activity-id")).toHaveLength(0);
-    expect(pulseCallsFor("data-activity-glow")).toHaveLength(0);
+    expect(tweensTargeting("data-activity-id")).toHaveLength(0);
     expect(container.textContent).toContain("quiet arrival");
   });
 
@@ -227,6 +184,7 @@ describe("Dashboard — recent-activity live pulse", () => {
     const unknownSummary = "  future -- summary <raw>  ";
     setSummary([
       makeActivity("known", "legacy moved summary", {
+        board_id: "b1",
         message_key: "activity.card.moved",
         message_params: {
           card_title: "Launch",
@@ -242,10 +200,29 @@ describe("Dashboard — recent-activity live pulse", () => {
     ]);
     const { container } = renderDashboard();
 
-    expect(
-      screen.getByText("moveu 'Launch' de 'Backlog' para 'Review'"),
-    ).toBeInTheDocument();
+    // Comp 01: names in weight and without quotes, only the card's own name linked.
+    const known = container.querySelector<HTMLElement>('[data-activity-id="known"]')!;
+    expect(known).toHaveTextContent("moveu Launch de Backlog para Review");
+    expect(known.textContent).not.toMatch(/['‘’]/);
+    expect(within(known).getByRole("link")).toHaveTextContent(/^Launch$/);
+    // The link sits in the sentence itself, so it reads as an inline link (F14's inline exception).
+    expect(within(known).getByRole("link").parentElement!.tagName).toBe("P");
     expect(container.textContent).toContain(unknownSummary);
     expect(screen.queryByText("legacy moved summary")).not.toBeInTheDocument();
+  });
+
+  it("says when in the shared short form, with the exact moment on hover and for screen readers", async () => {
+    await i18n.changeLanguage("es");
+    const twelveMinutesAgo = new Date(Date.now() - 12 * 60_000).toISOString();
+    setSummary([makeActivity("recent", "created card 'Launch'", { created_at: twelveMinutesAgo })]);
+    const { container } = renderDashboard();
+
+    const time = container.querySelector<HTMLElement>('[data-activity-id="recent"] time')!;
+    expect(time).toHaveAttribute("datetime", twelveMinutesAgo);
+    expect(time.querySelector("[aria-hidden='true']")).toHaveTextContent("hace 12 min");
+    expect(time.querySelector(".sr-only")!.textContent).toMatch(/\d{1,2}:\d{2}/);
+    expect(time.getAttribute("title")).toBe(time.querySelector(".sr-only")!.textContent);
+    // A time never wraps inside its column ("11:31 PM" once broke onto two lines).
+    expect(time.className).toContain("whitespace-nowrap");
   });
 });

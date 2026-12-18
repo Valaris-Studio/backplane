@@ -72,8 +72,22 @@ async function settle(state: NavigationFixture) {
   expect(state.unexpected).toEqual([]);
 }
 
+// A note opens for reading; its "Edit" turns the same sheet into the editor.
+function noteReader(page: Page, locale: Locale, title = originalNoteTitle) {
+  return page.getByRole("dialog", { name: `${labelsByLocale[locale].notes.reading.sheetLabel} ${title}`, exact: true });
+}
+
 function noteEditor(page: Page, locale: Locale) {
   return page.getByRole("dialog", { name: labelsByLocale[locale].notes.editTitle, exact: true });
+}
+
+async function startEditingNote(page: Page, locale: Locale, title = originalNoteTitle) {
+  await noteReader(page, locale, title).getByRole("button", { name: labelsByLocale[locale].notes.reading.edit, exact: true }).click();
+  await expect(noteEditor(page, locale)).toBeVisible();
+}
+
+function noteHeading(page: Page, locale: Locale, title: string) {
+  return noteReader(page, locale, title).getByRole("heading", { name: title, exact: true });
 }
 
 async function openTranscript(page: Page, locale: Locale) {
@@ -85,7 +99,7 @@ async function openTranscript(page: Page, locale: Locale) {
 }
 
 async function followSessionLink(page: Page, locale: Locale) {
-  const link = noteEditor(page, locale).getByRole("link", { name: session.title!, exact: true });
+  const link = noteReader(page, locale).getByRole("link", { name: session.title!, exact: true });
   await expect(link).toHaveAttribute("href", routePath);
   await link.focus();
   await link.press("Enter");
@@ -158,7 +172,9 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
       // Do not select Details: that would write the missing tab snapshot and
       // conceal the hash-clearing REPLACE defect before leaving the reader.
       if (width < 1280) {
-        await page.getByRole("button", { name: labels.a11y.topbar.toggleSidebar, exact: true }).tap();
+        // The compact phone bar has no rail toggle: the bottom bar's "More" opens the full rail.
+        await page.getByRole("navigation", { name: labels.shell.mobileNav.label, exact: true })
+          .getByRole("button", { name: labels.shell.mobileNav.more, exact: true }).tap();
         await page.getByRole("link", { name: labels.nav.notes, exact: true }).tap();
         await expect.poll(() => new URL(page.url()).pathname).toBe(`/${slug}/notes`);
         await expect(page.getByText(originalNoteTitle, { exact: true })).toBeVisible();
@@ -166,7 +182,7 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
         const relatedNote = page.getByRole("link", { name: originalNoteTitle, exact: true });
         await relatedNote.focus();
         await relatedNote.press("Enter");
-        await expect(noteEditor(page, locale)).toBeVisible();
+        await expect(noteReader(page, locale)).toBeVisible();
       }
       await expect(page.getByRole("heading", { name: session.title!, exact: true })).toHaveCount(0);
       const returnStart = state.requests.length;
@@ -188,7 +204,7 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
     test(`${locale} ${width}: shared note → earlier reader window → related note → Back retains reviewed handoff`, async ({ page }) => {
       const state = await setup(page, locale, width);
       const labels = labelsByLocale[locale];
-      await expect(noteEditor(page, locale).getByRole("textbox", { name: labels.cards.titleLabel, exact: true })).toHaveValue(originalNoteTitle);
+      await expect(noteHeading(page, locale, originalNoteTitle)).toBeVisible();
       await followSessionLink(page, locale);
       const reader = await openTranscript(page, locale);
       await reader.getByRole("button", { name: labels.sessions.contents.filters.everything, exact: true }).click();
@@ -219,7 +235,7 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
       const departureTop = await relatedNote.evaluate((element) => element.getBoundingClientRect().top);
       if (width === 390) await relatedNote.tap();
       else await relatedNote.press("Enter");
-      await expect(noteEditor(page, locale)).toBeVisible();
+      await expect(noteReader(page, locale)).toBeVisible();
       await expect(page).toHaveURL(new RegExp(`${noteHref.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`));
       await assertPrivateStateIsMemoryOnly(page);
       const returnStart = state.requests.length;
@@ -260,6 +276,8 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
     const labels = labelsByLocale[locale];
     const editor = noteEditor(page, locale);
     const title = editor.getByRole("textbox", { name: labels.cards.titleLabel, exact: true });
+    await expect(noteHeading(page, locale, originalNoteTitle)).toBeVisible();
+    await startEditingNote(page, locale);
     await expect(title).toHaveValue(originalNoteTitle);
     const editedTitle = "SYNTHETIC NOTE EDIT THAT MUST SURVIVE FAILURE";
     await title.fill(editedTitle);
@@ -287,13 +305,16 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
     expect(state.noteWrites).toHaveLength(2);
     expect(state.note.title).toBe(editedTitle);
     await page.goBack();
+    // Back reopens the note for reading, showing the title that was saved.
+    await expect(noteHeading(page, locale, editedTitle)).toBeVisible();
+    await startEditingNote(page, locale, editedTitle);
     await expect(title).toHaveValue(editedTitle);
     await title.fill("SYNTHETIC DISCARD THIS EDIT");
     await link.click();
     await prompt.getByRole("button", { name: labels.unsavedChanges.discard, exact: true }).click();
     await expect(page.getByRole("heading", { name: session.title!, exact: true })).toBeVisible();
     await page.goBack();
-    await expect(title).toHaveValue(editedTitle);
+    await expect(noteHeading(page, locale, editedTitle)).toBeVisible();
     expect(state.noteWrites).toHaveLength(2);
     await page.screenshot({ path: test.info().outputPath("note-decisions.png") });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

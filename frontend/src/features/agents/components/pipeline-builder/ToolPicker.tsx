@@ -5,9 +5,11 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronRight, Plus, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import { cn } from "@/lib/utils";
+import { HelpIcon } from "./HelpIcon";
 import {
   CLAUDE_BUILTINS,
   VALARIS_MCP_TOOLS,
@@ -89,53 +91,53 @@ export function ToolPicker({ value, onChange, id }: Props) {
   }
 
   return (
-    <div id={id} className="space-y-3">
+    <div id={id} className="space-y-[10px]">
       {value.length > 0 ? (
-        <div className="flex flex-wrap gap-1.5">
+        <ul role="list" className="flex flex-wrap gap-[6px]">
           {value.map((toolId) => {
             const category = categorizeTool(toolId);
             const known = lookupTool(toolId);
-            const badge = (
-              <Badge
-                variant={category === "other" ? "outline" : "secondary"}
-                className="gap-1 pr-1 normal-case tracking-normal"
-              >
-                <span className="font-mono text-[0.7rem]">{known?.label ?? toolId}</span>
-                <button
-                  type="button"
-                  onClick={() => toggle(toolId)}
-                  aria-label={t("pipelineBuilder.llm.toolPicker.remove", {
-                    tool: known?.label ?? toolId,
-                  })}
-                  className="ml-0.5 rounded-sm hover:bg-muted-foreground/20"
-                >
-                  <X className="h-3 w-3" />
-                </button>
-              </Badge>
-            );
+            const label = known?.label ?? toolId;
             // Unknown / custom tool ids don't have a summary in the catalog;
             // fall back to the generic toolBadge tooltip key so keyboard users
             // always get context, not just a bare id.
             const summaryOverride = known ? t(known.summaryKey) : undefined;
             return (
-              <RichTooltip
-                key={toolId}
-                i18nKey="pipelineBuilder.llm.toolPicker.groups.toolBadge"
-                summary={summaryOverride}
-                side="top"
-              >
-                {badge}
-              </RichTooltip>
+              <li key={toolId}>
+                <Badge
+                  variant={category === "other" ? "outline" : "secondary"}
+                  className={cn(
+                    "gap-[2px] border-control py-0 pr-0 text-foreground",
+                    category !== "other" && "pl-[6px]",
+                  )}
+                >
+                  <RichTooltip
+                    i18nKey="pipelineBuilder.llm.toolPicker.groups.toolBadge"
+                    summary={summaryOverride}
+                    side="top"
+                  >
+                    <span className="font-mono text-fine">{label}</span>
+                  </RichTooltip>
+                  <button
+                    type="button"
+                    onClick={() => toggle(toolId)}
+                    aria-label={t("pipelineBuilder.llm.toolPicker.remove", { tool: label })}
+                    className="inline-flex size-[24px] items-center justify-center rounded-[var(--radius-cap)] text-ink-2 transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-[44px]"
+                  >
+                    <X className="size-[13px]" aria-hidden />
+                  </button>
+                </Badge>
+              </li>
             );
           })}
-        </div>
+        </ul>
       ) : null}
 
       <Input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={t("pipelineBuilder.llm.toolPicker.searchPlaceholder")}
-        className="text-xs"
+        aria-label={t("pipelineBuilder.llm.toolPicker.searchPlaceholder")}
       />
 
       {GROUP_ORDER.map((key) => {
@@ -158,31 +160,32 @@ export function ToolPicker({ value, onChange, id }: Props) {
         const totalInGroup = key === "other" ? customSelected.length : groupTools.length;
 
         return (
-          <div key={key} className="rounded-[var(--radius-md)] border border-border/70 bg-surface-1/40">
-            <button
-              type="button"
-              onClick={() => toggleGroup(key)}
-              className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs font-semibold"
-              aria-expanded={isOpen}
-            >
-              <span className="flex items-center gap-2">
-                {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                {t(titleKey)}
-                <RichTooltip i18nKey={tooltipKey}>
-                  <span
-                    aria-hidden
-                    className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-border/70 text-[0.6rem] text-muted-foreground"
-                  >
-                    ?
-                  </span>
-                </RichTooltip>
-              </span>
-              <span className="text-[0.7rem] font-normal text-muted-foreground">
-                {selectedInGroup}/{totalInGroup || "—"}
-              </span>
-            </button>
+          <div key={key} className="border-b border-border first-of-type:border-t">
+            <div className="flex items-center gap-[4px]">
+              <button
+                type="button"
+                onClick={() => toggleGroup(key)}
+                className="flex min-h-[40px] min-w-0 flex-1 items-center justify-between gap-[8px] rounded-[var(--radius-cap)] px-[4px] text-left text-body font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]"
+                aria-expanded={isOpen}
+              >
+                <span className="flex min-w-0 items-center gap-[8px]">
+                  {isOpen ? (
+                    <ChevronDown className="size-[16px] shrink-0 text-ink-2" aria-hidden />
+                  ) : (
+                    <ChevronRight className="size-[16px] shrink-0 text-ink-2" aria-hidden />
+                  )}
+                  {t(titleKey)}
+                </span>
+                <span className="shrink-0 font-data text-figure font-normal text-ink-2">
+                  {selectedInGroup}/{totalInGroup}
+                </span>
+              </button>
+              <RichTooltip i18nKey={tooltipKey}>
+                <HelpIcon topic={t(titleKey)} className="m-[6px] size-[14px]" />
+              </RichTooltip>
+            </div>
             {isOpen ? (
-              <div className="border-t border-border/60 px-2 py-2">
+              <div className="pb-[8px] pl-[24px]">
                 {key === "other" ? (
                   <OtherGroup
                     selected={customSelected}
@@ -193,7 +196,7 @@ export function ToolPicker({ value, onChange, id }: Props) {
                     onInputKeyDown={handleCustomKey}
                   />
                 ) : groupTools.length === 0 ? (
-                  <p className="px-2 py-3 text-xs text-muted-foreground">
+                  <p className="py-[8px] text-small text-muted-foreground">
                     {t("pipelineBuilder.llm.toolPicker.noMatches")}
                   </p>
                 ) : (
@@ -233,21 +236,21 @@ function ToolRow({
     <li>
       <label
         className={cn(
-          "flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 text-xs hover:bg-muted/40",
-          checked && "bg-primary/8",
+          "flex min-h-[40px] cursor-pointer items-start gap-[10px] rounded-[var(--radius-cap)] px-[4px] py-[6px] transition-colors duration-150 ease-out hover:bg-surface-1",
+          checked && "bg-surface-1",
         )}
       >
         <input
           type="checkbox"
           checked={checked}
           onChange={onToggle}
-          className="mt-[3px] h-3.5 w-3.5 accent-primary"
+          className="mt-[3px] size-[16px] shrink-0 accent-primary"
         />
-        <span className="flex flex-col gap-0.5">
-          <span className="font-mono text-[0.72rem] font-medium">{tool.label}</span>
-          <span className="text-[0.7rem] leading-snug text-muted-foreground">
-            {summary}
+        <span className="flex min-w-0 flex-col gap-[2px]">
+          <span className={cn("font-mono text-small text-foreground", checked && "font-bold")}>
+            {tool.label}
           </span>
+          <span className="text-small text-ink-2">{summary}</span>
         </span>
       </label>
     </li>
@@ -271,49 +274,52 @@ function OtherGroup({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2 px-1 py-1">
+    <div className="space-y-[8px]">
       {selected.length > 0 ? (
-        <ul className="flex flex-col gap-1">
+        <ul role="list">
           {selected.map((id) => (
             <li
               key={id}
-              className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] bg-muted/30 px-2 py-1"
+              className="flex min-h-[36px] items-center justify-between gap-[8px] border-b border-border"
             >
-              <span className="font-mono text-[0.72rem]">{id}</span>
-              <button
+              <span className="min-w-0 font-mono text-small [overflow-wrap:anywhere]">{id}</span>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => onRemove(id)}
-                className="text-muted-foreground hover:text-foreground"
+                className="text-muted-foreground hover:text-failure"
                 aria-label={t("pipelineBuilder.llm.toolPicker.remove", { tool: id })}
               >
-                <X className="h-3 w-3" />
-              </button>
+                <X />
+              </Button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {t("pipelineBuilder.llm.toolPicker.groups.other.empty")}
         </p>
       )}
-      <div className="flex gap-1.5">
+      <div className="flex gap-[8px]">
         <Input
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
           onKeyDown={onInputKeyDown}
           placeholder={t("pipelineBuilder.llm.toolPicker.groups.other.placeholder")}
-          className="text-xs font-mono"
+          aria-label={t("pipelineBuilder.llm.toolPicker.groups.other.placeholder")}
+          className="font-mono"
         />
-        <button
+        <Button
           type="button"
+          variant="outline"
           onClick={onAdd}
           disabled={!input.trim()}
-          className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border/70 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
           aria-label={t("pipelineBuilder.llm.toolPicker.groups.other.add")}
         >
-          <Plus className="h-3 w-3" />
+          <Plus />
           {t("common.add")}
-        </button>
+        </Button>
       </div>
     </div>
   );

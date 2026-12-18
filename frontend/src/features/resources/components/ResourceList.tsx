@@ -27,10 +27,7 @@ import {
   FolderClosed,
   FolderOpen,
   MoreHorizontal,
-  Move,
-  Pencil,
   Plus,
-  Trash2,
 } from "lucide-react";
 import { CreateFolderDialog } from "./CreateFolderDialog";
 import { FileUploadButton } from "./FileUploadButton";
@@ -57,14 +54,6 @@ import { useReturnNavigation } from "@/providers/ReturnNavigationProvider";
 import { FrozenActionTooltip } from "@/features/kanban/components/FrozenActionTooltip";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -75,10 +64,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { fadeInUp, staggerChildren } from "@/lib/animations";
-import { formatBytes, formatDate } from "@/lib/format";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { Figure } from "@/components/signal";
+import { formatByteFigure, formatExactDateTime, formatWhen } from "@/lib/format";
+import { resourceDragAccessibility } from "../utils/drag-announcements";
+import { ResourceActionsMenu, ResourceTagWords } from "./ResourceActionsMenu";
 import { cn } from "@/lib/utils";
 import type { Resource, ResourceSearchParams } from "@/types/resource";
 
@@ -122,8 +112,9 @@ function InlineEditName({
   useEffect(() => {
     if (editing && inputRef.current) {
       inputRef.current.focus();
-      const dotIndex = name.lastIndexOf(".");
-      inputRef.current.setSelectionRange(0, dotIndex > 0 ? dotIndex : name.length);
+      const value = inputRef.current.value;
+      const dotIndex = value.lastIndexOf(".");
+      inputRef.current.setSelectionRange(0, dotIndex > 0 ? dotIndex : value.length);
     }
   }, [editing]);
 
@@ -149,7 +140,7 @@ function InlineEditName({
             setEditing(false);
           }
         }}
-        className="h-7 text-sm"
+        className="h-7 text-body"
         // The field sits inside the row link; a click in it must not follow it.
         onClick={(e) => {
           e.preventDefault();
@@ -173,6 +164,9 @@ function InlineEditName({
 }
 
 // --- Draggable resource row ---
+// Pointer listeners only. The list has no keyboard drag sensor (keyboard moves go through
+// "Move to…"), so dnd-kit's attributes would only turn the row into a role="button" tab
+// stop wrapping its own link and actions.
 function DraggableResourceRow({
   resource,
   children,
@@ -180,7 +174,7 @@ function DraggableResourceRow({
   resource: Resource;
   children: React.ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { listeners, setNodeRef, isDragging } = useDraggable({
     id: resource.id,
     data: { resource },
   });
@@ -188,7 +182,6 @@ function DraggableResourceRow({
   return (
     <div
       ref={setNodeRef}
-      {...attributes}
       {...listeners}
       className={cn(isDragging && "opacity-40")}
     >
@@ -240,10 +233,10 @@ function RootDropZone() {
     <div
       ref={setNodeRef}
       className={cn(
-        "mx-[var(--card-padding)] my-2 flex items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-3 text-sm transition-colors",
+        "my-2 flex min-h-[44px] items-center justify-center gap-2 rounded-[var(--radius-sm)] border border-dashed px-4 text-body transition-colors duration-150 ease-out",
         isOver
-          ? "border-primary bg-primary/10 text-primary"
-          : "border-border/70 text-muted-foreground",
+          ? "border-control bg-surface-2 font-semibold text-foreground"
+          : "border-control text-ink-2",
       )}
     >
       <FolderOpen className="h-4 w-4" />
@@ -271,8 +264,6 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
   const [moveOpen, setMoveOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Resource | null>(null);
   const [draggingResource, setDraggingResource] = useState<Resource | null>(null);
-  const reducedMotion = useReducedMotion();
-  const listRef = useRef<HTMLDivElement>(null);
   const [viewMode, setViewMode] = useState<ViewMode>(() =>
     (localStorage.getItem("resource-view-mode") as ViewMode) ?? "list",
   );
@@ -357,27 +348,28 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
+  // Drop targets are the folders on screen and the folders in the path above them.
+  const dropFolderNames = new Map<string, string>();
+  for (const crumb of folderTrail) if (crumb.id) dropFolderNames.set(crumb.id, crumb.name);
+  for (const resource of resources ?? []) if (resource.resource_type === "folder") dropFolderNames.set(resource.id, resource.name);
+  const dragAccessibility = resourceDragAccessibility(t, (folderId) =>
+    folderId === null ? null : dropFolderNames.get(folderId) ?? null,
+  );
 
   function handleViewModeChange(mode: ViewMode) {
     setViewMode(mode);
     localStorage.setItem("resource-view-mode", mode);
   }
 
-  useEffect(() => {
-    if (isLoading || reducedMotion || viewMode !== "list") return;
-    const tween = staggerChildren(
-      listRef.current,
-      "[data-stagger-item]",
-      fadeInUp,
-      { stagger: 0.03, duration: 0.16, offset: 10, maxStaggered: 12 },
-    );
-    // progress(1) BEFORE kill: the entrance starts rows at autoAlpha 0, so a
-    // bare mid-flight kill strands them invisible.
-    return () => { tween?.progress(1).kill(); };
-    // Deliberately NOT keyed on the resource count: a row added or removed in
-    // place would replay the entrance from autoAlpha 0 across the whole list.
-    // Folder navigation and view switches DO re-run it — those are new lists.
-  }, [currentParentId, isLoading, reducedMotion, viewMode]);
+  function openResourceEditor(resource: Resource) {
+    setSelectedResource(resource);
+    setEditorOpen(true);
+  }
+
+  function openMoveDialog(resource: Resource) {
+    setMoveResource(resource);
+    setMoveOpen(true);
+  }
 
   async function handleDownload(resource: Resource) {
     try {
@@ -478,21 +470,34 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
 
   if (isLoading) {
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-        <Skeleton className="h-80 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-      </div>
+      <SkeletonRegion label={t("resources.loadingList")} className="space-y-[var(--page-section-gap)]">
+        <Skeleton className="h-[44px]" />
+        <div className="border-y border-border">
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div key={index} className="flex min-h-[44px] items-center gap-3 border-b border-border px-2 last:border-b-0">
+              <Skeleton className="size-4" />
+              <Skeleton className="h-4 w-[min(18rem,55%)]" />
+              <Skeleton className="ml-auto h-3.5 w-20" />
+            </div>
+          ))}
+        </div>
+      </SkeletonRegion>
     );
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={pointerWithin}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
+      accessibility={dragAccessibility}
+    >
       <div className="space-y-[var(--page-section-gap)]">
         {/* Board tab: one slim line; workspace page keeps the full header. */}
         <PageHeader
           slim={Boolean(boardId)}
           title={t(boardId ? "resources.boardTitle" : "resources.workspaceTitle")}
-          description={t("resources.subtitle")}
           actions={
             <>
               <FrozenActionTooltip frozen={isFrozen}>
@@ -513,9 +518,8 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
           }
         />
 
-        <Card className="overflow-hidden border-border/75">
-          {/* Toolbar */}
-          <div className="border-b border-border/70 px-[var(--card-padding)] py-3">
+        <div>
+          <div className="pb-3">
             <ResourceToolbar
               key={toolbarGeneration}
               searchQuery={view.query}
@@ -531,15 +535,15 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
           </div>
 
           {destination.kind === "loading" && (
-            <p role="status" className="border-b border-border/70 px-[var(--card-padding)] py-2 text-xs text-muted-foreground">
-              {t("common.loading")}
-            </p>
+            <SkeletonRegion label={t("resources.loadingDestination")} className="pb-2">
+              <Skeleton className="h-4 w-[min(16rem,50%)]" />
+            </SkeletonRegion>
           )}
 
           {/* Breadcrumbs (hidden while a text search spans the scope) */}
           {!isSearching && (
-            <div className="border-b border-border/70 px-[var(--card-padding)] py-3">
-              <nav aria-label={t("resources.folderPath")} className="flex flex-wrap items-center gap-1.5 text-sm">
+            <div className="pb-2">
+              <nav aria-label={t("resources.folderPath")} className="flex flex-wrap items-center gap-1 text-body">
                 {breadcrumbs.map((crumb, index) => (
                   <DroppableBreadcrumb
                     key={crumb.id ?? "root"}
@@ -548,7 +552,7 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
                     {(isOver) => (
                       <span className="flex items-center gap-1.5">
                         {index > 0 && (
-                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                          <ChevronRight aria-hidden="true" className="h-3.5 w-3.5 text-muted-foreground" />
                         )}
                         {index === 1 && pathTruncated && (
                           <>
@@ -565,12 +569,13 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
                         <button
                           type="button"
                           onClick={() => navigateToBreadcrumb(crumb)}
+                          aria-current={index === breadcrumbs.length - 1 ? "location" : undefined}
                           className={cn(
-                            "rounded-full px-2 py-1 transition-colors",
+                            "inline-flex min-h-[36px] items-center rounded-[var(--radius-cap)] px-1.5 transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-sm:min-h-[44px]",
                             index === breadcrumbs.length - 1
-                              ? "bg-primary/10 text-primary"
-                              : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-                            isOver && "ring-2 ring-primary/40 bg-primary/10",
+                              ? "font-semibold text-foreground"
+                              : "text-ink-2 underline decoration-control decoration-1 underline-offset-4 hover:text-foreground hover:decoration-current",
+                            isOver && "bg-surface-2 outline-2 -outline-offset-2 outline-control",
                           )}
                         >
                           {crumb.id === null ? t("resources.home") : crumb.name}
@@ -589,27 +594,34 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
           )}
 
           {/* Content */}
-          {listProblem ? (
-            <div role="status" className="space-y-3 p-[var(--card-padding)] text-sm text-muted-foreground">
-              <p>{t(listProblem)}</p>
-              {listProblem === "resources.listLoadFailed" && (
-                <Button variant="outline" size="sm" disabled={listQuery.isFetching} onClick={() => void listQuery.refetch()}>
-                  {t("resources.retry")}
-                </Button>
-              )}
-            </div>
-          ) : !sorted.length ? (
-            <div className="p-[var(--card-padding)]">
+          {listProblem === "resources.listLoadFailed" ? (
+            <EmptyState
+              variant="error"
+              title={t("resources.listLoadFailedTitle")}
+              description={t(listProblem)}
+              onRetry={() => void listQuery.refetch()}
+              retrying={listQuery.isFetching}
+            />
+          ) : listProblem ? (
+            // Lost access is not an error: a heading, why, and the way back to the top level.
+            // It can arrive mid-session on a refresh, so it is spoken as a status.
+            <div role="status">
               <EmptyState
-                icon={FolderOpen}
-                title={t("resources.title")}
-                description={
-                  isSearching
-                    ? t("resources.empty")
-                    : t("resources.empty")
+                title={t(listProblem === "resources.folderUnavailable" ? "resources.folderUnavailableTitle" : "resources.listUnavailableTitle")}
+                description={t(listProblem)}
+                action={
+                  currentParentId !== null ? (
+                    <Button variant="outline" onClick={() => navigateToBreadcrumb({ id: null, name: "home" })}>
+                      {t("resources.home")}
+                    </Button>
+                  ) : undefined
                 }
               />
             </div>
+          ) :!sorted.length && (isSearching || view.resourceType || view.tag) ? (
+            <EmptyState title={t("resources.noMatchesTitle")} description={t("resources.noMatchesDescription")} />
+          ) : !sorted.length ? (
+            <EmptyState title={t("resources.empty")} description={t("resources.emptyDescription")} />
           ) : viewMode === "grid" ? (
             <ResourceGrid
               resources={sorted}
@@ -617,27 +629,20 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
               onActivate={handleItemActivation}
               onPreview={handlePreview}
               onDownload={handleDownload}
-              onRename={(r) => {
-                setSelectedResource(r);
-                setEditorOpen(true);
-              }}
-              onMove={(r) => {
-                setMoveResource(r);
-                setMoveOpen(true);
-              }}
+              onRename={openResourceEditor}
+              onMove={openMoveDialog}
               onDelete={handleDelete}
             />
           ) : (
-            <div ref={listRef} className="divide-y divide-border/70">
+            <ul role="list" aria-label={t("resources.title")} className="border-y border-border">
               {sorted.map((resource) => {
                 const isFolder = resource.resource_type === "folder";
                 const row = (isOverDrop: boolean) => (
                   <DraggableResourceRow resource={resource}>
                     <div
-                      data-stagger-item
                       className={cn(
-                        "group flex items-center gap-4 px-[var(--card-padding)] py-4 transition-colors duration-200 hover:bg-[color:var(--color-surface-1)]",
-                        isOverDrop && isFolder && "bg-primary/8 ring-1 ring-inset ring-primary/30",
+                        "group flex min-h-[44px] items-center gap-3 px-2 py-2 transition-colors duration-150 ease-out hover:bg-surface-1 has-[:focus-visible]:bg-surface-1",
+                        isOverDrop && isFolder && "bg-surface-2 outline-2 -outline-offset-2 outline-control",
                       )}
                     >
                       <ContextLink
@@ -646,151 +651,83 @@ export function ResourceList({ slug, boardId, isFrozen = false }: ResourceListPr
                         data-return-anchor
                         // Native link dragging would pre-empt the row's move drag.
                         draggable={false}
-                        className="flex min-w-0 flex-1 items-center gap-4 rounded-[var(--radius-cap)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-cap)] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         onClick={(event) => handleItemActivation(resource, event)}
                       >
-                        <div
-                          className={cn(
-                            "flex h-11 w-11 items-center justify-center rounded-[var(--radius-cap)] shadow-soft",
-                            isFolder
-                              ? "bg-primary/10 text-primary"
-                              : "bg-secondary text-secondary-foreground",
-                          )}
-                        >
-                          {isFolder ? (
-                            <FolderClosed className="h-5 w-5" />
-                          ) : (
-                            <FileText className="h-5 w-5" />
-                          )}
-                        </div>
-
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <p className="truncate text-sm font-semibold text-foreground">
-                              <InlineEditName
-                                resource={resource}
-                                onRename={handleInlineRename}
-                              />
-                            </p>
+                        {isFolder ? (
+                          <FolderClosed aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
+                        ) : (
+                          <FileText aria-hidden="true" className="size-4 shrink-0 text-ink-2" />
+                        )}
+                        {/* Block lines, not spans: the link's accessible name keeps a space between name and kind. */}
+                        <div className="grid min-w-0 flex-1 gap-0.5">
+                          <div className="truncate text-row font-semibold text-foreground">
+                            <InlineEditName resource={resource} onRename={handleInlineRename} />
+                          </div>
+                          <div className="flex min-w-0 items-center gap-x-2 text-[13px] leading-5 text-ink-2">
+                            <span className="truncate">
+                              {resource.description || t(isFolder ? "resources.kindFolder" : "resources.kindFile")}
+                            </span>
                             {resource.metadata?.tags?.length > 0 && (
-                              <div className="flex items-center gap-1">
-                                {resource.metadata.tags.slice(0, 2).map((tag) => (
-                                  <Badge
-                                    key={tag}
-                                    variant="secondary"
-                                    className="text-[0.58rem] px-1.5 py-0"
-                                  >
-                                    {tag}
-                                  </Badge>
-                                ))}
-                                {resource.metadata.tags.length > 2 && (
-                                  <Badge
-                                    variant="outline"
-                                    className="text-[0.58rem] px-1.5 py-0"
-                                  >
-                                    +{resource.metadata.tags.length - 2}
-                                  </Badge>
-                                )}
-                              </div>
+                              <>
+                                <span aria-hidden="true" className="text-muted-foreground">·</span>
+                                <ResourceTagWords tags={resource.metadata.tags} limit={2} />
+                              </>
                             )}
                           </div>
-                          {resource.description ? (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {resource.description}
-                            </p>
-                          ) : (
-                            <p className="truncate text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                              {resource.resource_type}
-                            </p>
-                          )}
                         </div>
                       </ContextLink>
 
-                      <span className="hidden text-sm text-muted-foreground md:block">
-                        {resource.resource_type === "file" && resource.size_bytes != null
-                          ? formatBytes(resource.size_bytes)
-                          : ""}
+                      <span className="hidden w-20 shrink-0 text-right whitespace-nowrap md:block">
+                        {resource.resource_type === "file" && resource.size_bytes != null ? (
+                          <Figure className="text-figure text-ink-2">{formatByteFigure(resource.size_bytes)}</Figure>
+                        ) : null}
                       </span>
 
-                      <span className="hidden text-sm text-muted-foreground lg:block">
-                        {formatDate(resource.updated_at, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </span>
+                      <time
+                        dateTime={resource.updated_at}
+                        title={formatExactDateTime(resource.updated_at)}
+                        className="hidden w-28 shrink-0 text-right text-small whitespace-nowrap text-ink-2 tabular-nums lg:block"
+                      >
+                        {formatWhen(resource.updated_at)}
+                      </time>
 
-                      <DropdownMenu>
-                        <DropdownMenuTrigger className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-opacity duration-200 group-hover:opacity-100 hover:bg-accent hover:text-accent-foreground">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent>
-                          {resource.resource_type === "file" && (
-                            <DropdownMenuItem onClick={() => handlePreview(resource)}>
-                              <FileText className="h-4 w-4" />
-                              {t("resources.preview")}
-                            </DropdownMenuItem>
-                          )}
-                          {resource.resource_type === "file" && (
-                            <DropdownMenuItem onClick={() => handleDownload(resource)}>
-                              <Download className="h-4 w-4" />
-                              {t("common.download")}
-                            </DropdownMenuItem>
-                          )}
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setSelectedResource(resource);
-                              setEditorOpen(true);
-                            }}
-                          >
-                            <Pencil className="h-4 w-4" />
-                            {t("common.rename")}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => {
-                              setMoveResource(resource);
-                              setMoveOpen(true);
-                            }}
-                          >
-                            <Move className="h-4 w-4" />
-                            {t("resources.moveTo")}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            className="text-destructive"
-                            onClick={() => handleDelete(resource)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                            {t("common.delete")}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                      <ResourceActionsMenu
+                        resource={resource}
+                        onPreview={handlePreview}
+                        onDownload={handleDownload}
+                        onRename={openResourceEditor}
+                        onMove={openMoveDialog}
+                        onDelete={handleDelete}
+                      />
                     </div>
                   </DraggableResourceRow>
                 );
 
-                if (isFolder) {
-                  return (
-                    <DroppableFolder key={resource.id} folderId={resource.id}>
-                      {(isOver) => row(isOver)}
-                    </DroppableFolder>
-                  );
-                }
-                return <div key={resource.id}>{row(false)}</div>;
+                return (
+                  <li key={resource.id} className="border-b border-border last:border-b-0">
+                    {isFolder ? (
+                      <DroppableFolder folderId={resource.id}>{(isOver) => row(isOver)}</DroppableFolder>
+                    ) : (
+                      row(false)
+                    )}
+                  </li>
+                );
               })}
-            </div>
+            </ul>
           )}
-        </Card>
+        </div>
 
         {/* Drag overlay */}
         <DragOverlay dropAnimation={null} modifiers={[snapToPointer]}>
           {draggingResource && (
-            <div className="flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-2 shadow-lg">
+            <div className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-control bg-popover px-4 py-2 shadow-panel">
               {draggingResource.resource_type === "folder" ? (
-                <FolderClosed className="h-4 w-4 text-primary" />
+                <FolderClosed className="h-4 w-4 text-ink-2" />
               ) : (
-                <FileText className="h-4 w-4 text-muted-foreground" />
+                <FileText className="h-4 w-4 text-ink-2" />
               )}
-              <span className="text-sm font-medium">{draggingResource.name}</span>
+              <span className="font-display text-body font-semibold">{draggingResource.name}</span>
             </div>
           )}
         </DragOverlay>
@@ -893,12 +830,33 @@ function DestinationProblem({
       <SheetHeader>
         <SheetTitle className="text-lg">{t("resources.unavailableTitle")}</SheetTitle>
       </SheetHeader>
-      <div role="alert" className="space-y-3 rounded-lg border border-border/50 bg-muted/20 p-4 text-sm">
-        <p>{t(unavailable ? "resources.resourceUnavailable" : "resources.resourceLoadFailed")}</p>
-        <Button variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
-          {t("resources.retry")}
-        </Button>
-      </div>
+      {/* The sheet's title is the h2; its state takes an h3. Lost access is not an error,
+          but it can replace an open preview, so it is spoken as a status. */}
+      {unavailable ? (
+        <div role="status">
+          <EmptyState
+            headingLevel={3}
+            className="py-2"
+            title={t("resources.resourceUnavailableHeading")}
+            description={t("resources.resourceUnavailable")}
+            action={
+              <Button variant="outline" disabled={retrying} onClick={onRetry}>
+                {t("resources.retry")}
+              </Button>
+            }
+          />
+        </div>
+      ) : (
+        <EmptyState
+          variant="error"
+          headingLevel={3}
+          className="py-2"
+          title={t("resources.resourceLoadFailedTitle")}
+          description={t("resources.resourceLoadFailed")}
+          onRetry={onRetry}
+          retrying={retrying}
+        />
+      )}
     </>
   );
 }
@@ -938,17 +896,17 @@ function PreviewContent({
       </SheetHeader>
 
       {/* Preview area */}
-      <div className="flex-1 overflow-hidden rounded-lg border border-border/50 bg-muted/20">
+      <div className="flex-1 overflow-hidden rounded-[var(--radius-sm)] border border-border bg-surface-1">
         {isError || !resource.gcs_path ? (
-          <div role="alert" className="space-y-3 p-4 text-sm">
-            <p>{t("resources.previewFailed", { name: resource.name })}</p>
-            <p>{t(resource.gcs_path ? "resources.requestFailed" : "resources.fileUnavailable")}</p>
-            {resource.gcs_path ? (
-              <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-                {t("resources.retry")}
-              </Button>
-            ) : null}
-          </div>
+          <EmptyState
+            variant="error"
+            headingLevel={3}
+            className="p-4"
+            title={t("resources.previewFailedTitle", { name: resource.name })}
+            description={t(resource.gcs_path ? "resources.requestFailed" : "resources.fileUnavailable")}
+            onRetry={resource.gcs_path ? () => void refetch() : undefined}
+            retrying={isFetching}
+          />
         ) : signedUrl ? (
           <LazyFilePreview
             resource={resource}
@@ -962,41 +920,40 @@ function PreviewContent({
             }}
           />
         ) : (
-          <div className="flex h-48 items-center justify-center text-sm text-muted-foreground">
-            {t("common.loading")}
-          </div>
+          <SkeletonRegion label={t("resources.loadingPreview")} className="p-4">
+            <Skeleton className="h-48 w-full" />
+          </SkeletonRegion>
         )}
       </div>
 
       {/* Metadata */}
       <div className="space-y-3">
         {resource.metadata?.tags?.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {resource.metadata.tags.map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
-          </div>
+          <p className="text-[13px] leading-5 text-ink-2">
+            <span className="sr-only">{t("resources.tags")}: </span>
+            {resource.metadata.tags.join(" · ")}
+          </p>
         )}
-        <div className="grid grid-cols-2 gap-2 text-sm">
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-body">
           <div>
-            <p className="text-muted-foreground">{t("resources.type")}</p>
-            <p className="font-medium">{resource.mime_type ?? resource.resource_type}</p>
+            <dt className="text-[13px] text-ink-2">{t("resources.type")}</dt>
+            <dd className="font-data text-[12.5px] break-all text-foreground">{resource.mime_type ?? resource.resource_type}</dd>
           </div>
           {resource.size_bytes != null && (
             <div>
-              <p className="text-muted-foreground">{t("resources.size")}</p>
-              <p className="font-medium">{formatBytes(resource.size_bytes)}</p>
+              <dt className="text-[13px] text-ink-2">{t("resources.size")}</dt>
+              <dd>
+                <Figure className="text-figure text-foreground">{formatByteFigure(resource.size_bytes)}</Figure>
+              </dd>
             </div>
           )}
-        </div>
+        </dl>
       </div>
 
       {/* Actions */}
-      <div className="flex gap-2 border-t border-border/70 pt-4">
+      <div className="flex gap-2 border-t border-border pt-4">
         <Button size="sm" variant="outline" onClick={() => onDownload(resource)}>
-          <Download className="mr-1 h-4 w-4" />
+          <Download className="h-4 w-4" />
           {t("common.download")}
         </Button>
       </div>

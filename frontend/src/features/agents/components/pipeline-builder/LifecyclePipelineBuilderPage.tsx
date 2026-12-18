@@ -27,6 +27,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SectionHeading } from "@/components/signal";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { usePromptConfigs, usePromptDefaults } from "../../hooks/usePromptConfigs";
 import { useLifecycleKinds } from "../../api/lifecycleKinds";
@@ -192,20 +193,20 @@ export function LifecyclePipelineBuilderPage({
   if (adminLoading || remoteLoading) {
     return (
       <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-lg" />
-        <Skeleton className="h-72 rounded-lg" />
+        <Skeleton className="h-[96px]" />
+        <Skeleton className="h-[220px]" />
       </div>
     );
   }
 
   if (!isAdmin) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-[12px]">
         <Button variant="ghost" onClick={() => navigate(agentsHome)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
+          <ArrowLeft />
           {t("agents.title")}
         </Button>
-        <p className="text-sm text-destructive">
+        <p className="max-w-[68ch] text-body text-foreground">
           {t("pipelineBuilder.adminRequired")}
         </p>
       </div>
@@ -226,7 +227,7 @@ export function LifecyclePipelineBuilderPage({
         actions={
           <>
             <Button variant="ghost" onClick={() => navigate(agentsHome)}>
-              <ArrowLeft className="mr-2 h-4 w-4" />
+              <ArrowLeft />
               {t("agents.title")}
             </Button>
             <Button
@@ -234,7 +235,7 @@ export function LifecyclePipelineBuilderPage({
               onClick={reset}
               disabled={!dirty || saving}
             >
-              <RotateCcw className="mr-2 h-4 w-4" />
+              <RotateCcw />
               {t("pipelineBuilder.reset")}
             </Button>
             <Button
@@ -250,30 +251,28 @@ export function LifecyclePipelineBuilderPage({
 
       <ValidationSummary errors={summaryFindings} />
 
-      {/* Roles are rendered as a flat vertical stack — NOT inside an outer
-        Card. Each LifecycleRoleCard is itself a Card with its own border;
-        wrapping them all in one container fused the boundaries visually
-        (the original phase-8 complaint). The "Add role" button sits at the
-        section head so the affordance stays obvious. */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold">
-            {t("pipeline.lifecycle.builder.title")}
-          </h2>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setAddRoleOpen(true)}
-            data-testid="lifecycle-add-role"
-          >
-            <Plus className="mr-1 h-3.5 w-3.5" />
-            {t("pipeline.lifecycle.role.add")}
-          </Button>
-        </div>
+      {/* Roles stack as ruled sections, each headed by its own strong rule;
+        the "Add role" button sits at the section head so it stays obvious. */}
+      <section className="space-y-[20px]">
+        <SectionHeading
+          title={t("pipeline.lifecycle.builder.rolesHeading")}
+          count={draft.length}
+          actions={
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setAddRoleOpen(true)}
+              data-testid="lifecycle-add-role"
+            >
+              <Plus />
+              {t("pipeline.lifecycle.role.add")}
+            </Button>
+          }
+        />
         {draft.length === 0 ? (
           <p
             data-testid="lifecycle-builder-empty"
-            className="py-8 text-center text-sm text-muted-foreground"
+            className="text-body text-muted-foreground"
           >
             {t("pipeline.lifecycle.builder.empty")}
           </p>
@@ -286,7 +285,7 @@ export function LifecyclePipelineBuilderPage({
               <div
                 data-testid="lifecycle-roles-list"
                 data-dnd-ids={draft.map((s) => s._dndId).join(",")}
-                className="space-y-5"
+                className="space-y-[36px]"
               >
                 {draft.map((stage, idx) => (
                   <LifecycleRoleCard

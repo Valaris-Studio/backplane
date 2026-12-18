@@ -5920,6 +5920,28 @@
         "x-surface": "public"
       }
     },
+    "/api/me/resolution-center/question-counts": {
+      "get": {
+        "tags": [
+          "resolution center"
+        ],
+        "summary": "Question Counts",
+        "operationId": "question_counts_api_me_resolution_center_question_counts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionCounts"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
     "/api/workspaces/{slug}/boards/{board_id}/decision-requests/previews": {
       "post": {
         "tags": [
@@ -14956,6 +14978,68 @@
               ],
               "title": "Board Id"
             }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityTrendRead"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "x-surface": "public"
+      }
+    },
+    "/api/me/activity-trend": {
+      "get": {
+        "tags": [
+          "activity"
+        ],
+        "summary": "Get My Activity Trend",
+        "description": "The activity trend of every workspace the caller is a member of, as one series set. Requires a personal connection: runner keys and delegated grants are refused. `workspace_created_on` is the day the caller's oldest workspace was created, or today when they have none.",
+        "operationId": "get_my_activity_trend_api_me_activity_trend_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                30,
+                91
+              ],
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "tz",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "IANA time zone whose midnights bound the days. An unknown or malformed name falls back to UTC; the response names the zone used.",
+              "default": "UTC",
+              "title": "Tz"
+            },
+            "description": "IANA time zone whose midnights bound the days. An unknown or malformed name falls back to UTC; the response names the zone used."
           }
         ],
         "responses": {
@@ -46923,6 +47007,39 @@
           "count"
         ],
         "title": "QuestionCount"
+      },
+      "QuestionCounts": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "complete",
+            "title": "Status"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Checked At"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "checked_at",
+          "counts",
+          "total"
+        ],
+        "title": "QuestionCounts"
       },
       "QuestionPage": {
         "properties": {

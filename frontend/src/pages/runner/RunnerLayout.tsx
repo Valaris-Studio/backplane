@@ -10,20 +10,20 @@ import { useInFlightExecutions } from "@/features/agents/hooks/useAgentMetrics";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RouteFallback } from "@/components/layout/RouteFallback";
 import { TabNav } from "@/components/layout/TabNav";
-import { Badge } from "@/components/ui/badge";
+import { StatusSentence } from "@/components/signal";
 
 // The consolidated Runner Console shell (Track 2). Unifies the scattered
 // /:slug/agents/* surface under one tabbed route tree. The redesign collapses
-// the original 6 tabs to 4 around the two mental models that matter — the
+// the original 6 tabs to 4 around the two mental models that matter: the
 // autonomous PIPELINE (graph-first, with each role's lifecycle + prompts) and
-// the RUNNERS that execute it (with their role bindings) — plus live ACTIVITY.
+// the RUNNERS that execute it (with their role bindings), plus live ACTIVITY.
 // Roles+Prompts fold into Pipeline; Teams folds into Runners. Legacy
 // /:slug/agents/* routes stay mounted + flagged as an untouched fallback.
 const runnerTabs = [
   { label: "runnerTabs.overview", path: "overview", icon: Cpu },
   { label: "runnerTabs.pipeline", path: "pipeline", icon: GitBranch },
   // Loops sits directly beside Pipeline so the two runner features read as
-  // siblings — deliberately separate surfaces, never one mixed list.
+  // siblings: deliberately separate surfaces, never one mixed list.
   { label: "runnerTabs.loops", path: "loops", icon: Repeat },
   { label: "runnerTabs.runners", path: "runners", icon: Bot },
   { label: "runnerTabs.activity", path: "activity", icon: Activity },
@@ -32,33 +32,53 @@ const runnerTabs = [
 export function RunnerLayout() {
   const { slug = "" } = useParams();
   const { t } = useTranslation();
-  const { data: inflightExecutions } = useInFlightExecutions(slug);
+  const { data: inflightExecutions, isError, refetch } = useInFlightExecutions(slug);
 
-  // DISTINCT runners with in-flight work (started+running), not execution rows —
-  // one runner driving N concurrent stages is one busy runner.
-  const runningCount = new Set(
-    (inflightExecutions ?? []).map((e) => e.agent_id),
-  ).size;
+  const inflightCount = inflightExecutions?.length ?? 0;
+  const activityPath = `/${slug}/runner/activity`;
 
   return (
-    <div className="flex h-full flex-col gap-[var(--page-section-gap)]">
-      <PageHeader
-        compact
-        eyebrow={t("nav.agents")}
-        title={
-          <span className="flex items-center gap-3">
-            {t("runner.title")}
-            {runningCount > 0 && (
-              <Badge variant="info" className="gap-1.5 text-[0.6rem]">
-                <Bot className="h-3 w-3 animate-pulse" />
-                {t("runner.running", { count: runningCount })}
-              </Badge>
-            )}
-          </span>
-        }
-        description={t("runner.subtitle")}
-      />
+    <div className="flex h-full flex-col gap-5">
+      <div className="space-y-3">
+        <PageHeader title={t("runner.title")} />
+        {/* What is true now only: a cumulative failure count never returns to zero, so it lives in
+            the overview's totals line with its window named, not in this sentence. Until the
+            in-flight figure is known, an unlit sentence would be a false "nothing is running".
+            In-flight rows can belong to runners registered outside this workspace, so the clause
+            counts executions only: a runner count here could contradict the Runners list. */}
+        {inflightExecutions === undefined ? (
+          isError ? (
+            <p role="status" className="flex flex-wrap items-baseline gap-x-[10px] text-lead text-ink-2">
+              <span>{t("runner.statusUnchecked")}</span>
+              <button
+                type="button"
+                onClick={() => void refetch()}
+                className="rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              >
+                {t("runner.statusRetry")}
+              </button>
+            </p>
+          ) : (
+            <div aria-hidden="true" className="h-6" />
+          )
+        ) : (
+          <StatusSentence
+            label={t("runner.statusLabel")}
+            quiet={t("runner.statusQuiet")}
+            clauses={[
+              {
+                key: "inflight",
+                count: inflightCount,
+                kind: "live",
+                label: t("runner.clause.inProgress", { count: inflightCount }),
+                to: `${activityPath}?status=inflight`,
+              },
+            ]}
+          />
+        )}
+      </div>
       <TabNav
+        label={t("runnerTabs.label")}
         tabs={runnerTabs.map((tab) => ({ ...tab, label: t(tab.label) }))}
         basePath={`/${slug}/runner`}
       />

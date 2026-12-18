@@ -59,9 +59,9 @@ export function SensorListEditor({
   }
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-[10px]">
       {sensors.length === 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {t("pipelineBuilder.sensors.empty")}
         </p>
       )}
@@ -76,10 +76,10 @@ export function SensorListEditor({
         return (
           <div
             key={idx}
-            className="space-y-2 rounded-md border border-border/60 bg-[color:var(--color-surface-1)]/40 p-2.5"
+            className="space-y-[10px] border-b border-border pb-[12px]"
           >
-            <div className="flex items-center gap-2">
-              <div className="flex-1">
+            <div className="flex items-start gap-[8px]">
+              <div className="min-w-0 flex-1">
                 <label htmlFor={fieldId(idx, "name")} className="sr-only">
                   {t("pipelineBuilder.sensors.selectName")}
                 </label>
@@ -87,7 +87,7 @@ export function SensorListEditor({
                   value={sensor.name}
                   onValueChange={(v) => update(idx, { name: v })}
                 >
-                  <SelectTrigger id={fieldId(idx, "name")} className="h-9 text-xs">
+                  <SelectTrigger id={fieldId(idx, "name")}>
                     <SelectValue placeholder={t("pipelineBuilder.sensors.selectName")}>
                       {sensor.name || t("pipelineBuilder.sensors.selectName")}
                     </SelectValue>
@@ -105,19 +105,22 @@ export function SensorListEditor({
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
+                size="icon"
                 onClick={() => remove(idx)}
-                className="h-9 w-9 p-0 text-muted-foreground hover:text-destructive"
+                aria-label={t("pipelineBuilder.sensors.remove", {
+                  name: sensor.name || t("pipelineBuilder.sensors.selectName"),
+                })}
+                className="text-muted-foreground hover:text-failure"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <Trash2 />
               </Button>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-[10px] sm:grid-cols-2">
               <div>
                 <label
                   htmlFor={fieldId(idx, "onPass")}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                  className="mb-[6px] block text-fine font-semibold text-ink-2"
                 >
                   {t("pipelineBuilder.sensors.onPass")}
                 </label>
@@ -125,13 +128,13 @@ export function SensorListEditor({
                   id={fieldId(idx, "onPass")}
                   value={sensor.on_pass ?? ""}
                   onChange={(e) => update(idx, { on_pass: e.target.value })}
-                  className="h-8 text-xs"
+                  className="font-mono"
                 />
               </div>
               <div>
                 <label
                   htmlFor={fieldId(idx, "onFail")}
-                  className="mb-1 block text-xs font-medium text-muted-foreground"
+                  className="mb-[6px] block text-fine font-semibold text-ink-2"
                 >
                   {t("pipelineBuilder.sensors.onFail")}
                 </label>
@@ -139,7 +142,7 @@ export function SensorListEditor({
                   id={fieldId(idx, "onFail")}
                   value={sensor.on_fail ?? ""}
                   onChange={(e) => update(idx, { on_fail: e.target.value })}
-                  className="h-8 text-xs"
+                  className="font-mono"
                 />
               </div>
             </div>
@@ -147,7 +150,7 @@ export function SensorListEditor({
             <div>
               <label
                 htmlFor={fieldId(idx, "config")}
-                className="mb-1 block text-xs font-medium text-muted-foreground"
+                className="mb-[6px] block text-fine font-semibold text-ink-2"
               >
                 {t("pipelineBuilder.sensors.config")}
               </label>
@@ -166,14 +169,14 @@ export function SensorListEditor({
                     // dropped silently rather than propagated.
                   }
                 }}
-                className="min-h-[72px] font-mono text-xs"
+                className="min-h-[72px] font-mono text-small"
               />
             </div>
           </div>
         );
       })}
       <Button type="button" variant="outline" size="sm" onClick={add}>
-        <Plus className="mr-1 h-3.5 w-3.5" />
+        <Plus />
         {t("pipelineBuilder.sensors.add")}
       </Button>
     </div>

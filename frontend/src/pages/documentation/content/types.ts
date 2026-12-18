@@ -7,7 +7,6 @@ import type { DocGroupId, DocSectionSlug } from "../routes";
 export type DocumentationLocale = SupportedLanguage;
 
 export interface DocumentationShellCopy {
-  eyebrow: string;
   title: string;
   description: string;
   tableOfContents: string;
@@ -28,10 +27,10 @@ export interface DocumentationShellCopy {
 }
 
 export interface DocumentationLandingCopy {
-  eyebrow: string;
   title: string;
   description: string;
-  featuredLabel: string;
+  /** The start link's own text; {{title}} is the featured section's title. */
+  featuredLink: string;
   featuredDescription: string;
 }
 

@@ -4,13 +4,7 @@
 import { useState, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle, Users } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SectionHeading } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -35,6 +29,8 @@ interface RunnerRoleBindingCardProps {
   slug: string;
   agentId: string;
   agentName?: string;
+  /** One level under the title of the page this section sits on. */
+  headingLevel?: "h2" | "h3";
 }
 
 // The 80%-path answer to "which roles can THIS runner take" — a runner-centric
@@ -45,6 +41,7 @@ export function RunnerRoleBindingCard({
   slug,
   agentId,
   agentName,
+  headingLevel = "h2",
 }: RunnerRoleBindingCardProps) {
   const { t } = useTranslation();
   const { data: teams, isLoading } = useTeams(slug);
@@ -64,17 +61,15 @@ export function RunnerRoleBindingCard({
   );
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("runnerRoles.title")}</CardTitle>
-        <CardDescription>{t("runnerRoles.subtitle")}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <section aria-labelledby={`runner-roles-${agentId}`} className="space-y-3">
+      <SectionHeading as={headingLevel} id={`runner-roles-${agentId}`} title={t("runnerRoles.title")} />
+      <p className="text-small text-ink-2">{t("runnerRoles.subtitle")}</p>
+      <div className="space-y-5">
         {isLoading ? (
-          <div className="space-y-3">
+          <div aria-busy="true" className="space-y-3">
             <Skeleton className="h-5 w-40" />
-            <Skeleton className="h-9 w-full" />
-            <Skeleton className="h-8 w-24" />
+            <Skeleton className="h-[36px] w-full" />
+            <Skeleton className="h-[30px] w-24" />
           </div>
         ) : memberships.length > 0 ? (
           memberships.map(({ team, member }) => (
@@ -97,8 +92,8 @@ export function RunnerRoleBindingCard({
             pipelineRoles={pipelineRoles}
           />
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -147,8 +142,8 @@ function MembershipEditor({
   };
 
   return (
-    <div className="space-y-2 rounded-[var(--radius-md)] border border-border/60 p-3">
-      <div className="flex items-center gap-2 text-sm font-medium">
+    <div className="space-y-2 border-b border-border pb-4">
+      <div className="flex items-center gap-2 text-body font-semibold">
         <Users className="h-4 w-4 text-muted-foreground" />
         {t("runnerRoles.inTeam", { team: team.name })}
       </div>
@@ -159,7 +154,7 @@ function MembershipEditor({
           {member.role_warnings.map((w) => (
             <li
               key={w.role}
-              className="flex items-center gap-1.5 text-xs text-amber-600 dark:text-amber-400"
+              className="flex items-center gap-1.5 text-xs text-waiting"
             >
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -182,7 +177,7 @@ function MembershipEditor({
         </ul>
       )}
       <div className="space-y-2">
-        <label className="text-xs font-medium text-muted-foreground">
+        <label className="text-fine font-semibold text-ink-2">
           {t("runnerRoles.rolesLabel")}
         </label>
         <RoleCombobox
@@ -288,14 +283,14 @@ function AddToTeamAffordance({
       <div className="flex items-start gap-2">
         <Users className="mt-0.5 h-4 w-4 text-muted-foreground" />
         <div>
-          <p className="text-sm font-medium">{t("runnerRoles.noTeamTitle")}</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body font-semibold">{t("runnerRoles.noTeamTitle")}</p>
+          <p className="text-small text-ink-2">
             {t("runnerRoles.noTeamDescription")}
           </p>
         </div>
       </div>
       <Select value={teamId} onValueChange={setTeamId}>
-        <SelectTrigger>
+        <SelectTrigger aria-label={t("runnerRoles.teamField")}>
           <SelectValue placeholder={t("runnerRoles.selectTeam")} />
         </SelectTrigger>
         <SelectContent>
@@ -341,8 +336,8 @@ function CreateTeamAffordance({ slug }: { slug: string }) {
       <div className="flex items-start gap-2">
         <Users className="mt-0.5 h-4 w-4 text-muted-foreground" />
         <div>
-          <p className="text-sm font-medium">{t("runnerRoles.noTeamTitle")}</p>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body font-semibold">{t("runnerRoles.noTeamTitle")}</p>
+          <p className="text-small text-ink-2">
             {t("runnerRoles.createTeamPrompt")}
           </p>
         </div>

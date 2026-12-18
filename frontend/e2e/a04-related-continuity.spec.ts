@@ -40,7 +40,9 @@ const runs = new Map<Page, Run>();
 const path = (page: Page) => { const url = new URL(page.url()); return url.pathname + url.search + url.hash; };
 const entry = (page: Page) => page.evaluate(() => ({ key: history.state?.key, idx: history.state?.idx }));
 const noteEditor = (page: Page, locale: Locale) => page.getByRole("dialog", { name: catalogs[locale].notes.editTitle, exact: true });
-const cardEditor = (page: Page, locale: Locale) => page.getByRole("dialog", { name: catalogs[locale].cards.editTitle, exact: true });
+const noteReader = (page: Page, locale: Locale, title = originalNoteTitle) =>
+  page.getByRole("dialog", { name: `${catalogs[locale].notes.reading.sheetLabel} ${title}`, exact: true });
+const cardEditor = (page: Page) => page.getByRole("dialog", { name: cardTitle, exact: true });
 const relatedSection = (page: Page, locale: Locale, kind: "card" | "note") => page.getByRole("region", {
   name: kind === "card" ? catalogs[locale].sessions.linked.cardTitle : catalogs[locale].sessions.linked.noteTitle, exact: true,
 });
@@ -83,9 +85,16 @@ async function observe(page: Page, name: string) {
   return view;
 }
 
+async function editNote(page: Page, locale: Locale, method: "keyboard" | "touch" = "keyboard", title = originalNoteTitle) {
+  const reader = noteReader(page, locale, title);
+  await expect(reader.getByRole("heading", { name: title, exact: true })).toBeVisible();
+  await activate(reader.getByRole("button", { name: catalogs[locale].notes.reading.edit, exact: true }), method);
+  await expect(noteEditor(page, locale).getByRole("textbox", { name: catalogs[locale].cards.titleLabel, exact: true })).toHaveValue(title);
+}
+
 async function jump(page: Page, locale: Locale, kind: "card" | "note", method: "keyboard" | "touch" = "keyboard") {
   const label = kind === "card" ? catalogs[locale].sessions.linked.cardTitle : catalogs[locale].sessions.linked.noteTitle;
-  const editor = kind === "card" ? cardEditor(page, locale) : noteEditor(page, locale);
+  const editor = kind === "card" ? cardEditor(page) : noteEditor(page, locale);
   const beforeURL = path(page), beforeEntry = await entry(page);
   await activate(editor.getByRole("button", { name: label, exact: true }), method);
   const section = relatedSection(page, locale, kind);
@@ -206,7 +215,7 @@ test("EN desktop: Dashboard filter → card jump → changed Inspect → context
   await expect(origin).toHaveAttribute("href", cardHref);
   await expect(page.getByRole("link", { name: resourceSummary, exact: true })).toHaveCount(0);
   await settled(state); expect(privateBodyReads(state)).toEqual([]);
-  await activate(origin); await expect(cardEditor(page, "en").getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(cardTitle);
+  await activate(origin); await expect(cardEditor(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(cardTitle);
   await settled(state); expect(relatedReads(state)).toEqual([]);
   const section = await jump(page, "en", "card");
   const linked = section.getByRole("link", { name: session.title!, exact: true });
@@ -228,7 +237,7 @@ test.describe("ES narrow native touch", () => {
     const state = await setup(page, "es", 390, noteHref, "note");
     const editor = noteEditor(page, "es"), title = editor.getByRole("textbox", { name: es.cards.titleLabel, exact: true });
     const draft = "SYNTHETIC NOTE DRAFT EXPLICITLY SAVED";
-    await expect(title).toHaveValue(originalNoteTitle);
+    await editNote(page, "es", "touch");
     const originalContent = state.note.content;
     await title.fill(draft);
     const reloadWarning = page.waitForEvent("dialog");
@@ -249,11 +258,13 @@ test.describe("ES narrow native touch", () => {
     expect(state.noteWrites).toHaveLength(1); expect(state.noteWrites[0]?.title).toBe(draft);
     expect(state.noteWrites[0]?.content).toBe(originalContent);
     await page.getByRole("link", { name: es.navigation.returnToPrevious, exact: true }).tap();
-    await expect(linked).toBeFocused(); await expect(section).toHaveCount(1); await expect(title).toHaveValue(draft);
+    await expect(linked).toBeFocused(); await expect(section).toHaveCount(1);
+    await editNote(page, "es", "touch", draft);
     await title.fill("SYNTHETIC NOTE DRAFT EXPLICITLY DISCARDED");
     await linked.tap(); await prompt.getByRole("button", { name: es.unsavedChanges.discard, exact: true }).tap();
     await expect(page.getByRole("heading", { name: session.title!, exact: true })).toBeVisible();
-    await page.goBack(); await expect(title).toHaveValue(draft); await expect(linked).toBeFocused();
+    await page.goBack(); await expect(linked).toBeFocused();
+    await editNote(page, "es", "touch", draft);
     expect(state.noteWrites).toHaveLength(1); expect(privateBodyReads(state)).toEqual([]);
     const observation = await observe(page, "es-touch-note-return"); expect(observation.touchPoints).toBeGreaterThan(0);
   });
@@ -262,10 +273,10 @@ test.describe("ES narrow native touch", () => {
     const state = await setup(page, "es", 390, noteHref, "note", (fixture) => {
       fixture.holdRelated = true; fixture.relatedStatus = 503;
     });
-    await expect(noteEditor(page, "es").getByRole("textbox", { name: es.cards.titleLabel, exact: true })).toHaveValue(originalNoteTitle);
+    await editNote(page, "es", "touch");
     const section = await jump(page, "es", "note", "touch");
     await expect.poll(() => state.heldRelated.length).toBe(1);
-    await expect(section.getByRole("status")).toHaveText(es.common.loading);
+    await expect(section.getByRole("status")).toHaveText(es.sessions.loading);
     await observe(page, "es-touch-requested-loading");
     state.releaseRelated(); await expect(section.getByText(es.sessions.linked.loadError, { exact: true })).toBeVisible();
     state.relatedStatus = 200; state.relatedEmpty = true;
@@ -308,7 +319,8 @@ test("PT-BR narrow keyboard: earlier Transcript selection and reviewed unknown-o
   const workLink = page.getByRole("link", { name: originalNoteTitle, exact: true });
   await expect(workLink).toHaveAttribute("href", noteHref);
   await workLink.focus(); const top = (await workLink.boundingBox())!.y;
-  await workLink.press("Enter"); await expect(noteEditor(page, "pt-BR")).toBeVisible();
+  await workLink.press("Enter");
+  await expect(noteReader(page, "pt-BR").getByRole("heading", { name: originalNoteTitle, exact: true })).toBeVisible();
   const returnStart = state.requests.length;
   await page.goBack(); await expect(workLink).toBeFocused();
   await expect.poll(async () => Math.abs((await workLink.boundingBox())!.y - top)).toBeLessThanOrEqual(8);
@@ -356,7 +368,7 @@ test("EN History search → null-title summary → exact nested resource outside
 
 test("EN source access loss while private preview is held cannot revive labels or bytes after reconnect", async ({ page }) => {
   const state = await setup(page, "en", 1440, noteHref, "note");
-  await expect(noteEditor(page, "en").getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(originalNoteTitle);
+  await editNote(page, "en");
   const section = await jump(page, "en", "note");
   await activate(section.getByRole("link", { name: session.title!, exact: true }));
   await assertInspect(page, "en", originalNoteTitle, "consulted");
@@ -385,7 +397,7 @@ test("EN source access loss while private preview is held cannot revive labels o
 
 test("PT-BR narrow keyboard: copied canonical URL and reload omit private Inspect handoff", async ({ page }) => {
   const state = await setup(page, "pt-BR", 390, noteHref, "note");
-  await expect(noteEditor(page, "pt-BR").getByRole("textbox", { name: pt.cards.titleLabel, exact: true })).toHaveValue(originalNoteTitle);
+  await editNote(page, "pt-BR");
   const section = await jump(page, "pt-BR", "note");
   const link = section.getByRole("link", { name: session.title!, exact: true });
   const href = await link.getAttribute("href"); expect(href).toBe(routePath);

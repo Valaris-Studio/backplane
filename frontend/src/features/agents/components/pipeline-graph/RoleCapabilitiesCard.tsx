@@ -14,12 +14,13 @@ import {
   ShieldCheck,
   Tag,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import type { RoleCapabilities } from "@/features/agents/utils/role-capabilities";
 
 interface RoleCapabilitiesCardProps {
   capabilities: RoleCapabilities;
 }
+
+const FACT_LABEL_TYPE = "flex items-center gap-[6px] text-fine font-semibold text-ink-2";
 
 // A grounded "what this role does" summary, derived from the role's actual
 // lifecycle (see deriveRoleCapabilities) — replaces the old hardcoded glossary
@@ -41,28 +42,24 @@ export function RoleCapabilitiesCard({ capabilities: cap }: RoleCapabilitiesCard
   const activeCaps = caps.filter((c) => c.active);
 
   return (
-    <div className="space-y-4">
-      <div>
-        <p className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-          {t("rolePanel.capabilitiesLabel")}
-        </p>
+    <div className="flex flex-col gap-[14px]">
+      <div className="flex flex-col gap-[6px]">
+        <p className={FACT_LABEL_TYPE}>{t("rolePanel.capabilitiesLabel")}</p>
         {activeCaps.length === 0 ? (
-          <p className="mt-1.5 text-xs text-muted-foreground">
-            {t("rolePanel.noCapabilities")}
-          </p>
+          <p className="text-small text-ink-2">{t("rolePanel.noCapabilities")}</p>
         ) : (
-          <div className="mt-1.5 flex flex-wrap gap-1.5">
+          <ul role="list" className="flex flex-wrap gap-x-[14px] gap-y-[6px]">
             {activeCaps.map(({ key, icon: Icon }) => (
-              <Badge key={key} variant="secondary" className="gap-1 text-[0.65rem]">
-                <Icon className="h-3 w-3" />
+              <li key={key} className="inline-flex items-center gap-[6px] text-small text-foreground">
+                <Icon className="size-[14px] text-ink-2" aria-hidden />
                 {t(`rolePanel.caps.${key}`)}
-              </Badge>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
 
-      <div className="grid grid-cols-1 gap-3 border-t border-border/60 pt-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-[12px] border-t border-border pt-[12px] sm:grid-cols-2">
         <FlowFact
           icon={Inbox}
           label={t("rolePanel.inboxLabel")}
@@ -80,13 +77,13 @@ export function RoleCapabilitiesCard({ capabilities: cap }: RoleCapabilitiesCard
         />
       </div>
 
-      <div className="border-t border-border/60 pt-3 text-[0.7rem] text-muted-foreground">
-        {t("rolePanel.stepCount", { count: cap.stepCount })}
+      <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[4px] border-t border-border pt-[12px] text-small text-ink-2">
+        <span>{t("rolePanel.stepCount", { count: cap.stepCount })}</span>
         {cap.usesApproval ? (
-          <Badge variant="warning" className="ml-2 gap-1 text-[0.6rem]">
-            <ShieldCheck className="h-3 w-3" />
+          <span className="inline-flex items-center gap-[6px] text-foreground">
+            <ShieldCheck className="size-[14px] text-ink-2" aria-hidden />
             {t("rolePanel.usesApproval")}
-          </Badge>
+          </span>
         ) : null}
       </div>
     </div>
@@ -105,24 +102,23 @@ function FlowFact({
   emptyText: string;
 }) {
   return (
-    <div>
-      <p className="flex items-center gap-1.5 text-[0.6rem] font-semibold uppercase tracking-wider text-muted-foreground">
-        <Icon className="h-3 w-3" />
+    <div className="flex flex-col gap-[6px]">
+      <p className={FACT_LABEL_TYPE}>
+        <Icon className="size-[14px]" aria-hidden />
         {label}
       </p>
       {values.length === 0 ? (
-        <p className="mt-1 text-xs text-muted-foreground">{emptyText}</p>
+        <p className="text-small text-ink-2">{emptyText}</p>
       ) : (
-        <div className="mt-1 flex flex-wrap gap-1">
+        <ul role="list" className="flex flex-wrap gap-[4px]">
           {values.map((v) => (
-            <code
-              key={v}
-              className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.65rem]"
-            >
-              {v}
-            </code>
+            <li key={v}>
+              <code className="rounded-[var(--radius-cap)] border border-border px-[5px] font-mono text-fine text-foreground">
+                {v}
+              </code>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );

@@ -13,16 +13,20 @@ vi.mock("../../api/use-notes", () => ({
   useUpdateNote: () => ({ mutate: update, isPending: false }),
   useDeleteNote: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
+vi.mock("../NoteEditorMeta", () => ({ NoteOriginLine: () => null, NoteSignature: () => null, NoteFindings: () => null, NoteLinks: () => null }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({ CompletionContextWarning: () => null }));
 vi.mock("@/features/sessions/components/LinkedSessionsSection", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/features/sessions/components/LinkedSessionsSection")>(),
   NoteSessionsSection: () => null,
 }));
+// The latest body onChange, so a test can call it the way tiptap does: from its own native
+// listener, outside React's event handling.
+const bodyEditor = vi.hoisted(() => ({ onChange: undefined as ((value: string) => void) | undefined }));
 vi.mock("@/components/shared/RichTextEditor", () => ({
-  RichTextEditor: ({ content, onChange }: { content: string; onChange: (value: string) => void }) => (
-    <textarea aria-label="Note body" value={content} onChange={(event) => onChange(event.target.value)} />
-  ),
+  RichTextEditor: ({ content, onChange }: { content: string; onChange: (value: string) => void }) => {
+    bodyEditor.onChange = onChange;
+    return <textarea aria-label="Note body" value={content} onChange={(event) => onChange(event.target.value)} />;
+  },
 }));
 import { NoteEditor } from "../NoteEditor";
 
@@ -35,7 +39,7 @@ const note: Note = {
 const origin = "/acme/boards/board-1/notes?note=note-1&sort=updated";
 function EditorRoute() {
   const navigate = useNavigate();
-  return <NoteEditor note={note} slug="acme" boardId="board-1" open onOpenChange={(open) => { if (!open) void navigate("/acme/boards/board-1/notes"); }} />;
+  return <NoteEditor initialMode="edit" note={note} slug="acme" boardId="board-1" open onOpenChange={(open) => { if (!open) void navigate("/acme/boards/board-1/notes"); }} />;
 }
 function mount(forward = false) {
   return renderNavigationRouter([
@@ -109,6 +113,75 @@ describe("NoteEditor route departure", () => {
     expect(JSON.stringify(window.history.state)).not.toContain("Unsaved");
     expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toContain("Unsaved");
     expect(update).not.toHaveBeenCalled();
+  });
+
+  describe("after the note opens for reading and Edit turns it into the editor", () => {
+    function ReaderRoute() {
+      const navigate = useNavigate();
+      return <NoteEditor note={note} slug="acme" boardId="board-1" open onOpenChange={(open) => { if (!open) void navigate("/acme/boards/board-1/notes"); }} />;
+    }
+    function mountReader() {
+      return renderNavigationRouter([
+        { path: "/acme/boards/board-1/notes", element: <ReaderRoute /> },
+        { path: "/acme/sessions/session-1", element: <h1>Related evidence</h1> },
+      ], { initialEntries: ["/acme/sessions/session-1", origin], initialIndex: 1 });
+    }
+    // Edit, type, and leave in the same tick: no timer is advanced and nothing is awaited between them.
+    function editRightAway() {
+      fireEvent.click(screen.getByRole("button", { name: /^edit$/i, hidden: true }));
+      edit();
+    }
+
+    it.each([
+      ["Back", -1],
+      ["the rail or the go-to palette (a route push)", "/acme/sessions/session-1"],
+      ["opening another note", "/acme/boards/board-1/notes?note=note-2"],
+    ] as const)("asks before %s, keeping the edit", async (_exit, destination) => {
+      const { router } = mountReader();
+      editRightAway();
+      await act(async () => { if (typeof destination === "number") await router.navigate(destination); else await router.navigate(destination); });
+
+      expect(router.state.location.pathname + router.state.location.search).toBe(origin);
+      expect(screen.getByTestId("unsaved-changes-prompt")).toBeVisible();
+      await userEvent.click(screen.getByTestId("unsaved-changes-keep-editing"));
+      expect(screen.getByDisplayValue("Unsaved title")).toBeVisible();
+      expect(update).not.toHaveBeenCalled();
+    });
+
+    it("asks when the first change is in the body, reported outside React, and Back is the very next task", async () => {
+      // tiptap reports an edit from its own native listener (ProseMirror), not through React's
+      // events. A browser's popstate is always a later task than the input that caused the edit,
+      // so the next task is the tightest Back a person can produce.
+      const { router } = mountReader();
+      fireEvent.click(screen.getByRole("button", { name: /^edit$/i, hidden: true }));
+      const body = screen.getByRole("textbox", { name: "Note body" });
+      body.addEventListener("input", () => bodyEditor.onChange?.("<p>Unsaved body</p>"), { once: true });
+      const departed = new Promise<void>((resolve) => {
+        body.dispatchEvent(new Event("input"));
+        setTimeout(() => { void router.navigate(-1).then(resolve); }, 0);
+      });
+      await act(async () => { await departed; });
+
+      expect(router.state.location.pathname + router.state.location.search).toBe(origin);
+      expect(screen.getByTestId("unsaved-changes-prompt")).toBeVisible();
+      expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue("<p>Unsaved body</p>");
+    });
+
+    it("warns on reload", () => {
+      mountReader();
+      editRightAway();
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it("asks before closing the sheet", () => {
+      mountReader();
+      editRightAway();
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      expect(screen.getByText(/unsaved changes/i)).toBeInTheDocument();
+      expect(screen.getByDisplayValue("Unsaved title")).toBeInTheDocument();
+    });
   });
 
   it("leaves a clean editor through Back without asking or writing", async () => {

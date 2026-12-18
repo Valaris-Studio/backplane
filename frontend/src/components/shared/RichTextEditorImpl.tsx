@@ -66,6 +66,8 @@ export interface RichTextEditorProps {
   workspaceSlug?: string;
   className?: string;
   toolbarClassName?: string;
+  /** tiptap makes the surface a textbox, and a textbox needs a name ("Note text"). */
+  ariaLabel?: string;
 }
 
 /**
@@ -95,6 +97,17 @@ function pasteMarkdownFromClipboard(view: EditorView, event: ClipboardEvent): bo
   return true;
 }
 
+// parseContent keeps an empty content blockless (the read-only renderer and the notes'
+// change check rely on that), but an editable document needs one block: without it the
+// placeholder has no line to draw on. Created and synced without emitting, so it is
+// never an edit.
+const EMPTY_EDITABLE_DOCUMENT = { type: "doc", content: [{ type: "paragraph" }] };
+
+function editableDocument(content: string): object {
+  const parsed = parseContent(content) as { content?: unknown[] };
+  return parsed.content?.length ? parsed : EMPTY_EDITABLE_DOCUMENT;
+}
+
 function isInCodeBlock(state: EditorState): boolean {
   const codeBlock = state.schema.nodes.codeBlock;
   if (!codeBlock) return false;
@@ -115,6 +128,7 @@ export function RichTextEditor({
   workspaceSlug,
   className,
   toolbarClassName,
+  ariaLabel,
 }: RichTextEditorProps) {
   const { t } = useTranslation();
   const { uploadImage, isUploading } = useImageUpload(workspaceSlug ?? "");
@@ -153,7 +167,7 @@ export function RichTextEditor({
       Checklist,
       ChecklistItem,
     ],
-    content: parseContent(content),
+    content: editableDocument(content),
     editable,
     immediatelyRender: false,
     onUpdate: ({ editor }) => {
@@ -171,8 +185,12 @@ export function RichTextEditor({
           return true;
         },
       },
+      // Passing attributes drops tiptap's own role, so it is restated here.
       attributes: {
         class: "tiptap-editor focus:outline-none",
+        role: "textbox",
+        "aria-multiline": "true",
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
       },
       transformPastedHTML: (html) => cleanPastedHtml(html),
       handlePaste: (view, event) => {
@@ -250,7 +268,7 @@ export function RichTextEditor({
       // into onChange, which diverges from the backend-canonical PM JSON and
       // trips every string-compare dirty check upstream (false-dirty Save on
       // open, phantom unsaved-changes prompts, blind saves rewriting rows).
-      editor.commands.setContent(parseContent(content), { emitUpdate: false });
+      editor.commands.setContent(editableDocument(content), { emitUpdate: false });
     }
   }, [editor, content]);
 
@@ -380,7 +398,7 @@ export function RichTextEditor({
   return (
     <div
       className={cn(
-        "flex flex-col rounded-md border border-input bg-background",
+        "flex flex-col rounded-[var(--radius-sm)] border border-input bg-background text-body",
         className,
       )}
     >
@@ -389,7 +407,7 @@ export function RichTextEditor({
           role="toolbar"
           aria-label={t("editor.toolbar")}
           className={cn(
-            "sticky top-0 z-10 flex flex-wrap items-center gap-0.5 rounded-t-[inherit] border-b border-border/70 bg-background/95 px-2 py-1.5 backdrop-blur",
+            "sticky top-0 z-10 flex flex-wrap items-center gap-0.5 rounded-t-[inherit] border-b border-border bg-background px-2 py-1.5 font-sans",
             toolbarClassName,
           )}
         >
@@ -587,7 +605,7 @@ export function RichTextEditor({
         // .tiptap-editor (the contenteditable) is stretched via CSS to fill this
         // wrapper so the whole box — not just its first line — is a click target.
         className={cn(
-          "flex min-h-[120px] flex-1 flex-col px-3 py-2 text-sm",
+          "flex min-h-[120px] flex-1 flex-col px-3 py-2",
           !editable && "cursor-default",
         )}
       />

@@ -51,6 +51,13 @@ describe("FileUploadButton", () => {
     expect(document.querySelector("button")).toBeEnabled();
   });
 
+  it("stands at the toolbar's control height, level with New folder", () => {
+    render(<FileUploadButton slug="example" />);
+    const upload = screen.getByText(i18n.t("resources.uploadFile"), { selector: "button" });
+    expect(upload).toHaveClass("h-[var(--control-height-md)]");
+    expect(upload).not.toHaveClass("h-[var(--control-height-sm)]");
+  });
+
   it("does not create metadata after a network failure", async () => {
     put.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<FileUploadButton slug="example" />);

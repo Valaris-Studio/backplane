@@ -133,6 +133,11 @@ beforeEach(() => {
     http.get("/api/workspaces/acme/metrics/agents", () => HttpResponse.json({ agents: [] })),
     http.get("/api/workspaces/acme/executions", () => HttpResponse.json([])),
     http.get("/api/me/api-keys", () => HttpResponse.json([])),
+    // The panel's status sentence and "To answer" read these; nothing waits here.
+    http.get("/api/workspaces/acme/git-connections", () => HttpResponse.json([])),
+    http.get("/api/workspaces/acme/approvals", () => HttpResponse.json([])),
+    http.get("/api/me/resolution-center", () =>
+      HttpResponse.json({ checked_at: workspace.updated_at, approvals: { status: "complete", items: [] } })),
     http.all("/api/*", ({ request }) => {
       const url = new URL(request.url);
       unexpectedRequests.push(`${request.method} ${url.pathname}${url.search}`);
@@ -272,8 +277,10 @@ describe("Dashboard activity destinations", () => {
       // exact-entity link construction.
       const contextual = returnMethod === "contextual return";
       const link = contextual ? exactActivityLink(note.activity.id, note.href) : historyLink();
-      // Traverse native tab order without prescribing the chosen link layout.
-      for (let tabs = 0; tabs < 20 && document.activeElement !== link; tabs++) {
+      // Traverse native tab order without prescribing the chosen link layout. The cap
+      // only bounds the walk; the panel's sections after the feed (runners, trend)
+      // put more stops between the page end and the history link.
+      for (let tabs = 0; tabs < 60 && document.activeElement !== link; tabs++) {
         await userEvent.tab({ shift: !contextual });
       }
       expect(link).toHaveFocus();

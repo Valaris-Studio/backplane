@@ -21,20 +21,21 @@ beforeEach(async () => { remove.mockClear(); await i18n.changeLanguage("en"); })
 describe("authoritative completion dependency readiness", () => {
   it("shows accepted source as satisfied before Done and confirms its removal", async () => {
     renderEdge({ satisfied: true, depends_on_column_type: "active" });
-    expect(screen.getByLabelText("Dependency satisfied")).toBeVisible();
+    // Satisfaction is said in a word beside its lamp, no longer only as an icon's label.
+    expect(screen.getByText("Satisfied")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: i18n.t("kanban.dependencies.removeDependency") }));
     expect(await screen.findByRole("dialog")).toBeVisible();
     expect(remove).not.toHaveBeenCalled();
   });
   it("shows stale Done source as unsatisfied and removes without a satisfied confirmation", async () => {
     renderEdge({ satisfied: false, depends_on_column_type: "done" });
-    expect(screen.getByLabelText("Dependency not satisfied")).toBeVisible();
+    expect(screen.getByText("Pending")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: i18n.t("kanban.dependencies.removeDependency") }));
     expect(remove).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
   it("retains the Done fallback only for a legacy edge without satisfaction", () => {
     renderEdge({ depends_on_column_type: "done" });
-    expect(screen.getByLabelText("Dependency satisfied")).toBeVisible();
+    expect(screen.getByText("Satisfied")).toBeVisible();
   });
 });

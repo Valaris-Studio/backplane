@@ -75,6 +75,46 @@ describe("SetupPage", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it("names the page in the browser tab", async () => {
+    mockSetupStatus(true);
+    renderSetupRoute();
+
+    await screen.findByLabelText(/email/i);
+    expect(document.title).toBe("Create your admin account · Backplane");
+  });
+
+  it("puts a confirmation mismatch next to the confirmation field", async () => {
+    mockSetupStatus(true);
+    renderSetupRoute();
+
+    await screen.findByLabelText(/email/i);
+    await fillForm("admin@example.com", GOOD_PASSWORD, "something else");
+    await userEvent.click(screen.getByRole("button", { name: /create/i }));
+
+    const alert = await screen.findByRole("alert");
+    const confirm = screen.getByLabelText(/confirm password/i);
+    expect(confirm).toHaveAttribute("aria-invalid", "true");
+    expect(confirm.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+    expect(screen.getByLabelText(/^password$/i)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("puts a short password next to the password field", async () => {
+    mockSetupStatus(true);
+    const post = vi.spyOn(api, "post");
+    renderSetupRoute();
+
+    await screen.findByLabelText(/email/i);
+    await fillForm("admin@example.com", "short", "short");
+    await userEvent.click(screen.getByRole("button", { name: /create/i }));
+
+    const alert = await screen.findByRole("alert");
+    const password = screen.getByLabelText(/^password$/i);
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(password.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+    expect(screen.getByLabelText(/confirm password/i)).not.toHaveAttribute("aria-invalid");
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it("submits and navigates into the app on success", async () => {
     mockSetupStatus(true);
     const post = vi.spyOn(api, "post").mockResolvedValue({

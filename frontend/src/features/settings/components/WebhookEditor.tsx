@@ -127,7 +127,7 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
       footer={
         <div className="space-y-3">
           {error && !urlInvalid && (
-            <p role="alert" className="text-sm text-[color:var(--color-error-ink)]">
+            <p role="alert" className="text-body text-failure">
               {t(error.key)}
             </p>
           )}
@@ -156,8 +156,8 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
       <form ref={form} id={formId} onSubmit={save}>
         <fieldset disabled={pending} className="min-w-0 space-y-5">
           <fieldset className="space-y-2">
-            <legend className="text-sm font-semibold">{t("webhooks.destinationType")}</legend>
-            <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-md)] border border-border/70 bg-muted/40 p-1">
+            <legend className="text-body font-semibold">{t("webhooks.destinationType")}</legend>
+            <div className="grid grid-cols-3 gap-1">
               {formats.map((value) => (
                 <label key={value} className="cursor-pointer">
                   <input
@@ -171,20 +171,20 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
                       setError(null);
                     }}
                   />
-                  <span className="flex min-h-9 items-center justify-center rounded-sm px-1 py-1.5 text-center text-sm text-muted-foreground transition-colors hover:text-foreground border border-transparent peer-checked:border-primary peer-checked:bg-primary/10 peer-checked:font-semibold peer-checked:text-foreground peer-focus-visible:ring-2 peer-focus-visible:ring-ring">
+                  <span className="flex min-h-[44px] items-center justify-center rounded-sm border border-transparent px-1 py-1.5 text-center text-body font-medium text-ink-2 transition-colors duration-150 ease-out hover:text-foreground peer-checked:border-control peer-checked:bg-surface-2 peer-checked:font-bold peer-checked:text-foreground peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring sm:min-h-[36px]">
                     {t(`webhooks.formats.${value}`)}
                   </span>
                 </label>
               ))}
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t(`webhooks.guidance.${format}`)}{" "}
               {format !== "generic" && (
                 <a
                   href={guides[format]}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-primary underline underline-offset-2"
+                  className="inline-flex items-center gap-1 font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground"
                 >
                   {t("webhooks.setupGuide")}
                   <ExternalLink aria-hidden className="size-3" />
@@ -193,7 +193,7 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
             </p>
           </fieldset>
           <div className="space-y-1.5">
-            <label htmlFor={`${formId}-name`} className="text-sm font-medium">
+            <label htmlFor={`${formId}-name`} className="text-body font-medium">
               {t("webhooks.name")}
             </label>
             <Input
@@ -205,13 +205,13 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
             />
           </div>
           <div className="space-y-1.5">
-            <label htmlFor={`${formId}-url`} className="text-sm font-medium">
+            <label htmlFor={`${formId}-url`} className="text-body font-medium">
               {t("webhooks.url")}
             </label>
             <Input
               id={`${formId}-url`}
               ref={urlInput}
-              className="aria-invalid:border-[color:var(--color-error-ink)]"
+              className="aria-invalid:border-failure"
               type="password"
               inputMode="url"
               autoCapitalize="none"
@@ -228,7 +228,7 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
               aria-describedby={urlDescription}
             />
             {urlInvalid && (
-              <p id={`${formId}-url-error`} className="text-xs text-[color:var(--color-error-ink)]">
+              <p id={`${formId}-url-error`} className="text-small text-failure">
                 {t(error.key)}
               </p>
             )}
@@ -240,7 +240,7 @@ export function WebhookEditor({ slug, webhook, currentHost, onClose, onSaved, on
           </div>
           {format === "generic" && (
             <div className="space-y-1.5">
-              <label htmlFor={`${formId}-secret`} className="text-sm font-medium">
+              <label htmlFor={`${formId}-secret`} className="text-body font-medium">
                 {t("webhooks.secret")}
               </label>
               <Input

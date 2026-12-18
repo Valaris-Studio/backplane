@@ -3,8 +3,9 @@
 
 import { useTranslation } from "react-i18next";
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { CircleDot, Diamond, OctagonX, Square } from "lucide-react";
+import { Diamond, OctagonMinus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Lamp, StatusLabel } from "@/components/signal";
 import {
   STAGE_NODE_HEIGHT,
   STAGE_NODE_WIDTH,
@@ -15,7 +16,7 @@ import { useCanvasActions } from "../CanvasActionsContext";
 // A single lifecycle step inside an expanded role box. Mirrors the old
 // PipelineGraphView StageNode exactly (same handles, kind label, decision/
 // terminal/strand/missing markers) so the drill-in reads identically; the only
-// additions are `roleNodeId` (which role owns this step) + the click handler.
+// additions are `roleNodeId` (which role owns this step) + the select action.
 export type LifecycleStepNodeData = StageNodeData & { roleNodeId: string };
 
 export function LifecycleStepNode({ id, data }: NodeProps) {
@@ -23,66 +24,57 @@ export function LifecycleStepNode({ id, data }: NodeProps) {
   const { onSelectStep } = useCanvasActions();
   const d = data as LifecycleStepNodeData;
   const isMissing = d.kind === "missing";
+  const broken = d.strand || isMissing;
 
+  // The handles sit OUTSIDE the button: a <button> may only hold phrasing
+  // content, and the handles are React Flow's own positioned divs.
   return (
     <div
       style={{ width: STAGE_NODE_WIDTH, height: STAGE_NODE_HEIGHT }}
-      onClick={() => onSelectStep?.(id, d.roleNodeId)}
       className={cn(
-        "flex cursor-pointer flex-col justify-center gap-1 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border px-3 py-2 text-left shadow-soft transition-colors",
-        isMissing
-          ? "border-dashed border-destructive bg-destructive/10"
-          : d.strand
-            ? "border-destructive bg-destructive/10"
-            : "border-border/80 bg-card hover:border-primary/60",
+        "relative rounded-[var(--radius-cap)] border bg-card transition-colors duration-150 ease-out",
+        isMissing ? "border-dashed border-failure" : d.strand ? "border-failure" : "border-border hover:border-control",
       )}
     >
       <Handle type="target" position={Position.Left} className="!bg-border !border-card" />
-      <div className="flex items-center justify-between gap-2">
-        <span
-          className={cn(
-            "truncate text-sm font-medium",
-            d.strand || isMissing ? "text-destructive" : "text-card-foreground",
-          )}
-          title={d.label}
-        >
-          {d.label}
-        </span>
-        <span className="shrink-0 text-[0.6rem] uppercase tracking-wide text-muted-foreground">
-          {isMissing ? t("pipelineGraph.missing") : d.kind}
-        </span>
-      </div>
-      <div className="flex items-center gap-1.5">
-        {d.producesDecision ? (
-          <Diamond
-            className="h-3 w-3 text-[color:var(--color-info)]"
-            aria-label={t("pipelineGraph.decision")}
-          />
-        ) : null}
-        {d.terminal ? (
-          <Square
-            className="h-3 w-3 fill-current text-muted-foreground"
-            aria-label={t("pipelineGraph.terminal")}
-          />
-        ) : null}
-        {d.strand ? (
-          <span className="text-[0.6rem] font-semibold text-destructive">
-            {t("pipelineGraph.strand")}
+      <button
+        type="button"
+        onClick={() => onSelectStep?.(id, d.roleNodeId)}
+        className="flex h-full w-full flex-col justify-center gap-[4px] rounded-[var(--radius-cap)] px-[12px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {/* The name owns the first line (about 23 characters at 200px); the
+            kind and the markers share the second. */}
+        <span className="flex w-full">
+          <span
+            className={cn("truncate text-body font-semibold", broken ? "text-failure" : "text-foreground")}
+            title={d.label}
+          >
+            {d.label}
           </span>
-        ) : null}
-        {d.missingFailureFallback ? (
-          <CircleDot
-            className="h-3 w-3 text-[color:var(--color-warning)]"
-            aria-label={t("pipelineGraph.noFailureFallback")}
-          />
-        ) : null}
-        {isMissing ? (
-          <OctagonX
-            className="h-3 w-3 text-destructive"
-            aria-label={t("pipelineGraph.missing")}
-          />
-        ) : null}
-      </div>
+        </span>
+        <span className="flex items-center gap-[6px] text-fine">
+          <span className="font-mono text-muted-foreground">
+            {isMissing ? t("pipelineGraph.missing") : d.kind}
+          </span>
+          {d.producesDecision ? (
+            <Diamond className="size-[12px] text-ink-2" aria-label={t("pipelineGraph.decision")} />
+          ) : null}
+          {d.terminal ? (
+            <OctagonMinus className="size-[12px] text-ink-2" aria-label={t("pipelineGraph.terminal")} />
+          ) : null}
+          {d.strand ? <StatusLabel kind="failure">{t("pipelineGraph.strand")}</StatusLabel> : null}
+          {d.missingFailureFallback ? (
+            <span role="img" aria-label={t("pipelineGraph.noFailureFallback")} className="inline-flex">
+              <Lamp kind="waiting" />
+            </span>
+          ) : null}
+          {isMissing ? (
+            <span role="img" aria-label={t("pipelineGraph.missing")} className="inline-flex">
+              <Lamp kind="failure" />
+            </span>
+          ) : null}
+        </span>
+      </button>
       <Handle type="source" position={Position.Right} className="!bg-border !border-card" />
     </div>
   );

@@ -4,117 +4,127 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { CheckCircle, Clock, DollarSign, RefreshCw } from "lucide-react";
-import { cn } from "@/lib/utils";
-import {
-  formatDate,
-  formatNumber,
-  formatPercentage,
-  formatUsd,
-} from "@/lib/format";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { formatNumber, formatPercentage, formatShortDate, formatUsd } from "@/lib/format";
+import { Figure, SectionHeading, StatusLabel, TotalsLine } from "@/components/signal";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  PieChart,
-  Pie,
-  Cell,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-  Legend,
-} from "recharts";
+  StackedBars,
+  type StackedBarsBucket,
+  type StackedBarsTick,
+} from "@/components/ui/stacked-bars";
 import { useExecutionAnalytics } from "../hooks/useAgentMetrics";
-import { usePipelineConfig } from "../hooks/usePipelineConfig";
+import type { ExecutionAnalytics } from "../api/agents";
 
 interface AnalyticsDashboardProps {
   slug: string;
 }
 
-// Recharts reads design tokens at render time; the app's tokens are oklch values
-// under a --color- prefix, so hsl(var(--popover)) (no such var) renders transparent.
-const tooltipStyle = {
-  backgroundColor: "var(--color-popover)",
-  borderColor: "var(--color-border)",
-  border: "1px solid var(--color-border)",
-  borderRadius: 8,
-  fontSize: 12,
-  color: "var(--color-popover-foreground)",
-  boxShadow: "var(--shadow-panel, 0 8px 24px -12px rgba(0,0,0,0.4))",
-} as const;
+// Mirrors the `days` default of GET /metrics/execution-analytics, which this view does not override.
+const ANALYTICS_WINDOW_DAYS = 30;
+// The thresholds the old tiles colored by, now said in words when crossed.
+const SUCCESS_RATE_TARGET = 0.8;
+const REWORK_RATE_CEILING = 0.15;
 
-const tooltipLabelStyle = { color: "var(--color-popover-foreground)" } as const;
+// The two daily series, from the chart tokens shared with the activity trend.
+const SUCCESS_SERIES_COLOR = "var(--color-series-1)";
+const FAILURE_SERIES_COLOR = "var(--color-series-2)";
+// One axis label a week over the 30-day window, ending on the last day.
+const AXIS_LABEL_EVERY_DAYS = 7;
 
-function formatDateLabel(dateStr: string): string {
-  return formatDate(`${dateStr}T00:00:00Z`, {
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: "UTC",
-  });
+// daily_metrics carries calendar days ("2026-11-13"); read them as local dates so the label never
+// shifts to the previous day west of UTC.
+function calendarDay(isoDate: string): Date {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return new Date(year!, month! - 1, day!);
+}
+
+function chartAxis(maxTotal: number): { max: number; ticks: StackedBarsTick[] } {
+  const max = Math.max(1, maxTotal);
+  const middle = Math.round(max / 2);
+  const values = middle > 0 && middle < max ? [0, middle, max] : [0, max];
+  return { max, ticks: values.map((value) => ({ value, label: String(value) })) };
 }
 
 // role_distribution entries are EITHER a pipeline role ("implementer") or an
 // action-derived label prefixed "action:" ("action:standup") for non-pipeline
-// executions. "unknown" is the defensive role-less bucket.
-function roleLabel(name: string, t: TFunction): string {
-  if (name === "unknown") return t("analytics.noRole");
+// executions. "unknown" is the defensive role-less bucket. A pipeline role is configuration with no
+// display name, so it shows as its identifier (a machine value); only the product's own words
+// (the role-less bucket and the built-in actions) are translated.
+function roleEntry(name: string, t: TFunction): { label: string; isIdentifier: boolean } {
+  if (name === "unknown") return { label: t("analytics.noRole"), isIdentifier: false };
   if (name.startsWith("action:")) {
     const action = name.slice("action:".length);
-    return t(`analytics.actions.${action}`, {
-      defaultValue: action.replace(/_/g, " "),
-    });
+    return {
+      label: t(`analytics.actions.${action}`, { defaultValue: action.replace(/_/g, " ") }),
+      isIdentifier: false,
+    };
   }
-  return t(`teams.roles.${name}`, { defaultValue: name });
+  return { label: name, isIdentifier: true };
+}
+
+function dailyBuckets(analytics: ExecutionAnalytics, t: TFunction): StackedBarsBucket[] {
+  const days = analytics.daily_metrics.slice(-ANALYTICS_WINDOW_DAYS);
+  return days.map((day, index) => {
+    const date = formatShortDate(calendarDay(day.date));
+    // cards_completed is the count of executions with status==completed; the raw
+    // `executions` total also includes started/running/aborted/skipped, so it
+    // would inflate "successes" toward looking identical to failures.
+    const successes = day.cards_completed;
+    const failures = day.failures;
+    // Counted back from the last day, so labels stay a week apart and the last one never sits
+    // beside another.
+    const daysBeforeLast = days.length - 1 - index;
+    return {
+      id: day.date,
+      label: t("analytics.dayLabel", { date, successes, failures }),
+      heading: date,
+      totalLabel: t("analytics.dayTotal", { count: successes + failures }),
+      axisLabel: daysBeforeLast % AXIS_LABEL_EVERY_DAYS === 0 ? date : undefined,
+      quiet: successes + failures === 0,
+      segments: [
+        { key: "successes", label: t("analytics.successes"), color: SUCCESS_SERIES_COLOR, value: successes },
+        { key: "failures", label: t("analytics.failures"), color: FAILURE_SERIES_COLOR, value: failures },
+      ],
+    };
+  });
 }
 
 export function AnalyticsDashboard({ slug }: AnalyticsDashboardProps) {
   const { t } = useTranslation();
   const { data: analytics, isLoading } = useExecutionAnalytics(slug);
-  const { roleHexColorMap } = usePipelineConfig(slug);
 
-  const activityData = useMemo(() => {
-    if (!analytics) return [];
-    return analytics.daily_metrics.slice(-30).map((d) => ({
-      date: formatDateLabel(d.date),
-      // cards_completed is the count of executions with status==completed; the raw
-      // `executions` total also includes started/running/aborted/skipped, so it
-      // would inflate "successes" toward looking identical to failures.
-      successes: d.cards_completed,
-      failures: d.failures,
-    }));
-  }, [analytics]);
+  const buckets = useMemo(() => (analytics ? dailyBuckets(analytics, t) : []), [analytics, t]);
+  const axis = useMemo(
+    () => chartAxis(Math.max(0, ...buckets.map((bucket) => bucket.segments.reduce((sum, s) => sum + s.value, 0)))),
+    [buckets],
+  );
+  const seriesTotals = useMemo(
+    () => ({
+      successes: buckets.reduce((sum, bucket) => sum + bucket.segments[0]!.value, 0),
+      failures: buckets.reduce((sum, bucket) => sum + bucket.segments[1]!.value, 0),
+    }),
+    [buckets],
+  );
 
   // Derive from the server-side GROUP BY (analytics.role_distribution) rather
   // than counting the executions list, which is capped at 50 rows and undercounts.
-  const roleData = useMemo(() => {
-    if (!analytics?.role_distribution) return [];
-    return analytics.role_distribution.map(({ role, count }) => ({
-      name: role,
-      value: count,
+  const roleRows = useMemo(() => {
+    const distribution = analytics?.role_distribution ?? [];
+    const total = distribution.reduce((sum, { count }) => sum + count, 0);
+    return distribution.map(({ role, count }) => ({
+      key: role,
+      ...roleEntry(role, t),
+      count,
+      share: total > 0 ? count / total : 0,
     }));
-  }, [analytics]);
+  }, [analytics, t]);
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton
-              key={i}
-              className="h-20 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]"
-            />
-          ))}
-        </div>
-        <Skeleton className="h-20 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-        <Skeleton className="h-44 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
+      <div aria-busy="true" className="space-y-3">
+        <Skeleton className="h-6 w-40" />
+        <Skeleton className="h-5 w-3/4" />
+        <Skeleton className="h-56 w-full" />
       </div>
     );
   }
@@ -122,227 +132,133 @@ export function AnalyticsDashboard({ slug }: AnalyticsDashboardProps) {
   if (!analytics) return null;
 
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <AnalyticCard
-          label={t("analytics.successRate")}
-          value={formatPercentage(analytics.success_rate)}
-          icon={CheckCircle}
-          color={
-            analytics.success_rate >= 0.8
-              ? "text-emerald-500"
-              : "text-amber-500"
-          }
-        />
-        <AnalyticCard
-          label={t("analytics.reworkRate")}
-          value={formatPercentage(analytics.rework_rate)}
-          icon={RefreshCw}
-          color={
-            analytics.rework_rate <= 0.15
-              ? "text-emerald-500"
-              : "text-amber-500"
-          }
-        />
-        <AnalyticCard
-          label={t("analytics.avgCostPerCard")}
-          value={formatUsd(analytics.avg_cost_per_card)}
-          icon={DollarSign}
-        />
-        <AnalyticCard
-          label={t("analytics.avgDuration")}
-          value={formatDuration(analytics.avg_duration_seconds)}
-          icon={Clock}
+    <section aria-labelledby="runner-analytics" className="space-y-6">
+      <div className="space-y-3">
+        <SectionHeading id="runner-analytics" title={t("analytics.title")} />
+        <TotalsLine
+          items={[
+            {
+              key: "success",
+              value: formatPercentage(analytics.success_rate),
+              label: (
+                <>
+                  {t("analytics.totals.successRate", { days: ANALYTICS_WINDOW_DAYS })}
+                  {analytics.success_rate < SUCCESS_RATE_TARGET && (
+                    <>
+                      {" "}
+                      <StatusLabel kind="waiting">{t("analytics.totals.successBelowTarget")}</StatusLabel>
+                    </>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: "rework",
+              value: formatPercentage(analytics.rework_rate),
+              label: (
+                <>
+                  {t("analytics.totals.reworkRate", { days: ANALYTICS_WINDOW_DAYS })}
+                  {analytics.rework_rate > REWORK_RATE_CEILING && (
+                    <>
+                      {" "}
+                      <StatusLabel kind="waiting">{t("analytics.totals.reworkAboveTarget")}</StatusLabel>
+                    </>
+                  )}
+                </>
+              ),
+            },
+            {
+              key: "costPerCard",
+              value: formatUsd(analytics.avg_cost_per_card),
+              label: t("analytics.totals.avgCostPerCard", { days: ANALYTICS_WINDOW_DAYS }),
+            },
+            {
+              key: "duration",
+              value: formatDuration(analytics.avg_duration_seconds),
+              label: t("analytics.totals.avgDuration", { days: ANALYTICS_WINDOW_DAYS }),
+            },
+            {
+              key: "executions",
+              value: analytics.total_executions,
+              label: t("analytics.totals.executions", { count: analytics.total_executions, days: ANALYTICS_WINDOW_DAYS }),
+            },
+            {
+              key: "completed",
+              value: analytics.total_completed,
+              label: t("analytics.totals.completed", { count: analytics.total_completed, days: ANALYTICS_WINDOW_DAYS }),
+            },
+            {
+              key: "failed",
+              value: analytics.total_failed,
+              label: t("analytics.totals.failed", { count: analytics.total_failed, days: ANALYTICS_WINDOW_DAYS }),
+            },
+            {
+              key: "cost",
+              value: formatUsd(analytics.total_cost_usd),
+              label: t("analytics.totals.totalCost", { days: ANALYTICS_WINDOW_DAYS }),
+            },
+          ]}
         />
       </div>
 
-      <Card>
-        <CardContent className="flex items-center justify-between p-4">
-          <div className="text-center">
-            <p className="text-2xl font-bold tabular-nums">
-              {formatNumber(analytics.total_executions)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("analytics.totalExecutions")}
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold tabular-nums text-emerald-500">
-              {formatNumber(analytics.total_completed)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("analytics.completed")}
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold tabular-nums text-red-500">
-              {formatNumber(analytics.total_failed)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("analytics.failed")}
-            </p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold tabular-nums">
-              {formatUsd(analytics.total_cost_usd)}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {t("analytics.totalCost")}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="grid items-start gap-x-12 gap-y-8 lg:grid-cols-2">
+        <section aria-labelledby="runner-analytics-daily" className="min-w-0 space-y-3">
+          <SectionHeading as="h3" id="runner-analytics-daily" title={t("analytics.dailyActivity")} />
+          {buckets.length === 0 ? (
+            <p className="py-3 text-small text-ink-2">{t("analytics.noData")}</p>
+          ) : (
+            <>
+              <StackedBars
+                label={t("analytics.dailyChartLabel", { days: ANALYTICS_WINDOW_DAYS })}
+                buckets={buckets}
+                max={axis.max}
+                ticks={axis.ticks}
+                linkLabel={t("analytics.openActivity")}
+              />
+              <ul role="list" className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-2">
+                {[
+                  { key: "successes", label: t("analytics.successes"), color: SUCCESS_SERIES_COLOR, total: seriesTotals.successes },
+                  { key: "failures", label: t("analytics.failures"), color: FAILURE_SERIES_COLOR, total: seriesTotals.failures },
+                ].map((series) => (
+                  <li key={series.key} className="inline-flex items-center gap-1.5">
+                    <span aria-hidden="true" className="inline-block h-2 w-3 shrink-0" style={{ backgroundColor: series.color }} />
+                    {series.label} <Figure className="text-figure text-foreground">{series.total}</Figure>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-2">
-        <Card className="flex h-full flex-col">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              {t("analytics.dailyActivity")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 items-center">
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={activityData}>
-                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
-                <XAxis
-                  dataKey="date"
-                  tick={{ fontSize: 11 }}
-                  className="text-xs"
-                />
-                <YAxis
-                  tick={{ fontSize: 11 }}
-                  className="text-xs"
-                  allowDecimals={false}
-                />
-                <Tooltip
-                  contentStyle={tooltipStyle}
-                  labelStyle={tooltipLabelStyle}
-                  itemStyle={tooltipLabelStyle}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="successes"
-                  name={t("analytics.successes")}
-                  stackId="1"
-                  stroke="#10b981"
-                  fill="#10b981"
-                  fillOpacity={0.3}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="failures"
-                  name={t("analytics.failures")}
-                  stackId="1"
-                  stroke="#ef4444"
-                  fill="#ef4444"
-                  fillOpacity={0.3}
-                />
-                <Legend
-                  iconSize={10}
-                  wrapperStyle={{ fontSize: 12 }}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-
-        <Card className="flex h-full flex-col">
-          <CardHeader>
-            <CardTitle className="text-lg">
-              {t("analytics.roleDistribution")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-1 items-center">
-            {roleData.length === 0 ? (
-              <p className="w-full text-center text-sm text-muted-foreground">
-                {t("analytics.noData")}
-              </p>
-            ) : (
-              <div className="flex w-full flex-col items-center gap-4 sm:flex-row sm:justify-center">
-                <ResponsiveContainer width={220} height={220}>
-                  <PieChart>
-                    <Pie
-                      data={roleData}
-                      dataKey="value"
-                      nameKey="name"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={50}
-                      outerRadius={90}
-                      paddingAngle={2}
-                    >
-                      {roleData.map((entry) => (
-                        <Cell
-                          key={entry.name}
-                          // Neutral fallback for historical roles no longer present in the current pipeline config.
-                          fill={roleHexColorMap[entry.name] ?? "#71717a"}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={tooltipStyle}
-                      labelStyle={tooltipLabelStyle}
-                      itemStyle={tooltipLabelStyle}
-                      formatter={(value, name) => [
-                        value ?? 0,
-                        roleLabel(String(name), t),
-                      ]}
+        <section aria-labelledby="runner-analytics-roles" className="min-w-0 space-y-3">
+          <SectionHeading as="h3" id="runner-analytics-roles" title={t("analytics.roleDistribution")} />
+          {roleRows.length === 0 ? (
+            <p className="py-3 text-small text-ink-2">{t("analytics.noData")}</p>
+          ) : (
+            <ul role="list" aria-labelledby="runner-analytics-roles" className="grid">
+              {roleRows.map((row) => (
+                <li
+                  key={row.key}
+                  className="grid min-h-[40px] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-border py-2"
+                >
+                  <span className={row.isIdentifier ? "min-w-0 break-all font-data text-figure text-foreground" : "min-w-0 text-body text-foreground"}>
+                    {row.label}
+                  </span>
+                  <Figure className="text-figure text-foreground">{row.count}</Figure>
+                  <span aria-hidden="true" className="col-span-2 block h-1.5 bg-surface-2">
+                    <span
+                      data-share
+                      className="block h-full bg-share-review"
+                      style={{ width: `${Math.round(row.share * 1000) / 10}%` }}
                     />
-                  </PieChart>
-                </ResponsiveContainer>
-                <div className="flex flex-col gap-2">
-                  {roleData.map((entry) => (
-                    <div
-                      key={entry.name}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <span
-                        className="inline-block h-3 w-3 rounded-full"
-                        style={{
-                          // Neutral fallback for historical roles no longer present in the current pipeline config.
-                          backgroundColor:
-                            roleHexColorMap[entry.name] ?? "#71717a",
-                        }}
-                      />
-                      <span className="text-muted-foreground">
-                        {roleLabel(entry.name, t)}
-                      </span>
-                      <span className="font-medium tabular-nums">
-                        {entry.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
-    </div>
-  );
-}
-
-function AnalyticCard({
-  label,
-  value,
-  icon: Icon,
-  color,
-}: {
-  label: string;
-  value: string;
-  icon: React.ComponentType<{ className?: string }>;
-  color?: string;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <Icon className={cn("h-5 w-5 text-muted-foreground", color)} />
-        <div>
-          <p className="text-2xl font-bold tabular-nums">{value}</p>
-          <p className="text-xs text-muted-foreground">{label}</p>
-        </div>
-      </CardContent>
-    </Card>
+    </section>
   );
 }
 

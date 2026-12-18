@@ -91,10 +91,14 @@ const saveButton = (): HTMLButtonElement => {
   return btn as HTMLButtonElement;
 };
 
+// A clicked note opens for reading; these cases are about the editor behind its Edit action.
 async function openTheNote() {
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   renderWithProviders(<NoteList slug="acme" />);
   await user.click(await screen.findByText("First note"));
+  const edit = screen.getAllByText(/^edit$/i).map((el) => el.closest("button")).find(Boolean);
+  if (!edit) throw new Error("Edit text not inside a button");
+  await user.click(edit);
   return user;
 }
 

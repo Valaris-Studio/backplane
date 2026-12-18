@@ -160,22 +160,26 @@ for (const [hasOwnerEvent, width] of [[true, 1440], [false, 375]] as const) {
     try {
       await page.goto(routePath);
       await expect(page.getByRole("heading", { name: session.title!, exact: true })).toBeVisible();
-      await expect.poll(() => state.subscriptions.includes("agent_session.*")).toBe(true);
       await expect.poll(() => state.socketLedger.some((entry) => entry.kind === "identity-held")).toBe(true);
+      // The AppShell must know the principal before opening a workspace socket.
+      // The hook's pre-identity event buffer is covered in use-session-realtime.test.tsx.
+      expect(state.socketsOpened).toBe(0);
       const evidence = await inspect(page, "consulted");
       await expect(evidence.getByText(s.evidence.correlated, { exact: true })).toBeVisible();
       await settle(state);
       const start = state.requests.length;
-      const connections = state.socketsOpened;
       state.links = [];
       state.calls.forEach((call) => { call.work_refs = []; });
-      if (hasOwnerEvent) state.ownerBurst(20);
-      state.eventBurst(20, "another-owner");
       await page.waitForTimeout(2200);
+      expect(state.socketsOpened).toBe(0);
       expect(sessionRequests(state, start)).toEqual([]);
       state.socketLedger.push({ kind: "identity-released", at: Date.now(), connection: state.socketsOpened });
       releaseIdentity();
       await expect.poll(() => state.requests.some((request) => request.path === "/api/me" && request.status === 200)).toBe(true);
+      await expect.poll(() => state.subscriptions.includes("agent_session.*")).toBe(true);
+      expect(state.socketsOpened).toBe(1);
+      if (hasOwnerEvent) state.ownerBurst(20);
+      state.eventBurst(20, "another-owner");
       if (hasOwnerEvent) {
         await expect(page.getByText(s.evidence.missing, { exact: true })).toBeVisible();
         await settle(state);
@@ -187,7 +191,7 @@ for (const [hasOwnerEvent, width] of [[true, 1440], [false, 375]] as const) {
         expect(sessionRequests(state, start)).toEqual([]);
         await expect(evidence.getByText(s.evidence.correlated, { exact: true })).toBeVisible();
       }
-      expect(state.socketsOpened).toBe(connections);
+      expect(state.socketsOpened).toBe(1);
       expect(byteRequests(state)).toEqual([]);
       expect(contentRequests(state)).toEqual([]);
       await page.screenshot({ path: test.info().outputPath("identity-recovery.png") });
@@ -305,7 +309,8 @@ test("historical selection and an edited frozen handoff survive events and recon
     requestAnimationFrame(frame);
   }))).toBe(true);
   const beforeReconnect = { box: await historical.boundingBox(), scrollY: await page.evaluate(() => scrollY) };
-  state.unavailableIds.add(contentId(10001));
+  // A transient failure can be retried. Explicit withdrawal instead purges the draft.
+  state.metadataStatus = 503;
   const frozenRefreshStart = state.requests.length;
   const frozenSocketStart = state.socketLedger.length;
   const connections = state.socketsOpened;

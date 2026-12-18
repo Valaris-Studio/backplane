@@ -19,7 +19,7 @@ export function CreateNoteEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div>
         <FieldLabel htmlFor={id("kind")} tooltipKey="pipelineCreateNoteKind">
           {t("pipelineBuilder.lifecycle.kinds.create_note.params.kind.label")}
@@ -29,9 +29,7 @@ export function CreateNoteEditor({
           value={params.kind ?? ""}
           disabled={disabled}
           placeholder={t("pipelineBuilder.lifecycle.kinds.create_note.params.kind.placeholder")}
-          onChange={(e) => patch({ kind: e.target.value })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => patch({ kind: e.target.value })}        />
       </div>
       <FieldCheckbox
         id={id("fromLlmOutput")}

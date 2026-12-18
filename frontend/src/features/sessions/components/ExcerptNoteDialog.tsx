@@ -5,6 +5,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { RichTextEditor } from "@/components/shared/RichTextEditor";
+import { Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,8 +23,9 @@ import { useSaveExcerptNote } from "../api/use-save-excerpt-note";
 import type { HandoffDraftController, HandoffForm } from "../hooks/use-handoff-drafts";
 import { compactNoteDocument, EXCERPT_NOTE_MAX_BYTES, EXCERPT_NOTE_MAX_ITEMS, type ExcerptNoteDraft } from "../utils/excerpt-note";
 import { utf8Bytes } from "../utils/excerpt";
+import { FAILURE_LINE } from "./controls";
 
-const selectClass = "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-[44px] max-sm:min-w-[44px]";
+const selectClass = "h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 max-sm:min-h-[44px] max-sm:min-w-[44px]";
 
 function outcomeIsUnknown(error: unknown): boolean {
   return !isApiError(error) || error.status === 0 || error.status === 408 || error.status >= 500;
@@ -260,34 +262,34 @@ export function ExcerptNoteDialog({ draft, stale, onDiscard, beforeFirstSave, so
   const cardLink = saved?.cardId ? buildCardLink({ slug: saved.slug, boardId: saved.boardId, cardId: saved.cardId }) : null;
   return <>
     {!open ? <div className="flex basis-full flex-wrap items-center gap-3" role="status">
-      {noteLink ? <Link className="inline-flex items-center text-sm text-primary underline underline-offset-4 max-sm:min-h-[44px] max-sm:min-w-[44px]" to={noteLink}>{label("openNote")}</Link> : <Button variant="outline" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" onClick={() => updateForm({ open: true })}>{label(frozen ? "resume" : "resumeDraft")}</Button>}
-      {cardLink ? <Link className="inline-flex items-center text-sm text-primary underline underline-offset-4 max-sm:min-h-[44px] max-sm:min-w-[44px]" to={cardLink}>{label("openCard")}</Link> : null}
+      {noteLink ? <Link className="inline-flex items-center text-body font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground max-sm:min-h-[44px] max-sm:min-w-[44px]" to={noteLink}>{label("openNote")}</Link> : <Button variant="outline" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" onClick={() => updateForm({ open: true })}>{label(frozen ? "resume" : "resumeDraft")}</Button>}
+      {cardLink ? <Link className="inline-flex items-center text-body font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground max-sm:min-h-[44px] max-sm:min-w-[44px]" to={cardLink}>{label("openCard")}</Link> : null}
       {noteLink ? <Button variant="ghost" size="sm" className="max-sm:min-h-[44px] max-sm:min-w-[44px]" onClick={onDiscard}>{t("common.done")}</Button> : null}
     </div> : null}
     <Dialog open={open} onOpenChange={(next) => { if (!next) dismiss(); }}>
       <DialogContent className="max-w-4xl max-sm:[&>button]:min-h-[44px] max-sm:[&>button]:min-w-[44px]" aria-describedby={`${id}-audience`}>
         <DialogHeader className="max-sm:min-h-[44px] max-sm:pr-[44px]"><DialogTitle>{label("share")}</DialogTitle></DialogHeader>
         <div className="grid gap-4 sm:grid-cols-3">
-          <label className="grid gap-1.5 text-sm" htmlFor={`${id}-workspace`}>{label("workspace")}
+          <label className="grid gap-1.5 text-body" htmlFor={`${id}-workspace`}>{label("workspace")}
             <select id={`${id}-workspace`} className={selectClass} value={slug} disabled={frozen || validating} onChange={(event) => updateForm({ slug: event.target.value, boardId: "", cardId: "" })}>
               <option value="">{label("chooseWorkspace")}</option>
               {workspaceOptions?.map((item) => <option key={item.id} value={item.slug}>{item.name}</option>)}
             </select>
           </label>
-          <label className="grid gap-1.5 text-sm" htmlFor={`${id}-board`}>{label("board")}
+          <label className="grid gap-1.5 text-body" htmlFor={`${id}-board`}>{label("board")}
             <select id={`${id}-board`} className={selectClass} value={boardId} disabled={frozen || validating || !slug || boards.isPending} onChange={(event) => updateForm({ boardId: event.target.value, cardId: "" })}>
               <option value="">{label("chooseBoard")}</option>
               {boardOptions?.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
-          <label className="grid gap-1.5 text-sm" htmlFor={`${id}-card`}>{label("card")}
+          <label className="grid gap-1.5 text-body" htmlFor={`${id}-card`}>{label("card")}
             <select id={`${id}-card`} className={selectClass} value={cardId} disabled={frozen || validating || !boardId || board.isPending} onChange={(event) => updateForm({ cardId: event.target.value })}>
               <option value="">{label("noCard")}</option>
               {cardOptions.map((card) => <option key={card.id} value={card.id}>{card.title}</option>)}
             </select>
           </label>
         </div>
-        <label className="grid gap-1.5 text-sm" htmlFor={`${id}-title`}>{label("title")}
+        <label className="grid gap-1.5 text-body" htmlFor={`${id}-title`}>{label("title")}
           <Input className="max-sm:min-h-[44px] max-sm:min-w-[44px]" id={`${id}-title`} value={title} disabled={frozen || validating} onChange={(event) => updateForm({ title: event.target.value })} />
         </label>
         <section role="region" aria-label={label("content")} className="min-w-0">
@@ -295,26 +297,26 @@ export function ExcerptNoteDialog({ draft, stale, onDiscard, beforeFirstSave, so
         </section>
         {!frozen ? <p className="text-xs text-muted-foreground">{label("review")}</p> : null}
         <div className="grid gap-3 border-t pt-4">
-          {audienceName && destinationBoard ? <dl className="grid gap-2 text-sm sm:grid-cols-3">
+          {audienceName && destinationBoard ? <dl className="grid gap-2 text-body sm:grid-cols-3">
             <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label("workspace")}</dt><dd className="break-words font-medium">{audienceName}</dd></div>
             <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label("board")}</dt><dd className="break-words font-medium">{destinationBoard.name}</dd></div>
             {!cardId || destinationCard ? <div className="min-w-0"><dt className="text-xs text-muted-foreground">{label("card")}</dt><dd className="break-words font-medium">{destinationCard?.title ?? label("noCard")}</dd></div> : null}
           </dl> : null}
-          <div id={`${id}-audience`} className="grid gap-1 text-sm leading-relaxed text-muted-foreground">
+          <div id={`${id}-audience`} className="grid gap-1 text-body leading-relaxed text-muted-foreground">
             <p>{audienceName ? label("audience", { workspace: audienceName }) : label("chooseAudience")}</p>
             <p>{label("cardVisibility")}</p>
             <p>{label("snapshot")}</p>
           </div>
-          {!form.hasSentRequest ? <p className="text-sm text-muted-foreground">{label("unsent")}</p> : null}
+          {!form.hasSentRequest ? <p className="text-body text-muted-foreground">{label("unsent")}</p> : null}
           {!saved ? <p className="text-xs text-muted-foreground">{label("memoryOnly")}</p> : null}
-          {capacityReached ? <p role="alert" className="text-sm text-destructive">{label("capacity")}</p> : null}
-          {problem ? <p role="alert" className="text-sm text-destructive">{problem}</p> : null}
-          {validating ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.contents.excerpt.validating")}</p> : null}
-          {form.pending ? <p role="status" className="text-sm text-muted-foreground">{label("saving")}</p> : null}
-          {noteLink ? <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          {capacityReached ? <p role="alert" className={FAILURE_LINE}><Lamp kind="failure" />{label("capacity")}</p> : null}
+          {problem ? <p role="alert" className={FAILURE_LINE}><Lamp kind="failure" />{problem}</p> : null}
+          {validating ? <p role="status" className="text-body text-muted-foreground">{t("sessions.contents.excerpt.validating")}</p> : null}
+          {form.pending ? <p role="status" className="text-body text-muted-foreground">{label("saving")}</p> : null}
+          {noteLink ? <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
             <span>{label("saved")}</span>
-            <Link className="text-primary underline underline-offset-4 max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:min-w-[44px]" to={noteLink}>{label("openNote")}</Link>
-            {cardLink ? <Link className="text-primary underline underline-offset-4 max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:min-w-[44px]" to={cardLink}>{label("openCard")}</Link> : null}
+            <Link className="font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:min-w-[44px]" to={noteLink}>{label("openNote")}</Link>
+            {cardLink ? <Link className="font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground max-sm:inline-flex max-sm:items-center max-sm:min-h-[44px] max-sm:min-w-[44px]" to={cardLink}>{label("openCard")}</Link> : null}
           </div> : null}
           <DialogFooter className="max-sm:[&>button]:min-h-[44px] max-sm:[&>button]:min-w-[44px]">
             <Button ref={dismissRef} variant="ghost" onClick={dismiss}>{frozen || stale || sourceCheckFailed ? label("hide") : t("sessions.contents.excerpt.cancel")}</Button>

@@ -300,6 +300,8 @@ describe("execution receipt history through the real page", () => {
       expect(options[index]?.textContent).toMatch(/Oct(?:ober)? 2|10\/2|02\/10|2026-10-02/);
       expect(options[index]?.textContent).not.toContain(EXECUTION.started_at);
       expect(row.created_at).not.toBe(EXECUTION.started_at);
+      // Seconds order invocations of one execution and match them against runner logs.
+      expect(options[index]?.textContent).toMatch(/\d{1,2}:\d{2}:\d{2}/);
     }
   });
 
@@ -371,7 +373,7 @@ describe("execution receipt history through the real page", () => {
     expect(screen.queryByTestId("execution-prompt-body")).not.toBeInTheDocument();
     expect(panel().textContent).not.toContain(LEGACY);
     state.detailStatus.delete("receipt-1");
-    fireEvent.click(within(panel()).getByRole("button", { name: "Retry" }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
     await loaded(receipt(1));
     expect(calls.details.filter((id) => id === "receipt-1")).toHaveLength(2);
   });
@@ -422,11 +424,11 @@ describe("execution receipt history through the real page", () => {
   it("does not report a failed summary request as no receipt recorded", async () => {
     const { state } = setup(); state.listStatus = 503;
     await openPrompt();
-    await within(panel()).findByRole("button", { name: "Retry" });
+    await within(panel()).findByRole("button", { name: "Try again" });
     expect(within(panel()).queryByText(/Context receipt not recorded/i)).not.toBeInTheDocument();
     expect(panel().textContent).not.toContain(LEGACY);
     state.listStatus = 200;
-    fireEvent.click(within(panel()).getByRole("button", { name: "Retry" }));
+    fireEvent.click(within(panel()).getByRole("button", { name: "Try again" }));
     await loaded(receipt(2));
   });
 

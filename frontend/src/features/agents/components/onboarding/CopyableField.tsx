@@ -16,11 +16,14 @@ export function CopyableField({
   value,
   testid,
   mono,
+  copyName,
 }: {
   label?: string;
   value: string;
   testid?: string;
   mono?: boolean;
+  /** What the copy button copies, for its accessible name when several sit on one screen. */
+  copyName?: string;
 }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -30,16 +33,17 @@ export function CopyableField({
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
+  const name = copyName ?? label;
   return (
-    <div>
+    <div className="grid gap-[6px]">
       {label ? (
-        <label className="mb-1.5 block text-sm font-medium text-foreground">{label}</label>
+        <span className="text-small font-semibold text-foreground">{label}</span>
       ) : null}
-      <div className="flex items-center gap-2">
+      <div className="flex items-stretch gap-[6px]">
         <code
           className={cn(
-            "flex-1 overflow-x-auto rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs",
-            mono && "font-mono",
+            "flex min-h-[36px] flex-1 items-center overflow-x-auto whitespace-pre rounded-[var(--radius-cap)] border border-border bg-surface-1 px-[12px] py-[7px] text-small text-foreground",
+            mono ? "font-mono" : "font-data",
           )}
           data-testid={testid}
         >
@@ -49,13 +53,13 @@ export function CopyableField({
           variant="outline"
           size="icon"
           onClick={copy}
-          className="h-9 w-9 flex-shrink-0"
-          aria-label={t("common.copy")}
+          className="shrink-0"
+          aria-label={name ? t("runner.launchWizard.copyNamed", { name }) : t("common.copy")}
         >
           {copied ? (
-            <Check className="h-3.5 w-3.5 text-[color:var(--color-success-foreground)] motion-safe:animate-pop-in" />
+            <Check aria-hidden="true" className="text-live motion-safe:animate-pop-in" />
           ) : (
-            <Copy className="h-3.5 w-3.5" />
+            <Copy aria-hidden="true" />
           )}
         </Button>
       </div>

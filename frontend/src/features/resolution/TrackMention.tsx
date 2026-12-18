@@ -3,6 +3,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Lamp, Prose, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -10,6 +11,8 @@ import { useResolutionDrafts, accessLost, type SelectionDraft } from "./drafts";
 import { randomUUID } from "@/lib/random-uuid";
 import { isApiError } from "@/lib/api-error";
 import { useChangeWatch, useMentionSource, type MentionSource } from "./api";
+
+const FIELD_CLASSES = "grid gap-[6px] text-small font-semibold text-ink-2";
 
 export function TrackMention({
   owner,
@@ -36,8 +39,8 @@ export function TrackMention({
   }, [revision]);
   if (!source.isSuccess || !visibleWorkspaces.has(source.data.workspace))
     return (
-      <section aria-live="polite" className="space-y-3">
-        <p>
+      <section aria-live="polite" className="grid justify-items-start gap-3">
+        <p className="text-body text-ink-2">
           {t(
             source.isPending
               ? "common.loading"
@@ -58,8 +61,8 @@ export function TrackMention({
   return (
     <>
       {openedRevision && revision !== openedRevision && (
-        <p role="status" className="text-sm font-medium">
-          {t("resolution.stale")}
+        <p role="status" className="text-[13px] leading-5">
+          <StatusLabel kind="waiting">{t("resolution.stale")}</StatusLabel>
         </p>
       )}
       <TrackForm
@@ -138,7 +141,7 @@ function TrackForm({
     Array.from(selected).length <= 500;
   return (
     <form
-      className="max-w-2xl space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6"
+      className="grid max-w-2xl gap-4 border-b border-border pb-8"
       onSubmit={(event) => {
         event.preventDefault();
         if (!valid || change.isPending) return;
@@ -165,27 +168,33 @@ function TrackForm({
         );
       }}
     >
-      <div>
-        <h2 className="text-lg font-semibold">{t("resolution.keep")}</h2>
-        <p className="text-sm text-muted-foreground">{source.current_title}</p>
+      <div className="grid gap-1">
+        <h2 className="font-display text-section font-semibold tracking-[-0.005em] text-foreground">
+          {t("resolution.keep")}
+        </h2>
+        <p className="text-[13.5px] leading-5 text-ink-2 [overflow-wrap:anywhere]">
+          {source.current_title}
+        </p>
       </div>
-      <blockquote
-        className="max-h-48 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted p-3 text-sm"
-        onMouseUp={(event) => {
-          const selection = window.getSelection();
-          if (
-            selection &&
-            !selection.isCollapsed &&
-            event.currentTarget.contains(selection.anchorNode) &&
-            event.currentTarget.contains(selection.focusNode)
-          ) {
-            select(selection.toString());
-          }
-        }}
-      >
-        {source.text}
-      </blockquote>
-      <label className="block space-y-1 text-sm font-medium">
+      <Prose className="rounded-sm bg-paper px-4 py-3 shadow-[inset_0_0_0_1px_var(--color-paper-rule)]">
+        <blockquote
+          className="max-h-48 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere]"
+          onMouseUp={(event) => {
+            const selection = window.getSelection();
+            if (
+              selection &&
+              !selection.isCollapsed &&
+              event.currentTarget.contains(selection.anchorNode) &&
+              event.currentTarget.contains(selection.focusNode)
+            ) {
+              select(selection.toString());
+            }
+          }}
+        >
+          {source.text}
+        </blockquote>
+      </Prose>
+      <label className={FIELD_CLASSES}>
         {t("resolution.ask")}
         <Textarea
           value={ask}
@@ -196,13 +205,13 @@ function TrackForm({
         />
       </label>
       {selected && count === 0 && (
-        <p role="status" className="text-sm">
+        <p role="status" className="text-body text-ink-2">
           {t("resolution.noMatch")}
         </p>
       )}
       {count > 1 && (
-        <div className="space-y-1">
-          <label className="block text-sm font-medium">
+        <div className="grid gap-1.5">
+          <label className={FIELD_CLASSES}>
             {t("resolution.occurrence", { count })}
             <Input
               type="number"
@@ -217,7 +226,7 @@ function TrackForm({
             />
           </label>
           {position >= 0 && (
-            <p className="break-words text-sm text-muted-foreground">
+            <p className="text-body text-ink-2 [overflow-wrap:anywhere]">
               {source.text.slice(
                 Math.max(0, position - 25),
                 position + selected.length + 25,
@@ -226,7 +235,7 @@ function TrackForm({
           )}
         </div>
       )}
-      <label className="block space-y-1 text-sm font-medium">
+      <label className={FIELD_CLASSES}>
         {t("resolution.label")}
         <Input
           value={label}
@@ -235,7 +244,7 @@ function TrackForm({
           placeholder={defaultLabel}
         />
       </label>
-      <label className="block space-y-1 text-sm font-medium">
+      <label className={FIELD_CLASSES}>
         {t("resolution.annotation")}
         <Textarea
           value={annotation}
@@ -244,7 +253,8 @@ function TrackForm({
         />
       </label>
       {change.isError && (
-        <p role="alert">
+        <p role="alert" className="flex items-center gap-[8px] text-body text-failure">
+          <Lamp kind="failure" />
           {t(
             isApiError(change.error) && change.error.status === 409
               ? "resolution.stale"

@@ -31,8 +31,8 @@ export function StepRemoteConnect({
   const nextHeadingId = useId();
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-remote-connect">
-      <p className="text-sm leading-relaxed text-muted-foreground">{t("mcpOnboarding.remote.connectIntro")}</p>
+    <div className="space-y-5" data-testid="wizard-step-remote-connect">
+      <p className="text-body text-ink-2">{t("mcpOnboarding.remote.connectIntro")}</p>
 
       <CopyableBlock
         label={t("mcpOnboarding.remote.urlLabel")}
@@ -50,12 +50,12 @@ export function StepRemoteConnect({
       <section
         aria-labelledby={nextHeadingId}
         data-testid="wizard-remote-next"
-        className="space-y-1 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-2)] px-3.5 py-3"
+        className="border-t border-border pt-3"
       >
-        <h3 id={nextHeadingId} className="text-sm font-medium text-foreground">
+        <h3 id={nextHeadingId} className="font-display text-lead leading-[21px] font-semibold text-foreground">
           {t("mcpOnboarding.remote.nextHeading")}
         </h3>
-        <p className="text-sm leading-relaxed text-muted-foreground">{t("mcpOnboarding.remote.nextBody")}</p>
+        <p className="mt-1 text-body text-ink-2">{t("mcpOnboarding.remote.nextBody")}</p>
       </section>
 
       <DialogFooter>
@@ -73,15 +73,18 @@ function AgentPicker({ agent, onChange }: { agent: RemoteAgent; onChange: (agent
   const { t } = useTranslation();
   const heading = t("mcpOnboarding.remote.agentHeading");
   return (
-    <fieldset role="radiogroup" aria-label={heading} className="space-y-2">
-      <legend className="mb-2 text-sm font-medium text-foreground">{heading}</legend>
-      <div className="flex flex-wrap gap-2">
+    <fieldset role="radiogroup" aria-label={heading} className="min-w-0">
+      <legend className="mb-1.5 text-small font-semibold text-foreground">{heading}</legend>
+      {/* The choice shows by fill, control boundary and weight, not by hue. */}
+      <div className="flex flex-wrap gap-1.5">
         {REMOTE_AGENTS.map((candidate) => (
           <label
             key={candidate}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-[var(--radius-md)] border px-3 py-2 text-sm transition-colors",
-              candidate === agent ? "border-primary bg-primary/5" : "border-border/60 hover:border-border",
+              "flex min-h-[36px] cursor-pointer items-center gap-2 rounded-sm px-2.5 text-body text-foreground transition-colors duration-150 ease-out",
+              candidate === agent
+                ? "bg-surface-2 font-bold shadow-[inset_0_0_0_1px_var(--color-control)]"
+                : "font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--color-border)] hover:bg-surface-1",
             )}
           >
             <input
@@ -179,7 +182,11 @@ function AgentSteps({ agent, remoteMcpUrl }: { agent: RemoteAgent; remoteMcpUrl:
 }
 
 function Steps({ children }: { children: React.ReactNode }) {
-  return <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed marker:text-muted-foreground">{children}</ol>;
+  return (
+    <ol className="list-decimal space-y-3.5 pl-5 text-body marker:font-data marker:text-figure marker:text-muted-foreground">
+      {children}
+    </ol>
+  );
 }
 
 function Step({ text, children }: { text: string; children?: React.ReactNode }) {
@@ -194,7 +201,7 @@ function Step({ text, children }: { text: string; children?: React.ReactNode }) 
 function ClaudeNotes() {
   const { t } = useTranslation();
   return (
-    <ul className="list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted-foreground">
+    <ul className="list-disc space-y-1.5 pl-5 text-small text-ink-2 marker:text-muted-foreground">
       <li>{t("mcpOnboarding.remote.claudeTeam")}</li>
       <li>{t("mcpOnboarding.remote.claudeReach")}</li>
     </ul>

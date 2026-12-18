@@ -10,6 +10,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, type TestContext } from "vitest";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -100,6 +101,9 @@ function mount(context: TestContext, denialStatus: 403 | 404 = 403) {
     return HttpResponse.json(payload);
   }
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      record(url.pathname, url.search, 200).returnedAt = Date.now();
+    }),
     http.get("/api/auth/modes", () => {
       const receipt = record("/api/auth/modes", "", 200); receipt.returnedAt = Date.now();
       return HttpResponse.json({ oidc_enabled: false, password_enabled: false, dev_mode: false,
@@ -114,6 +118,8 @@ function mount(context: TestContext, denialStatus: 403 | 404 = 403) {
     }),
     http.get("/api/me/sessions/overview", ({ request }) => discovery(request, true)),
     http.get("/api/me/sessions", ({ request }) => discovery(request, false)),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected denial-scope fixture request" }, { status: 500 });
@@ -154,7 +160,7 @@ function mount(context: TestContext, denialStatus: 403 | 404 = 403) {
     await settled();
   }
   async function home() {
-    await userEvent.setup().click(within(ui.getByRole("main")).getByRole("link", { name: "Back to Home" }));
+    await userEvent.setup().click(within(ui.getByRole("main")).getByRole("link", { name: "Back to home" }));
     context.signal.throwIfAborted(); await waitFor(() => expect(router.state.location.pathname).toBe("/"));
     await settled(); openHomeLinkedItems();
   }
@@ -252,7 +258,7 @@ it.for([403, 404] as const)("broad discovery %s cannot revive another fresh filt
     .every((request) => request.status === 503)).toBe(true);
   await fixture.home();
   fixture.noOldMetadata(); fixture.capture("cached-home-nonrevival");
-  expect(fixture.ui.getByRole("button", { name: new RegExp(workspace.name) })).toBeInTheDocument();
+  expect(fixture.ui.getByRole("rowheader", { name: new RegExp(workspace.name) })).toBeInTheDocument();
   unrelatedCachesRemain(fixture, unrelated);
   await reauthorize(context, fixture);
   unrelatedCachesRemain(fixture, unrelated);

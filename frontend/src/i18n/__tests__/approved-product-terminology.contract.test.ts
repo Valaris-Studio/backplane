@@ -126,8 +126,8 @@ describe("approved Backplane product terminology", () => {
     );
 
     expectTerms(["pipeline.lifecycle.template.copy_documentator"], {
-      en: "Copy Documentation owner — discover → claim → llm → label",
-      es: "Copiar Responsable de documentación — discover → claim → llm → etiqueta",
+      en: "Copy Documentation owner: discover → claim → llm → label",
+      es: "Copiar Responsable de documentación: discover → claim → llm → etiqueta",
       "pt-BR":
         "Copiar Responsável pela documentação: discover → claim → llm → label",
     });

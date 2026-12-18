@@ -44,7 +44,7 @@ export function CodePreview({ content, language }: CodePreviewProps) {
 
   return (
     <div className="max-h-[70vh] overflow-auto rounded">
-      <pre className="p-4 text-sm bg-[#0d1117]">
+      <pre className="p-4 text-body bg-[#0d1117]">
         <code ref={codeRef} className={`hljs language-${language}`} />
       </pre>
     </div>

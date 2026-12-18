@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { Routes, Route } from "react-router-dom";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { renderWithProviders, screen } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
 
 // The badge is driven solely by useCardHasSkippedExecution — a single
@@ -51,31 +51,16 @@ describe("KanbanCard — awaiting prompt badge", () => {
     expect(hasSkippedMock).toHaveBeenCalledWith("acme", "card-1");
   });
 
-  it("does not render the pause icon when the card is not in the skipped set", () => {
+  it("says nothing about skipped executions when the card is not in the skipped set", () => {
     hasSkippedMock.mockReturnValue(false);
-    const { container } = renderWithSlug(makeCard());
-    expect(container.querySelector(".lucide-circle-pause")).toBeNull();
+    renderWithSlug(makeCard());
+    expect(screen.queryByText(/execution skipped/i)).toBeNull();
   });
 
-  it("renders a pause-circle icon when the card is in the skipped set", () => {
+  it("says the execution was skipped for a missing prompt, with the waiting lamp", () => {
     hasSkippedMock.mockReturnValue(true);
-    const { container } = renderWithSlug(makeCard());
-    expect(container.querySelector(".lucide-circle-pause")).not.toBeNull();
-  });
-
-  it("wraps the pause icon in a RichTooltip whose summary mentions missing prompt", async () => {
-    const user = userEvent.setup();
-    hasSkippedMock.mockReturnValue(true);
-    const { container } = renderWithSlug(makeCard());
-
-    const pauseIcon = container.querySelector(".lucide-circle-pause");
-    expect(pauseIcon).not.toBeNull();
-
-    const trigger = pauseIcon?.closest('[role="button"]');
-    expect(trigger).not.toBeNull();
-
-    await user.hover(trigger as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toMatch(/prompt/i);
+    renderWithSlug(makeCard());
+    const label = screen.getByText("execution skipped: missing prompt").closest("[data-status]");
+    expect(label).toHaveAttribute("data-status", "waiting");
   });
 });

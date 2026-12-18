@@ -85,5 +85,7 @@ describe("DocumentPreview", () => {
     await waitFor(() => {
       expect(screen.getByText(/could not|no se pudo/i)).toBeInTheDocument();
     });
+    // The shared error shape: an alert with a heading, the sentence saying what to do.
+    expect(screen.getByRole("alert")).toContainElement(screen.getByRole("heading", { level: 3, name: "This file can't be shown here" }));
   });
 });

@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
   userEvent,
+  within,
 } from "@/test/test-utils";
 import { apiKey, mockApiKeys, stubMatchMedia } from "./wizard-harness";
 import { server, http, HttpResponse } from "@/test/msw-server";
@@ -107,6 +108,50 @@ describe("ConnectAgentCallout — visible until the first MCP call lands or the 
   });
 });
 
+// Design review finding 2: the callout is the entry while it shows, so it is one quiet
+// line like the setup line: what connecting does, a link in the head's words, and its
+// dismissal. No filled button (the panel's one primary is "New board"), no box.
+describe("ConnectAgentCallout — one quiet line", () => {
+  it("says what connecting does, links it in the head's words, and offers only its dismissal besides", async () => {
+    mockApiKeys([]);
+    renderCallout();
+
+    const callout = await screen.findByTestId("connect-agent-callout");
+    expect(callout).toHaveTextContent("Put your coding agent to work on this workspace");
+    const cta = within(callout).getByTestId("connect-agent-callout-cta");
+    expect(cta).toHaveTextContent(/^Connect your agent$/);
+    expect(within(callout).getAllByRole("button")).toEqual([cta, screen.getByTestId("connect-agent-callout-dismiss")]);
+  });
+
+  // The lead's phone pass: under 768px the line is the link and its ×; the sentence shows
+  // from 768px and describes the link on a phone, so nothing it says is lost.
+  it("on a phone is one line: the link and its dismissal, the sentence as the link's description", async () => {
+    mockApiKeys([]);
+    renderCallout();
+
+    const callout = await screen.findByTestId("connect-agent-callout");
+    const sentence = within(callout).getByText("Put your coding agent to work on this workspace");
+    expect(sentence.className).toMatch(/(^|\s)hidden(\s|$)/);
+    expect(sentence.className).toContain("md:inline");
+    expect(screen.getByTestId("connect-agent-callout-cta")).toHaveAccessibleDescription(
+      "Put your coding agent to work on this workspace",
+    );
+  });
+
+  it("draws no filled button and no box", async () => {
+    mockApiKeys([]);
+    renderCallout();
+
+    const callout = await screen.findByTestId("connect-agent-callout");
+    expect(screen.getByTestId("connect-agent-callout-cta").className).not.toMatch(/\bbg-primary\b/);
+    // The way in stays a full touch target for a finger (ENCARGO 29.6).
+    expect(screen.getByTestId("connect-agent-callout-cta").className).toContain("pointer-coarse:min-h-[44px]");
+    expect(screen.getByTestId("connect-agent-callout-dismiss").className).toContain("pointer-coarse:size-[44px]");
+    expect(callout.className).not.toMatch(/\bborder(-[xytblr])?\b/);
+    expect(callout.className).not.toMatch(/\bbg-/);
+  });
+});
+
 describe("ConnectAgentCallout — explicit dismissal", () => {
   it("hides when the dismiss control is clicked", async () => {
     mockApiKeys([]);
@@ -169,14 +214,13 @@ describe("ConnectAgentCallout — remote MCP", () => {
   });
   afterEach(() => vi.useRealTimers());
 
-  it("promises only what a remote grant can do: read the chosen boards and, if allowed, leave notes", async () => {
+  it("promises only what a remote grant can do: read the boards", async () => {
     mockMcpConnections([]);
     renderCallout();
 
     const callout = await screen.findByTestId("connect-agent-callout");
-    expect(callout).toHaveTextContent(/read the boards you choose/i);
-    expect(callout).toHaveTextContent(/if you allow it, leave notes/i);
-    expect(callout).not.toHaveTextContent(/file|move|close real work/i);
+    expect(callout).toHaveTextContent(/read your boards/i);
+    expect(callout).not.toHaveTextContent(/to work on this workspace|file|move|close real work/i);
   });
 
   it("keeps the local copy when the server does not publish the remote URL", async () => {
@@ -184,7 +228,9 @@ describe("ConnectAgentCallout — remote MCP", () => {
     mockMcpConnections([]);
     renderCallout();
 
-    expect(await screen.findByTestId("connect-agent-callout")).toHaveTextContent(/file, move and close real work/i);
+    expect(await screen.findByTestId("connect-agent-callout")).toHaveTextContent(
+      "Put your coding agent to work on this workspace",
+    );
   });
 
   it.each([
@@ -245,7 +291,7 @@ describe("ConnectAgentCallout — remote MCP", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(container).toBeEmptyDOMElement();
     answerModes();
-    expect(await screen.findByTestId("connect-agent-callout")).toHaveTextContent(/read the boards you choose/i);
+    expect(await screen.findByTestId("connect-agent-callout")).toHaveTextContent(/read your boards/i);
   });
 
   // The wizard's verify step polls through mcpConnectionKeys.all, so its

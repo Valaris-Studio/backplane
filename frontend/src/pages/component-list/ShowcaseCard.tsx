@@ -47,10 +47,10 @@ export function ShowcaseCard({
         "scroll-mt-24 space-y-5 rounded-[var(--radius-lg)] border border-border bg-[color:var(--color-surface-1)] p-[var(--card-padding)] shadow-soft",
       )}
     >
-      <header className="flex items-start justify-between gap-4">
-        <div className="flex items-center gap-2.5">
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="flex min-w-0 items-center gap-2.5">
           <Anchor className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-          <h2 className="text-xl font-semibold tracking-tight text-foreground">
+          <h2 className="min-w-0 text-xl font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
             {name}
           </h2>
         </div>

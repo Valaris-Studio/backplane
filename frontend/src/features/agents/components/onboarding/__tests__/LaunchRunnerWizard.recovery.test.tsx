@@ -46,7 +46,7 @@ describe("runner recovery", () => {
     fireEvent.click(screen.getByTestId("wizard-next"));
     expect(state.createTeam.mutate).not.toHaveBeenCalled();
     if (status === "error") {
-      fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
       expect(state.teams.refetch).toHaveBeenCalledOnce();
     }
   });
@@ -66,7 +66,7 @@ describe("runner recovery", () => {
   it("retries config discovery", async () => {
     Object.assign(state.config, { data: undefined, isError: true });
     configStep();
-    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
     expect(state.config.refetch).toHaveBeenCalledOnce();
   });
   it("returns from launch to config recovery without creating another identity", () => {
@@ -115,7 +115,7 @@ describe("shared runner config consumers", () => {
   it.each(["panel", "dialog"])("retries config from the %s", async (consumer) => {
     Object.assign(state.config, { data: undefined, isError: true });
     renderWithProviders(consumer === "panel" ? <RunnerLaunchPanel slug="ws" agentId="ag1" agentName="runner" /> : <RunnerConfigDialog slug="ws" boardId="b1" open onOpenChange={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: /retry/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /try again/i }));
     expect(state.config.refetch).toHaveBeenCalledOnce();
   });
 });

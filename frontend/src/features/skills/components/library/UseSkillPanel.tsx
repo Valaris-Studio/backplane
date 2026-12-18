@@ -25,7 +25,7 @@ import {
 // and wants the skill's content higher up from then on.
 const USE_PANEL_FOLDED_KEY = "valaris:skillUsePanel:folded";
 
-const SUBHEADING_CLASS = "text-sm font-semibold text-foreground";
+const SUBHEADING_CLASS = "text-body font-semibold text-foreground";
 
 interface UseSkillPanelProps {
   workspaceSlug: string;
@@ -67,7 +67,7 @@ export function UseSkillPanel({
         <h3 id={headingId} className={DETAIL_SECTION_HEADING_CLASS}>
           {t("skills.use.title")}
         </h3>
-        <p className="text-sm text-muted-foreground">{unavailableReason}</p>
+        <p className="text-body text-muted-foreground">{unavailableReason}</p>
       </section>
     );
   }
@@ -95,7 +95,7 @@ export function UseSkillPanel({
           aria-expanded={!folded}
           aria-controls={bodyId}
           onClick={toggleFolded}
-          className="-m-1 inline-flex items-center gap-1.5 rounded-[var(--radius-cap)] p-1 uppercase transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="-m-1 inline-flex min-h-[44px] items-center gap-1.5 rounded-sm p-1 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("skills.use.title")}
           <ChevronDown
@@ -112,7 +112,7 @@ export function UseSkillPanel({
         <div className="grid gap-4 @xl:grid-cols-2 @xl:gap-6">
           <div className="min-w-0 space-y-2">
             <h4 className={SUBHEADING_CLASS}>{t("skills.use.agent.title")}</h4>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t("skills.use.agent.ask")}
             </p>
             <CopyablePrompt
@@ -122,7 +122,7 @@ export function UseSkillPanel({
             {/* The path moves to its own line as a whole rather than
                 breaking at a hyphen; it breaks inside only when it is wider
                 than the column. */}
-            <p className="text-sm leading-6 text-muted-foreground [&_code]:inline-block [&_code]:max-w-full [&_code]:break-all [&_code]:leading-5">
+            <p className="text-body leading-6 text-muted-foreground [&_code]:inline-block [&_code]:max-w-full [&_code]:break-all [&_code]:leading-5">
               <GuideText
                 text={t("skills.use.agent.zip", { skill: skill.slug })}
               />
@@ -146,12 +146,12 @@ export function UseSkillPanel({
 
           <div className="min-w-0 space-y-2">
             <h4 className={SUBHEADING_CLASS}>{t("skills.use.runs.title")}</h4>
-            <p className="text-sm leading-6 text-muted-foreground">
+            <p className="text-body leading-6 text-muted-foreground">
               {t("skills.use.runs.howTo")}
             </p>
             <Link
               to={`/${workspaceSlug}/boards`}
-              className="inline-flex items-center gap-1 rounded-[var(--radius-cap)] text-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex items-center gap-1 rounded-sm text-body font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {t("skills.use.runs.manage")}
               <ArrowRight aria-hidden className="h-3.5 w-3.5" />
@@ -159,9 +159,9 @@ export function UseSkillPanel({
           </div>
         </div>
 
-        <div className="space-y-2 border-t border-border/60 pt-3">
+        <div className="space-y-2 border-t border-border pt-3">
           <h4 className={SUBHEADING_CLASS}>{t("skills.use.improve.title")}</h4>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {t("skills.use.improve.ask")}
           </p>
           <CopyablePrompt

@@ -3,12 +3,12 @@
 
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/components/ui/badge";
+import { StatusLabel, type LampKind } from "@/components/signal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatAbsolute } from "@/lib/date-format";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
-import type { SkillVersionHistoryEntry } from "@/types/skill";
+import type { SkillVersionHistoryEntry, SkillVersionStatus } from "@/types/skill";
 import {
   skillVersionExportUrl,
   usePublishSkillVersion,
@@ -21,6 +21,15 @@ import { SkillVersionDiff } from "./SkillVersionDiff";
 // Every browser sign-in tier (session, IAP, proxy) reads as "Signed in"; only
 // an API key is a different kind of credential to the person reading history.
 const API_KEY_AUTHENTICATION = "api_key";
+
+// Only a proposal waits on a person; every other version state is history, in ink.
+const VERSION_STATUS_LAMP: Record<SkillVersionStatus, LampKind> = {
+  published: "done",
+  proposed: "waiting",
+  draft: "idle",
+  rejected: "idle",
+  archived: "idle",
+};
 
 function authenticationMethodKey(method: string | null | undefined) {
   if (!method) return null;
@@ -97,17 +106,17 @@ export function SkillHistoryPanel({
       : null;
 
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-medium text-foreground">
+    <section className="space-y-2 border-t border-border pt-4">
+      <h3 className="font-display text-section font-semibold text-foreground">
         {t("skills.history.title")}
       </h3>
       {publishVersion.isError && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {resolveApiErrorMessage(publishVersion.error, t, i18n)}
         </p>
       )}
       {alreadyCurrentVersion !== null && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-body text-muted-foreground">
           {t("skills.history.restore.alreadyCurrent", {
             version: alreadyCurrentVersion,
           })}
@@ -117,15 +126,15 @@ export function SkillHistoryPanel({
       {historyQuery.isLoading ? (
         <Skeleton className="h-10 w-full" />
       ) : historyQuery.isError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {t("skills.history.loadError")}
         </p>
       ) : versions.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("skills.history.empty")}
         </p>
       ) : (
-        <ol className="divide-y divide-border/60">
+        <ol className="divide-y divide-border">
           {versions.map((version, index) => {
             const isDiffOpen = diffedVersion === version.version;
             const methodKey = authenticationMethodKey(
@@ -137,7 +146,7 @@ export function SkillHistoryPanel({
               <li
                 key={version.version}
                 data-testid={`skill-version-row-${version.version}`}
-                className="space-y-1.5 py-2.5 text-sm"
+                className="space-y-1.5 py-2.5 text-body"
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-medium text-foreground">
@@ -145,11 +154,14 @@ export function SkillHistoryPanel({
                       version: version.version,
                     })}
                   </span>
-                  <Badge variant="outline">
+                  <StatusLabel
+                    kind={VERSION_STATUS_LAMP[version.status] ?? "idle"}
+                    className="text-small"
+                  >
                     {t(`skills.status.${version.status}`, {
                       defaultValue: version.status,
                     })}
-                  </Badge>
+                  </StatusLabel>
                   <div className="ml-auto flex flex-wrap items-center gap-2">
                     <Button
                       type="button"
@@ -215,8 +227,9 @@ export function SkillHistoryPanel({
                       t("skills.history.unknownActor")}
                   </span>
                   {methodKey && <span>{t(methodKey)}</span>}
-                  <time dateTime={version.created_at}>
-                    {formatAbsolute(version.created_at)}
+                  <time dateTime={version.created_at} title={formatExactDateTime(version.created_at)}>
+                    {formatWhen(version.created_at)}
+                    <span className="sr-only"> ({formatExactDateTime(version.created_at)})</span>
                   </time>
                   {restoredFromVersion !== null && (
                     <span>
@@ -227,7 +240,7 @@ export function SkillHistoryPanel({
                   )}
                 </p>
                 {version.reason && (
-                  <p className="text-sm text-foreground">{version.reason}</p>
+                  <p className="text-body text-foreground">{version.reason}</p>
                 )}
                 {isDiffOpen && (
                   <SkillVersionDiff

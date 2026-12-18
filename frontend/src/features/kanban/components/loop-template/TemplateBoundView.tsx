@@ -60,7 +60,7 @@ interface Props {
 }
 
 const INPUT_CLASS =
-  "border-input bg-background w-full rounded-md border px-2 py-1 text-sm";
+  "border-input bg-background w-full rounded-md border px-2 py-1 text-small";
 
 /**
  * One banner line per drift kind.
@@ -552,7 +552,7 @@ export function TemplateBoundView({
       )}
 
       <div className="space-y-2">
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-small">
           {t("boardLoop.templates.bound.explainer")}
         </p>
         {Object.keys(slotValues).map((slot) => (
@@ -581,20 +581,20 @@ export function TemplateBoundView({
         )}
       </div>
 
-      {bindingQuery.isError && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{t("boardLoop.templates.bound.actionFailed")}</p><Button type="button" size="sm" variant="outline" onClick={reloadBinding}>{t("completionPolicy.reload")}</Button></div>}
+      {bindingQuery.isError && <div role="alert" className="space-y-2 text-small text-destructive"><p>{t("boardLoop.templates.bound.actionFailed")}</p><Button type="button" size="sm" variant="outline" onClick={reloadBinding}>{t("completionPolicy.reload")}</Button></div>}
       {previewStatus(slotsPreview, dirty)}
-      {actionError !== undefined && <div role="alert" className="space-y-2 text-sm text-destructive"><p className="whitespace-pre-wrap">{errorMessage(actionError)}</p><Button type="button" size="sm" variant="outline" onClick={reloadBinding}>{t("completionPolicy.reload")}</Button></div>}
+      {actionError !== undefined && <div role="alert" className="space-y-2 text-small text-destructive"><p className="whitespace-pre-wrap">{errorMessage(actionError)}</p><Button type="button" size="sm" variant="outline" onClick={reloadBinding}>{t("completionPolicy.reload")}</Button></div>}
 
-      {isAdmin && policy.current.isError && <div role="status" className="space-y-2 text-sm text-destructive"><p>{t("completionPolicy.previewFailed")}</p><Button type="button" size="sm" variant="outline" onClick={() => void policy.current.refetch()}>{t("completionPolicy.reload")}</Button></div>}
+      {isAdmin && policy.current.isError && <div role="status" className="space-y-2 text-small text-destructive"><p>{t("completionPolicy.previewFailed")}</p><Button type="button" size="sm" variant="outline" onClick={() => void policy.current.refetch()}>{t("completionPolicy.reload")}</Button></div>}
 
       {isAdmin && config && policy.current.isSuccess && binding && (
         <div className="space-y-3">
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1 text-small">
               {t("boardLoop.providerLabel")}
               <Input value={sourceProvider} disabled={saveLoop.isPending} onChange={(event) => setSourceProviderEdit(event.target.value)} />
             </label>
-            <label className="space-y-1 text-sm">
+            <label className="space-y-1 text-small">
               {t("boardLoop.modelLabel")}
               <Input value={sourceModel} disabled={saveLoop.isPending} onChange={(event) => setSourceModelEdit(event.target.value)} />
             </label>
@@ -604,14 +604,14 @@ export function TemplateBoundView({
           <Button type="button" onClick={applyPolicy} disabled={saveLoop.isPending || !bindingReady || !policy.canSave || !policy.preview.isSuccess || policy.preview.isFetching}>
             {t("completionPolicy.applyAndRebind")}
           </Button>
-          {policySaveError && <p role="alert" className="text-sm text-destructive">{t("completionPolicy.saveFailed")}</p>}
+          {policySaveError && <p role="alert" className="text-small text-destructive">{t("completionPolicy.saveFailed")}</p>}
         </div>
       )}
 
       {config ? (
         <div className="space-y-3 rounded-md border p-3" data-testid="bound-rails">
           <div>
-            <p className="text-sm font-medium">
+            <p className="text-small font-medium">
               {t("boardLoop.templates.bound.rails.title")}
             </p>
             <p className="text-muted-foreground text-xs">

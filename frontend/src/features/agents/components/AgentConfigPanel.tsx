@@ -3,16 +3,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, Settings } from "lucide-react";
+import { Info } from "lucide-react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { SectionHeading } from "@/components/signal";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,7 +72,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
   }, [detail]);
 
   if (isLoading) {
-    return <Skeleton className="h-64 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />;
+    return <Skeleton aria-busy="true" className="h-64 w-full" />;
   }
 
   const sortedJson = (arr: string[]) => JSON.stringify([...arr].sort());
@@ -124,23 +118,18 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Settings className="h-4 w-4" />
-          {t("agents.config")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
+    <section aria-labelledby={`runner-config-${agentId}`} className="space-y-4">
+      <SectionHeading as="h3" id={`runner-config-${agentId}`} title={t("agents.config")} />
+      <div>
         <div className="space-y-6">
           {/* Identity */}
           <section>
-            <h4 className="text-sm font-medium mb-3">{t("agents.identity")}</h4>
+            <h4 className="mb-3 text-body font-semibold">{t("agents.identity")}</h4>
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <label className="text-xs text-muted-foreground flex items-center gap-1 cursor-help">
+                    <label className="text-fine font-semibold text-ink-2 flex items-center gap-1 cursor-help">
                       {t("agents.name")}
                       <Info className="h-3 w-3" />
                     </label>
@@ -155,17 +144,17 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
                 />
               </div>
               <div>
-                <label className="text-xs text-muted-foreground">
+                <label className="text-fine font-semibold text-ink-2">
                   {t("agents.type")}
                 </label>
-                <div className="flex h-11 items-center">
-                  <Badge>{t(`agents.types.${agent.agent_type}`)}</Badge>
-                </div>
+                <p className="flex min-h-[36px] items-center text-body text-foreground">
+                  {t(`agents.types.${agent.agent_type}`)}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <label className="text-xs text-muted-foreground flex items-center gap-1 cursor-help">
+                    <label className="text-fine font-semibold text-ink-2 flex items-center gap-1 cursor-help">
                       {t("agents.description")}
                       <Info className="h-3 w-3" />
                     </label>
@@ -188,14 +177,14 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
           <section>
             <Tooltip>
               <TooltipTrigger asChild>
-                <h4 className="text-sm font-medium mb-3 flex items-center gap-1 cursor-help">
+                <h4 className="mb-3 text-body font-semibold flex items-center gap-1 cursor-help">
                   {t("agents.rateLimiting")}
                   <Info className="h-3 w-3" />
                 </h4>
               </TooltipTrigger>
               <TooltipContent side="top" variant="info">
                 <p className="text-xs max-w-[200px]">{t("agents.tooltips.rateLimit")}</p>
-                <p className="text-[0.6rem] text-muted-foreground mt-1">
+                <p className="mt-1 text-fine text-muted-foreground">
                   {t("agents.tooltips.impacts")}: {t("agents.tooltips.cost")}, {t("agents.tooltips.speed")}
                 </p>
               </TooltipContent>
@@ -231,7 +220,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
           <section>
             <Tooltip>
               <TooltipTrigger asChild>
-                <h4 className="text-sm font-medium mb-3 flex items-center gap-1 cursor-help">
+                <h4 className="mb-3 text-body font-semibold flex items-center gap-1 cursor-help">
                   {t("agents.workspaceAccess")}
                   <Info className="h-3 w-3" />
                 </h4>
@@ -246,7 +235,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
               placeholder={t("agents.workspaceAccess")}
             />
             {workspaces.length === 0 && (
-              <p className="text-xs text-[color:var(--color-destructive-foreground)] mt-1.5">
+              <p className="mt-1.5 text-xs text-failure">
                 {t("agents.workspaceAccessEmpty")}
               </p>
             )}
@@ -256,7 +245,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
           <section>
             <Tooltip>
               <TooltipTrigger asChild>
-                <h4 className="text-sm font-medium mb-3 flex items-center gap-1 cursor-help">
+                <h4 className="mb-3 text-body font-semibold flex items-center gap-1 cursor-help">
                   {t("agents.allowedActions")}
                   <Info className="h-3 w-3" />
                 </h4>
@@ -276,7 +265,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
                   key={preset}
                   variant="outline"
                   size="sm"
-                  className="h-7 text-xs"
+                  className="h-[30px] text-small"
                   onClick={() => {
                     if (!actions.includes(preset)) {
                       setActions([...actions, preset]);
@@ -299,21 +288,21 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
           <section>
             <Tooltip>
               <TooltipTrigger asChild>
-                <h4 className="text-sm font-medium mb-3 flex items-center gap-1 cursor-help">
+                <h4 className="mb-3 text-body font-semibold flex items-center gap-1 cursor-help">
                   {t("agents.status")}
                   <Info className="h-3 w-3" />
                 </h4>
               </TooltipTrigger>
               <TooltipContent side="top" variant="info">
                 <p className="text-xs max-w-[200px]">{t("agents.tooltips.active")}</p>
-                <p className="text-[0.6rem] text-muted-foreground mt-1">
+                <p className="mt-1 text-fine text-muted-foreground">
                   {t("agents.tooltips.impacts")}: {t("agents.tooltips.cost")}, {t("agents.tooltips.quality")}
                 </p>
               </TooltipContent>
             </Tooltip>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm">{t("agents.agentActive")}</p>
+                <p className="text-body">{t("agents.agentActive")}</p>
                 <p className="text-xs text-muted-foreground">
                   {t("agents.agentActiveDescription")}
                 </p>
@@ -330,7 +319,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
 
           {/* Configuration Presets */}
           <section>
-            <h4 className="text-sm font-medium mb-3">{t("agents.presets.title")}</h4>
+            <h4 className="mb-3 text-body font-semibold">{t("agents.presets.title")}</h4>
             <div className="flex gap-2">
               {CONFIG_PRESETS.map((preset) => (
                 <Button
@@ -362,7 +351,7 @@ export function AgentConfigPanel({ agent, agentId, slug }: AgentConfigPanelProps
             </div>
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }

@@ -3,9 +3,9 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, Plus, X } from "lucide-react";
+import { Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
 import {
   Select,
   SelectContent,
@@ -43,6 +43,7 @@ import {
   PipelineExpectationsFilter,
   type PipelineExpectationsFilterValue,
 } from "./context-filters/PipelineExpectationsFilter";
+import { FieldLabel } from "./kinds/FieldLabel";
 
 interface Props {
   value: ContextSourceEntry[];
@@ -72,33 +73,27 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
   }
 
   return (
-    <div id={id} className="space-y-2">
+    <div id={id} className="space-y-[10px]">
       {value.length === 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {t("pipelineBuilder.llm.contextSources.empty")}
         </p>
       ) : (
-        <ul className="space-y-2">
+        <ul role="list">
           {value.map((entry, index) => {
             const catalog = lookupContextSource(entry.kind);
             const rowId = `${rootId}-row-${index}`;
             return (
               <li
                 key={index}
-                className="rounded-[var(--radius-sm)] border border-border/70 bg-surface-1/40 p-2"
+                className="border-b border-border py-[10px] first:pt-0"
                 data-testid={`context-source-row-${index}`}
               >
-                <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                <div className="grid gap-[10px] sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                   <div>
-                    <label
-                      htmlFor={`${rowId}-kind`}
-                      className="mb-1 flex items-center gap-1 text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground"
-                    >
-                      <span>{t("pipelineBuilder.llm.contextSources.kindLabel")}</span>
-                      <RichTooltip i18nKey="pipelineContextSourceKind" side="top">
-                        <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-                      </RichTooltip>
-                    </label>
+                    <FieldLabel htmlFor={`${rowId}-kind`} tooltipKey="pipelineContextSourceKind">
+                      {t("pipelineBuilder.llm.contextSources.kindLabel")}
+                    </FieldLabel>
                     <Select
                       value={entry.kind}
                       onValueChange={(kind) =>
@@ -107,7 +102,7 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
                         updateRow(index, { kind, filter: undefined })
                       }
                     >
-                      <SelectTrigger id={`${rowId}-kind`} className="h-9 text-xs">
+                      <SelectTrigger id={`${rowId}-kind`}>
                         <SelectValue>
                           {catalog ? t(catalog.displayNameKey) : entry.kind}
                         </SelectValue>
@@ -123,15 +118,9 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
                   </div>
 
                   <div>
-                    <label
-                      htmlFor={`${rowId}-filter`}
-                      className="mb-1 flex items-center gap-1 text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground"
-                    >
-                      <span>{t("pipelineBuilder.llm.contextSources.filterLabel")}</span>
-                      <RichTooltip i18nKey="pipelineContextSourceFilter" side="top">
-                        <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-                      </RichTooltip>
-                    </label>
+                    <FieldLabel htmlFor={`${rowId}-filter`} tooltipKey="pipelineContextSourceFilter">
+                      {t("pipelineBuilder.llm.contextSources.filterLabel")}
+                    </FieldLabel>
                     {entry.kind === "card_notes" ? (
                       <CardNotesFilter
                         id={`${rowId}-filter`}
@@ -225,22 +214,16 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
                         }
                       />
                     ) : (
-                      <p className="flex h-9 items-center text-xs text-muted-foreground">
+                      <p className="flex min-h-[36px] items-center text-small text-muted-foreground">
                         {t("pipelineBuilder.llm.contextSources.filter.none")}
                       </p>
                     )}
                   </div>
 
                   <div>
-                    <label
-                      htmlFor={`${rowId}-as`}
-                      className="mb-1 flex items-center gap-1 text-[0.65rem] font-medium uppercase tracking-wider text-muted-foreground"
-                    >
-                      <span>{t("pipelineBuilder.llm.contextSources.asLabel")}</span>
-                      <RichTooltip i18nKey="pipelineContextSourceAs" side="top">
-                        <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-                      </RichTooltip>
-                    </label>
+                    <FieldLabel htmlFor={`${rowId}-as`} tooltipKey="pipelineContextSourceAs">
+                      {t("pipelineBuilder.llm.contextSources.asLabel")}
+                    </FieldLabel>
                     <Input
                       id={`${rowId}-as`}
                       value={entry.as ?? ""}
@@ -253,21 +236,23 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
                       placeholder={t(
                         "pipelineBuilder.llm.contextSources.asPlaceholder",
                       )}
-                      className="h-9 text-xs"
+                      className="font-mono"
                     />
                   </div>
 
                   <div className="flex items-end">
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon"
                       onClick={() => removeRow(index)}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-sm)] text-muted-foreground hover:bg-muted/40 hover:text-destructive"
+                      className="text-muted-foreground hover:text-failure"
                       aria-label={t(
                         "pipelineBuilder.llm.contextSources.removeSource",
                       )}
                     >
-                      <X className="h-4 w-4" />
-                    </button>
+                      <X />
+                    </Button>
                   </div>
                 </div>
               </li>
@@ -276,14 +261,10 @@ export function ContextSourcePicker({ value, onChange, id }: Props) {
         </ul>
       )}
 
-      <button
-        type="button"
-        onClick={addRow}
-        className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-border/70 px-2 py-1 text-xs font-medium text-foreground hover:bg-muted/40"
-      >
-        <Plus className="h-3 w-3" />
+      <Button type="button" size="sm" variant="outline" onClick={addRow}>
+        <Plus />
         {t("pipelineBuilder.llm.contextSources.addSource")}
-      </button>
+      </Button>
     </div>
   );
 }

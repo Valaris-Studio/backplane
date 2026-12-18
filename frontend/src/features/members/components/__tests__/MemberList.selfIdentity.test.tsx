@@ -73,7 +73,7 @@ describe("MemberList self-row identity", () => {
 
     const ownRowLabel = await screen.findByText("Olive Owner");
     const ownRow = within(
-      ownRowLabel.closest("[data-stagger-item]") as HTMLElement,
+      ownRowLabel.closest("[data-member-row]") as HTMLElement,
     );
     await user.click(
       ownRow.getByRole("button", { name: /change workspace member role/i }),

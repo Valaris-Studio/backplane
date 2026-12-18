@@ -477,6 +477,17 @@ describe("LoopTemplatePromptsTab — system templates (AC6)", () => {
   });
 });
 
+describe("LoopTemplatePromptsTab — field help", () => {
+  it("keeps each prompt's label on its editor and puts its help beside the label", async () => {
+    serve(detail());
+    renderTab();
+
+    expect(await screen.findByLabelText("System prompt")).toBe(await textarea("system_prompt"));
+    const help = screen.getByRole("button", { name: "More about System prompt" });
+    expect(help.closest("label")).toBeNull();
+  });
+});
+
 describe("LoopTemplatePromptsTab — highlight pane", () => {
   it("stays collapsed until asked (37 KB kernels)", async () => {
     serve(

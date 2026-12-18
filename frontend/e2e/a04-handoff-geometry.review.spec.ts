@@ -195,7 +195,8 @@ test("A04 PT-BR restored handoff remains viewport-contained and keyboard reachab
   await expect(work).toHaveAttribute("href", noteHref);
   await work.focus(); const originY = (await work.boundingBox())!.y;
   await work.press("Enter");
-  await expect(page.getByRole("dialog", { name: pt.notes.editTitle, exact: true })).toBeVisible();
+  const note = page.getByRole("dialog", { name: `${pt.notes.reading.sheetLabel} ${originalNoteTitle}`, exact: true });
+  await expect(note.getByRole("heading", { name: originalNoteTitle, exact: true })).toBeVisible();
   const returnStart = state.requests.length;
   await page.goBack(); await expect(work).toBeFocused();
   await expect.poll(async () => Math.abs((await work.boundingBox())!.y - originY)).toBeLessThanOrEqual(8);

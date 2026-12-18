@@ -57,7 +57,7 @@ beforeEach(() => {
 });
 
 describe("MergeQueuePanel", () => {
-  it("renders a group for every state present, in queue-progression order", () => {
+  it("renders a group for every state present, what waits on a person first", () => {
     listQuery.mockReturnValue({
       data: ALL_STATES.map((s) =>
         entry(s, { error_message: s === "failed" || s === "conflict" ? `${s} boom` : null }),
@@ -73,11 +73,11 @@ describe("MergeQueuePanel", () => {
       .map((el) => el.getAttribute("data-testid"));
 
     expect(rendered).toEqual([
-      "merge-queue-group-merging",
-      "merge-queue-group-queued",
+      "merge-queue-group-failed",
       "merge-queue-group-conflict",
       "merge-queue-group-blocked_pending_consolidation",
-      "merge-queue-group-failed",
+      "merge-queue-group-merging",
+      "merge-queue-group-queued",
       "merge-queue-group-merged",
     ]);
   });
@@ -143,7 +143,7 @@ describe("MergeQueuePanel", () => {
     for (const state of ALL_STATES) {
       const row = screen.getByTestId(`merge-queue-entry-entry-${state}`);
       const reEnqueue = within(row).queryByRole("button", { name: /re-enqueue/i });
-      const cancel = within(row).queryByRole("button", { name: /^cancel$/i });
+      const cancel = within(row).queryByRole("button", { name: /^cancel\b/i });
 
       expect(Boolean(reEnqueue)).toBe(state === "failed");
       expect(Boolean(cancel)).toBe(state === "queued");
@@ -168,7 +168,7 @@ describe("MergeQueuePanel", () => {
 
     await userEvent.click(
       within(screen.getByTestId("merge-queue-entry-entry-queued")).getByRole("button", {
-        name: /^cancel$/i,
+        name: /^cancel\b/i,
       }),
     );
     expect(cancelMutate).toHaveBeenCalledWith({ entryId: "entry-queued" });
@@ -213,7 +213,7 @@ describe("MergeQueuePanel", () => {
     expect(screen.getByTestId("merge-queue-group-merged")).toBeInTheDocument();
   });
 
-  it("labels each entry with its state pill", () => {
+  it("labels each entry with its state as a lamp and its word", () => {
     listQuery.mockReturnValue({
       data: [entry("blocked_pending_consolidation")],
       isLoading: false,
@@ -223,7 +223,95 @@ describe("MergeQueuePanel", () => {
     renderWithProviders(<MergeQueuePanel slug="ws" />);
 
     const row = screen.getByTestId("merge-queue-entry-entry-blocked_pending_consolidation");
-    expect(within(row).getByText(/awaiting consolidation/i)).toBeInTheDocument();
+    expect(row.querySelector('[data-status="waiting"]')).toHaveTextContent(/awaiting consolidation/i);
+  });
+
+  it("colors only live, waiting and failed entries; queued and merged stay ink", () => {
+    listQuery.mockReturnValue({
+      data: ALL_STATES.map((s) => entry(s)),
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithProviders(<MergeQueuePanel slug="ws" />);
+
+    const lampOf = (state: MergeQueueState) =>
+      screen.getByTestId(`merge-queue-entry-entry-${state}`).querySelector("[data-status]");
+    expect(lampOf("merging")).toHaveAttribute("data-status", "live");
+    expect(lampOf("queued")).toHaveAttribute("data-status", "idle");
+    expect(lampOf("conflict")).toHaveAttribute("data-status", "failure");
+    expect(lampOf("failed")).toHaveAttribute("data-status", "failure");
+    expect(lampOf("merged")).toHaveAttribute("data-status", "done");
+  });
+
+  it("names every row action after the branch it acts on", () => {
+    listQuery.mockReturnValue({
+      data: [entry("failed"), entry("queued")],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithProviders(<MergeQueuePanel slug="ws" />);
+
+    expect(screen.getByRole("button", { name: "Re-enqueue loop1/failed" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cancel loop1/queued" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View card for loop1/queued" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View PR for loop1/failed" })).toHaveAttribute(
+      "href",
+      "https://github.com/acme/repo/pull/failed",
+    );
+  });
+});
+
+describe("MergeQueuePanel status sentence", () => {
+  it("states queued, merging and failed figures in one sentence", () => {
+    listQuery.mockReturnValue({
+      data: [
+        entry("failed", { id: "f1" }),
+        entry("failed", { id: "f2" }),
+        entry("queued", { id: "q1" }),
+        entry("merging", { id: "m1" }),
+      ],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithProviders(<MergeQueuePanel slug="ws" />);
+
+    const sentence = screen.getByRole("navigation", { name: "Merge queue status" });
+    expect(within(sentence).getByRole("button", { name: "2 failed" })).toBeInTheDocument();
+    expect(within(sentence).getByRole("button", { name: "1 merging" })).toBeInTheDocument();
+    expect(within(sentence).getByRole("button", { name: "1 queued" })).toBeInTheDocument();
+    expect(within(sentence).queryByRole("button", { name: /conflict/ })).toBeNull();
+  });
+
+  it("takes the person to the group a clause counts", async () => {
+    listQuery.mockReturnValue({
+      data: [entry("failed"), entry("queued")],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithProviders(<MergeQueuePanel slug="ws" />);
+
+    await userEvent.click(screen.getByRole("button", { name: "1 failed" }));
+
+    const failedGroup = screen.getByRole("region", { name: /failed/i });
+    expect(failedGroup).toBe(screen.getByTestId("merge-queue-group-failed"));
+    expect(failedGroup).toHaveFocus();
+  });
+
+  it("stays quiet when only finished entries are shown", () => {
+    listQuery.mockReturnValue({
+      data: [entry("merged", { merged_at: minutesAgo(5) })],
+      isLoading: false,
+      isError: false,
+    });
+
+    renderWithProviders(<MergeQueuePanel slug="ws" />);
+
+    expect(screen.queryByRole("navigation", { name: "Merge queue status" })).toBeNull();
+    expect(screen.getByText("Nothing is queued or merging right now.")).toBeInTheDocument();
   });
 });
 
@@ -250,9 +338,12 @@ describe("MergeQueuePanel stale surfacing", () => {
     const row = screen.getByTestId("merge-queue-entry-entry-queued");
     expect(row).toHaveAttribute("data-stale", "entry_failing");
     expect(within(row).getByText(/failing/i)).toBeInTheDocument();
-    // 90 minutes since FIRST enqueue, not the 1 minute since the last retry —
-    // reading the FIFO field would render "1m in queue" here.
-    expect(within(row).getByText(/1h in queue/i)).toBeInTheDocument();
+    // 90 minutes since FIRST enqueue, not the 1 minute since the last retry:
+    // reading the FIFO field would render "queued 1 min. ago" here.
+    const queuedAt = within(row).getByText(/queued 1 hr\. ago/i).closest("time")!;
+    expect(queuedAt).toHaveAttribute("dateTime", expect.any(String));
+    expect(new Date(queuedAt.getAttribute("dateTime")!).getTime()).toBeLessThan(Date.now() - 89 * 60_000);
+    expect(queuedAt).toHaveAttribute("title");
   });
 
   it("distinguishes an untouched aged entry as a stalled worker", () => {
@@ -302,7 +393,10 @@ describe("MergeQueuePanel stale surfacing", () => {
 
     renderWithProviders(<MergeQueuePanel slug="ws" />);
 
-    expect(screen.getByTestId("merge-queue-stale-banner")).toHaveTextContent(/2/);
+    expect(screen.getByRole("navigation", { name: "Merge queue status" })).toHaveTextContent(
+      "2 stuck",
+    );
+    expect(screen.getByTestId("merge-queue-stale-banner")).toHaveTextContent(/longer than 5 minutes/);
   });
 
   it("shows no banner when nothing is stale", () => {

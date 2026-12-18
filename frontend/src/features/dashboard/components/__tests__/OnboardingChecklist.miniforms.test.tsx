@@ -446,7 +446,7 @@ describe("OnboardingChecklist mini-forms — project context", () => {
 
     expect(
       within(panel).getByText(
-        "Create a board first — your project context lives on it.",
+        "Create a board first: your project context lives on it.",
       ),
     ).toBeInTheDocument();
     expect(
@@ -670,7 +670,7 @@ describe("OnboardingChecklist mini-forms — git repos", () => {
 
     expect(
       within(panel).getByText(
-        "Create a board first — repositories connect to it.",
+        "Create a board first: repositories connect to it.",
       ),
     ).toBeInTheDocument();
     expect(

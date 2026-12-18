@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Badge } from "@/components/ui/badge";
+import { StatusLabel } from "@/components/signal";
 import type { LifecycleStep } from "../../api/pipelineConfig";
 
 // Resolved prompt entry for a single lifecycle LLM step. Computed at the page
@@ -59,58 +60,54 @@ export function LifecycleLLMStepPrompt({
     return (
       <div
         data-testid="lifecycle-llm-step-prompt-missing"
-        className="rounded-md border border-dashed border-amber-500/40 bg-amber-500/5 px-3 py-2 text-xs text-amber-900 dark:text-amber-200"
+        className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px] text-small"
       >
-        <div className="flex items-center justify-between gap-2">
-          <span>
-            {t("pipeline.lifecycle.step.llm.promptMissing", { stage: stageToken })}
-          </span>
-          <Link
-            to={authorHref}
-            aria-label={t("pipeline.lifecycle.step.llm.authorPromptAriaLabel", {
-              stage: stageToken,
-            })}
-            className="inline-flex h-7 items-center gap-1 rounded px-2 text-[0.7rem] hover:bg-amber-500/10"
-          >
-            <ExternalLink className="h-3 w-3" />
-            {t("pipeline.lifecycle.step.llm.authorPrompt")}
-          </Link>
-        </div>
+        <StatusLabel kind="waiting" className="min-w-0">
+          {t("pipeline.lifecycle.step.llm.promptMissing", { stage: stageToken })}
+        </StatusLabel>
+        <Link
+          to={authorHref}
+          aria-label={t("pipeline.lifecycle.step.llm.authorPromptAriaLabel", {
+            stage: stageToken,
+          })}
+          className={PROMPT_LINK}
+        >
+          <ExternalLink className="size-[14px]" aria-hidden />
+          {t("pipeline.lifecycle.step.llm.authorPrompt")}
+        </Link>
       </div>
     );
   }
 
   return (
-    <div className="rounded-md border border-border/60 bg-muted/30 px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs">
-          <span className="font-semibold uppercase tracking-wider text-muted-foreground/80 text-[0.65rem]">
-            {t("pipeline.lifecycle.step.llm.resolvedPrompt")}
-          </span>
-          <code
-            data-testid="lifecycle-llm-step-prompt-slug"
-            className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.65rem]"
-          >
-            {resolved.slug}
-          </code>
-          <Badge
-            variant={resolved.isCustom ? "default" : "secondary"}
-            className="text-[0.6rem]"
-          >
-            {resolved.isCustom ? t("prompts.custom") : t("prompts.default")}
-          </Badge>
-        </div>
-        <Link
-          to={editHref}
-          aria-label={t("pipeline.lifecycle.step.llm.promptLinkAriaLabel", {
-            slug: resolved.slug,
-          })}
-          className="inline-flex h-7 items-center gap-1 rounded px-2 text-[0.7rem] text-muted-foreground hover:bg-muted hover:text-foreground"
+    <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[4px]">
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-[8px] gap-y-[2px] text-small">
+        <span className="text-fine font-semibold text-ink-2">
+          {t("pipeline.lifecycle.step.llm.resolvedPrompt")}
+        </span>
+        <code
+          data-testid="lifecycle-llm-step-prompt-slug"
+          className="font-mono text-small text-foreground [overflow-wrap:anywhere]"
         >
-          <ExternalLink className="h-3 w-3" />
-          {t("pipeline.lifecycle.step.llm.editPrompt")}
-        </Link>
+          {resolved.slug}
+        </code>
+        <Badge variant={resolved.isCustom ? "default" : "secondary"} size="sm">
+          {resolved.isCustom ? t("prompts.custom") : t("prompts.default")}
+        </Badge>
       </div>
+      <Link
+        to={editHref}
+        aria-label={t("pipeline.lifecycle.step.llm.promptLinkAriaLabel", {
+          slug: resolved.slug,
+        })}
+        className={PROMPT_LINK}
+      >
+        <ExternalLink className="size-[14px]" aria-hidden />
+        {t("pipeline.lifecycle.step.llm.editPrompt")}
+      </Link>
     </div>
   );
 }
+
+const PROMPT_LINK =
+  "inline-flex min-h-[30px] items-center gap-[6px] rounded-[var(--radius-cap)] text-small font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]";

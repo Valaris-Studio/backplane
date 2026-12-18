@@ -15,9 +15,9 @@ export function CoreConceptsWorkspacesBoardsColumnsCards() {
       <p>
         Backplane nests four containers: a <strong>workspace</strong> holds{" "}
         <strong>boards</strong>, each board holds <strong>columns</strong>, and
-        each column holds <strong>cards</strong>. Every URL in the app starts
-        with <code>/{"{slug}"}</code> — the workspace slug is the tenancy
-        boundary. If you don't have a workspace, you don't have anything.
+        each column holds <strong>cards</strong>. Workspace paths start with <code>/{"{slug}"}</code>.
+        Your membership determines what you can access there. You can open
+        the directory and the Resolution center before choosing a workspace.
       </p>
 
       <h2 id="workspace">Workspace</h2>

@@ -281,7 +281,7 @@ describe("TemplateVarPalette — groups mode", () => {
     );
   });
 
-  it("wraps an item carrying help in a RichTooltip trigger", () => {
+  it("wraps an item carrying help in a RichTooltip trigger", async () => {
     render(
       <TemplateVarPalette
         groups={[
@@ -303,11 +303,17 @@ describe("TemplateVarPalette — groups mode", () => {
     );
 
     const group = groupNamed("Template slots");
-    const triggers = group.querySelectorAll('[aria-haspopup="dialog"]');
     // Only the item that declares help gets a tooltip; a blanket wrapper would
-    // add an empty popover to every chip.
-    expect(triggers).toHaveLength(1);
-    expect(triggers[0]?.textContent).toContain("<<A>>");
+    // add an empty popover to every chip. The chip is its own trigger (ruling
+    // 29.2): the tip adds no control and no Tab stop.
+    expect(within(group).getAllByRole("button")).toHaveLength(2);
+    expect(group.querySelectorAll('[tabindex="0"]:not(button)')).toHaveLength(0);
+    const [withHelp, withoutHelp] = within(group).getAllByRole("button");
+    await userEvent.hover(withoutHelp!);
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    await userEvent.unhover(withoutHelp!);
+    await userEvent.hover(withHelp!);
+    expect(await screen.findByRole("tooltip")).toBeInTheDocument();
   });
 
   it("still supports the legacy vars API so the board dialog keeps working", () => {
@@ -327,5 +333,43 @@ describe("TemplateVarPalette — groups mode", () => {
     // Legacy callers receive the bare NAME — changing that would silently
     // break every existing insertTemplateVar call site.
     expect(onInsert).toHaveBeenCalledWith("BoardID");
+  });
+});
+
+// Ruling 29.2 (corrected), case 1: the chip is already a button, so it is its
+// own help trigger. No wrapper control, no extra Tab stop; the tip describes it
+// while open and holds text only, never a link.
+describe("TemplateVarPalette — chips with help", () => {
+  const HELPED_GROUP: PaletteGroup = {
+    id: "runner",
+    label: "Runner variables",
+    items: [
+      { token: "{{.Workspace}}", label: "Workspace", help: "loopTemplates.palette.runnerVar" },
+      { token: "{{.BoardID}}", label: "BoardID", help: "loopTemplates.palette.runnerVar" },
+    ],
+  };
+
+  it("keeps each chip a named button that is its own help trigger, wrapping no label and no control", () => {
+    render(<TemplateVarPalette groups={[HELPED_GROUP]} onInsert={vi.fn()} />);
+    const group = groupNamed("Runner variables");
+
+    expect(group.querySelector('[role="button"], label')).toBeNull();
+    const chips = within(group).getAllByRole("button");
+    expect(chips).toHaveLength(2);
+    expect(at(chips, 0)).toHaveAccessibleName("Insert {{.Workspace}}");
+    // The roving tab stop is untouched: one stop for the whole group.
+    expect(group.querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+  });
+
+  it("describes the focused chip with a text-only tip", async () => {
+    const user = userEvent.setup();
+    render(<TemplateVarPalette groups={[HELPED_GROUP]} onInsert={vi.fn()} />);
+
+    await user.tab();
+    const chip = at(within(groupNamed("Runner variables")).getAllByRole("button"), 0);
+    expect(chip).toHaveFocus();
+    const tip = await screen.findByRole("tooltip");
+    expect(chip).toHaveAttribute("aria-describedby", tip.id);
+    expect(within(tip).queryByRole("link")).toBeNull();
   });
 });

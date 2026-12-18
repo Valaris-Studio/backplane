@@ -9,6 +9,9 @@ import { NotificationInbox } from "../NotificationInbox";
 import { NotificationItem } from "../NotificationItem";
 import type { NotificationRead } from "../../api/notifications-api";
 
+// The row's title button; "Mark read" now carries the title too, so it is excluded by name.
+const ROW_TITLE = /^(?!Mark read)(?=.*(Jordan|Ship))/;
+
 /**
  * Contract-boundary regression for card fb7c6ac2 — "every notification carries a
  * link to its affected entity".
@@ -116,7 +119,7 @@ describe("NotificationItem entity links", () => {
       }),
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Jordan|Ship/ }));
+    await userEvent.click(screen.getByRole("button", { name: ROW_TITLE }));
 
     expect(screen.getByTestId("location")).toHaveTextContent(
       `/acme/boards/${BOARD_ID}?card=${CARD_ID}`,
@@ -148,7 +151,7 @@ describe("NotificationItem entity links", () => {
 
     expect(screen.queryByText("Open")).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /Jordan|Ship/ }));
+    await userEvent.click(screen.getByRole("button", { name: ROW_TITLE }));
     expect(screen.getByTestId("location")).toHaveTextContent("/inbox");
     expect(onNavigate).not.toHaveBeenCalled();
   });
@@ -167,7 +170,7 @@ describe("NotificationItem entity links", () => {
       "acme",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Jordan|Ship/ }));
+    await userEvent.click(screen.getByRole("button", { name: ROW_TITLE }));
     expect(screen.getByTestId("location")).toHaveTextContent(
       `/other/boards/${BOARD_ID}?card=${CARD_ID}`,
     );
@@ -181,7 +184,7 @@ describe("NotificationItem entity links", () => {
       "acme",
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Jordan|Ship/ }));
+    await userEvent.click(screen.getByRole("button", { name: ROW_TITLE }));
     expect(screen.getByTestId("location")).toHaveTextContent(
       `/acme/boards/${BOARD_ID}?card=${CARD_ID}`,
     );
@@ -214,7 +217,7 @@ describe("NotificationItem entity links", () => {
       }),
     );
 
-    await userEvent.click(screen.getByRole("button", { name: /Jordan|Ship/ }));
+    await userEvent.click(screen.getByRole("button", { name: ROW_TITLE }));
 
     expect(screen.getByTestId("location")).toHaveTextContent(
       `/acme/boards/${BOARD_ID}?card=deleted-card-id`,

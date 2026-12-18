@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { act, fireEvent } from "@testing-library/react";
-import { renderWithProviders } from "@/test/test-utils";
+import { renderWithProviders, stubReducedMotion, within } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
 import type { Note } from "@/types/note";
 import type { Execution } from "@/features/agents/api/agents";
@@ -160,16 +160,22 @@ describe("AddParticipant a11y", () => {
     expect(memberTrigger.className).toMatch(/focus-visible:ring/);
   });
 
-  it("Select triggers expose an accessible name via aria-label", () => {
-    const { baseElement } = renderSheet();
-    const group = baseElement.querySelector('[role="group"][aria-labelledby]')!;
-    const popupTriggers = Array.from(
-      group.querySelectorAll('button[aria-haspopup="listbox"]'),
-    );
-    popupTriggers.forEach((b) => {
-      const label = b.getAttribute("aria-label");
-      expect(label).toBeTruthy();
-      expect(label!.length).toBeGreaterThan(0);
-    });
+  it("Select triggers are named by their field, followed by the value they show", () => {
+    // Names are computed from what is rendered: settle the sheet (reduced motion skips the
+    // GSAP tween) and open the add form, as a person does to reach the pickers.
+    stubReducedMotion(true);
+    try {
+      const { baseElement } = renderSheet();
+      const group = baseElement.querySelector<HTMLElement>('[role="group"][aria-labelledby]')!;
+      act(() => within(group).getByRole("button", { name: "Add a participant" }).click());
+      const member = within(group).getByRole("button", { name: /^Member\b/ });
+      const role = within(group).getByRole("button", { name: /^Role\b/ });
+      expect(member).toHaveTextContent("Select member...");
+      expect(member).toHaveAccessibleName(/^Member\b.*Select member\.\.\.$/);
+      expect(role).toHaveTextContent("Choose a role");
+      expect(role).toHaveAccessibleName(/^Role\b.*Choose a role$/);
+    } finally {
+      stubReducedMotion(false);
+    }
   });
 });

@@ -43,10 +43,13 @@ export function LoopTemplateNameField({ name }: { name: string }) {
         onClick={() => setEditing(true)}
         aria-label={t("loopTemplates.detail.rename.edit")}
         data-testid="loop-template-rename"
-        className="group inline-flex items-center gap-1.5 rounded-sm text-left hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group inline-flex max-w-full items-baseline gap-[8px] rounded-sm text-left decoration-control decoration-1 underline-offset-[6px] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {value}
-        <Pencil className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+        <span className="min-w-0 break-words">{value}</span>
+        <Pencil
+          aria-hidden="true"
+          className="size-[16px] shrink-0 self-center text-muted-foreground opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 pointer-coarse:opacity-100"
+        />
       </button>
     );
   }
@@ -57,7 +60,7 @@ export function LoopTemplateNameField({ name }: { name: string }) {
       value={value}
       aria-label={t("loopTemplates.detail.rename.label")}
       data-testid="loop-template-name-input"
-      className="h-8 w-56 text-lg font-semibold"
+      className="h-[36px] w-[22rem] max-w-full font-display text-[20px] font-semibold"
       onChange={(event) => setField("name", event.target.value)}
       onBlur={() => setEditing(false)}
       onKeyDown={(event) => {

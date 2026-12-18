@@ -3,18 +3,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { SmilePlus } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
-import { Pill } from "@/components/ui/pill";
 import { TitleInput } from "@/components/ui/title-input";
 import { cn } from "@/lib/utils";
 import { useOptionalTemplateDraftContext } from "../hooks/TemplateDraftProvider";
 import type { LoopTemplateProfile } from "../api/loop-templates";
-import {
-  FALLBACK_EMOJI,
-  firstGrapheme,
-  TEMPLATE_EMOJI,
-} from "../lib/emoji-catalog";
+import { firstGrapheme, TEMPLATE_EMOJI } from "../lib/emoji-catalog";
 
 // The profile page's identity header (F9): the template's FACE, not a section.
 //
@@ -55,7 +51,7 @@ function EmojiPicker({
         aria-label={t("loopTemplates.profile.header.emojiPickerLabel")}
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-[var(--radius-cap)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <EmojiAvatar emoji={value} interactive />
       </button>
@@ -66,9 +62,9 @@ function EmojiPicker({
           data-testid="loop-template-profile-emoji-picker"
           role="dialog"
           aria-label={t("loopTemplates.profile.header.emojiPickerLabel")}
-          className="absolute left-0 top-full z-20 mt-2 w-72 rounded-lg border border-border/70 bg-[color:var(--color-surface-1)] p-3 shadow-lg"
+          className="absolute left-0 top-full z-20 mt-[8px] w-[19rem] rounded-[var(--radius-cap)] border border-border bg-popover p-[12px] shadow-float"
         >
-          <div className="grid grid-cols-8 gap-1">
+          <div className="grid grid-cols-8 gap-[4px]">
             {TEMPLATE_EMOJI.map((emoji) => (
               <button
                 key={emoji}
@@ -81,19 +77,18 @@ function EmojiPicker({
                   setOpen(false);
                 }}
                 className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-md text-lg hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  emoji === value && "bg-primary/14",
+                  "flex size-[30px] items-center justify-center rounded-[var(--radius-cap)] text-[17px] hover:bg-surface-2 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring pointer-coarse:size-[36px]",
+                  emoji === value && "bg-surface-2 ring-1 ring-control",
                 )}
               >
                 {emoji}
               </button>
             ))}
           </div>
-          <label className="mt-3 block text-xs text-muted-foreground">
+          <label className="mt-[12px] grid gap-[4px] text-fine font-semibold text-ink-2">
             {t("loopTemplates.profile.header.emojiCustomLabel")}
             <Input
               data-testid="loop-template-profile-emoji-custom"
-              className="mt-1 h-8"
               value={typed ?? value}
               // The field holds RAW text while it is being composed and only
               // caps to one grapheme on commit. Capping per keystroke would
@@ -125,7 +120,6 @@ function EmojiAvatar({
   interactive?: boolean;
 }) {
   const { t } = useTranslation();
-  const shown = emoji || FALLBACK_EMOJI;
 
   return (
     <Avatar
@@ -141,12 +135,13 @@ function EmojiAvatar({
           : t("loopTemplates.profile.header.emojiFallback")
       }
       className={cn(
-        "h-16 w-16 items-center justify-center text-3xl leading-none",
-        interactive && "transition-colors hover:border-primary/60",
+        "size-[44px] items-center justify-center rounded-[var(--radius-cap)] border border-border bg-surface-1 text-[24px] leading-none",
+        interactive && "border-control transition-colors duration-150 hover:bg-surface-2",
       )}
     >
+      {/* A face nobody chose is a drawn mark, not a glyph picked on their behalf. */}
       <span className="flex h-full w-full items-center justify-center">
-        {shown}
+        {emoji || <SmilePlus aria-hidden="true" className="size-[20px] text-muted-foreground" />}
       </span>
     </Avatar>
   );
@@ -183,7 +178,7 @@ export function LoopTemplateProfileHeader({
   return (
     <div
       data-testid="loop-template-profile-header"
-      className="flex flex-wrap items-start gap-4 rounded-lg border border-border/70 bg-[color:var(--color-surface-1)] p-4"
+      className="flex flex-wrap items-start gap-x-[14px] gap-y-[10px] border-b border-border pb-[16px]"
     >
       {readOnly ? (
         <EmojiAvatar emoji={emoji} />
@@ -194,14 +189,14 @@ export function LoopTemplateProfileHeader({
         />
       )}
 
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="grid min-w-0 flex-1 gap-y-[4px]">
         {readOnly ? (
           <>
-            <p className="text-2xl font-bold tracking-[-0.04em] text-foreground">
+            <p className="font-display text-section font-semibold tracking-[-0.005em] text-foreground">
               {name}
             </p>
             {tagline && (
-              <p className="text-sm text-muted-foreground">{tagline}</p>
+              <p className="text-body text-ink-2">{tagline}</p>
             )}
           </>
         ) : (
@@ -221,19 +216,24 @@ export function LoopTemplateProfileHeader({
               onChange={(event) =>
                 setField("profile.tagline", event.target.value)
               }
-              className="h-8 border-transparent bg-transparent px-0 text-sm shadow-none focus-visible:border-border"
+              className="max-w-[44rem] text-body text-ink-2"
             />
           </>
         )}
 
         {tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 pt-1">
-            {tags.map((tag) => (
-              <Pill key={tag} tint="primary">
+          <ul role="list" className="flex flex-wrap gap-x-[6px] pt-[2px] text-small text-ink-2">
+            {tags.map((tag, index) => (
+              <li key={tag}>
+                {index > 0 && (
+                  <span aria-hidden="true" className="mr-[6px] text-muted-foreground">
+                    ·
+                  </span>
+                )}
                 {tag}
-              </Pill>
+              </li>
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </div>

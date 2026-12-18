@@ -12,13 +12,13 @@ import {
   type RefObject,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Search, X } from "lucide-react";
+import { Figure, StatusLabel, type LampKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
 import {
   Tooltip,
   TooltipContent,
@@ -60,30 +60,31 @@ const SECTION_TITLE_KEY = {
   repository: "skills.sections.importFromGithub",
 } as const satisfies Record<LibrarySectionId, string>;
 
+// Only a proposal waits on a person; a draft or an archived skill is quiet ink.
 const STATUS_CHIP = {
   archived: {
     labelKey: "skills.archive.archivedBadge",
     helpKey: "skills.statusHelp.archived",
-    variant: "outline",
+    lamp: "idle",
   },
   proposed: {
     labelKey: "skills.status.proposed",
     helpKey: "skills.statusHelp.proposed",
-    variant: "warning",
+    lamp: "waiting",
   },
   draft: {
     labelKey: "skills.status.draft",
     helpKey: "skills.statusHelp.draft",
-    variant: "outline",
+    lamp: "idle",
   },
   newDraft: {
     labelKey: "skills.list.status.newDraft",
     helpKey: "skills.statusHelp.newDraft",
-    variant: "secondary",
+    lamp: "idle",
   },
 } as const satisfies Record<
   SkillListStatus,
-  { labelKey: string; helpKey: string; variant: BadgeProps["variant"] }
+  { labelKey: string; helpKey: string; lamp: LampKind }
 >;
 
 interface CatalogListing {
@@ -132,7 +133,7 @@ export function SkillsList({
   className,
 }: SkillsListProps) {
   const { t } = useTranslation();
-  const listboxId = useId();
+  const resultsId = useId();
   const [query, setQuery] = useState("");
   const [expandedSections, setExpandedSections] = useState<LibrarySectionId[]>(
     [],
@@ -203,7 +204,12 @@ export function SkillsList({
   // Resolved against what is listed now, so a row the query removed can never
   // stay active behind the reader's back.
   const activeRow = listedRows.find((row) => row.key === activeRowKey) ?? null;
-  const optionId = (row: LibraryRow) => listboxId + "-" + row.key;
+  const rowButtonId = (row: LibraryRow) => resultsId + "-" + row.key;
+  // The offer to look in a repository is not a match, so it counts nothing.
+  const matchCount = sections.reduce(
+    (count, section) => count + section.matches.length,
+    0,
+  );
 
   const stillLoading = skillsLoading || catalog.isLoading;
   const nothingMatches =
@@ -298,7 +304,7 @@ export function SkillsList({
       case "Escape":
         if (query !== "") {
           event.preventDefault();
-          setQuery("");
+          clearSearch();
         } else {
           event.currentTarget.blur();
         }
@@ -307,12 +313,13 @@ export function SkillsList({
 
   function clearSearch() {
     setQuery("");
+    setActiveRowKey(null);
     searchInputRef.current?.focus();
   }
 
   function renderRow(row: LibraryRow) {
     const shared = {
-      optionId: optionId(row),
+      rowId: rowButtonId(row),
       isActive: row === activeRow,
       isSelected: isSelected(row),
       onRun: () => runPrimaryAction(row),
@@ -320,7 +327,7 @@ export function SkillsList({
     switch (row.kind) {
       case "skill": {
         const status = skillListStatus(row.skill);
-        const statusChipId = shared.optionId + "-status";
+        const statusChipId = shared.rowId + "-status";
         return (
           <LibraryListRow
             key={row.key}
@@ -333,19 +340,17 @@ export function SkillsList({
             }
             description={row.skill.description}
             toolsets={hasToolsets(row.skill) ? row.skill.toolsets : []}
-            // The chip sits beside the option, so the option names it.
+            // The chip sits beside the row's button, so the button names it.
             describedBy={status ? statusChipId : undefined}
             aside={
               status && (
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <Badge
-                      id={statusChipId}
-                      variant={STATUS_CHIP[status].variant}
-                      className="cursor-default"
-                    >
-                      {t(STATUS_CHIP[status].labelKey)}
-                    </Badge>
+                    <span id={statusChipId} className="cursor-default text-small">
+                      <StatusLabel kind={STATUS_CHIP[status].lamp}>
+                        {t(STATUS_CHIP[status].labelKey)}
+                      </StatusLabel>
+                    </span>
                   </TooltipTrigger>
                   <TooltipContent side="bottom" variant="info" avoidCollisions>
                     {t(STATUS_CHIP[status].helpKey)}
@@ -366,9 +371,9 @@ export function SkillsList({
             toolsets={hasToolsets(row.entry) ? (row.entry.toolsets ?? []) : []}
             aside={
               row.activatedCopy ? (
-                <Badge variant="secondary">
+                <StatusLabel kind="done" className="text-small">
                   {t("skills.catalog.activated")}
-                </Badge>
+                </StatusLabel>
               ) : (
                 canActivate(row) && (
                   // A phone row has no room for it: the entry opens to a pane
@@ -426,7 +431,7 @@ export function SkillsList({
                       size="sm"
                       className="hidden sm:inline-flex"
                       // Every source row has one: the name says which.
-                      aria-describedby={rowTitleIdOf(shared.optionId)}
+                      aria-describedby={shared.rowId}
                       onClick={() =>
                         onImportFrom({
                           source: row.source.source,
@@ -454,8 +459,8 @@ export function SkillsList({
   }
 
   return (
-    <Card className={className}>
-      <CardContent className="space-y-3 p-4">
+    <div className={cn("min-w-0", className)}>
+      <div className="space-y-3">
         <div className="relative flex items-center">
           <Search
             aria-hidden
@@ -464,11 +469,10 @@ export function SkillsList({
           <Input
             ref={searchInputRef}
             type="search"
-            role="combobox"
-            aria-expanded
-            aria-controls={listboxId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeRow ? optionId(activeRow) : undefined}
+            // ARIA 1.2 lets a searchbox name an active descendant inside the
+            // region it controls, so the arrow keys drive the row buttons.
+            aria-controls={resultsId}
+            aria-activedescendant={activeRow ? rowButtonId(activeRow) : undefined}
             aria-label={t("skills.searchPlaceholder")}
             aria-keyshortcuts={FOCUS_SEARCH_HOTKEY}
             title={t("skills.search.shortcutHint")}
@@ -479,12 +483,22 @@ export function SkillsList({
               setActiveRowKey(null);
             }}
             onKeyDown={handleSearchKeyDown}
-            className="pl-8 pr-9 [&::-webkit-search-cancel-button]:hidden"
+            className="pl-[32px] pr-[40px] [&::-webkit-search-cancel-button]:hidden"
           />
+          {query !== "" && !nothingMatches && (
+            <button
+              type="button"
+              className="absolute right-0 inline-flex size-[36px] items-center justify-center rounded-sm text-ink-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:size-[44px]"
+              aria-label={t("skills.search.clear")}
+              onClick={clearSearch}
+            >
+              <X aria-hidden className="size-[16px]" />
+            </button>
+          )}
           {query === "" && (
             <kbd
               aria-hidden
-              className="pointer-events-none absolute right-2 hidden rounded-[var(--radius-cap)] border border-border px-1.5 text-[0.72rem] font-semibold text-muted-foreground sm:block"
+              className="pointer-events-none absolute right-2 hidden rounded-sm border border-control px-1.5 font-data text-xs leading-[18px] text-ink-2 sm:block"
             >
               {FOCUS_SEARCH_HOTKEY}
             </kbd>
@@ -493,38 +507,45 @@ export function SkillsList({
 
         {/* Visible to readers on purpose: the list GET is open to them; only
             archive-state CHANGES are write-gated. */}
-        <Checkbox
-          checked={showArchived}
-          onCheckedChange={onShowArchivedChange}
-          label={t("skills.archive.showArchived")}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Checkbox
+            checked={showArchived}
+            onCheckedChange={onShowArchivedChange}
+            label={t("skills.archive.showArchived")}
+          />
+          {hasQuery && !stillLoading && !catalog.isError && (
+            <span aria-hidden className="text-small text-ink-2">
+              {t("skills.search.resultCount", { count: matchCount })}
+            </span>
+          )}
+        </div>
+
+        <ResultCountAnnouncer
+          query={query.trim()}
+          matchCount={matchCount}
+          settled={!stillLoading}
         />
 
         <div
-          id={listboxId}
-          role="listbox"
+          id={resultsId}
+          role="group"
           aria-label={t("a11y.skills.searchResults")}
-          className="space-y-4"
+          className="space-y-6 pt-2"
         >
           {skillsLoading && !hideWorkspaceSection && <RowSkeletons />}
 
           {sections.map((section) => {
             if (section.id === "catalog" && catalog.isError) {
               return (
-                <p
+                <EmptyState
                   key={section.id}
-                  className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
-                >
-                  {t("skills.sections.catalogLoadError")}
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="h-auto p-0"
-                    onClick={catalog.retry}
-                  >
-                    {t("skills.sections.tryAgain")}
-                  </Button>
-                </p>
+                  variant="error"
+                  headingLevel={3}
+                  title={t("skills.sections.catalogLoadError")}
+                  description={t("skills.sections.catalogLoadErrorHint")}
+                  onRetry={catalog.retry}
+                  className="px-3 py-4"
+                />
               );
             }
             if (section.id === "catalog" && catalog.isLoading) {
@@ -541,26 +562,24 @@ export function SkillsList({
             return (
               <LibraryListSection
                 key={section.id}
-                headingId={listboxId + "-heading-" + section.id}
+                headingId={resultsId + "-heading-" + section.id}
                 title={t(SECTION_TITLE_KEY[section.id])}
                 // The repository row is an offer, not a count of anything.
                 count={section.id === "repository" ? null : total}
               >
                 {showsEmptyCatalog ? (
-                  <p className="px-3 text-sm text-muted-foreground">
+                  <p className="px-3 py-2.5 text-body text-ink-2">
                     {t("skills.catalog.empty")}
                   </p>
                 ) : (
-                  <ul role="presentation" className="space-y-1">
-                    {section.rows.map(renderRow)}
-                  </ul>
+                  <ul role="list">{section.rows.map(renderRow)}</ul>
                 )}
                 {hiddenRows > 0 && (
                   <Button
                     type="button"
                     variant="link"
                     size="sm"
-                    className="h-auto px-3 py-1"
+                    className="h-auto min-h-[44px] px-3 py-1.5 font-semibold text-foreground underline decoration-control underline-offset-4 hover:decoration-foreground"
                     onClick={() =>
                       setExpandedSections((expanded) => [
                         ...expanded,
@@ -577,34 +596,34 @@ export function SkillsList({
         </div>
 
         {nothingMatches && (
-          <div className="space-y-2 rounded-[var(--radius-md)] border border-dashed border-border/70 px-4 py-6 text-center">
-            <p className="break-words text-sm font-semibold text-foreground">
-              {t("skills.search.noMatchTitle", { query: query.trim() })}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("skills.search.noMatchBody")}
-            </p>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={clearSearch}
-            >
-              {t("skills.search.clear")}
-            </Button>
-          </div>
+          <EmptyState
+            headingLevel={3}
+            title={<span className="break-words">{t("skills.search.noMatchTitle", { query: query.trim() })}</span>}
+            description={t("skills.search.noMatchBody")}
+            action={
+              <Button type="button" variant="outline" onClick={clearSearch}>
+                {t("skills.search.clear")}
+              </Button>
+            }
+            className="border-t border-border py-4"
+          />
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 }
 
 function RowSkeletons() {
+  const { t } = useTranslation();
   return (
-    <div className="space-y-2">
-      <Skeleton className="h-14 w-full" />
-      <Skeleton className="h-14 w-full" />
-    </div>
+    <SkeletonRegion label={t("skills.sections.loading")} className="border-t border-border">
+      {[0, 1].map((row) => (
+        <div key={row} className="space-y-2 border-b border-border px-3 py-3">
+          <Skeleton className="h-4 w-40" />
+          <Skeleton className="h-3 w-64 max-w-full" />
+        </div>
+      ))}
+    </SkeletonRegion>
   );
 }
 
@@ -620,14 +639,14 @@ function LibraryListSection({
   children: ReactNode;
 }) {
   return (
-    <div role="group" aria-labelledby={headingId} className="space-y-1">
+    <div role="group" aria-labelledby={headingId}>
       <h3
         id={headingId}
-        className="flex items-baseline gap-2 px-3 text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground"
+        className="flex items-baseline gap-2.5 border-b border-border px-3 pb-2.5 font-display text-section font-semibold text-foreground"
       >
         <span>{title}</span>
         {count !== null && (
-          <span className="tabular-nums text-muted-foreground/70">{count}</span>
+          <Figure className="text-figure font-normal text-muted-foreground">{count}</Figure>
         )}
       </h3>
       {children}
@@ -635,12 +654,51 @@ function LibraryListSection({
   );
 }
 
-function rowTitleIdOf(optionId: string) {
-  return optionId + "-title";
+// How long typing must pause before the new count is spoken.
+const RESULT_ANNOUNCE_DELAY_MS = 1400;
+
+/**
+ * One persistent live region that speaks how many entries match once typing
+ * settles. It is cleared at each change, so a repeated count is spoken again.
+ */
+function ResultCountAnnouncer({
+  query,
+  matchCount,
+  settled,
+}: {
+  query: string;
+  matchCount: number;
+  /** False while a section is still loading and the count would be short. */
+  settled: boolean;
+}) {
+  const { t } = useTranslation();
+  const [message, setMessage] = useState("");
+  const announcedQuery = useRef(query);
+  const latest = useRef({ matchCount, settled });
+  latest.current = { matchCount, settled };
+
+  useEffect(() => {
+    if (announcedQuery.current === query) return;
+    announcedQuery.current = query;
+    setMessage("");
+    const timer = window.setTimeout(() => {
+      if (!latest.current.settled) return;
+      setMessage(
+        t("skills.search.resultCount", { count: latest.current.matchCount }),
+      );
+    }, RESULT_ANNOUNCE_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [query, t]);
+
+  return (
+    <p role="status" data-testid="skills-result-count" className="sr-only">
+      {message}
+    </p>
+  );
 }
 
 function LibraryListRow({
-  optionId,
+  rowId,
   isActive,
   isSelected,
   onRun,
@@ -652,7 +710,7 @@ function LibraryListRow({
   describedBy,
   aside,
 }: {
-  optionId: string;
+  rowId: string;
   isActive: boolean;
   isSelected: boolean;
   onRun: () => void;
@@ -665,66 +723,72 @@ function LibraryListRow({
   describedBy?: string;
   aside?: ReactNode;
 }) {
-  const optionRef = useRef<HTMLDivElement>(null);
+  const rowButtonRef = useRef<HTMLButtonElement>(null);
+  const detailsId = rowId + "-details";
+  const hasDetails = Boolean(description || note || toolsets.length > 0);
+  const buttonDescription =
+    [hasDetails && detailsId, describedBy].filter(Boolean).join(" ") || undefined;
 
-  // Focus stays in the search box, so nothing else brings a row reached with
-  // the arrow keys into view.
+  // The arrow keys leave focus in the search box, so nothing else brings the
+  // row they reach into view.
   useEffect(() => {
-    if (isActive) optionRef.current?.scrollIntoView?.({ block: "nearest" });
+    if (isActive) rowButtonRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [isActive]);
 
   return (
-    // The buttons sit beside the option, not inside it: an option's content
-    // is read as its name and cannot hold controls of its own.
     <li
-      role="presentation"
+      // Selection reads by the 3:1 boundary, the fill and the title's weight, never by hue alone.
       className={cn(
-        "flex items-start rounded-[var(--radius-md)] border transition-colors",
+        "flex min-h-[44px] items-start border-b border-border transition-colors duration-150 ease-out",
         isSelected
-          ? "border-primary/40 bg-primary/5"
-          : "border-transparent hover:bg-muted/60",
-        isActive && "ring-2 ring-inset ring-ring/60",
+          ? "bg-surface-2 shadow-[inset_0_0_0_1px_var(--color-control)]"
+          : "hover:bg-surface-1",
+        isActive && "outline-2 -outline-offset-2 outline-ring",
       )}
     >
-      <div
-        ref={optionRef}
-        id={optionId}
-        role="option"
-        aria-selected={isSelected}
-        aria-describedby={describedBy}
-        onClick={onRun}
-        className="min-w-0 flex-1 cursor-pointer px-3 py-2"
-      >
-        <p className="flex items-start gap-1.5 text-sm font-medium text-foreground">
-          {titleMark && <span className="flex h-5 items-center">{titleMark}</span>}
-          <span id={rowTitleIdOf(optionId)} className="min-w-0 break-words">
-            {title}
-          </span>
-        </p>
-        {description && (
-          <p className="line-clamp-2 text-xs text-muted-foreground">
-            {description}
-          </p>
-        )}
-        {note && (
-          <p className="mt-0.5 text-xs font-medium text-foreground/80">{note}</p>
-        )}
-        {toolsets.length > 0 && (
-          <div className="mt-1 flex flex-wrap gap-1">
-            {toolsets.map((toolsetId) => (
-              <Badge
-                key={toolsetId}
-                variant="secondary"
-                data-testid="skill-toolset-chip"
-              >
-                {toolsetId}
-              </Badge>
-            ))}
+      <div className="relative min-w-0 flex-1 px-3 py-2.5">
+        {/* Named by its title alone; its ::after stretches the hit area over
+            the whole text column, and the row's other controls sit beside it. */}
+        <button
+          ref={rowButtonRef}
+          id={rowId}
+          type="button"
+          aria-current={isSelected ? "true" : undefined}
+          aria-describedby={buttonDescription}
+          onClick={onRun}
+          className={cn(
+            "flex w-full items-start gap-1.5 text-left text-row text-foreground after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring",
+            isSelected ? "font-bold" : "font-semibold",
+          )}
+        >
+          {titleMark && <span className="flex h-5 items-center text-ink-2">{titleMark}</span>}
+          <span className="min-w-0 [overflow-wrap:anywhere]">{title}</span>
+        </button>
+        {hasDetails && (
+          <div id={detailsId}>
+            {description && (
+              <p className="mt-0.5 line-clamp-2 text-small text-ink-2">
+                {description}
+              </p>
+            )}
+            {note && (
+              <p className="mt-0.5 text-small font-medium text-foreground">{note}</p>
+            )}
+            {toolsets.length > 0 && (
+              <p className="mt-1 flex flex-wrap gap-x-2 font-data text-figure text-muted-foreground">
+                {toolsets.map((toolsetId, index) => (
+                  <span key={toolsetId} className="inline-flex min-w-0 gap-x-2 [overflow-wrap:anywhere]">
+                    {index > 0 && <span aria-hidden>·</span>}
+                    <span data-testid="skill-toolset-chip">{toolsetId}</span>
+                  </span>
+                ))}
+              </p>
+            )}
           </div>
         )}
       </div>
       {aside && (
-        <div className="flex shrink-0 items-center gap-2 py-2 pr-3">{aside}</div>
+        <div className="flex shrink-0 items-center gap-2 py-2.5 pr-3">{aside}</div>
       )}
     </li>
   );

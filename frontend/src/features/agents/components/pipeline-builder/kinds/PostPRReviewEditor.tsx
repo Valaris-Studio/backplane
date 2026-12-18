@@ -31,7 +31,7 @@ export function PostPRReviewEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div>
         <FieldLabel htmlFor={id("decision")} tooltipKey="pipelinePostPrReviewDecision">
           {t("pipelineBuilder.lifecycle.kinds.post_pr_review.params.decision.label")}
@@ -42,7 +42,7 @@ export function PostPRReviewEditor({
             patch({ decision: (v || undefined) as Decision | undefined })
           }
         >
-          <SelectTrigger id={id("decision")} className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={id("decision")} disabled={disabled}>
             <SelectValue>
               {params.decision
                 ? t(
@@ -73,9 +73,7 @@ export function PostPRReviewEditor({
           placeholder={t(
             "pipelineBuilder.lifecycle.kinds.post_pr_review.params.body_from.placeholder",
           )}
-          onChange={(e) => patch({ body_from: e.target.value })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => patch({ body_from: e.target.value })}        />
       </div>
       <div>
         <FieldLabel htmlFor={id("mode")} tooltipKey="pipelinePostPrReviewMode">
@@ -87,7 +85,7 @@ export function PostPRReviewEditor({
             patch({ mode: (v || undefined) as Mode | undefined })
           }
         >
-          <SelectTrigger id={id("mode")} className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={id("mode")} disabled={disabled}>
             <SelectValue>
               {params.mode
                 ? t(

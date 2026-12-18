@@ -1,16 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Background,
-  BackgroundVariant,
-  Controls,
-  ReactFlow,
-  ReactFlowProvider,
-  useReactFlow,
-} from "@xyflow/react";
+import { ReactFlow, ReactFlowProvider, useReactFlow, useStore } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { AnimatePresence } from "motion/react";
 import { useTheme } from "@/hooks/use-theme";
@@ -34,6 +27,8 @@ import { CanvasInspector } from "./CanvasInspector";
 import { CanvasSaveBar } from "./CanvasSaveBar";
 import { ConflictBanner } from "./ConflictBanner";
 import { BindRoleDialog } from "./BindRoleDialog";
+import { CanvasZoomControls } from "./CanvasZoomControls";
+import { contentBounds, openingViewport } from "./openingViewport";
 import { FALLBACK_KINDS } from "../pipeline-builder/LifecyclePipelineBuilderPage";
 
 interface PipelineCanvasProps {
@@ -54,7 +49,7 @@ function InnerCanvas({ slug, draft, onLaunchRunner }: PipelineCanvasProps) {
   const { data: promptDefaults } = usePromptDefaults(slug);
 
   const nav = useCanvasNodeState();
-  const { fitBounds, getInternalNode } = useReactFlow();
+  const { fitBounds, getInternalNode, setViewport } = useReactFlow();
   // The unbound role the operator is binding a runner to (gap-lane action).
   const [bindRole, setBindRole] = useState<string | null>(null);
 
@@ -122,6 +117,17 @@ function InnerCanvas({ slug, draft, onLaunchRunner }: PipelineCanvasProps) {
 
   const model = useMemo(() => buildCanvasModel(config, bindings), [config, bindings]);
 
+  // Read once: the pointer type sets how wide lane headers are laid out.
+  const coarsePointer = useMemo(
+    () => window.matchMedia?.("(pointer: coarse)").matches === true,
+    [],
+  );
+
+  const laneSetKey = useMemo(
+    () => [...model.lanes.map((lane) => lane.laneId), `unbound:${model.unboundRoles.length}`].join("|"),
+    [model],
+  );
+
   const errorCountByNodeId = useMemo(() => {
     const errMap = mapErrorsToNodes(draft.errors, model);
     const counts = new Map<string, number>();
@@ -146,9 +152,27 @@ function InnerCanvas({ slug, draft, onLaunchRunner }: PipelineCanvasProps) {
         expandedRoles: nav.expandedRoles,
         workingRoleIds,
         errorCountByNodeId,
+        coarsePointer,
       }),
-    [model, nav.expandedRoles, workingRoleIds, errorCountByNodeId],
+    [model, nav.expandedRoles, workingRoleIds, errorCountByNodeId, coarsePointer],
   );
+
+  // Place the opening view once per set of lanes (first load, and again when the
+  // runners arrive after the pipeline), never when a role expands, and only once
+  // React Flow knows the canvas size. openingViewport fits the whole graph when
+  // that keeps names legible, otherwise opens at 1:1 from the top left.
+  const canvasWidth = useStore((s) => s.width);
+  const canvasHeight = useStore((s) => s.height);
+  const placedForLaneSet = useRef<string | null>(null);
+  useEffect(() => {
+    if (canvasWidth <= 0 || canvasHeight <= 0) return;
+    if (placedForLaneSet.current === laneSetKey) return;
+    placedForLaneSet.current = laneSetKey;
+    const lanes = nodes.filter((node) => !node.parentId);
+    setViewport(
+      openingViewport(contentBounds(lanes), { width: canvasWidth, height: canvasHeight }),
+    );
+  }, [laneSetKey, canvasWidth, canvasHeight, nodes, setViewport]);
 
   const health = useMemo(
     () => (config ? summarizePipelineHealth(config) : null),
@@ -211,14 +235,14 @@ function InnerCanvas({ slug, draft, onLaunchRunner }: PipelineCanvasProps) {
 
   if (!draft.draft || draft.draft.length === 0) {
     return (
-      <div className="flex flex-1 items-center justify-center rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-dashed border-border/60 p-8 text-center text-sm text-muted-foreground">
+      <p className="border-t border-border py-[24px] text-body text-ink-2">
         {t("pipelineGraph.empty")}
-      </div>
+      </p>
     );
   }
 
   return (
-    <div className="flex flex-1 flex-col gap-3 overflow-hidden">
+    <div className="flex flex-1 flex-col gap-[12px] overflow-hidden">
       {health ? <PipelineHealthBanner health={health} /> : null}
       <ConflictBanner
         conflict={draft.conflict}
@@ -226,32 +250,31 @@ function InnerCanvas({ slug, draft, onLaunchRunner }: PipelineCanvasProps) {
         onOverwrite={draft.overwriteConflict}
         onDismiss={draft.clearConflict}
       />
-      <div className="flex flex-1 flex-col gap-3 overflow-hidden lg:flex-row">
-        <div className="relative flex flex-1 overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/70 bg-card/30">
+      <div className="flex flex-1 flex-col gap-[16px] overflow-hidden lg:flex-row">
+        <div className="relative flex min-h-[28rem] flex-1 overflow-hidden rounded-[var(--radius-cap)] border border-border bg-background">
           <CanvasActionsProvider actions={actions}>
             <ReactFlow
               nodes={nodes}
               edges={edges}
               nodeTypes={canvasNodeTypes}
               colorMode={resolvedTheme}
-              fitView
               proOptions={{ hideAttribution: true }}
               nodesDraggable={false}
               nodesConnectable={false}
+              // Every action inside a node is its own button with a visible ring;
+              // the wrapper stops React Flow adds would be extra, unringed tab stops
+              // (its stylesheet sets outline:none on them) that select nothing here.
+              nodesFocusable={false}
+              edgesFocusable={false}
               minZoom={0.2}
             >
-              <Background
-                variant={BackgroundVariant.Dots}
-                gap={20}
-                size={1}
-                color="var(--color-border)"
-              />
               {/* No MiniMap: at the canvas's typical lane count it covered
-                  more content than it helped navigate. */}
-              <Controls showInteractive={false} />
+                  more content than it helped navigate. No dot grid either: the
+                  workbench draws no background pattern. */}
+              <CanvasZoomControls />
             </ReactFlow>
           </CanvasActionsProvider>
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center">
+          <div className="pointer-events-none absolute inset-x-0 bottom-[12px] z-10 flex justify-center px-[12px]">
             <AnimatePresence>
               <CanvasSaveBar
                 dirty={draft.dirty}

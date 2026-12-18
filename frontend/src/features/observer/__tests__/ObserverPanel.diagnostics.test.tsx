@@ -65,7 +65,7 @@ describe("ObserverPanel connection and retention diagnostics", () => {
   it("says how many captured arrivals a pause is holding back, outside the frozen list", () => {
     const socket = renderPanel();
     openPanel();
-    fireEvent.click(screen.getByLabelText(/^pause$/i));
+    fireEvent.click(screen.getByRole("button", { name: /^pause$/i }));
 
     act(() => {
       socket.publish(observerEvent("card.moved", "held-1"));

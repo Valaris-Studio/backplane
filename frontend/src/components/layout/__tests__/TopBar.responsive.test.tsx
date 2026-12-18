@@ -12,96 +12,67 @@ vi.mock("@/hooks/use-websocket", () => ({
 
 import { TopBar } from "../TopBar";
 
-// The mobile Runner shell (390x844) is the tight case this suite pins: a long
-// localized root crumb ("Espacios de trabajo") next to a six-control right
-// cluster. jsdom does no layout, so the assertions are on the layout CONTRACT
-// — the classes that decide wrap vs scroll — not on measured pixels.
+// A long localized root crumb ("Espacios de trabajo") next to a full right
+// cluster is the tight case. jsdom does no layout, so the assertions are on
+// the layout CONTRACT, the classes that decide wrap vs. shrink, not pixels.
 function renderAt(pathname: string) {
   return renderWithProviders(
-    <TopBar isMobile sidebarCollapsed onToggleSidebar={() => {}} />,
+    <TopBar isMobile={false} sidebarCollapsed={false} onToggleSidebar={() => {}} />,
     { routerProps: { initialEntries: [pathname] } },
   );
 }
 
-function crumbTrail() {
-  const nav = screen.getByRole("navigation");
-  const trail = nav.firstElementChild;
-  if (!(trail instanceof HTMLElement)) throw new Error("no crumb trail element");
-  return trail;
-}
-
-// TopBar reads the slug from useParams(), and these renders mount it outside a
-// <Routes> match, so the slug crumb always renders the "default" fallback.
-// Target it by href — stable whether or not a route pattern matched.
-function slugCrumb() {
-  const link = crumbTrail().querySelector('a[href="/default"]');
-  if (!(link instanceof HTMLElement)) throw new Error("no slug crumb");
-  return link;
+function crumbLinks() {
+  return Array.from(screen.getByRole("navigation").querySelectorAll("a"));
 }
 
 afterEach(async () => {
   await i18n.changeLanguage("en");
 });
 
-describe("TopBar breadcrumbs — mobile layout contract", () => {
-  it("keeps every crumb on one line so a long locale cannot wrap the header", async () => {
+describe("TopBar breadcrumbs — layout contract", () => {
+  it("keeps every crumb on one line so a long locale cannot wrap the bar", async () => {
     await i18n.changeLanguage("es");
     renderAt("/acme/runner/overview");
-
-    // "Espacios de trabajo" is three words: without an explicit nowrap it
-    // wraps to three lines inside a 390px bar — the reported bug.
-    const rootCrumb = screen.getByRole("link", {
-      name: i18n.t("nav.workspaces"),
-    });
-    expect(rootCrumb.className).toContain("whitespace-nowrap");
-
-    expect(slugCrumb().className).toContain("whitespace-nowrap");
+    // "Espacios de trabajo" is three words: without nowrap it wrapped to three
+    // lines inside a narrow bar.
+    for (const crumb of crumbLinks()) expect(crumb.className).toContain("whitespace-nowrap");
+    expect(screen.getByRole("navigation").querySelector("ol")!.className).toContain("flex-nowrap");
   });
 
-  it("never lets a crumb shrink below its own text", async () => {
+  // Levels before the current one never shrink to a few letters: when the
+  // trail does not fit they fold whole into a "…" menu (TopBar.fit.test.tsx).
+  // Only the current level may take an ellipsis, as the last resort.
+  it("keeps the levels before the current one whole, and lets only the current one shorten as a last resort", async () => {
     await i18n.changeLanguage("es");
     renderAt("/acme/runner/overview");
-
-    // flex children shrink by default; a shrunk crumb clips its label even
-    // with nowrap set. The trail scrolls instead, so each crumb is rigid.
-    for (const crumb of [
-      screen.getByRole("link", { name: i18n.t("nav.workspaces") }),
-      slugCrumb(),
-    ]) {
-      expect(crumb.className).toContain("shrink-0");
+    const items = Array.from(screen.getByRole("navigation").querySelectorAll("li"));
+    for (const item of items.slice(0, -1)) {
+      expect(item.className).toContain("shrink-0");
+      expect(item.querySelector("a")!.className).not.toContain("truncate");
     }
+    const current = items.at(-1)!;
+    expect(current.className).toMatch(/\bshrink\b/);
+    expect(current.querySelector("a")!.className).toContain("truncate");
+    expect(current.querySelector("a")).toHaveAttribute("aria-current", "page");
   });
 
-  it("scrolls the trail horizontally instead of wrapping it", () => {
+  it("gives each shortened crumb its full name on hover", () => {
     renderAt("/acme/runner/overview");
-    const trail = crumbTrail();
-
-    expect(trail.className).toContain("overflow-x-auto");
-    expect(trail.className).toContain("flex-nowrap");
+    for (const crumb of crumbLinks()) expect(crumb).toHaveAttribute("title", crumb.textContent);
   });
 
-  it("hides the trail's scrollbar so the crumbs keep their line height", () => {
-    renderAt("/acme/runner/overview");
-    // A visible horizontal scrollbar inside a 40px-tall compact bar eats the
-    // crumb baseline; the trail scrolls by swipe/wheel with the bar hidden.
-    expect(crumbTrail().className).toContain("no-scrollbar");
-  });
-
-  it("clips the nav so a long trail cannot push the header wider than the viewport", () => {
+  it("clips the nav so a long trail cannot push the bar wider than the viewport", () => {
     renderAt("/acme/runner/overview");
     const nav = screen.getByRole("navigation");
-
-    // min-w-0 is what allows a flex item to be narrower than its content;
-    // without it the nav floors at its intrinsic width and the whole bar
-    // overflows horizontally.
+    // min-w-0 lets the flex item be narrower than its content; without it the
+    // nav floors at its intrinsic width and the whole bar overflows.
     expect(nav.className).toContain("min-w-0");
     expect(nav.className).toContain("overflow-hidden");
   });
 
   it("labels the breadcrumb trail for assistive technology", () => {
     renderAt("/acme/runner/overview");
-    expect(screen.getByRole("navigation")).toHaveAccessibleName(
-      i18n.t("a11y.topbar.breadcrumb"),
-    );
+    expect(screen.getByRole("navigation")).toHaveAccessibleName(i18n.t("a11y.topbar.breadcrumb"));
   });
 });

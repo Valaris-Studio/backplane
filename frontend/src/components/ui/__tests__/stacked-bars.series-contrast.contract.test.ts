@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-// index.css promises that every chart series holds 3:1 against the card
+// index.css promises that every chart series holds 3:1 against the card and
+// the canvas
 // (WCAG 1.4.11, non-text contrast) in both themes. This reads the tokens as
 // written and does the colour maths here: oklch(), oklab(), #rrggbb, var() and
 // color-mix(in oklab | in srgb, ...) are understood; anything else fails
@@ -24,6 +25,7 @@ const SERIES_IN_STACK_ORDER = [
   "--color-series-other",
 ] as const;
 const CARD = "--color-card";
+const CANVAS = "--color-background";
 const MIN_CONTRAST = 3;
 // Adjacent segments share an edge in the stack, so they must stay apart.
 const MIN_ADJACENT_OKLAB_DISTANCE = 0.2;
@@ -50,17 +52,32 @@ const COLOR_VISION_DEFICIENCIES: [string, number[][]][] = [
 ];
 const MIN_SIMULATED_ADJACENT_DISTANCE = 0.1;
 const MIN_SIMULATED_PAIR_DISTANCE = 0.06;
-// The hue sequence that alternates warm and cool up the stack.
+// Colour means state in this product: green is live and the primary action,
+// mustard is waiting on you, red is failure. The series therefore follow the
+// comps' own categorical family instead of the old warm/cool alternation that
+// borrowed those three hues: a cool arc (blue, teal, indigo, violet) with ink
+// ramps between them, and the catch-all as one more ink. Neighbours still stay
+// apart through lightness, deeper and paler in turn, which is also what keeps
+// them apart under deuteranopia and protanopia.
 const SERIES_HUES: Record<string, number> = {
-  "--color-series-1": 145,
-  "--color-series-2": 255.6,
-  "--color-series-3": 38.8,
-  "--color-series-4": 300.4,
-  "--color-series-5": 86.8,
-  "--color-series-6": 19.8,
+  "--color-series-1": 245,
+  "--color-series-2": 198,
+  "--color-series-3": 277,
+  "--color-series-5": 312,
 };
+const INK_SERIES = ["--color-series-4", "--color-series-6", "--color-series-other"] as const;
 const HUE_TOLERANCE_DEGREES = 15;
 const NEUTRAL_MAX_CHROMA = 0.04;
+const STATE_HUE_TOKENS = [
+  "--color-live",
+  "--color-primary",
+  "--color-waiting",
+  "--color-failure",
+] as const;
+const MIN_HUE_DISTANCE_FROM_STATE = 35;
+// On the cream light canvas saturated cold colours were the only ones on the
+// page: there the series stay muted and are told apart mainly by lightness.
+const LIGHT_MAX_SERIES_CHROMA = 0.07;
 
 type Lab = [number, number, number];
 type Tokens = Record<string, string>;
@@ -308,6 +325,19 @@ describe("chart series tokens: contrast against the card", () => {
       ).toBeGreaterThanOrEqual(MIN_CONTRAST);
     });
 
+    // The trend charts sit on the page itself, not on a card.
+    it.each(SERIES_IN_STACK_ORDER)("%s holds at least 3:1 against the canvas", (token) => {
+      const ratio = contrast(
+        resolveColor(`var(${token})`, tokens),
+        resolveColor(`var(${CANVAS})`, tokens),
+      );
+
+      expect(
+        ratio,
+        `${token} is ${ratio.toFixed(2)}:1 against ${CANVAS}`,
+      ).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    });
+
     it("keeps adjacent series apart", () => {
       const tooClose = SERIES_IN_STACK_ORDER.slice(1).flatMap((token, index) => {
         const below = SERIES_IN_STACK_ORDER[index]!;
@@ -356,19 +386,46 @@ describe("chart series tokens: contrast against the card", () => {
       });
     });
 
-    it("keeps the hue sequence and a neutral catch-all", () => {
+    it("keeps the categorical hues and the neutral ink ramps", () => {
       const drifted = Object.entries(SERIES_HUES).flatMap(([token, hue]) => {
         const actual = chromaAndHue(resolveColor(`var(${token})`, tokens)).hue;
         return hueDistance(actual, hue) > HUE_TOLERANCE_DEGREES
           ? [`${token}: hue ${actual.toFixed(1)}, expected about ${hue}`]
           : [];
       });
+      const tinted = INK_SERIES.flatMap((token) => {
+        const { chroma } = chromaAndHue(resolveColor(`var(${token})`, tokens));
+        return chroma > NEUTRAL_MAX_CHROMA ? [`${token}: chroma ${chroma.toFixed(3)}`] : [];
+      });
 
       expect(drifted).toEqual([]);
-      expect(
-        chromaAndHue(resolveColor("var(--color-series-other)", tokens)).chroma,
-      ).toBeLessThanOrEqual(NEUTRAL_MAX_CHROMA);
+      expect(tinted).toEqual([]);
     });
+
+    it("keeps every coloured series off the hues that mean state", () => {
+      const stateHues = STATE_HUE_TOKENS.map(
+        (token) => [token, chromaAndHue(resolveColor(`var(${token})`, tokens)).hue] as const,
+      );
+      const onStateHue = SERIES_IN_STACK_ORDER.flatMap((token) => {
+        const { chroma, hue } = chromaAndHue(resolveColor(`var(${token})`, tokens));
+        if (chroma <= NEUTRAL_MAX_CHROMA) return [];
+        return stateHues
+          .filter(([, stateHue]) => hueDistance(hue, stateHue) < MIN_HUE_DISTANCE_FROM_STATE)
+          .map(([state, stateHue]) => `${token} (hue ${hue.toFixed(1)}) sits on ${state} (hue ${stateHue.toFixed(1)})`);
+      });
+
+      expect(onStateHue).toEqual([]);
+    });
+  });
+
+  it("keeps every light series muted on the cream canvas", () => {
+    const [, light] = THEMES[0]!;
+    const loud = SERIES_IN_STACK_ORDER.flatMap((token) => {
+      const { chroma } = chromaAndHue(resolveColor(`var(${token})`, light));
+      return chroma > LIGHT_MAX_SERIES_CHROMA ? [`${token}: chroma ${chroma.toFixed(3)}`] : [];
+    });
+
+    expect(loud).toEqual([]);
   });
 
   it("gives the two dark blocks the same series and card values", () => {

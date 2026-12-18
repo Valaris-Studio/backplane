@@ -53,7 +53,7 @@ describe("AccountMenu API keys link", () => {
   it("opens the API keys dialog from ?account=api-keys and drops the parameter", async () => {
     renderAt("/acme?account=api-keys&tab=board");
 
-    expect(await screen.findByRole("heading", { name: "API Keys" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "API keys" })).toBeInTheDocument();
     expect(await screen.findByText("Laptop")).toBeInTheDocument();
     await waitFor(() =>
       expect(screen.getByTestId("location")).toHaveTextContent(/^\/acme\?tab=board$/),
@@ -64,6 +64,6 @@ describe("AccountMenu API keys link", () => {
     renderAt("/acme");
 
     await screen.findByRole("button", { name: /account/i });
-    expect(screen.queryByRole("heading", { name: "API Keys" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "API keys" })).toBeNull();
   });
 });

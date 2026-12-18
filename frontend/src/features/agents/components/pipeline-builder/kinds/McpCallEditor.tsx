@@ -19,7 +19,7 @@ export function McpCallEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div>
         <FieldLabel htmlFor={id("tool")} tooltipKey="pipelineMcpCallTool">
           {t("pipelineBuilder.lifecycle.kinds.mcp_call.params.tool.label")}
@@ -30,7 +30,7 @@ export function McpCallEditor({
           disabled={disabled}
           placeholder={t("pipelineBuilder.lifecycle.kinds.mcp_call.params.tool.placeholder")}
           onChange={(e) => patch({ tool: e.target.value })}
-          className="h-9 text-xs"
+          className="font-mono"
         />
       </div>
       <JsonField

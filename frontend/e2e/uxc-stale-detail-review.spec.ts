@@ -8,7 +8,7 @@ import type { Card } from "../src/types/kanban";
 import type { CompletionPolicy, CompletionPolicyResolution } from "../src/types/completion";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha, stamp, type RequestReceipt } from "./fixtures/session-window-fixture";
-import { boardId, slug } from "./fixtures/uxc-card-navigation-review";
+import { boardId, cardSheetName, slug } from "./fixtures/uxc-card-navigation-review";
 import { boardPath, cardA, cardB, cardHref, cardNames, installFinalSeamsFixture, originalCards, type FinalSeamsFixture } from "./fixtures/uxc-card-final-seams-review";
 
 test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Requires synthetic built-AppShell fixture opt-in");
@@ -29,7 +29,8 @@ const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head:
 type DetailRead = { snapshot: Card; held: boolean; startedAt: number; finishedAt?: number; outcome?: "fulfilled" | "aborted" };
 type Fixture = FinalSeamsFixture & { holdNextDetail: boolean; detailReads: DetailRead[]; heldDetail: (() => void)[]; releaseDetail: () => void; refreshDetail: () => void };
 const states = new Map<Page, { fixture: Fixture; inputsBefore: ReturnType<typeof hashes>; productionBefore: ReturnType<typeof hashes>; observations: unknown[] }>();
-const sheet = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+// A saved title renames the sheet, so the title this spec submits is one of its names.
+const sheet = (page: Page) => page.getByRole("dialog", { name: cardSheetName("Submitted title before stale response"), includeHidden: true });
 const title = (page: Page) => sheet(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true });
 const body = (page: Page) => sheet(page).locator('[contenteditable="true"]');
 const save = (page: Page) => sheet(page).getByRole("button", { name: en.common.save, exact: true });
@@ -128,7 +129,11 @@ for (const [field, width] of [["title", 1440], ["description", 390]] as const) {
       await expect(sheet(page)).toBeVisible(); await expect(body(page)).toHaveText("Saved browser description A");
       await expect.poll(() => fixture.inflight).toBe(0);
       expect(fixture.detailReads.some((read) => !!read.finishedAt)).toBe(true);
+      // "Landing and completion" lives on the Execution tab; the edits below happen on the Card tab.
+      await activate(sheet(page).getByRole("tab", { name: en.cards.sheet.execution, exact: true }), width);
       await expect(sheet(page).getByRole("region", { name: en.completionPolicy.title, exact: true })).toBeVisible();
+      await activate(sheet(page).getByRole("tab", { name: en.cards.sheet.card, exact: true }), width);
+      await expect(body(page)).toHaveText("Saved browser description A");
       await expect(save(page)).toBeDisabled(); expect(await unloadWarns(page)).toBe(false);
       const initialReads = fixture.detailReads.length;
       fixture.holdNextDetail = true; fixture.refreshDetail();

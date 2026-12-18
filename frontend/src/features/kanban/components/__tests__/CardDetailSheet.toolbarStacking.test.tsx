@@ -89,15 +89,16 @@ describe("CardDetailSheet — sheet chrome stacks above the stuck toolbar", () =
   // getByRole (which skips inaccessible nodes) finds nothing mid-animation.
   // findBy* retries until the animation settles — same approach the sibling
   // CardDetailSheet suites use.
-  it("kebab menu wrapper carries z-20", async () => {
+  // The head's actions now live in the pinned head, outside the scrolling body
+  // that the sticky toolbar belongs to, so the toolbar can never travel over them.
+  it("keeps the kebab menu in the pinned head, outside the scrolling body", async () => {
     renderSheet();
     const kebabTrigger = await screen.findByRole("button", {
       name: /card actions/i,
     });
-    const wrapper = kebabTrigger.closest("div.absolute");
-    expect(wrapper).not.toBeNull();
-    expect(wrapper!.className).toContain("right-12");
-    expect(wrapper!.className).toContain("z-20");
+    const scrollingBody = screen.getByRole("tabpanel", { name: "Card" }).parentElement!;
+    expect(scrollingBody.className).toContain("overflow-y-auto");
+    expect(scrollingBody.contains(kebabTrigger)).toBe(false);
   });
 
   it("sheet close button carries z-20 (via closeClassName)", async () => {

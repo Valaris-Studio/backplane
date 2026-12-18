@@ -3,13 +3,14 @@
 
 import { expect, test } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
-import { cardA, cardHref, installCardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
+import { cardA, cardHref, cardNames, installCardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
 
 test("a mention on a new line opens the picker and keeps the hard break on selection", async ({ page }) => {
   test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Requires the synthetic card fixture");
   await installCardNavigationFixture(page);
   await page.goto(cardHref(cardA));
-  const editor = page.getByRole("dialog", { name: en.cards.editTitle }).locator('[contenteditable="true"]');
+  // The card sheet is named by the card it shows.
+  const editor = page.getByRole("dialog", { name: cardNames[cardA], exact: true }).locator('[contenteditable="true"]');
   await editor.fill("Write to a@syn");
   const picker = page.getByRole("listbox", { name: en.mentions.listLabel });
   await expect(picker).toBeHidden();

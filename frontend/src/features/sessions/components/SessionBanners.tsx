@@ -11,18 +11,14 @@ import { isUsageOnly } from "../utils/group-sessions";
 function Banner({ tone, title, children }: { tone: "info" | "warning"; title: string; children: ReactNode }) {
   const Icon = tone === "info" ? Info : AlertCircle;
   return (
+    // Coverage notes explain the capture; they are not alarms, so they stay in ink.
     <div
       role="note"
-      className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-[var(--radius-cap)] border px-3.5 py-2.5 text-[0.86rem]",
-        tone === "info"
-          ? "border-info/45 bg-info/10 text-[color:var(--color-info-foreground)]"
-          : "border-warning/50 bg-warning/12 text-[color:var(--color-warning-foreground)]",
-      )}
+      className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-sm bg-surface-1 px-3.5 py-2.5 text-body shadow-[inset_0_0_0_1px_var(--color-control)]"
     >
-      <Icon aria-hidden className="mt-0.5 size-4" />
-      <p className="font-bold">{title}</p>
-      <p className="col-start-2 text-foreground/85">{children}</p>
+      <Icon aria-hidden className={cn("mt-0.5 size-4", tone === "warning" ? "text-foreground" : "text-ink-2")} />
+      <p className="font-semibold text-foreground">{title}</p>
+      <p className="col-start-2 text-ink-2">{children}</p>
     </div>
   );
 }

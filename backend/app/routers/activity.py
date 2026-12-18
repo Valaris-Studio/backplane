@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.workspace import WorkspaceContext, get_workspace, resolve_board_id
 from app.database import get_db
 from app.models.activity import ActivityAction, ActivityEntityType
+from app.routers.personal_access import PersonalUser
 from app.schemas.activity import (
     ActivityListRead,
     ActivityRead,
@@ -63,6 +64,24 @@ def _one_of_the_trend_day_choices(days: int) -> int:
     return days
 
 
+TrendDays = Annotated[
+    int,
+    Query(json_schema_extra={"enum": list(TREND_DAY_CHOICES)}),
+    AfterValidator(_one_of_the_trend_day_choices),
+]
+# Deliberately unconstrained: a browser zone the server cannot resolve
+# must degrade to UTC days, not to a 422 that blanks the panel.
+TrendTimezone = Annotated[
+    str,
+    Query(
+        description=(
+            "IANA time zone whose midnights bound the days. An unknown or "
+            "malformed name falls back to UTC; the response names the zone used."
+        ),
+    ),
+]
+
+
 @router.get(
     "/api/workspaces/{slug}/activity-trend",
     response_model=ActivityTrendRead,
@@ -70,25 +89,32 @@ def _one_of_the_trend_day_choices(days: int) -> int:
 async def get_workspace_activity_trend(
     ctx: WorkspaceContext = Depends(get_workspace),
     db: AsyncSession = Depends(get_db, scope="function"),
-    days: Annotated[
-        int,
-        Query(json_schema_extra={"enum": list(TREND_DAY_CHOICES)}),
-        AfterValidator(_one_of_the_trend_day_choices),
-    ] = 30,
-    # Deliberately unconstrained: a browser zone the server cannot resolve
-    # must degrade to UTC days, not to a 422 that blanks the panel.
-    tz: str = Query(
-        default="UTC",
-        description=(
-            "IANA time zone whose midnights bound the days. An unknown or "
-            "malformed name falls back to UTC; the response names the zone used."
-        ),
-    ),
+    days: TrendDays = 30,
+    tz: TrendTimezone = "UTC",
     board_id: uuid.UUID | None = Query(default=None),
 ):
     return await ActivityTrendService(db).get_trend(
         ctx.workspace, days=days, tz=tz, board_id=board_id
     )
+
+
+@router.get(
+    "/api/me/activity-trend",
+    response_model=ActivityTrendRead,
+    description=(
+        "The activity trend of every workspace the caller is a member of, as "
+        "one series set. Requires a personal connection: runner keys and "
+        "delegated grants are refused. `workspace_created_on` is the day the "
+        "caller's oldest workspace was created, or today when they have none."
+    ),
+)
+async def get_my_activity_trend(
+    user: PersonalUser,
+    db: AsyncSession = Depends(get_db, scope="function"),
+    days: TrendDays = 30,
+    tz: TrendTimezone = "UTC",
+):
+    return await ActivityTrendService(db).get_member_trend(user, days=days, tz=tz)
 
 
 @router.get(

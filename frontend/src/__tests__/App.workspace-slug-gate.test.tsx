@@ -140,7 +140,7 @@ describe("App workspace slug gate", () => {
     });
 
     const backLink = await screen.findByRole("link", {
-      name: /all workspaces/i,
+      name: /back to your workspaces/i,
     });
     expect(backLink).toHaveAttribute("href", "/");
 

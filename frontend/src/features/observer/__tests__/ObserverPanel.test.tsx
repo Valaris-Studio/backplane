@@ -4,6 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, act, waitFor } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router-dom";
 import i18n from "@/i18n/config";
 import { stubReducedMotion } from "@/test/test-utils";
 import type { WebSocketEvent } from "@/lib/websocket";
@@ -44,9 +45,11 @@ function makeEvent(type: string, idx = 0): WebSocketEvent {
 
 function renderPanel(slug = "ws") {
   return render(
-    <I18nextProvider i18n={i18n}>
-      <ObserverPanel slug={slug} />
-    </I18nextProvider>,
+    <MemoryRouter>
+      <I18nextProvider i18n={i18n}>
+        <ObserverPanel slug={slug} />
+      </I18nextProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -182,13 +185,11 @@ describe("ObserverPanel (docked top-bar surface)", () => {
     renderPanel();
     openPanel();
 
-    // RichTooltip wraps the button in a role="button" span, so two elements
-    // match /pause/i — filter to the one with an aria-label.
-    const pauseBtn = screen.getByLabelText(/^pause$/i);
-    expect(pauseBtn).toBeInTheDocument();
+    // The tooltip adds no control of its own, so exactly one button reads "Pause".
+    const pauseBtn = screen.getByRole("button", { name: /^pause$/i });
     fireEvent.click(pauseBtn);
 
-    expect(screen.getByLabelText(/^resume$/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^resume$/i })).toBeInTheDocument();
   });
 
   it("renders the empty state when no events", () => {
@@ -226,27 +227,25 @@ describe("ObserverPanel (docked top-bar surface)", () => {
     expect(screen.getByTestId("observer-event-list").querySelectorAll("li").length).toBe(1);
   });
 
-  it("renders tooltip triggers for the intro, pause, and clear controls", () => {
+  it("describes the pause and clear controls by their tooltips while the tips show", async () => {
     renderPanel();
     openPanel();
-    // RichTooltip wraps each control in a role=button span; the presence of
-    // aria-describedby on every tooltip target is the contract that keeps
-    // hover text discoverable for screen readers.
-    const title = screen.getByRole("heading", { level: 2, name: /observer/i });
-    expect(title.parentElement).toHaveAttribute("aria-describedby");
-
-    const pause = screen.getByLabelText(/^pause$/i);
-    expect(pause.parentElement).toHaveAttribute("aria-describedby");
-
-    const clear = screen.getByLabelText(/^clear$/i);
-    expect(clear.parentElement).toHaveAttribute("aria-describedby");
+    // RichTooltip now points a focusable control's own aria-describedby at its tip, and only
+    // while the tip exists; that keeps the hover text discoverable to screen readers.
+    for (const control of [screen.getByRole("button", { name: /^pause$/i }), screen.getByRole("button", { name: /^clear$/i })]) {
+      fireEvent.mouseEnter(control.parentElement!);
+      await waitFor(() => expect(control).toHaveAttribute("aria-describedby"));
+      const tipId = control.getAttribute("aria-describedby")!.split(" ").at(-1)!;
+      expect(document.getElementById(tipId)).toHaveAttribute("role", "tooltip");
+      fireEvent.mouseLeave(control.parentElement!);
+      await waitFor(() => expect(control).not.toHaveAttribute("aria-describedby"));
+    }
   });
 
-  it("explains the tab-scoped received-event window in the title tooltip", async () => {
+  it("explains the tab-scoped received-event window on the control that opens it", async () => {
     renderPanel();
-    openPanel();
-    const title = screen.getByRole("heading", { level: 2, name: /observer/i });
-    fireEvent.mouseEnter(title.parentElement!);
+    const trigger = screen.getByTestId("observer-trigger");
+    fireEvent.mouseEnter(trigger.parentElement!);
     const tooltip = await screen.findByRole("tooltip");
     // RichTooltip key ui.tooltips.chrome.observerPanel.intro summary
     expect(tooltip).toHaveTextContent(/received by this (browser )?tab/i);

@@ -4,6 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import {
+  act,
   renderWithProviders,
   screen,
   stubReducedMotion,
@@ -1032,6 +1033,35 @@ describe("ActivityTrendPanel footer and table", () => {
     ]);
   });
 
+  it("makes the captioned table keyboard-scrollable only while it overflows", async () => {
+    const callbacks = new Set<() => void>();
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(private callback: () => void) {}
+      observe() { callbacks.add(this.callback); }
+      disconnect() { callbacks.delete(this.callback); }
+    });
+    try {
+      await openTable();
+      const viewport = screen.getByRole("table").parentElement!;
+      const resize = (width: number, height: number) => {
+        Object.defineProperties(viewport, {
+          scrollWidth: { value: width, configurable: true },
+          scrollHeight: { value: height, configurable: true },
+        });
+        act(() => callbacks.forEach((callback) => callback()));
+      };
+      resize(0, 400);
+      expect(viewport).toHaveAttribute("tabindex", "0");
+      expect(viewport).toHaveAccessibleName("Activity per day by type");
+      resize(550, 0);
+      expect(viewport).toHaveAttribute("tabindex", "0");
+      resize(0, 0);
+      expect(viewport).not.toHaveAttribute("tabindex");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("has one row per bar, carrying the same numbers", async () => {
     await openTable();
 
@@ -1405,7 +1435,7 @@ describe("ActivityTrendPanel states", () => {
     expect(screen.getByTestId("trend-fact-quiet")).toHaveTextContent("29");
   });
 
-  it("compacts axis labels and groups the total for a very busy workspace", async () => {
+  it("compacts axis labels and writes the total as a plain figure for a very busy workspace", async () => {
     serve(() =>
       json(
         buildTrendResponse({
@@ -1419,7 +1449,8 @@ describe("ActivityTrendPanel states", () => {
     renderPanel();
 
     await plotNamed(/^Activity per day, last 30 days/);
-    expect(total()).toHaveTextContent("12,000");
+    // Figures are set in the data face, which never carries thousands separators.
+    expect(total()).toHaveTextContent(/^12000$/);
     // The top tick is a round number above 12,000, written compactly.
     expect(screen.getByText(/^(15|20)K$/)).toBeInTheDocument();
     expect(screen.queryByText("15,000")).toBeNull();
@@ -1752,5 +1783,117 @@ describe("ActivityTrendPanel filter menus from the keyboard", () => {
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(typesFilter()).toHaveFocus();
+  });
+});
+
+describe("ActivityTrendPanel section and full width", () => {
+  const EXPANDED_KEY = "valaris.activityTrend.workspaceExpanded";
+
+  beforeEach(() => {
+    window.localStorage.removeItem(EXPANDED_KEY);
+  });
+
+  function section() {
+    return screen.getByRole("region", { name: "Activity trend" });
+  }
+
+  function fullWidth() {
+    return within(section()).getByRole("button", { name: "Full width" });
+  }
+
+  it("is a section titled by a heading, with no box around it", async () => {
+    renderPanel();
+    await loadedPlot();
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Activity trend" }),
+    ).toBeInTheDocument();
+    expect(section().tagName).toBe("SECTION");
+  });
+
+  it("offers a full width toggle that starts off", async () => {
+    renderPanel();
+    await loadedPlot();
+
+    expect(fullWidth()).toHaveAttribute("aria-pressed", "false");
+    expect(section()).toHaveAttribute("data-trend-expanded", "false");
+    expect(section().style.gridColumn).toBe("");
+  });
+
+  it("spans every column of the page grid once pressed, and can be undone", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    await loadedPlot();
+
+    await user.click(fullWidth());
+
+    expect(fullWidth()).toHaveAttribute("aria-pressed", "true");
+    expect(section()).toHaveAttribute("data-trend-expanded", "true");
+    expect(section()).toHaveStyle({ gridColumn: "1 / -1" });
+    // The chart is the same chart, only wider.
+    expect(barsIn(await loadedPlot())).toHaveLength(30);
+
+    await user.click(fullWidth());
+
+    expect(section()).toHaveAttribute("data-trend-expanded", "false");
+    expect(section().style.gridColumn).toBe("");
+  });
+
+  it("stretches to the page frame when there is one, and gives it back when undone", async () => {
+    const frame = document.createElement("main");
+    frame.setAttribute("data-page-frame", "");
+    Object.defineProperty(frame, "clientWidth", { get: () => 1200 });
+    const capped = frame.appendChild(document.createElement("div"));
+    document.body.appendChild(frame);
+    const user = userEvent.setup();
+    renderWithProviders(<ActivityTrendPanel slug="acme" />, { container: capped });
+    await loadedPlot();
+
+    await user.click(fullWidth());
+
+    expect(section().style.width).toBe("1200px");
+    expect(section()).toHaveStyle({ gridColumn: "1 / -1" });
+
+    await user.click(fullWidth());
+
+    expect(section().style.width).toBe("");
+    expect(section().style.marginInlineStart).toBe("");
+    frame.remove();
+  });
+
+  it("gives the plot more height while it spans the page", async () => {
+    const user = userEvent.setup();
+    renderPanel();
+    // The plot group fills its parent, which carries the height.
+    expect((await loadedPlot()).parentElement).not.toHaveClass("lg:h-[280px]");
+
+    await user.click(fullWidth());
+
+    expect((await loadedPlot()).parentElement).toHaveClass(
+      "sm:h-[240px]",
+      "lg:h-[280px]",
+    );
+  });
+
+  it("remembers the choice in this browser, for every workspace", async () => {
+    const user = userEvent.setup();
+    const first = renderPanel();
+    await loadedPlot();
+    await user.click(fullWidth());
+    first.unmount();
+
+    renderWithProviders(<ActivityTrendPanel slug="another" />);
+
+    expect(section()).toHaveAttribute("data-trend-expanded", "true");
+    expect(fullWidth()).toHaveAttribute("aria-pressed", "true");
+    expect(window.localStorage.getItem(EXPANDED_KEY)).toBe("true");
+  });
+
+  it("keeps the toggle reachable while the chart is still loading", () => {
+    serve(() => new Promise<Response>(() => {}));
+    renderPanel();
+
+    expect(screen.getByTestId("trend-skeleton")).toBeInTheDocument();
+    expect(fullWidth()).toBeEnabled();
   });
 });

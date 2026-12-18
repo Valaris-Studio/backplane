@@ -37,7 +37,7 @@ export function SubagentRow({ slug, session }: { slug: string; session: AgentSes
         <span className="min-w-0 font-bold text-foreground max-sm:line-clamp-2 sm:truncate">
           {session.title ? <PromptText text={title} /> : title}
         </span>
-        <span className="flex flex-wrap gap-x-1.5 text-[0.8rem] tabular-nums text-muted-foreground [&>span+span]:before:mr-1.5 [&>span+span]:before:opacity-60 [&>span+span]:before:content-['·']">
+        <span className="flex flex-wrap gap-x-1.5 text-xs tabular-nums text-muted-foreground [&>span+span]:before:mr-1.5 [&>span+span]:before:opacity-60 [&>span+span]:before:content-['·']">
           <span>{span}</span>
           <span>
             {live
@@ -52,7 +52,7 @@ export function SubagentRow({ slug, session }: { slug: string; session: AgentSes
         <Link
           to={`/${slug}/sessions/${session.id}`}
           aria-label={t("sessions.timeline.subagent.openLabel", { title: spokenTitle })}
-          className="inline-flex items-center gap-1 rounded-[var(--radius-cap)] px-1.5 py-1 text-[0.82rem] font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="inline-flex items-center gap-1 rounded-[var(--radius-cap)] px-1.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("sessions.timeline.subagent.open")}
           <ArrowRight aria-hidden className="size-3.5" />

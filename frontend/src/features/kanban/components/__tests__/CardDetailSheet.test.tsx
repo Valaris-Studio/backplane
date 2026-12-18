@@ -105,6 +105,13 @@ beforeEach(() => {
   useNotesMock.mockReturnValue({ data: [] as Note[] });
 });
 
+describe("CardDetailSheet — description editor", () => {
+  it("names the editing surface after its visible heading", async () => {
+    renderSheet(makeCard());
+    expect(await screen.findByRole("textbox", { name: "Description" })).toHaveAttribute("contenteditable", "true");
+  });
+});
+
 describe("CardDetailSheet — execution tab", () => {
   it("renders the execution tab section", async () => {
     renderSheet(makeCard());
@@ -137,7 +144,8 @@ describe("CardDetailSheet — execution tab", () => {
     });
     renderSheet(card);
     await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
-    expect(screen.getByText("No runner participants.")).toBeInTheDocument();
+    // Agents, not runners: these rows are the card's agent participants (glossary: Runner is the process).
+    expect(screen.getByText("No agents on this card.")).toBeInTheDocument();
   });
 
   it("extracts and shows a PR link when card.description contains a PR URL", async () => {
@@ -277,14 +285,15 @@ describe("CardDetailSheet — execution tab", () => {
       expect(await screen.findByRole("link", { name: "Restricted task" })).toBeVisible();
       expect(screen.getByRole("link", { name: "Author prompt" })).toBeVisible();
       await refresh(denial);
-      expect(await screen.findByText("Execution history is unavailable or you no longer have access.")).toBeVisible();
+      expect(await screen.findByRole("heading", { level: 3, name: "Execution history not available" })).toBeVisible();
+      expect(screen.getByText("You may no longer have access to this board's executions.")).toBeVisible();
       expect(screen.queryAllByText("Restricted task")).toHaveLength(0);
       expect(screen.queryAllByText("Restricted stage")).toHaveLength(0);
       expect(screen.queryByRole("link", { name: "Author prompt" })).toBeNull();
       expect(document.querySelector('a[href*="private-run"]')).toBeNull();
       expect(screen.queryByText("No execution yet")).toBeNull();
-      expect(screen.queryByText("Could not load execution history.")).toBeNull();
-      expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+      expect(screen.queryByText("The execution history didn't load")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
       const rowQueries = client.getQueriesData({ queryKey: agentKeys.executions("acme", { card_id: card.id }) });
       expect(rowQueries.map(([, data]) => data)).toEqual([null]);
       // Remounting against a later transient error must not resurrect the last OK rows.
@@ -293,8 +302,8 @@ describe("CardDetailSheet — execution tab", () => {
       view = mount();
       await userEvent.click(await screen.findByRole("tab", { name: "Execution" }));
       await refresh(503);
-      const retry = await screen.findByRole("button", { name: "Retry" });
-      expect(screen.getByText("Could not load execution history.")).toBeVisible();
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      expect(within(screen.getByRole("alert")).getByRole("heading", { level: 3, name: "The execution history didn't load" })).toBeVisible();
       expect(document.querySelector('a[href*="private-run"]')).toBeNull();
       expect(screen.queryAllByText("Restricted stage")).toHaveLength(0);
 
@@ -322,12 +331,17 @@ describe("CardDetailSheet — execution tab", () => {
     expect(screen.getByRole("link", { name: "Active execution" })).toHaveAttribute("href", "/acme/runner/executions/run-42");
     expect(screen.queryByText("No execution yet")).toBeNull();
     expect(screen.queryByText("No executions recorded for this card yet.")).toBeNull();
+    const latest = screen.getByRole("heading", { name: "Latest execution" }).parentElement!;
     if (state === "error") {
-      expect(screen.getByText("Could not load execution history.")).toBeVisible();
-      await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+      const alert = within(latest).getByRole("alert");
+      expect(within(alert).getByRole("heading", { level: 3, name: "The execution history didn't load" })).toBeVisible();
+      expect(within(alert).getByText("It may be a passing network or server problem. Try again.")).toBeVisible();
+      await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
       expect(retry).toHaveBeenCalledOnce();
     } else {
-      expect(screen.getByText("Loading execution history…")).toBeVisible();
+      // Placeholders shaped like the rows; the sentence appears only past two seconds.
+      expect(latest.querySelector('[aria-busy="true"]')).not.toBeNull();
+      expect(within(latest).getByRole("status")).toBeInTheDocument();
     }
   });
 

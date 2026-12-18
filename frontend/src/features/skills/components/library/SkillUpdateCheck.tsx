@@ -4,16 +4,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useIsMutating, useMutationState } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import {
-  CircleCheck,
-  CircleDashed,
-  CircleSlash,
-  ExternalLink,
-  Info,
-  Loader2,
-  RefreshCw,
-  TriangleAlert,
-} from "lucide-react";
+import { ExternalLink, Info, Loader2, RefreshCw } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SkillImportedSource, SkillUpstreamCheck } from "@/types/skill";
@@ -124,7 +116,7 @@ export function SkillUpdateCheck({
       ? storedCheckContent(storedCheck, source, t)
       : blockedReason
         ? { icon: <Info />, text: blockedReason }
-        : { icon: <CircleDashed />, text: t("skills.update.never"), muted: true };
+        : { icon: <Lamp kind="idle" />, text: t("skills.update.never"), muted: true };
 
   // A failed check never replaces the stored answer: it is said under it,
   // as is a reason why no check can run now.
@@ -139,7 +131,7 @@ export function SkillUpdateCheck({
     storedCheck.upstream !== null;
 
   return (
-    <div className="space-y-2.5 border-t border-border/60 pt-2.5">
+    <div className="space-y-2.5 border-t border-border pt-2.5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         {/* pt-1.5 centres the first line on the h-8 button beside it. */}
         <div className="min-w-0 flex-1 space-y-1.5 pt-1.5">
@@ -158,7 +150,7 @@ export function SkillUpdateCheck({
             )}
             {failureNotice && (
               <StatusLine
-                icon={<TriangleAlert className="text-[color:var(--color-warning-foreground)]" />}
+                icon={<Lamp kind="failure" />}
               >
                 {failureNotice}
               </StatusLine>
@@ -220,7 +212,7 @@ function storedCheckContent(
 
   if (check.result === "up_to_date") {
     return {
-      icon: <CircleCheck className="text-success" />,
+      icon: <Lamp kind="done" />,
       text: source.ref
         ? t("skills.update.upToDate", { ref: source.ref })
         : t("skills.update.upToDateDefaultBranch"),
@@ -230,7 +222,7 @@ function storedCheckContent(
 
   if (check.result === "update_available") {
     return {
-      icon: <span className="block h-2 w-2 shrink-0 rounded-full bg-warning" />,
+      icon: <Lamp kind="waiting" />,
       text: t("skills.update.available", {
         commit: shortCommit(check.imported.commit),
       }),
@@ -239,7 +231,7 @@ function storedCheckContent(
   }
 
   return {
-    icon: <CircleSlash className="text-destructive" />,
+    icon: <Lamp kind="failure" />,
     text: (
       <>
         <GuideText text={goneSentence(check, source, t)} />{" "}
@@ -293,13 +285,13 @@ function StatusLine({
   return (
     <p
       className={cn(
-        "flex items-start gap-2 text-sm leading-5",
+        "flex items-start gap-2 text-body leading-5",
         muted ? "text-muted-foreground" : "text-foreground",
       )}
     >
       <span
         aria-hidden
-        className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg]:h-4 [&_svg]:w-4"
+        className="flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground [&_svg:not([data-lamp])]:h-4 [&_svg:not([data-lamp])]:w-4"
       >
         {icon}
       </span>

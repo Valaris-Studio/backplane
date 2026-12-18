@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
-import { Check, Copy, AlertTriangle } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import {
@@ -63,14 +64,14 @@ export function CreateApiKeyDialog({
             <DialogHeader>
               <DialogTitle>{t("settings.keyCreatedTitle")}</DialogTitle>
               <DialogDescription className="flex items-start gap-2 pt-1">
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+                <Lamp kind="waiting" className="mt-[0.35em]" />
                 {t("settings.keyCreatedWarning")}
               </DialogDescription>
             </DialogHeader>
 
             <div className="space-y-3">
               <div className="flex items-center gap-2">
-                <code className="flex-1 overflow-x-auto rounded-[var(--radius-sm)] border border-border/70 bg-[color:var(--color-surface-1)] px-3 py-2.5 font-mono text-xs select-all">
+                <code className="flex-1 overflow-x-auto rounded-sm bg-surface-1 px-3 py-2.5 font-mono text-small shadow-[inset_0_0_0_1px_var(--color-control)] select-all">
                   {rawKey}
                 </code>
                 <Button
@@ -105,7 +106,7 @@ export function CreateApiKeyDialog({
             </DialogHeader>
 
             <div className="space-y-3">
-              <label className="text-sm font-medium">
+              <label className="text-body font-medium">
                 {t("settings.keyNameLabel")}
               </label>
               <Input

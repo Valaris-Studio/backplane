@@ -150,17 +150,26 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
         await page.goto(publicationRoute);
         await expect(page.getByRole("banner")).toBeVisible();
         await expect(page.getByRole("main")).toBeVisible();
-        const row = page.getByRole("button").filter({ has: page.getByText(historyNote.title, { exact: true }) });
-        const open = async () => {
+        const row = page.getByRole("link", { name: historyNote.title, exact: true });
+        const open = async (opening: string) => {
           if (width === 390) await row.tap(); else await row.click();
+          const reading = page.getByRole("dialog", { name: `${copy.notes.reading.sheetLabel} ${historyNote.title}`, exact: true });
+          await expect(reading.locator(".tiptap")).toContainText(opening);
+          const edit = reading.getByRole("button", { name: copy.notes.reading.edit, exact: true });
+          if (width === 390) await edit.tap(); else await edit.click();
           return page.getByRole("dialog", { name: copy.notes.editTitle, exact: true });
         };
-        let sheet = await open();
+        let sheet = await open(originalOpening);
         const editor = sheet.locator(".tiptap[contenteditable=true]");
         await expect(editor).toContainText(originalOpening);
-        const save = sheet.getByRole("button", { name: copy.common.save, exact: true });
+        const save = sheet.getByRole("button", { name: copy.notes.saveAndClose, exact: true });
         await expect(save).toBeDisabled();
-        await editor.locator("p").first().fill(revisedOpening);
+        const opening = editor.locator("p").first();
+        await opening.click();
+        await opening.selectText();
+        await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(originalOpening);
+        await page.keyboard.insertText(revisedOpening);
+        await expect(opening).toHaveText(revisedOpening);
         await expect(save).toBeEnabled();
         await save.click();
         await expect(sheet).not.toBeVisible();
@@ -172,9 +181,9 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
         expect(run.revisions[1]!.snapshot.content).toBe(run.saves[0]!.content);
         expect(run.revisions[0]!.snapshot.content).toBe(originalContent);
 
-        sheet = await open();
+        sheet = await open(revisedOpening);
         await expect(sheet.locator(".tiptap[contenteditable=true]")).toContainText(revisedOpening);
-        await expect(sheet.getByRole("button", { name: copy.common.save, exact: true })).toBeDisabled();
+        await expect(sheet.getByRole("button", { name: copy.notes.saveAndClose, exact: true })).toBeDisabled();
         const history = sheet.getByRole("button", { name: copy.notes.history.action, exact: true });
         if (width === 390) await history.tap(); else { await history.focus(); await page.keyboard.press("Enter"); }
         const dialog = page.getByRole("dialog", { name: copy.notes.history.action, exact: true });

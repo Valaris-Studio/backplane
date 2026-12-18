@@ -146,7 +146,10 @@ for (const [scenario, locale, width] of cases) test.describe(`${scenario} ${loca
     await settled(fixture);
     // The shared board GET may finish while the lazy destination still retains
     // Timeline under Suspense. Require the destination's own UI to be mounted.
-    if (kind === "card") {
+    if (kind === "card" && width === 390) {
+      // On phones the view picker lives in the menu. Filters is only mounted on Kanban.
+      await expect(page.getByRole("button", { name: text(locale, "kanban.board.head.filters"), exact: true, includeHidden: true })).toBeVisible();
+    } else if (kind === "card") {
       await expect(page.getByRole("group", { name: text(locale, "collection.viewMode"), exact: true, includeHidden: true })).toBeVisible();
     } else {
       await expect(page.getByRole("heading", { name: text(locale, "notes.boardTitle"), exact: true })).toBeVisible();

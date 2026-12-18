@@ -25,9 +25,7 @@ export function ApplyLabelEditor({
         value={params.label ?? ""}
         disabled={disabled}
         placeholder={t("pipelineBuilder.lifecycle.kinds.apply_label.params.label.placeholder")}
-        onChange={(e) => onChange({ ...params, label: e.target.value })}
-        className="h-9 text-xs"
-      />
+        onChange={(e) => onChange({ ...params, label: e.target.value })}      />
     </div>
   );
 }

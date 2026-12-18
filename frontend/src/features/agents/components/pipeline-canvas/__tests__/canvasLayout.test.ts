@@ -163,6 +163,34 @@ describe("layoutCanvas", () => {
     }
   });
 
+  it("widens a runner lane so its header never cuts the runner's name", () => {
+    const longName = "runner-with-a-rather-long-name-07";
+    const model = buildCanvasModel(PIPELINE, [
+      { agentId: "a8", agentName: "short", roles: ["board_reconciler"], liveness: "offline", working: false },
+      { agentId: "a9", agentName: longName, roles: ["board_reconciler"], liveness: "offline", working: false },
+    ]);
+    const { nodes } = layoutCanvas(model, { expandedRoles: new Set() });
+    const shortLane = nodes.find((n) => n.id === "lane-a8")!;
+    const longLane = nodes.find((n) => n.id === "lane-a9")!;
+
+    // One role card plus padding is enough for a short name...
+    expect(shortLane.width).toBe(ROLE_NODE_WIDTH + 32);
+    // ...a long name widens the lane past the card instead of truncating.
+    expect(longLane.width!).toBeGreaterThan(longName.length * 7.5 + 100);
+  });
+
+  it("leaves room in the lane header for 44px actions on a coarse pointer", () => {
+    const model = buildCanvasModel(PIPELINE, [
+      { agentId: "a9", agentName: "runner-taller-02", roles: ["board_reconciler"], liveness: "offline", working: false },
+    ]);
+    const fine = layoutCanvas(model, { expandedRoles: new Set() }).nodes.find((n) => n.id === "lane-a9")!;
+    const coarse = layoutCanvas(model, { expandedRoles: new Set(), coarsePointer: true }).nodes.find(
+      (n) => n.id === "lane-a9",
+    )!;
+    // Two actions grow from 30 to 44px each.
+    expect(coarse.width! - fine.width!).toBeGreaterThanOrEqual(28);
+  });
+
   it("sizes the lane wide enough to hold its roles side by side", () => {
     const model = buildCanvasModel(PIPELINE, BINDINGS);
     const { nodes } = layoutCanvas(model, { expandedRoles: new Set() });
@@ -189,5 +217,40 @@ describe("layoutCanvas", () => {
     for (const e of intraRoleEdges) {
       expect(stepIds.has(e.target)).toBe(true);
     }
+  });
+
+  it("draws step edges from tokens: failure ink only for a broken link, nothing moves on its own", () => {
+    const withGaps: PipelineConfig = {
+      ...PIPELINE,
+      stages: [
+        {
+          ...PIPELINE.stages[0]!,
+          lifecycle: [
+            { name: "discover", kind: "discover", next: "claim", on_failure: "stop" },
+            { name: "claim", kind: "claim", next: "nowhere" },
+            { name: "stop", kind: "end" },
+          ],
+        },
+      ],
+    };
+    const model = buildCanvasModel(withGaps, BINDINGS);
+    const role = model.lanes.find((l) => l.agentId === "a1")!.roles[0]!;
+    const { edges } = layoutCanvas(model, { expandedRoles: new Set([role.nodeId]) });
+
+    const strokeOf = (label: string) =>
+      (edges.find((e) => e.label === label || (label === "dangling" && e.data?.dangling))!
+        .style as { stroke: string }).stroke;
+
+    expect(edges.length).toBeGreaterThanOrEqual(3);
+    for (const edge of edges) {
+      expect(edge.animated).toBe(false);
+      expect((edge.labelStyle as { fontSize: number }).fontSize).toBeGreaterThanOrEqual(12);
+    }
+    expect(strokeOf("dangling")).toBe("var(--color-failure)");
+    const onFailure = edges.find((e) => e.data?.edgeKind === "on_failure")!;
+    expect((onFailure.style as { stroke: string }).stroke).toBe("var(--color-ink-2)");
+    expect((onFailure.style as { strokeDasharray?: string }).strokeDasharray).toBeTruthy();
+    const plain = edges.find((e) => e.data?.edgeKind !== "on_failure" && !e.data?.dangling)!;
+    expect((plain.style as { stroke: string }).stroke).toBe("var(--color-control)");
   });
 });

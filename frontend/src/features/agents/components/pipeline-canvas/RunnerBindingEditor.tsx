@@ -3,9 +3,12 @@
 
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle } from "lucide-react";
+import { StatusLabel } from "@/components/signal";
 import { useTeams, useAddTeamMember, useRemoveTeamMember } from "../../hooks/useTeams";
 import { RoleCombobox } from "../teams/RoleCombobox";
+
+// The inspector shows one binding editor at a time, so a fixed id is unique.
+const ROLES_LABEL_ID = "runner-binding-roles-label";
 
 interface RunnerBindingEditorProps {
   slug: string;
@@ -56,23 +59,18 @@ export function RunnerBindingEditor({
   };
 
   return (
-    <div className="flex flex-col gap-3" data-testid="runner-binding-editor">
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-sm font-semibold text-foreground">
-          {agentName}
-        </span>
-      </div>
+    <div className="flex flex-col gap-[10px]" data-testid="runner-binding-editor">
+      <span className="truncate text-row font-semibold text-foreground">{agentName}</span>
 
       {!primary ? (
-        <p className="text-xs text-muted-foreground">
-          {t("pipelineGraph.canvas.binding.noTeam")}
-        </p>
+        <p className="text-body text-ink-2">{t("pipelineGraph.canvas.binding.noTeam")}</p>
       ) : (
         <>
-          <label className="text-xs font-medium text-muted-foreground">
+          <p id={ROLES_LABEL_ID} className="text-fine font-semibold text-ink-2">
             {t("pipelineGraph.canvas.binding.rolesLabel")}
-          </label>
+          </p>
           <RoleCombobox
+            labelledBy={ROLES_LABEL_ID}
             suggestions={configuredRoles}
             selectedRoles={selectedRoles}
             onAdd={(role) => applyRoles([...selectedRoles, role])}
@@ -86,22 +84,20 @@ export function RunnerBindingEditor({
             }}
           />
           {selectedRoles.length === 0 ? (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-small text-ink-2">
               {t("pipelineGraph.canvas.binding.anyRoleHint")}
             </p>
           ) : null}
           {warnings.length > 0 ? (
-            <div className="flex flex-wrap gap-1.5">
+            <ul role="list" className="flex flex-col gap-[4px]">
               {warnings.map((w) => (
-                <span
-                  key={w.role}
-                  className="flex items-center gap-1 rounded-full border border-[color:var(--color-warning)]/50 bg-[color:var(--color-warning)]/10 px-2 py-0.5 text-[0.65rem] text-[color:var(--color-warning)]"
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  {t("pipelineGraph.canvas.binding.notInPipeline", { role: w.role })}
-                </span>
+                <li key={w.role}>
+                  <StatusLabel kind="waiting" className="text-small">
+                    {t("pipelineGraph.canvas.binding.notInPipeline", { role: w.role })}
+                  </StatusLabel>
+                </li>
               ))}
-            </div>
+            </ul>
           ) : null}
         </>
       )}

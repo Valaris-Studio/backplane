@@ -119,7 +119,12 @@ for (const result of [
       screen.getByRole("button", { name: "Request a decision" }),
     );
     await user.type(screen.getByLabelText("Question"), "Ship?");
-    await user.selectOptions(screen.getByLabelText("Responder"), "ana");
+    // The product Select: a labelled button named by its label and the value it shows.
+    const responder = screen.getByRole("button", { name: "Responder Choose a member" });
+    expect(responder).toHaveAttribute("aria-haspopup", "listbox");
+    await user.click(responder);
+    await user.click(await screen.findByRole("option", { name: "Ana (ana@example.test)" }));
+    expect(screen.getByRole("button", { name: "Responder Ana (ana@example.test)" })).toBeInTheDocument();
     const send = screen.getByRole("button", { name: "Send request" });
     await waitFor(() => expect(send).toBeEnabled());
     await user.click(send);
@@ -130,7 +135,7 @@ for (const result of [
       releasesRead();
     }
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
-    const retryName = { name: "Retry loading the sent request" };
+    const retryName = { name: "Try loading the sent request again" };
     if (transient) {
       expect(receipt()).toBeNull();
       const previousListingReads = listingReads;
@@ -164,3 +169,18 @@ for (const result of [
     );
   });
 }
+
+it("leads the request button with its question mark, out of the name (comp 02b)", async () => {
+  server.use(http.get(base, () => HttpResponse.json({ items: [] })));
+  const queryClient = new QueryClient();
+  queryClient.setQueryData(meKeys.me(), {
+    id: "alex",
+    decision_requests_available: true,
+  });
+  renderWithProviders(<RequestDecision source={source} />, { queryClient });
+  const button = await screen.findByRole("button", { name: "Request a decision" });
+  const icon = button.firstElementChild;
+  expect(icon?.tagName.toLowerCase()).toBe("svg");
+  expect(icon).toHaveAttribute("aria-hidden", "true");
+  expect(icon?.getAttribute("class")).toMatch(/lucide-message-circle-question/);
+});

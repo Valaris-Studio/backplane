@@ -49,14 +49,19 @@ function expectCleanConsole(flow: string) {
   expect(collector.violations(), collector.report(flow)).toEqual([]);
 }
 
+function workspaceCreationButton() {
+  // An empty directory offers "Create workspace", a populated one "New workspace".
+  return page.getByRole("main").getByRole("button", { name: /^(Create|New) workspace$/ });
+}
+
 test("a. dashboard root route loads", async () => {
   await page.goto("/", { waitUntil: "networkidle" });
-  await expect(page.getByRole("button", { name: "New Workspace" }).first()).toBeVisible();
+  await expect(workspaceCreationButton()).toBeVisible();
   expectCleanConsole("a. root route");
 });
 
 test("b. create a workspace, welcome modal appears, close it", async () => {
-  await page.getByRole("button", { name: "New Workspace" }).first().click();
+  await workspaceCreationButton().click();
   await page.getByPlaceholder("My Workspace").fill(workspaceName);
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
@@ -71,13 +76,13 @@ test("b. create a workspace, welcome modal appears, close it", async () => {
 
 test("c. create a board and open the board view", async () => {
   await page.goto(`/${workspaceSlug}/boards`, { waitUntil: "networkidle" });
-  await page.getByRole("button", { name: "Create Board" }).first().click();
+  await page.getByRole("button", { name: "New board" }).first().click();
   await page.getByPlaceholder("Board name").fill(boardName);
   await page.getByRole("button", { name: "Create", exact: true }).click();
 
   // CreateBoardDialog navigates straight into the board's kanban view.
   await page.waitForURL("**/kanban");
-  await expect(page.getByRole("button", { name: "Board Settings" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Board settings" })).toBeVisible();
 
   expectCleanConsole("c. create board + board view");
 });
@@ -85,16 +90,16 @@ test("c. create a board and open the board view", async () => {
 test("d. freeze then unfreeze the board", async () => {
   // Freeze and unfreeze both live in the board settings dialog (operator
   // levers, not header actions); each closes the dialog on success.
-  await page.getByRole("button", { name: "Board Settings" }).click();
+  await page.getByRole("button", { name: "Board settings" }).click();
   const freeze = page.getByRole("button", { name: "Freeze board" });
   await expect(freeze).toBeVisible();
   await freeze.click();
   await expect(page.getByText("This board is frozen", { exact: true })).toBeVisible();
 
-  await page.getByRole("button", { name: "Board Settings" }).click();
+  await page.getByRole("button", { name: "Board settings" }).click();
   // Two unfreeze buttons exist while frozen — the settings dialog's and the
   // frozen banner's (the latter is behind the overlay and unclickable).
-  const unfreeze = dialogTitled("Board Settings").getByRole("button", {
+  const unfreeze = dialogTitled("Board settings").getByRole("button", {
     name: "Unfreeze",
   });
   await expect(unfreeze).toBeVisible();
@@ -105,12 +110,12 @@ test("d. freeze then unfreeze the board", async () => {
 });
 
 test("e. delete the board and navigate away", async () => {
-  await page.getByRole("button", { name: "Board Settings" }).click();
-  await page.getByRole("button", { name: "Delete Board" }).click();
+  await page.getByRole("button", { name: "Board settings" }).click();
+  await page.getByRole("button", { name: "Delete board" }).click();
   await page.getByRole("button", { name: "Yes, delete" }).click();
 
   await page.waitForURL(`**/${workspaceSlug}/boards`);
-  await expect(page.getByRole("button", { name: "Create Board" }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "New board" }).first()).toBeVisible();
 
   expectCleanConsole("e. delete board");
 });
@@ -125,7 +130,7 @@ test("f. delete the workspace and navigate away", async () => {
     .click();
 
   await page.waitForURL(new RegExp(`${page.url().split("/").slice(0, 3).join("/")}/?$`));
-  await expect(page.getByRole("button", { name: "New Workspace" }).first()).toBeVisible();
+  await expect(workspaceCreationButton()).toBeVisible();
 
   expectCleanConsole("f. delete workspace");
 });

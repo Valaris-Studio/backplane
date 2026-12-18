@@ -7,6 +7,14 @@ import { fireEvent } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent, within } from "@/test/test-utils";
 import { RichTooltip } from "../rich-tooltip";
 
+// Around plain content the trigger is the one focusable element that holds it,
+// with no role (ruling 29.2): found by its text, not as a button.
+function plainTrigger(text: RegExp): HTMLElement {
+  const trigger = screen.getByText(text).closest<HTMLElement>('[tabindex="0"]');
+  expect(trigger).not.toBeNull();
+  return trigger!;
+}
+
 describe("RichTooltip — simple summary", () => {
   it("shows the summary on hover and hides on mouse leave", async () => {
     const user = userEvent.setup();
@@ -16,7 +24,8 @@ describe("RichTooltip — simple summary", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /trigger/i });
+    // A summary-only tip around plain text is one focusable element, not a button.
+    const trigger = screen.getByText("trigger");
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 
     await user.hover(trigger);
@@ -50,7 +59,7 @@ describe("RichTooltip — simple summary", () => {
       </RichTooltip>,
     );
 
-    await user.hover(screen.getByRole("button", { name: /trigger/i }));
+    await user.hover(screen.getByText("trigger"));
     await screen.findByRole("tooltip");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
@@ -74,7 +83,7 @@ describe("RichTooltip — panel", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /budget trigger/i });
+    const trigger = plainTrigger(/budget trigger/i);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
     await user.click(trigger);
@@ -103,7 +112,7 @@ describe("RichTooltip — panel", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /trigger/i });
+    const trigger = plainTrigger(/trigger/i);
     await user.click(trigger);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
 
@@ -119,7 +128,7 @@ describe("RichTooltip — panel", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /kb trigger/i });
+    const trigger = plainTrigger(/kb trigger/i);
     trigger.focus();
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
@@ -137,7 +146,7 @@ describe("RichTooltip — panel", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /trigger/i });
+    const trigger = plainTrigger(/trigger/i);
     await user.click(trigger);
     await screen.findByRole("dialog");
 
@@ -157,7 +166,7 @@ describe("RichTooltip — panel", () => {
       </div>,
     );
 
-    await user.click(screen.getByRole("button", { name: /trigger/i }));
+    await user.click(plainTrigger(/trigger/i));
     await screen.findByRole("dialog");
 
     await user.click(screen.getByTestId("outside"));
@@ -174,13 +183,13 @@ describe("RichTooltip — ARIA", () => {
       </RichTooltip>,
     );
 
-    const trigger = screen.getByRole("button", { name: /aria trigger/i });
-    const describedBy = trigger.getAttribute("aria-describedby");
-    expect(describedBy).toBeTruthy();
+    // The description points at the tip only while the tip exists.
+    const trigger = screen.getByText("aria trigger").closest("[tabindex='0']") as HTMLElement;
+    expect(trigger).not.toHaveAttribute("aria-describedby");
 
     await user.hover(trigger);
     const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.id).toBe(describedBy);
+    expect(trigger.getAttribute("aria-describedby")).toBe(tooltip.id);
   });
 
   it("expanded popover has role=dialog with aria-label equal to the summary", async () => {
@@ -194,7 +203,7 @@ describe("RichTooltip — ARIA", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /trigger/i }));
+    await user.click(plainTrigger(/trigger/i));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveAttribute("aria-label", "labelled dialog");
   });
@@ -237,7 +246,7 @@ describe("RichTooltip — i18nKey", () => {
       </RichTooltipIsolated>,
     );
 
-    await user.click(screen.getByRole("button", { name: /i18n trigger/i }));
+    await user.click(plainTrigger(/i18n trigger/i));
     const dialog = await screen.findByRole("dialog", { name: "From i18n" });
     expect(dialog).toHaveTextContent("From i18n");
     expect(dialog).toHaveTextContent("i18n ex 1");
@@ -268,7 +277,7 @@ describe("RichTooltip — rows", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /rows trigger/i }));
+    await user.click(plainTrigger(/rows trigger/i));
     const table = await screen.findByTestId("rt-rows");
     expect(table.tagName).toBe("TABLE");
 
@@ -298,7 +307,7 @@ describe("RichTooltip — callouts", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /callouts trigger/i }));
+    await user.click(plainTrigger(/callouts trigger/i));
     const list = await screen.findByTestId("rt-callouts");
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(3);
@@ -322,7 +331,7 @@ describe("RichTooltip — callouts", () => {
     );
 
     await user.click(
-      screen.getByRole("button", { name: /default callout trigger/i }),
+      plainTrigger(/default callout trigger/i),
     );
     const list = await screen.findByTestId("rt-callouts");
     const [item] = within(list).getAllByRole("listitem");
@@ -341,7 +350,7 @@ describe("RichTooltip — code block", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /code trigger/i }));
+    await user.click(plainTrigger(/code trigger/i));
     const pre = await screen.findByTestId("rt-code");
     expect(pre.tagName).toBe("PRE");
     const codeEl = pre.querySelector("code");
@@ -367,7 +376,7 @@ describe("RichTooltip — sections", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /sections trigger/i }));
+    await user.click(plainTrigger(/sections trigger/i));
     const sectionsRoot = await screen.findByTestId("rt-sections");
     const headings = within(sectionsRoot).getAllByRole("heading", { level: 4 });
     expect(headings.map((h) => h.textContent)).toEqual(["Discovery", "Claim"]);
@@ -388,7 +397,7 @@ describe("RichTooltip — links", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /ext trigger/i }));
+    await user.click(plainTrigger(/ext trigger/i));
     await screen.findByTestId("rt-links");
     const link = screen.getByRole("link", { name: "Docs" });
     expect(link).toHaveAttribute("href", "https://example.com");
@@ -415,7 +424,7 @@ describe("RichTooltip — links", () => {
       { routerProps: { initialEntries: ["/acme/something"] } },
     );
 
-    await user.click(screen.getByRole("button", { name: /ws trigger/i }));
+    await user.click(plainTrigger(/ws trigger/i));
     await screen.findByTestId("rt-links");
     const link = screen.getByRole("link", { name: "Roles" });
     expect(link).toHaveAttribute("href", "/acme/agents/roles");
@@ -441,7 +450,7 @@ describe("RichTooltip — links", () => {
       { routerProps: { initialEntries: ["/acme/something"] } },
     );
 
-    await user.click(screen.getByRole("button", { name: /abs trigger/i }));
+    await user.click(plainTrigger(/abs trigger/i));
     await screen.findByTestId("rt-links");
     const link = screen.getByRole("link", { name: "Foo" });
     expect(link).toHaveAttribute("href", "/foo");
@@ -460,7 +469,7 @@ describe("RichTooltip — examples block", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /examples trigger/i }));
+    await user.click(plainTrigger(/examples trigger/i));
     const list = await screen.findByTestId("rt-examples");
     const items = within(list).getAllByRole("listitem");
     expect(items).toHaveLength(2);
@@ -490,7 +499,7 @@ describe("RichTooltip — customPanel escape hatch", () => {
       </RichTooltip>,
     );
 
-    await user.click(screen.getByRole("button", { name: /custom trigger/i }));
+    await user.click(plainTrigger(/custom trigger/i));
     const dialog = await screen.findByRole("dialog", {
       name: "Custom panel heading",
     });
@@ -519,7 +528,7 @@ describe("RichTooltip — hover hint visibility", () => {
       </RichTooltip>,
     );
 
-    await user.hover(screen.getByRole("button", { name: /hover-with-panel/i }));
+    await user.hover(plainTrigger(/hover-with-panel/i));
     const tip = await screen.findByRole("tooltip");
     expect(tip).toHaveTextContent("Click for details");
   });
@@ -532,7 +541,7 @@ describe("RichTooltip — hover hint visibility", () => {
       </RichTooltip>,
     );
 
-    await user.hover(screen.getByRole("button", { name: /hover-plain/i }));
+    await user.hover(screen.getByText("hover-plain"));
     const tip = await screen.findByRole("tooltip");
     expect(tip).not.toHaveTextContent("Click for details");
   });
@@ -664,7 +673,7 @@ describe("RichTooltip — legacy shape backwards compat via i18n", () => {
       </RichTooltipIsolated>,
     );
 
-    await user.click(screen.getByRole("button", { name: /legacy trigger/i }));
+    await user.click(plainTrigger(/legacy trigger/i));
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(
       "Short summary that leads, followed by concrete examples.",

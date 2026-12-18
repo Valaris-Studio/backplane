@@ -69,7 +69,7 @@ function makeWorkspaceConfig(roles: string[]): WorkspaceConfig {
 }
 
 describe("usePipelineConfig", () => {
-  it("exposes roleHexColorMap mapping each role to a hex color", async () => {
+  it("exposes the configured roles in pipeline order, each with its stage", async () => {
     const roles = ["orchestrator", "reviewer", "documentator"];
     server.use(
       http.get(`${BASE}/config`, () =>
@@ -83,19 +83,16 @@ describe("usePipelineConfig", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    const hexMap = result.current.roleHexColorMap;
-    expect(Object.keys(hexMap)).toHaveLength(3);
-    for (const role of roles) {
-      expect(hexMap[role]).toMatch(/^#[0-9a-fA-F]{6}$/);
-    }
+    expect(result.current.roles).toEqual(roles);
+    expect(Object.keys(result.current.stagesByRole)).toEqual(roles);
   });
 
-  it("cycles colors when roles exceed palette length", async () => {
-    // Palette has 7 entries; 8 roles must wrap: index 0 and index 7 share a color.
-    const roles = ["r0", "r1", "r2", "r3", "r4", "r5", "r6", "r7"];
+  // Roles used to get a decorative color each (raw Tailwind and hex values). Color means state in
+  // this product, so the hook hands out no color at all.
+  it("gives roles no color of their own", async () => {
     server.use(
       http.get(`${BASE}/config`, () =>
-        HttpResponse.json(makeWorkspaceConfig(roles)),
+        HttpResponse.json(makeWorkspaceConfig(["r0", "r1"])),
       ),
     );
 
@@ -105,8 +102,6 @@ describe("usePipelineConfig", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
 
-    const hexMap = result.current.roleHexColorMap;
-    expect(hexMap.r0).toBeDefined();
-    expect(hexMap.r7).toBe(hexMap.r0);
+    expect(Object.keys(result.current).filter((key) => /color/i.test(key))).toEqual([]);
   });
 });

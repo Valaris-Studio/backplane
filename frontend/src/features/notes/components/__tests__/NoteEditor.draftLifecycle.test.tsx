@@ -12,7 +12,7 @@ vi.mock("../../api/use-notes", () => ({
   useUpdateNote: () => ({ mutate: updateMutate, isPending: false }),
   useDeleteNote: () => ({ mutate: vi.fn(), isPending: false }),
 }));
-vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
+vi.mock("../NoteEditorMeta", () => ({ NoteOriginLine: () => null, NoteSignature: () => null, NoteFindings: () => null, NoteLinks: () => null }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({ CompletionContextWarning: () => null }));
 vi.mock("@/features/sessions/components/LinkedSessionsSection", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/features/sessions/components/LinkedSessionsSection")>(),
@@ -50,7 +50,7 @@ function editDraft() {
 function mount(note: Note, authoritative = true) {
   const onOpenChange = vi.fn();
   const element = (next: Note, open: boolean, loaded: boolean) => (
-    <NoteEditor note={next} slug="workspace" open={open} isBodyAuthoritative={loaded} onOpenChange={onOpenChange} />
+    <NoteEditor initialMode="edit" note={next} slug="workspace" open={open} isBodyAuthoritative={loaded} onOpenChange={onOpenChange} />
   );
   const rendered = renderWithProviders(element(note, true, authoritative));
   return { onOpenChange, refresh: (next: Note, open = true, loaded = true) => rendered.rerender(element(next, open, loaded)) };

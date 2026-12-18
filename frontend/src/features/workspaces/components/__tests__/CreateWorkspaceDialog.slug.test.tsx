@@ -29,6 +29,25 @@ function renderDialog() {
   return { onOpenChange, onCreated };
 }
 
+describe("CreateWorkspaceDialog labels and slug help", () => {
+  it("names both fields by their labels", async () => {
+    renderDialog();
+    expect(await screen.findByRole("textbox", { name: "Name" })).toHaveAttribute("placeholder", "My Workspace");
+    expect(screen.getByRole("textbox", { name: "URL slug" })).toHaveAttribute("placeholder", "my-workspace");
+  });
+
+  it("offers the slug help as one named control that opens a panel, beside the label and not inside it (29.2)", async () => {
+    renderDialog();
+    const trigger = await screen.findByRole("button", { name: "About URL slugs" });
+    expect(trigger.tagName).toBe("SPAN");
+    expect(trigger).toHaveAttribute("tabindex", "0");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger.closest("label")).toBeNull();
+    expect(trigger.querySelector("a, button, input, select, textarea, [tabindex]")).toBeNull();
+  });
+});
+
 describe("CreateWorkspaceDialog slug handling", () => {
   it("derives a valid slug from the name and submits it", async () => {
     let postedBody: unknown = null;

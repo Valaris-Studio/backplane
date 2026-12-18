@@ -1,29 +1,36 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useQueryClient } from "@tanstack/react-query";
-import {
-  BookOpen,
-  ChevronRight,
-  Ellipsis,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { ArrowLeft, BookOpen, ChevronRight, Ellipsis, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { BrandMark } from "@/components/brand/BrandMark";
 import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { AccountMenu } from "@/components/layout/AccountMenu";
 import { ConnectionStatusIndicator } from "@/components/layout/ConnectionStatusIndicator";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent } from "@/components/ui/tooltip";
 import { NotificationBell } from "@/features/notifications";
-import { useResolvedWorkspaceSlug } from "@/features/workspaces/hooks/use-workspace-resolved";
 import { ObserverPanel } from "@/features/observer";
+import { workspaceTrail, type Crumb } from "@/features/goto/route-trail";
+import { useCachedQueryData } from "@/features/goto/use-cached-query-data";
+import { useDocumentTitle, useOpenItemName } from "@/features/goto/use-document-title";
+import { useDocumentationSectionTitle } from "@/features/goto/use-documentation-section-title";
+import { useLiveWorkspaceSlug } from "@/features/goto/use-live-workspace-slug";
+import { WorkspaceSwitcher } from "@/features/goto/WorkspaceSwitcher";
 import { useSessionCrumb } from "@/features/sessions/hooks/use-session-crumb";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { boardKeys } from "@/lib/query-keys";
+import { useTheme } from "@/hooks/use-theme";
+import { agentKeys, boardKeys, loopTemplateKeys, teamKeys, workspaceKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
-import type { BoardDetail } from "@/types/kanban";
+import type { Board } from "@/types/kanban";
+import type { Workspace } from "@/types/workspace";
+import { shellTouchTargetClass, shellUtilityClass } from "./shell-utility";
 
 interface TopBarProps {
   isMobile: boolean;
@@ -31,255 +38,408 @@ interface TopBarProps {
   onToggleSidebar: () => void;
 }
 
-function formatSegment(segment: string) {
-  return decodeURIComponent(segment).replace(/-/g, " ");
+type Named = { name?: string } | null | undefined;
+
+// Rounded content width of `element`, kept current by a ResizeObserver;
+// undefined until the element has a width (or where nothing measures).
+function useElementWidth(element: HTMLElement | null): number | undefined {
+  const [width, setWidth] = useState<number>();
+  useLayoutEffect(() => {
+    if (!element) return;
+    // Measured once synchronously so the first paint already fits.
+    const initial = Math.round(element.getBoundingClientRect().width);
+    if (initial) setWidth(initial);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      const next = Math.round(entry?.contentRect.width ?? 0);
+      setWidth(next || undefined);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [element]);
+  return width;
 }
 
-// Static route segments carry product vocabulary, so they need the same
-// translations the tabs and sidebar already use — a breadcrumb reading
-// "Overview" under a tab reading "Resumen" is the bug this map fixes.
-// Only segments listed here are localized; anything else (workspace slugs,
-// board ids, execution uuids) is user data and passes through verbatim.
-const ROUTE_SEGMENT_LABEL_KEYS: Record<string, string> = {
-  boards: "nav.boards",
-  sessions: "nav.sessions",
-  notes: "nav.notes",
-  resources: "nav.resources",
-  channels: "nav.channels",
-  members: "nav.members",
-  approvals: "nav.approvals",
-  history: "nav.history",
-  documentation: "nav.documentation",
-  settings: "nav.settings",
-  "merge-queue": "nav.mergeQueue",
-  runner: "nav.agents",
-  overview: "runnerTabs.overview",
-  pipeline: "runnerTabs.pipeline",
-  roles: "runnerTabs.roles",
-  prompts: "runnerTabs.prompts",
-  runners: "runnerTabs.runners",
-  teams: "runnerTabs.teams",
-  activity: "runnerTabs.activity",
-};
+export function TopBar({ isMobile, sidebarCollapsed, onToggleSidebar }: TopBarProps) {
+  const params = useParams();
+  const { pathname } = useLocation();
+  const { t, i18n } = useTranslation();
+  const slug = params.slug ?? pathname.split("/")[1] ?? "";
+  // The trail labels the URL even when the workspace is wrong; the widgets
+  // and the names read only a RESOLVED workspace, so a bad slug costs no
+  // badge traffic and is never named.
+  const resolvedSlug = useLiveWorkspaceSlug(params.slug);
+  const { boardId, sessionId, agentId, executionId, teamId, templateRef, sectionSlug } = params;
 
-export function TopBar({
-  isMobile,
+  const workspace = useCachedQueryData<Workspace | null>(resolvedSlug ? workspaceKeys.bySlug(resolvedSlug) : null);
+  const boardDetail = useCachedQueryData<Named>(resolvedSlug && boardId ? boardKeys.detail(resolvedSlug, boardId) : null);
+  const boardList = useCachedQueryData<Board[]>(resolvedSlug && boardId ? boardKeys.byWorkspace(resolvedSlug) : null);
+  const agent = useCachedQueryData<Named>(agentId ? agentKeys.detail(agentId) : null);
+  const team = useCachedQueryData<Named>(resolvedSlug && teamId ? teamKeys.detail(resolvedSlug, teamId) : null);
+  const template = useCachedQueryData<Named>(resolvedSlug && templateRef ? loopTemplateKeys.detail(resolvedSlug, templateRef, true) : null);
+  const publishedTemplate = useCachedQueryData<Named>(resolvedSlug && templateRef ? loopTemplateKeys.detail(resolvedSlug, templateRef) : null);
+  const sessionName = useSessionCrumb(slug, sessionId);
+
+  const boardName =
+    boardDetail?.name ?? boardList?.find((board) => board.slug === boardId || board.id === boardId)?.name;
+  const sectionTitle = useDocumentationSectionTitle(sectionSlug, i18n.resolvedLanguage ?? i18n.language);
+
+  const { crumbs, titleParts } = useMemo(
+    () =>
+      workspaceTrail({
+        pathname,
+        slug,
+        params: { boardId, sessionId, agentId, executionId, teamId, templateRef, sectionSlug },
+        names: {
+          workspace: workspace?.name,
+          board: boardName,
+          session: sessionName,
+          agent: agent?.name,
+          team: team?.name,
+          template: template?.name ?? publishedTemplate?.name,
+          section: sectionTitle,
+        },
+        t,
+      }),
+    [pathname, slug, boardId, sessionId, agentId, executionId, teamId, templateRef, sectionSlug, workspace?.name, boardName, sessionName, agent?.name, team?.name, template?.name, publishedTemplate?.name, sectionTitle, t],
+  );
+  const openItemName = useOpenItemName();
+  useDocumentTitle([openItemName, ...titleParts], Boolean(resolvedSlug));
+
+  if (isMobile) {
+    return <MobileTopBar crumbs={crumbs} slug={slug} resolvedSlug={resolvedSlug} workspaceName={workspace?.name} />;
+  }
+  return (
+    <DesktopTopBar
+      crumbs={crumbs}
+      slug={slug}
+      resolvedSlug={resolvedSlug}
+      sidebarCollapsed={sidebarCollapsed}
+      onToggleSidebar={onToggleSidebar}
+    />
+  );
+}
+
+function DocsLink({ slug, iconOnly = false }: { slug: string; iconOnly?: boolean }) {
+  const { t } = useTranslation();
+  const link = (
+    <Link to={`/${slug}/documentation`} className={cn(shellUtilityClass, iconOnly && "w-[34px] justify-center px-0")}>
+      <BookOpen aria-hidden />
+      <span className={iconOnly ? "sr-only" : undefined}>{t("nav.docs")}</span>
+    </Link>
+  );
+  if (!iconOnly) return link;
+  return (
+    <Tooltip>
+      {link}
+      <TooltipContent side="bottom">{t("nav.docs")}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+// The fold for controls a bar has no room for. Closes on navigation and on
+// Escape (handing focus back to its summary).
+function MoreControls({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const moreRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (moreRef.current) moreRef.current.open = false;
+  }, [pathname]);
+  return (
+    <details
+      ref={moreRef}
+      className="relative"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape") return;
+        event.currentTarget.open = false;
+        event.currentTarget.querySelector("summary")?.focus();
+      }}
+    >
+      <summary
+        aria-label={t("a11y.topbar.moreControls")}
+        className={cn(shellTouchTargetClass, "cursor-pointer list-none md:size-[34px] [&::-webkit-details-marker]:hidden md:[&_svg]:size-[16px]")}
+      >
+        <Ellipsis aria-hidden />
+      </summary>
+      <div className="absolute right-0 top-full z-30 mt-[4px] flex w-[256px] max-w-[calc(100vw-16px)] flex-col items-stretch gap-[4px] rounded-sm border border-border bg-popover p-[8px] shadow-panel [&>*]:min-h-[44px]">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+function MobileTopBar({
+  crumbs,
+  slug,
+  resolvedSlug,
+  workspaceName,
+}: {
+  crumbs: Crumb[];
+  slug: string;
+  resolvedSlug: string | undefined;
+  workspaceName: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const current = crumbs.at(-1)!;
+  const parent = crumbs.at(-2);
+  const atWorkspaceRoot = current.key === "workspace";
+  return (
+    <header className="sticky top-0 z-20 flex h-[var(--topbar-height)] items-center gap-[2px] border-b border-border bg-background px-[4px]">
+      {/* One tap to every workspace from anywhere, as the old trail's first crumb was. */}
+      <BrandMark compact className="w-[44px] shrink-0 justify-center" />
+      {atWorkspaceRoot ? (
+        <div className="min-w-0 flex-1">
+          <WorkspaceSwitcher slug={slug} name={workspaceName} variant="bar" />
+        </div>
+      ) : (
+        <>
+          {parent ? (
+            <Link to={parent.to} aria-label={t("shell.mobileNav.backTo", { place: parent.label })} className={shellTouchTargetClass}>
+              <ArrowLeft aria-hidden />
+            </Link>
+          ) : null}
+          <p className={cn("min-w-0 flex-1 truncate px-[4px] font-display text-[17px] leading-[22px] font-semibold text-foreground", current.verbatim && "normal-case")}>
+            {current.label}
+          </p>
+        </>
+      )}
+      {/* A 44px target that still widens for a two-digit unread figure. */}
+      <span className="inline-flex [&>button]:h-[44px] [&>button]:min-w-[44px]">
+        <NotificationBell slug={resolvedSlug} />
+      </span>
+      <MoreControls>
+        <ThemeSwitcher />
+        {resolvedSlug ? <ObserverPanel slug={resolvedSlug} /> : null}
+        <ConnectionStatusIndicator />
+        <DocsLink slug={slug} />
+        <LanguageSwitcher />
+      </MoreControls>
+      <span className="mr-[4px] inline-flex size-[44px] items-center justify-center">
+        <AccountMenu />
+      </span>
+    </header>
+  );
+}
+
+function DesktopTopBar({
+  crumbs,
+  slug,
+  resolvedSlug,
   sidebarCollapsed,
   onToggleSidebar,
-}: TopBarProps) {
-  const { slug: routeSlug, boardId, sessionId } = useParams();
-  // Breadcrumbs read the ROUTE slug (they label the URL even when it is
-  // wrong); the workspace-scoped widgets read the RESOLVED one, so a bad
-  // slug costs no badge traffic.
-  const resolvedSlug = useResolvedWorkspaceSlug(routeSlug);
-  const slug = routeSlug ?? "default";
-  const location = useLocation();
+}: {
+  crumbs: Crumb[];
+  slug: string;
+  resolvedSlug: string | undefined;
+  sidebarCollapsed: boolean;
+  onToggleSidebar: () => void;
+}) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const mobileToolsRef = useRef<HTMLDetailsElement>(null);
+  const { theme: themeMode } = useTheme();
+  const [header, setHeader] = useState<HTMLElement | null>(null);
+  const [nav, setNav] = useState<HTMLElement | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const barWidth = useElementWidth(header);
+  const navWidth = useElementWidth(nav);
+  const [fitStep, setFitStep] = useState(0);
 
-  useEffect(() => {
-    if (mobileToolsRef.current) mobileToolsRef.current.open = false;
-  }, [location.pathname]);
+  // Fitting is measured, not guessed. It starts from the full bar whenever
+  // the levels or the bar's width change, then takes one step per layout pass
+  // (before paint) while the trail would cut its current level. It never
+  // steps back on its own: a step it took widens the trail, and starting over
+  // on that would oscillate. A change of the trail's room from outside (a
+  // control appearing) only lets it take further steps.
+  const fitKey = `${crumbs.map((crumb) => `${crumb.to}\u0000${crumb.label}`).join("\u0001")}|${barWidth ?? ""}`;
+  const fittedFor = useRef(fitKey);
+  useLayoutEffect(() => {
+    if (fittedFor.current !== fitKey) {
+      fittedFor.current = fitKey;
+      if (fitStep !== 0) {
+        setFitStep(0);
+        return;
+      }
+    }
+    const list = listRef.current;
+    if (!nav || !list) return;
+    // The current level shrinks before the list overflows, so a list that
+    // fits can still be cutting it short: either case takes one more step.
+    const current = list.querySelector<HTMLElement>('[aria-current="page"]');
+    const currentCut = current !== null && current.scrollWidth > current.clientWidth;
+    if (fitStep < LAST_FIT_STEP && (list.scrollWidth > nav.clientWidth || currentCut)) setFitStep(fitStep + 1);
+  }, [fitKey, nav, navWidth, fitStep]);
 
-  const boardName = boardId
-    ? queryClient.getQueryData<BoardDetail>(boardKeys.detail(slug, boardId))?.name
-    : undefined;
+  const quietWordsShed = fitStep >= FIT_STEP.shedQuietWords;
+  const wordsShed = fitStep >= FIT_STEP.shedAllWords;
+  const quietFolded = fitStep >= FIT_STEP.foldQuietUtilities;
+  const trailFold = fitStep >= FIT_STEP.foldFirstLevel ? 2 : fitStep >= FIT_STEP.foldMiddleLevels ? 1 : 0;
 
-  const sessionCrumb = useSessionCrumb(slug, sessionId);
-
-  const segments = location.pathname.split("/").filter(Boolean);
-  const crumbs = segments.map((segment, index) => {
-    const labelKey = index > 0 ? ROUTE_SEGMENT_LABEL_KEYS[segment] : undefined;
-    const label =
-      segment === boardId && boardName
-        ? boardName
-        : segment === sessionId && sessionCrumb
-          ? sessionCrumb
-          : labelKey
-          ? t(labelKey)
-          : formatSegment(segment);
-    // A session title is a captured prompt: shown as typed, never title-cased.
-    const verbatim = segment === sessionId;
-    return { label, verbatim, path: "/" + segments.slice(0, index + 1).join("/") };
-  });
-
-  // Compact the bar once the user has scrolled past the initial landing.
-  //
-  // Two anti-flicker mechanisms layered together:
-  //
-  // 1. Wide hysteresis (enter >40, exit <4). The compact↔full transition
-  //    swings header height ~32px (pt-4→0 plus h-3.5rem→2.5rem). Without
-  //    a wide gap, natural trackpad oscillation near the threshold or the
-  //    height change itself bounces scrollY back across a single threshold.
-  //
-  // 2. Cooldown lockout. After any state flip we ignore further scroll
-  //    events for the duration of the CSS transition (200 ms) PLUS a small
-  //    settle margin. This prevents a true scroll-position oscillation
-  //    around the boundary from triggering a ping-pong loop while the
-  //    height/padding transitions are still settling.
-  const ENTER_AT = 40;
-  const EXIT_AT = 4;
-  const COOLDOWN_MS = 260;
-  const [scrolled, setScrolled] = useState(false);
-  useEffect(() => {
-    let frame = 0;
-    let lockedUntil = 0;
-    const tick = () => {
-      frame = 0;
-      if (Date.now() < lockedUntil) return;
-      const y = window.scrollY;
-      setScrolled((prev) => {
-        const next = prev ? y >= EXIT_AT : y > ENTER_AT;
-        if (next !== prev) lockedUntil = Date.now() + COOLDOWN_MS;
-        return next;
-      });
-    };
-    const onScroll = () => {
-      if (frame !== 0) return;
-      frame = requestAnimationFrame(tick);
-    };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (frame !== 0) cancelAnimationFrame(frame);
-    };
-  }, []);
-
-  const utilities = (
-    <>
-      <ThemeSwitcher />
-      {resolvedSlug ? <ObserverPanel slug={resolvedSlug} /> : null}
-      <NotificationBell slug={resolvedSlug} />
-      <ConnectionStatusIndicator />
-      <Link
-        to={`/${slug}/documentation`}
-        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-2")}
-        aria-label={t("nav.documentation")}
-      >
-        <BookOpen className="h-4 w-4" />
-        <span className={isMobile ? undefined : "hidden xl:inline"}>{t("nav.docs")}</span>
-      </Link>
+  // Words shed by CSS, not by re-rendering: theme, observer and language are
+  // other lanes' controls. Font size 0 hides a word but keeps it in the
+  // accessible name; the observer's unread figure sets its own size, so it
+  // stays visible.
+  const shedWordsClass = wordsShed ? "[&_button]:gap-0 [&_button]:text-[0px] [&_select]:text-[0px]" : undefined;
+  const theme = wordsShed ? (
+    <Tooltip>
+      <span className={cn("inline-flex", shedWordsClass)}>
+        <ThemeSwitcher />
+      </span>
+      <TooltipContent side="bottom">{t(`theme.${themeMode}`)}</TooltipContent>
+    </Tooltip>
+  ) : (
+    <ThemeSwitcher />
+  );
+  const language = (
+    <span className={cn("inline-flex", quietFolded ? undefined : shedWordsClass)}>
       <LanguageSwitcher />
-    </>
+    </span>
   );
 
   return (
     <header
-      className={cn(
-        // No top padding at rest: the bar aligns with the top edge of the
-        // floating sidebar (both sit at the shell's md:p-4 gutter, 1rem from
-        // the viewport). The sidebar fills the gutter with no extra offset, so
-        // the TopBar must not add one either — a `pt-4` here left the bar
-        // sitting 1rem lower than the menu whenever the page could scroll.
-        "pointer-events-none sticky top-0 z-20 h-[var(--topbar-height)] px-[var(--page-gutter)]",
-      )}
+      ref={setHeader}
+      className="sticky top-0 z-20 flex h-[var(--topbar-height)] items-center gap-[12px] border-b border-border bg-background pl-[16px] pr-[24px]"
     >
-      <div
-        className={cn(
-          "pointer-events-auto mx-auto flex max-w-[var(--page-shell-max)] items-center gap-3 border border-border/70 bg-background/85 shadow-soft backdrop-blur-xl transition-[height,padding,border-radius,background-color] duration-200",
-          scrolled
-            ? "h-10 rounded-none rounded-b-[var(--radius-lg)] border-t-0 px-3 bg-background/92"
-            : "h-[var(--topbar-height)] rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))] px-4",
-          isMobile && "gap-1 px-2",
-        )}
+      <button
+        type="button"
+        onClick={onToggleSidebar}
+        aria-label={t("a11y.topbar.toggleSidebar")}
+        aria-expanded={!sidebarCollapsed}
+        className={cn(shellUtilityClass, "w-[32px] justify-center px-0")}
       >
-        <Button
-          variant="ghost"
-          size="icon"
-          className={cn("shrink-0", scrolled && "h-7 w-7")}
-          onClick={onToggleSidebar}
-          aria-label={t("a11y.topbar.toggleSidebar")}
-        >
-          {isMobile || sidebarCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
-        </Button>
+        {sidebarCollapsed ? <PanelLeftOpen aria-hidden /> : <PanelLeftClose aria-hidden />}
+      </button>
 
-        {/* The trail SCROLLS, it never wraps. A multi-word localized root
-            crumb ("Espacios de trabajo") wrapped to three lines and blew the
-            bar's fixed height open on a 390px viewport. Two rules keep it on
-            one line: `flex-nowrap` + `shrink-0` on every crumb make the row
-            wider than its box rather than reflowing it, and `min-w-0` on the
-            nav lets that overwide row be clipped instead of pushing the whole
-            header past the viewport. */}
-        <nav
-          aria-label={t("a11y.topbar.breadcrumb")}
-          className="min-w-0 flex-1 overflow-hidden"
-        >
-          <div
-            key={location.pathname}
-            className={cn(
-              "no-scrollbar flex flex-nowrap items-center gap-1.5 overflow-x-auto text-muted-foreground",
-              scrolled ? "text-xs" : "text-sm",
-            )}
-          >
-            <Link
-              to="/"
-              className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 font-medium transition-colors hover:text-foreground"
-            >
-              {t("nav.workspaces")}
-            </Link>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-            <Link
-              to={`/${slug}`}
-              className="shrink-0 whitespace-nowrap rounded-full px-2 py-1 font-medium capitalize transition-colors hover:text-foreground"
-            >
-              {formatSegment(slug)}
-            </Link>
-            {crumbs.slice(1).map((crumb, index) => (
-              <span
-                key={crumb.path}
-                className="flex shrink-0 items-center gap-1.5 whitespace-nowrap"
-              >
-                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" />
-                <Link
-                  to={crumb.path}
-                  className={cn(
-                    "rounded-full px-2 py-1 capitalize transition-colors hover:text-foreground",
-                    crumb.verbatim && "max-w-[22rem] truncate normal-case",
-                    index === crumbs.slice(1).length - 1 && "text-foreground",
-                  )}
-                >
-                  {crumb.label}
-                </Link>
-              </span>
-            ))}
-          </div>
-        </nav>
+      <FittingTrail crumbs={crumbs} foldLevel={trailFold} navRef={setNav} listRef={listRef} />
 
-        <div className="flex shrink-0 items-center gap-2">
-          {isMobile ? (
-            <details
-              ref={mobileToolsRef}
-              className="relative"
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.currentTarget.open = false;
-                  event.currentTarget.querySelector("summary")?.focus();
-                }
-              }}
-            >
-              <summary
-                aria-label={t("a11y.topbar.moreControls")}
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "icon" }),
-                  "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
-                )}
-              >
-                <Ellipsis className="h-4 w-4" />
-              </summary>
-              <div className="absolute right-0 top-full z-30 mt-2 flex w-56 max-w-[calc(100vw-2rem)] flex-wrap items-center gap-2 rounded-lg border bg-popover p-3 shadow-panel">
-                {utilities}
-              </div>
-            </details>
-          ) : utilities}
+      {/* Keyed slots: what carries a live figure (observer, notifications)
+          stays in the same place in every shape, so it never remounts and
+          keeps its captured events and counts. */}
+      <div className="flex shrink-0 items-center gap-[2px]">
+        {quietFolded ? null : <Fragment key="theme">{theme}</Fragment>}
+        {resolvedSlug ? (
+          <span key="observer" className={cn("inline-flex", shedWordsClass)}>
+            <ObserverPanel slug={resolvedSlug} />
+          </span>
+        ) : null}
+        <span key="notifications" className="inline-flex">
+          <NotificationBell slug={resolvedSlug} />
+        </span>
+        <ConnectionStatusIndicator key="connection" compact={quietWordsShed} />
+        {quietFolded ? null : <DocsLink key="docs" slug={slug} iconOnly={quietWordsShed} />}
+        {quietFolded ? null : <Fragment key="language">{language}</Fragment>}
+        {quietFolded ? (
+          <MoreControls key="more">
+            <ThemeSwitcher />
+            <DocsLink slug={slug} />
+            {language}
+          </MoreControls>
+        ) : null}
+        <span key="account" className="ml-[6px] inline-flex">
           <AccountMenu />
-        </div>
+        </span>
       </div>
     </header>
+  );
+}
+
+// The order in which a bar short of room gives way: first the words of docs
+// and the connection, then those of theme, observer and language (names and
+// tooltips stay), then the trail's middle levels, then its first level, and
+// only last the quiet utilities (theme, docs, language) behind "More
+// controls". What carries a live figure never folds, and the current level of
+// the trail is never folded away.
+const FIT_STEP = { shedQuietWords: 1, shedAllWords: 2, foldMiddleLevels: 3, foldFirstLevel: 4, foldQuietUtilities: 5 } as const;
+const LAST_FIT_STEP = FIT_STEP.foldQuietUtilities;
+
+function foldedRange(level: number, count: number): [number, number] | null {
+  if (level >= 2 && count >= 2) return [0, count - 2];
+  if (level >= 1 && count >= 3) return [1, count - 2];
+  return null;
+}
+
+// One line, always. Levels are never clipped to a few letters: when the
+// trail does not fit, whole levels fold into a "…" menu that lists them,
+// starting in the middle; only a current level wider than the whole bar is
+// shortened with an ellipsis, as the last resort.
+function FittingTrail({
+  crumbs,
+  foldLevel,
+  navRef,
+  listRef,
+}: {
+  crumbs: Crumb[];
+  foldLevel: number;
+  navRef: (element: HTMLElement | null) => void;
+  listRef: RefObject<HTMLOListElement | null>;
+}) {
+  const { t } = useTranslation();
+  const { pathname } = useLocation();
+  const folded = foldedRange(foldLevel, crumbs.length);
+  const lastIndex = crumbs.length - 1;
+  const shown: Array<{ crumb: Crumb; index: number } | { hidden: Crumb[]; index: number }> = [];
+  crumbs.forEach((crumb, index) => {
+    if (folded && index >= folded[0] && index <= folded[1]) {
+      if (index === folded[0]) shown.push({ hidden: crumbs.slice(folded[0], folded[1] + 1), index });
+      return;
+    }
+    shown.push({ crumb, index });
+  });
+
+  return (
+    <nav ref={navRef} aria-label={t("a11y.topbar.breadcrumb")} className="min-w-0 flex-1 overflow-hidden">
+      <ol ref={listRef} className="flex min-w-0 flex-nowrap items-center gap-[8px] text-body font-medium text-ink-2">
+        {shown.map((entry) => {
+          const chevron = entry.index > 0 ? <ChevronRight className="size-[13px] shrink-0 text-muted-foreground" aria-hidden /> : null;
+          if ("hidden" in entry) {
+            return (
+              <li key="folded" className="flex shrink-0 items-center gap-[8px]">
+                {chevron}
+                <DropdownMenu key={pathname}>
+                  <DropdownMenuTrigger
+                    aria-label={t("shell.crumbs.hidden", { count: entry.hidden.length })}
+                    className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-sm hover:bg-surface-2 hover:text-foreground"
+                  >
+                    <Ellipsis className="size-[16px]" aria-hidden />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" className="w-max max-w-[min(360px,calc(100vw-16px))]">
+                    {entry.hidden.map((crumb) => (
+                      <Link
+                        key={crumb.key}
+                        to={crumb.to}
+                        role="menuitem"
+                        tabIndex={-1}
+                        className="flex min-h-[34px] items-center rounded-sm px-[10px] py-[6px] text-body outline-none transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground pointer-coarse:min-h-[44px]"
+                      >
+                        {crumb.label}
+                      </Link>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </li>
+            );
+          }
+          const { crumb, index } = entry;
+          const isCurrent = index === lastIndex;
+          return (
+            <li key={crumb.key} className={cn("flex items-center gap-[8px]", isCurrent ? "min-w-0 shrink" : "shrink-0")}>
+              {chevron}
+              <Link
+                to={crumb.to}
+                aria-current={isCurrent ? "page" : undefined}
+                title={crumb.label}
+                className={cn(
+                  "block whitespace-nowrap rounded-sm transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  isCurrent && "min-w-0 truncate font-semibold text-foreground",
+                  crumb.verbatim && "normal-case",
+                )}
+              >
+                {crumb.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

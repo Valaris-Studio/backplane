@@ -39,12 +39,12 @@ export function MilestonesSection({ items, onChange }: Props) {
   return (
     <div className="space-y-2">
       {items.map((item, index) => (
-        <div key={index} className="flex items-start gap-2">
+        <div key={index} className="flex flex-wrap items-start gap-2">
           <Input
             value={item.title}
             onChange={(e) => updateItem(index, { title: e.target.value })}
             placeholder={t("definitions.milestoneTitlePlaceholder")}
-            className="flex-1"
+            className="min-w-[12rem] flex-1"
           />
           <Input
             type="date"
@@ -74,9 +74,10 @@ export function MilestonesSection({ items, onChange }: Props) {
             variant="ghost"
             size="sm"
             onClick={() => removeItem(index)}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+            aria-label={item.title ? t("definitions.removeItem", { name: item.title }) : t("definitions.removeEmptyItem")}
+            className="size-[36px] shrink-0 p-0 text-ink-2 hover:text-failure max-sm:size-[44px]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       ))}

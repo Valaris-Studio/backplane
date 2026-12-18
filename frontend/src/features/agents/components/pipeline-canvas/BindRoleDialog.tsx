@@ -95,16 +95,13 @@ export function BindRoleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <UserPlus className="h-4 w-4 text-primary" />
-            {t("pipelineGraph.canvas.bind.title", { role })}
-          </DialogTitle>
+          <DialogTitle>{t("pipelineGraph.canvas.bind.title", { role })}</DialogTitle>
           <DialogDescription>{t("pipelineGraph.canvas.bind.subtitle")}</DialogDescription>
         </DialogHeader>
 
         {activeRunners.length === 0 ? (
-          <div className="space-y-4" data-testid="bind-empty">
-            <p className="text-sm text-muted-foreground">
+          <div className="flex flex-col items-start gap-[14px]" data-testid="bind-empty">
+            <p className="text-body text-ink-2">
               {t("pipelineGraph.canvas.bind.emptyHint")}
             </p>
             <Button
@@ -114,13 +111,14 @@ export function BindRoleDialog({
               }}
               data-testid="bind-empty-create"
             >
-              <UserPlus className="mr-1.5 h-3.5 w-3.5" />
+              <UserPlus aria-hidden />
               {t("pipelineGraph.canvas.bind.createRunner")}
             </Button>
           </div>
         ) : (
           <>
-            <div className="flex max-h-72 flex-col gap-1.5 overflow-y-auto">
+            {/* Selection reads by weight, a 3:1 boundary and the check, never by hue alone. */}
+            <div className="flex max-h-72 flex-col gap-[4px] overflow-y-auto p-[2px]">
               {activeRunners.map((runner) => {
                 const selected = runner.agent_id === selectedAgentId;
                 return (
@@ -131,14 +129,14 @@ export function BindRoleDialog({
                     onClick={() => setSelectedAgentId(runner.agent_id)}
                     aria-pressed={selected}
                     className={cn(
-                      "flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm transition-colors",
+                      "flex min-h-[44px] items-center justify-between gap-[8px] rounded-[var(--radius-cap)] border px-[12px] text-left text-body transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                       selected
-                        ? "border-primary bg-primary/5 text-foreground"
-                        : "border-border/70 hover:border-border hover:bg-muted/40",
+                        ? "border-control bg-surface-1 font-bold text-foreground ring-1 ring-control"
+                        : "border-border font-medium text-ink-2 hover:border-control hover:bg-surface-1",
                     )}
                   >
-                    <span className="truncate font-mono font-medium">{runner.name}</span>
-                    {selected ? <Check className="h-4 w-4 shrink-0 text-primary" /> : null}
+                    <span className="truncate">{runner.name}</span>
+                    {selected ? <Check className="size-[16px] shrink-0 text-foreground" aria-hidden /> : null}
                   </button>
                 );
               })}

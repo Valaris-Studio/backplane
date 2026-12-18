@@ -4,9 +4,9 @@
 import type { ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { BookOpen, CircleDashed } from "lucide-react";
+import { BookOpen } from "lucide-react";
 import { EmptyState } from "@/components/layout/EmptyState";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { useCompanionEnabled } from "../api/use-sessions";
 
@@ -18,13 +18,16 @@ export function CompanionGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
 
   if (enabled === undefined) {
-    return <Skeleton className="h-40 w-full" data-testid="companion-gate-pending" />;
+    return (
+      <SkeletonRegion label={t("sessions.loading")}>
+        <Skeleton className="h-[123px] w-full" data-testid="companion-gate-pending" />
+      </SkeletonRegion>
+    );
   }
 
   if (!enabled) {
     return (
       <EmptyState
-        icon={CircleDashed}
         title={t("sessions.captureOff.title")}
         description={t("sessions.captureOff.description")}
         action={

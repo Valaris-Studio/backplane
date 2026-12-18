@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { act, cleanup, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nextProvider } from "react-i18next";
+import { MemoryRouter } from "react-router-dom";
 import i18n from "@/i18n/config";
 import type { WebSocketEvent } from "@/lib/websocket";
 import { WebSocketContext } from "@/providers/WebSocketProvider";
@@ -39,9 +40,11 @@ const socketContext = {
 
 function ObserverContext({ children }: { children: ReactNode }) {
   return (
-    <WebSocketContext.Provider value={socketContext}>
-      <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
-    </WebSocketContext.Provider>
+    <MemoryRouter>
+      <WebSocketContext.Provider value={socketContext}>
+        <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+      </WebSocketContext.Provider>
+    </MemoryRouter>
   );
 }
 

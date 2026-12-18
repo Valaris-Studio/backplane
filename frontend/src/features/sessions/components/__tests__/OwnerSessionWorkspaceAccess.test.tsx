@@ -8,6 +8,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen, stubReducedMotion, userEvent, waitFor } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -96,6 +97,9 @@ function mount(surface: Surface) {
   const ledger: Ledger = { requests: [], unexpected: [], commits: [], localRevealClicks: 0 };
   function discoveryStatus() { return deniedSinceAuthorization ? 403 : 200; }
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      ledger.requests.push({ path: url.pathname, phase, status: 200 });
+    }),
     http.get("/api/auth/modes", () => {
       ledger.requests.push({ path: "/api/auth/modes", phase, status: 200 });
       return HttpResponse.json({
@@ -127,6 +131,8 @@ function mount(surface: Surface) {
       return status === 200 ? HttpResponse.json({ items: [row], next_cursor: null })
         : HttpResponse.json({ detail: "No current workspace authorization" }, { status });
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       ledger.unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected workspace-access fixture request" }, { status: 500 });
@@ -277,7 +283,8 @@ describe.each(["Home", "Global"] as const)("%s workspace inventory authorization
     await authorizedControl(fixture);
     await fixture.workspaceResponse(503);
     await authorizedControl(fixture);
-    expect(screen.getByRole("status")).toHaveTextContent("Couldn't refresh sessions. Showing the last available results.");
+    // Home also keeps a directory result announcer, so find the message, then its status region.
+    expect(screen.getByText("Couldn't refresh sessions. Showing the last available results.").closest('[role="status"]')).not.toBeNull();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(fixture.ledger.requests.filter((request) => request.status === 403)).toEqual([]);
   });

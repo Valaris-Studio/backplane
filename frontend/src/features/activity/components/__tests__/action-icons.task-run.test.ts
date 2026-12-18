@@ -7,10 +7,11 @@ import { describe, expect, it } from "vitest";
 
 // The icon maps are module-private `Record<ActivityAction, Icon>` constants;
 // the type checker enforces completeness only once the union carries the
-// member, so the source is read directly here.
+// member, so the source is read directly here. The panel's recent activity
+// draws no per-action icon (time, actor, action, object), so only the history
+// timeline keeps a map.
 const ICON_MAPS = {
   "ActivityTimeline.tsx": resolve(__dirname, "../ActivityTimeline.tsx"),
-  "Dashboard.tsx": resolve(__dirname, "../../../../pages/Dashboard.tsx"),
 };
 
 function actionIconEntries(source: string): string[] {

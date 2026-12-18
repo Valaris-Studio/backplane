@@ -29,6 +29,10 @@ const ACTIONS = [
   "dependencies_replaced",
 ] as const satisfies readonly ActivityAction[];
 
+// Each filter takes the width of its value ("Todas las acciones", "Plantilla de bucle")
+// within bounds, so no language's label is cut.
+const FILTER_TRIGGER = "w-auto min-w-[140px] max-w-[260px]";
+
 interface ActivityFiltersProps {
   filters: Filters;
   onChange: (filters: Filters) => void;
@@ -57,7 +61,7 @@ export function ActivityFiltersBar({ filters, onChange, searchInput: retainedSea
           onChange({ ...filters, entity_type: v === "all" ? undefined : (v as Filters["entity_type"]) })
         }
       >
-        <SelectTrigger className="w-40">
+        <SelectTrigger className={FILTER_TRIGGER}>
           <SelectValue placeholder={t("activity.filterByType")}>
             {filters.entity_type ? t(`activity.entityTypes.${filters.entity_type}`) : t("activity.allTypes")}
           </SelectValue>
@@ -78,7 +82,7 @@ export function ActivityFiltersBar({ filters, onChange, searchInput: retainedSea
           onChange({ ...filters, action: v === "all" ? undefined : (v as Filters["action"]) })
         }
       >
-        <SelectTrigger className="w-44">
+        <SelectTrigger className={FILTER_TRIGGER}>
           <SelectValue placeholder={t("activity.filterByAction")}>
             {filters.action ? t(`activity.actions.${filters.action}`) : t("activity.allActions")}
           </SelectValue>

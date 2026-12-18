@@ -12,7 +12,11 @@ import type { Note } from "@/types/note";
 import { useNote } from "../../api/use-note-detail";
 import { noteKeys } from "@/lib/query-keys";
 
-vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
+vi.mock("../NoteEditorMeta", () => ({ NoteOriginLine: () => null, NoteSignature: () => null, NoteFindings: () => null, NoteLinks: () => null }));
+// The history action and the author's name moved out of the meta strip into the sheet's
+// margin; they are stubbed with it so this probe still sees only the detail and the save.
+vi.mock("../NoteHistory", () => ({ NoteHistory: () => null }));
+vi.mock("@/features/members/api/use-members", () => ({ useMembers: () => ({ data: [] }) }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({ CompletionContextWarning: () => null }));
 vi.mock("@/features/sessions/components/LinkedSessionsSection", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/features/sessions/components/LinkedSessionsSection")>(),
@@ -104,7 +108,7 @@ function AuthorizedEditor({ phase, trace }: { phase: EditPhase; trace: Trace }) 
   }, [source, showEditor, trace]);
   return <>
     <button disabled={!source} onClick={() => setShowEditor(true)}>Open fetched note</button>
-    {source && showEditor ? <NoteEditor note={source} slug="acme" boardId="board-1" open={open} onOpenChange={setOpen} /> : null}
+    {source && showEditor ? <NoteEditor initialMode="edit" note={source} slug="acme" boardId="board-1" open={open} onOpenChange={setOpen} /> : null}
   </>;
 }
 

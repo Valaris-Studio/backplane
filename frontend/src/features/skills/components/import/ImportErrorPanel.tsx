@@ -241,7 +241,7 @@ function SlugForm({
             {skillName}
           </p>
         )}
-        <p id={refusalId} className="text-sm text-foreground">
+        <p id={refusalId} className="text-body text-foreground">
           {message}
         </p>
       </div>

@@ -40,9 +40,11 @@ describe("MemberList workspace.members.roles tooltip", () => {
 
     await waitFor(() => expect(screen.getByText("Owner User")).toBeInTheDocument());
 
-    const pill = screen.getByText(/owner/i, { selector: "span" });
-    const trigger = pill.closest('[role="button"]');
+    // Around plain text the tip renders one focusable element of its own (ruling 29.2).
+    const pill = screen.getByText("owner", { selector: "span" });
+    const trigger = pill.closest('[tabindex="0"]');
     expect(trigger).not.toBeNull();
+    expect(trigger!.parentElement!.querySelectorAll('[tabindex="0"], button')).toHaveLength(1);
 
     await user.hover(trigger as Element);
     const tooltip = await screen.findByRole("tooltip");

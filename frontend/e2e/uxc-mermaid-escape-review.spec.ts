@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
-import { boardPath, cardA, cardHref, cardNames, installCardNavigationFixture, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
+import { boardPath, cardA, cardHref, cardNames, cardSheetName, installCardNavigationFixture, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
 
 test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Requires synthetic built-AppShell fixture opt-in");
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -19,7 +19,7 @@ const manifestPath = process.env.BACKPLANE_E2E_UXC_CARD_ASSET_MANIFEST;
 const manifestBytes = manifestPath ? readFileSync(manifestPath) : null;
 const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head: string; tree: string; files: Record<string, string>; source_files: Record<string, string> } : null;
 const states = new Map<Page, { fixture: CardNavigationFixture; savedBefore: unknown; inputsBefore: ReturnType<typeof hashes>; productionBefore: ReturnType<typeof hashes>; observations: unknown[] }>();
-const sheet = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+const sheet = (page: Page) => page.getByRole("dialog", { name: cardSheetName(), includeHidden: true });
 const body = (page: Page) => sheet(page).locator('[contenteditable="true"]');
 const source = (page: Page) => sheet(page).locator("[data-mermaid-source]");
 const preview = (page: Page) => sheet(page).locator("[data-mermaid-preview]");

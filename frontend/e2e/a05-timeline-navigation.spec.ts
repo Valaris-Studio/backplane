@@ -82,8 +82,10 @@ async function openHistoricalCard(page: Page, locale: Locale, width: number) {
   await expect(page.getByRole("dialog", { name: historicalTitle, exact: true })).toBeVisible();
 }
 async function currentDestination(page: Page, fixture: TimelineFixture, locale: Locale, kind: Kind) {
-  if (kind === "card" || kind === "note") {
-    await expect(page.getByRole("textbox", { name: text(locale, "cards.titleLabel"), exact: true })).toHaveValue(kind === "card" ? currentTitle : currentNoteTitle);
+  if (kind === "card") {
+    await expect(page.getByRole("textbox", { name: text(locale, "cards.titleLabel"), exact: true })).toHaveValue(currentTitle);
+  } else if (kind === "note") {
+    await expect(page.getByRole("dialog").getByRole("heading", { name: currentNoteTitle, exact: true, level: 2 })).toBeVisible();
   } else {
     const dialog = page.getByRole("dialog", { name: "Hidden evidence.txt", exact: true });
     await expect(dialog.locator("pre")).toHaveText(bodyFor(resourceId));
@@ -213,7 +215,7 @@ for (const [locale, width] of [["en", 1440], ["pt-BR", 390]] as const) test.desc
     const fixture = await setup(page, locale, width);
     await page.goto(timelinePath); await ready(page, fixture, locale, sequence(9998));
     await page.getByRole("searchbox", { name: text(locale, "timeline.history.searchLabel"), exact: true }).fill(privateSearch);
-    await activate(page.getByRole("button", { name: text(locale, "timeline.history.search"), exact: true }), width);
+    await activate(page.getByRole("main").getByRole("button", { name: text(locale, "timeline.history.search"), exact: true }), width);
     await activate(page.getByRole("button").filter({ hasText: searchMatch }), width);
     await ready(page, fixture, locale); await flag(page, locale).fill(privateFlag); await openDetails(page, locale, width);
     await expect(page.getByText(text(locale, "timeline.history.reloadState"), { exact: true })).toBeVisible();
@@ -308,7 +310,9 @@ test("authorization loss has retry without rebuilding; a denied current resource
   await ready(page, fixture, "en"); await openDetails(page, "en", 1440);
   fixture.detailStatus.set(resourceId, 403);
   await details(page, "en").getByRole("link", { name: text("en", "timeline.current.resource"), exact: true }).click();
-  await expect(page.getByRole("dialog", { name: en.resources.unavailableTitle, exact: true }).getByRole("alert")).toBeVisible();
+  const unavailableStatus = page.getByRole("dialog", { name: en.resources.unavailableTitle, exact: true }).getByRole("status");
+  await expect(unavailableStatus).toBeVisible();
+  await expect(unavailableStatus).toContainText(en.resources.resourceUnavailable);
   await settled(fixture);
   expect(fixture.resourceRequests.filter((request) => request.kind === "sign" || request.kind === "body")).toEqual([]);
   await page.goBack(); await ready(page, fixture, "en"); expect(fixture.store.created).toEqual([original]);

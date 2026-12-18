@@ -77,6 +77,32 @@ describe("BudgetPanel", () => {
     });
   });
 
+  // ENCARGO 29.2 (corrected): plain words whose help opens a panel are one button, named by
+  // those words, that says it opens a dialog and holds no label and no control.
+  it("makes each budget help a named button that opens its panel, with nothing interactive inside", async () => {
+    const status: BudgetStatus = {
+      budget_usd: 10,
+      spent_usd: 15,
+      remaining_usd: 0,
+      percentage_used: 150,
+      is_exceeded: true,
+    };
+    server.use(http.get("/api/agents/agent-triggers/budget-status", () => HttpResponse.json(status)));
+
+    renderWithProviders(<BudgetPanel agentId="agent-triggers" slug="test-ws" />);
+
+    const triggers = [
+      await screen.findByRole("button", { name: "Budget exceeded" }),
+      screen.getByRole("button", { name: "Budget status" }),
+      screen.getByRole("button", { name: "Remaining" }),
+    ];
+    for (const trigger of triggers) {
+      expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger.querySelector("a[href], button, input, select, textarea, label, [tabindex]")).toBeNull();
+    }
+  });
+
   it("renders the budget.usage RichTooltip summary on the title", async () => {
     const status: BudgetStatus = {
       budget_usd: 100,
@@ -93,7 +119,7 @@ describe("BudgetPanel", () => {
 
     renderWithProviders(<BudgetPanel agentId="agent-usage" slug="ws" />);
 
-    const titleTrigger = await screen.findByText("Budget Status");
+    const titleTrigger = await screen.findByText("Budget status");
     await userEvent.hover(titleTrigger.parentElement!);
 
     await waitFor(() => {
@@ -141,6 +167,47 @@ describe("BudgetPanel", () => {
     renderWithProviders(<BudgetPanel agentId="agent-4" slug="test-ws" />);
 
     // Should not crash and should show loading state
-    expect(screen.queryByText("Budget Status")).not.toBeInTheDocument();
+    expect(screen.queryByText("Budget status")).not.toBeInTheDocument();
+  });
+});
+
+describe("BudgetPanel thresholds in words", () => {
+  function serveBudget(percentage_used: number, is_exceeded: boolean) {
+    server.use(
+      http.get("/api/agents/agent-1/budget-status", () =>
+        HttpResponse.json({
+          budget_usd: 100,
+          spent_usd: percentage_used,
+          remaining_usd: Math.max(100 - percentage_used, 0),
+          percentage_used,
+          is_exceeded,
+        } satisfies BudgetStatus),
+      ),
+    );
+  }
+
+  it("says a budget past 80% is near its limit, with the waiting lamp", async () => {
+    serveBudget(85, false);
+    renderWithProviders(<BudgetPanel agentId="agent-1" slug="test-ws" />);
+
+    const near = await screen.findByText("Near the limit");
+    expect(near.closest("[data-status]")).toHaveAttribute("data-status", "waiting");
+  });
+
+  it("says nothing about the limit below 80%", async () => {
+    serveBudget(30, false);
+    renderWithProviders(<BudgetPanel agentId="agent-1" slug="test-ws" />);
+
+    await screen.findByText("$30.00 / $100.00");
+    expect(screen.queryByText("Near the limit")).toBeNull();
+  });
+
+  it("says an exceeded budget with the failure lamp, not as near the limit", async () => {
+    serveBudget(150, true);
+    renderWithProviders(<BudgetPanel agentId="agent-1" slug="test-ws" />);
+
+    const exceeded = await screen.findByText("Budget exceeded");
+    expect(exceeded.closest("[data-status]")).toHaveAttribute("data-status", "failure");
+    expect(screen.queryByText("Near the limit")).toBeNull();
   });
 });

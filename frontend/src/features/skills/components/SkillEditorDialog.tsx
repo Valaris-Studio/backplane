@@ -151,7 +151,7 @@ export function SkillEditorDialog({
             <div className="space-y-2">
               <label
                 htmlFor="skill-editor-slug"
-                className="text-sm font-medium"
+                className="text-body font-medium"
               >
                 {t("skills.authoring.slugLabel")}
               </label>
@@ -167,7 +167,7 @@ export function SkillEditorDialog({
           <div className="space-y-2">
             <label
               htmlFor="skill-editor-skill-md"
-              className="text-sm font-medium"
+              className="text-body font-medium"
             >
               {t("skills.authoring.skillMdLabel")}
             </label>
@@ -182,7 +182,7 @@ export function SkillEditorDialog({
             <div key={index} className="space-y-2">
               <label
                 htmlFor={`skill-editor-file-path-${index}`}
-                className="text-sm font-medium"
+                className="text-body font-medium"
               >
                 {t("skills.authoring.pathLabel")}
               </label>
@@ -199,7 +199,7 @@ export function SkillEditorDialog({
               </p>
               <label
                 htmlFor={`skill-editor-file-content-${index}`}
-                className="text-sm font-medium"
+                className="text-body font-medium"
               >
                 {t("skills.authoring.fileContentLabel")}
               </label>
@@ -243,12 +243,12 @@ export function SkillEditorDialog({
             }
           />
           {alreadyExists && (
-            <p className="text-sm text-amber-600 dark:text-amber-400">
+            <p className="text-body text-waiting">
               {t("skills.authoring.alreadyExists")}
             </p>
           )}
           {errorMessage && (
-            <p className="text-sm text-destructive">{errorMessage}</p>
+            <p className="text-body text-destructive">{errorMessage}</p>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

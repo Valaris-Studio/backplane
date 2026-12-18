@@ -30,10 +30,12 @@ export function ActivityTypeFilter({
   if (entityTypes.length < 2) return null;
 
   return (
+    // One line that scrolls sideways when the column is narrow: wrapped chips read as a
+    // stray second heading.
     <div
       role="group"
       aria-label={t("dashboard.activityFilter.label")}
-      className="mb-4 flex flex-wrap items-center gap-1"
+      className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <Chip
         testId="activity-type-chip-all"
@@ -49,7 +51,8 @@ export function ActivityTypeFilter({
           // Clicking the active chip clears it — the chip is the only affordance
           // in reach once a filter is on.
           onClick={() => onSelect(selected === entityType ? null : entityType)}
-          label={t(`activity.entityTypes.${entityType}`)}
+          // The feed can carry a type newer than this catalog: its own name beats a raw key.
+          label={t(`activity.entityTypes.${entityType}`, { defaultValue: entityType })}
         />
       ))}
     </div>
@@ -71,11 +74,12 @@ function Chip({ testId, active, onClick, label }: ChipProps) {
       data-activity-type-chip=""
       aria-pressed={active}
       onClick={onClick}
+      // Selection reads by weight and a 3:1 boundary, never by hue alone.
       className={cn(
-        "rounded-full border px-2 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider transition-colors",
+        "inline-flex h-[28px] pointer-coarse:h-[44px] cursor-pointer items-center rounded-sm px-[10px] text-[12.5px] whitespace-nowrap transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         active
-          ? "border-primary/40 bg-primary/15 text-primary"
-          : "border-border/60 bg-transparent text-muted-foreground hover:bg-muted/40",
+          ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+          : "font-medium text-ink-2 hover:bg-surface-1 hover:text-foreground",
       )}
     >
       {label}

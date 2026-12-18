@@ -139,13 +139,32 @@ describe("PromptHighlightPreview", () => {
 
     // Asserting the class STRINGS (not just that some token utility appears
     // somewhere in the file) is what makes a kind→colour swap falsifiable.
-    expect(classOf("{{.BoardID}}")).toContain("bg-primary");
-    expect(classOf("<<KNOWN>>")).toContain("bg-muted");
-    expect(classOf("<<MISSING>>")).toContain("bg-destructive");
+    // Syntax categories are not states: known variables take the cool series
+    // and ink families; only an unknown one takes the failure tint.
+    expect(classOf("{{.BoardID}}")).toContain("bg-series-1");
+    expect(classOf("<<KNOWN>>")).toContain("bg-surface-2");
+    expect(classOf("<<MISSING>>")).toContain("bg-failure-soft");
     // A danger colour that also reads as "fine" would defeat the whole point.
-    expect(classOf("<<MISSING>>")).not.toContain("bg-muted");
-    expect(classOf("<<KNOWN>>")).not.toContain("bg-destructive");
-    expect(classOf("{{.BoardID}}")).not.toContain("bg-destructive");
+    expect(classOf("<<MISSING>>")).not.toContain("bg-surface-2");
+    expect(classOf("<<KNOWN>>")).not.toContain("bg-failure-soft");
+    expect(classOf("{{.BoardID}}")).not.toContain("bg-failure-soft");
+    // "Live" green means a state elsewhere in the product; a variable is never live.
+    for (const token of ["{{.BoardID}}", "<<KNOWN>>", "<<MISSING>>"]) {
+      expect(classOf(token)).not.toMatch(/\b(?:bg|text)-(?:primary|live|success)\b/);
+    }
+  });
+
+  it("tells an unknown variable apart without colour: a wavy underline, and not the known runner's weight", () => {
+    const { container } = render(
+      <PromptHighlightPreview text="{{.BoardID}} <<KNOWN>> <<MISSING>>" slots={["KNOWN"]} runnerVars={RUNNER_VARS} />,
+    );
+    const classOf = (token: string) =>
+      marks(container).find((m) => m.textContent === token)?.className ?? "";
+
+    expect(classOf("<<MISSING>>")).toMatch(/\bunderline\b/);
+    expect(classOf("<<MISSING>>")).toMatch(/\bdecoration-wavy\b/);
+    expect(classOf("<<KNOWN>>")).not.toMatch(/\bunderline\b/);
+    expect(classOf("{{.BoardID}}")).toMatch(/\bfont-semibold\b/);
   });
 
   it("colours only through semantic tokens — no hex or rgb literals in the module", () => {
@@ -157,9 +176,9 @@ describe("PromptHighlightPreview", () => {
       "utf8",
     );
 
-    expect(source).toMatch(/bg-primary/);
-    expect(source).toMatch(/bg-muted/);
-    expect(source).toMatch(/bg-destructive/);
+    expect(source).toMatch(/bg-series-1/);
+    expect(source).toMatch(/bg-surface-2/);
+    expect(source).toMatch(/bg-failure-soft/);
     expect(source).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
     expect(source).not.toMatch(/\brgba?\(/);
   });

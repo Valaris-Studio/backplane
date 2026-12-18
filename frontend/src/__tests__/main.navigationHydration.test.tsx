@@ -99,10 +99,25 @@ function serve(holdIdentity: boolean) {
   return traffic;
 }
 
-async function mount() {
+async function mountReading() {
   const container = document.createElement("div"); container.id = "root"; document.body.append(container);
   window.history.replaceState({ idx: 0, key: "hydration-origin", usr: null }, "", path);
   await act(async () => { await import("../main"); });
+  await screen.findByRole("heading", { name: note.title });
+  expect(screen.getByRole("main")).toBeVisible();
+}
+
+function expectReadingView() {
+  expect.soft(screen.getByRole("heading", { name: note.title })).toBeVisible();
+  // The body shows in the reading view (and in the list's preview behind it).
+  expect.soft(screen.getAllByText("Persisted authorized note body.").length).toBeGreaterThan(0);
+  expect.soft(document.querySelector('[contenteditable="true"]')).toBeNull();
+}
+
+async function mount() {
+  await mountReading();
+  // The deep-linked note opens for reading; the dirty-draft cases start from its editor.
+  fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
   const title = await screen.findByDisplayValue(note.title);
   expect(screen.getByRole("main")).toBeVisible();
   expect(screen.getByRole("button", { name: "Toggle sidebar" })).toBeVisible();
@@ -133,6 +148,26 @@ afterEach(async () => {
 });
 
 describe("initial identity hydration in the actual note application", () => {
+  it("keeps a note open for reading when a delayed first /me identifies the same authenticated owner", async () => {
+    const traffic = serve(true);
+    await mountReading();
+    const client = owned.clients[0]!;
+    await waitFor(() => expect(screen.getAllByText("Persisted authorized note body.").length).toBeGreaterThan(0));
+    expect(client.getQueryData(meKeys.me())).toBeUndefined();
+    expect(traffic.reads).toContain("/api/workspaces/hydration/notes/hydration-note");
+    const before = { href: location.href, state: structuredClone(history.state) };
+
+    await act(async () => { releaseIdentity(); });
+    await waitFor(() => expect(client.getQueryData(meKeys.me())).toEqual(owner));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(traffic.identityReturned).toBe(1);
+    expect(traffic.unexpected).toEqual([]);
+    expect(traffic.writes).toEqual([]);
+    expect({ href: location.href, state: history.state }).toEqual(before);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expectReadingView();
+  });
+
   it("retains a dirty authorized note when a delayed first /me identifies the same authenticated owner", async () => {
     const traffic = serve(true);
     const title = await mount();

@@ -1,11 +1,18 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useCollectionView } from "@/components/collection";
 import type { FilterOption, SortOption } from "@/components/collection";
 import { extractPlainText } from "@/lib/text-utils";
 import type { Card, Column, Priority, CardType } from "@/types/kanban";
+import {
+  doneColumnIdsOf,
+  isCardBlocked,
+  isCardExecuting,
+  isCardMine,
+  isCardOverdue,
+} from "../utils/card-signals";
 
 /**
  * Board-level sort identifiers.
@@ -48,6 +55,21 @@ const PRIORITY_RANK: Record<Priority, number> = {
 interface UseBoardFiltersInput {
   boardId: string;
   columns: Column[];
+  // "Mine" = the signed-in person is a participant in any role. Unknown until
+  // /me answers, during which "mine" matches nothing.
+  currentUserId?: string | null;
+}
+
+export type QuickFilterId = "blocked" | "overdue" | "mine" | "pendingApproval";
+
+// Board-wide figures (never narrowed by the active filters), so the status
+// sentence and the quick-filter chips always describe the whole board.
+export interface QuickCounts {
+  blocked: number;
+  overdue: number;
+  mine: number;
+  pendingApproval: number;
+  executing: number;
 }
 
 interface AssigneeOption {
@@ -75,6 +97,24 @@ interface UseBoardFiltersOutput {
   labelOptions: string[];
   /** Participant users present on at least one card — feeds the assignee chip. */
   assigneeOptions: AssigneeOption[];
+  quickCounts: QuickCounts;
+  /** Clears every filter and the search, then applies exactly one filter. */
+  showOnly: (filterId: string, value: unknown) => void;
+  /** The filters and search `showOnly` replaced, while its result is still on screen. */
+  previousFilters: { restore: () => void } | null;
+}
+
+interface RestorePoint {
+  filterValues: Record<string, unknown>;
+  search: string;
+  appliedSignature: string;
+}
+
+function filterSignature(filterValues: Record<string, unknown>, search: string): string {
+  const ordered = Object.keys(filterValues)
+    .sort()
+    .map((id) => [id, filterValues[id]]);
+  return JSON.stringify([ordered, search]);
 }
 
 function compareNullableStringDesc(a: string | null, b: string | null): number {
@@ -88,6 +128,7 @@ function compareNullableStringDesc(a: string | null, b: string | null): number {
 export function useBoardFilters({
   boardId,
   columns,
+  currentUserId = null,
 }: UseBoardFiltersInput): UseBoardFiltersOutput {
   const flatCards = useMemo<Card[]>(() => {
     const out: Card[] = [];
@@ -158,6 +199,14 @@ export function useBoardFilters({
     [],
   );
 
+  // Keyed by the done-column ids, not the columns array: every card move hands
+  // in a new columns array, and a fresh filter list would refilter the board.
+  const doneColumnKey = [...doneColumnIdsOf(columns)].sort().join(",");
+  const doneColumnIds = useMemo(
+    () => new Set(doneColumnKey ? doneColumnKey.split(",") : []),
+    [doneColumnKey],
+  );
+
   const filters = useMemo<FilterOption<Card>[]>(
     () => [
       {
@@ -220,8 +269,26 @@ export function useBoardFilters({
         defaultValue: false,
         predicate: (c, value) => (value ? c.has_pending_approval === true : true),
       },
+      {
+        id: "blocked",
+        label: "kanban.board.quickFilters.blocked",
+        defaultValue: false,
+        predicate: (c, value) => (value ? isCardBlocked(c) : true),
+      },
+      {
+        id: "overdue",
+        label: "kanban.board.quickFilters.overdue",
+        defaultValue: false,
+        predicate: (c, value) => (value ? isCardOverdue(c, doneColumnIds.has(c.column_id)) : true),
+      },
+      {
+        id: "mine",
+        label: "kanban.board.quickFilters.mine",
+        defaultValue: false,
+        predicate: (c, value) => (value ? isCardMine(c, currentUserId) : true),
+      },
     ],
-    [],
+    [doneColumnIds, currentUserId],
   );
 
   // Stable identity: useCollectionView's visibleItems memo lists searchFields
@@ -298,6 +365,60 @@ export function useBoardFilters({
     return out;
   }, [columns, view.visibleItems]);
 
+  const quickCounts = useMemo<QuickCounts>(() => {
+    const counts: QuickCounts = { blocked: 0, overdue: 0, mine: 0, pendingApproval: 0, executing: 0 };
+    const now = new Date();
+    for (const card of flatCards) {
+      if (isCardBlocked(card)) counts.blocked += 1;
+      if (isCardOverdue(card, doneColumnIds.has(card.column_id), now)) counts.overdue += 1;
+      if (isCardMine(card, currentUserId)) counts.mine += 1;
+      if (card.has_pending_approval === true) counts.pendingApproval += 1;
+      if (isCardExecuting(card)) counts.executing += 1;
+    }
+    return counts;
+  }, [flatCards, doneColumnIds, currentUserId]);
+
+  const { resetFilters, setFilterValue, setSearch, filterValues, search, filters: filterOptions } = view.controls;
+  const [restorePoint, setRestorePoint] = useState<RestorePoint | null>(null);
+
+  const showOnly = useCallback(
+    (filterId: string, value: unknown) => {
+      const replacedSomething =
+        search.trim().length > 0 ||
+        filterOptions.some((filter) => {
+          const current = filterValues[filter.id];
+          return filter.isActive ? filter.isActive(current) : current !== filter.defaultValue;
+        });
+      const applied: Record<string, unknown> = {};
+      for (const filter of filterOptions) applied[filter.id] = filter.defaultValue;
+      applied[filterId] = value;
+      setRestorePoint(
+        replacedSomething
+          ? { filterValues, search, appliedSignature: filterSignature(applied, "") }
+          : null,
+      );
+      resetFilters();
+      setFilterValue(filterId, value);
+    },
+    [resetFilters, setFilterValue, search, filterOptions, filterValues],
+  );
+
+  // Offered only while the board still shows the clause's own result; once
+  // the person changes a filter or the search, there is nothing to go back to.
+  const isShowingClauseResult =
+    restorePoint !== null && restorePoint.appliedSignature === filterSignature(filterValues, search);
+
+  const previousFilters = useMemo(() => {
+    if (!restorePoint || !isShowingClauseResult) return null;
+    return {
+      restore: () => {
+        for (const [id, value] of Object.entries(restorePoint.filterValues)) setFilterValue(id, value);
+        setSearch(restorePoint.search);
+        setRestorePoint(null);
+      },
+    };
+  }, [restorePoint, isShowingClauseResult, setFilterValue, setSearch]);
+
   return {
     filteredColumns,
     totalCount: view.totalCount,
@@ -307,5 +428,8 @@ export function useBoardFilters({
     columnCounts,
     labelOptions,
     assigneeOptions,
+    quickCounts,
+    showOnly,
+    previousFilters,
   };
 }

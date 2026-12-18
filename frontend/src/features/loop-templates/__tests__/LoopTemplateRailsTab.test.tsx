@@ -100,6 +100,20 @@ beforeEach(() => {
 });
 
 describe("LoopTemplateRailsTab", () => {
+  it("keeps each rail's label on its field and puts the rail's help beside the label", async () => {
+    serve(detail());
+    renderTab();
+
+    await screen.findByTestId("loop-template-rails-tab");
+    expect(screen.getByLabelText("max_iterations")).toBe(
+      screen.getByTestId("loop-template-rail-max_iterations"),
+    );
+    const help = screen.getByRole("button", { name: "More about max_iterations" });
+    expect(help).toHaveAttribute("aria-haspopup", "dialog");
+    // One click must not both open the help and move focus to the field.
+    expect(help.closest("label")).toBeNull();
+  });
+
   it("renders every numeric and enum rail with its current value", async () => {
     serve(detail());
     renderTab();

@@ -137,12 +137,18 @@ export function createMentionSuggestionPlugin(
     view() {
       let wasActive = false;
       return {
-        update: (view) => {
+        update: (view, previousState) => {
           const next = mentionPluginKey.getState(view.state);
           if (!next) return;
           const isActive = next.active && view.hasFocus();
 
           if (isActive && next.range) {
+            // React reapplies editor options when the picker renders. Notifying it
+            // again for that same token would start another render.
+            const previous = mentionPluginKey.getState(previousState);
+            if (wasActive && previous?.query === next.query &&
+              previous.range?.from === next.range.from && previous.range.to === next.range.to &&
+              previousState.doc === view.state.doc) return;
             activeRange = next.range;
             const props = buildProps(view, next.range, next.query);
             if (!wasActive) renderer.onStart(props);

@@ -4,7 +4,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ListFilter, Lock } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,7 @@ import { PeriodTotals } from "./PeriodTotals";
 import { SessionsTabs } from "./SessionsTabs";
 import { CompanionGate } from "./CompanionGate";
 import { NoActiveComputerNotice } from "./GetCompanion";
-import { HidePromptsToggle } from "./HidePromptsToggle";
+import { SessionsHeadActions } from "./HidePromptsToggle";
 import { PeriodPicker, SessionsFilterBar, SortSelect, type AgentOption } from "./SessionsFilterBar";
 import { SessionsTable } from "./SessionsTable";
 import { FirstRunState, LoadErrorState, SessionListSkeleton } from "./SessionStates";
@@ -41,13 +40,7 @@ export function MySessionsPage() {
       <PageHeader
         title={t("sessions.title")}
         titleRef={heading}
-        description={
-          <span className="inline-flex items-center gap-1.5">
-            <Lock aria-hidden className="size-3.5 shrink-0" />
-            {t("sessions.description")}
-          </span>
-        }
-        actions={<HidePromptsToggle />}
+        actions={<SessionsHeadActions />}
       />
       <CompanionGate>
         <SessionsTabs />
@@ -206,7 +199,6 @@ function SessionsList({ heading }: { heading: RefObject<HTMLHeadingElement | nul
   } else if (subagentsOnly) {
     body = (
       <EmptyState
-        icon={ListFilter}
         title={t("sessions.noMatch.title")}
         description={t("sessions.noMatch.subagentsOnly")}
         action={
@@ -232,9 +224,9 @@ function SessionsList({ heading }: { heading: RefObject<HTMLHeadingElement | nul
     );
   } else {
     body = (
-      <section className="overflow-hidden rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] shadow-panel">
+      <section className="min-w-0">
         <SessionsTable slug={slug} groups={groups} now={now} />
-        <footer className="flex items-center justify-between gap-3 border-t border-border bg-[color:var(--color-surface-2)] px-[var(--card-padding)] py-2.5 text-[0.85rem] text-muted-foreground">
+        <footer className="flex flex-wrap items-center justify-between gap-3 py-3 text-[13px] text-ink-2">
           <p aria-live="polite">
             {summary.data && !totalsPartial.filters && !totalsPartial.agent
               ? t("sessions.list.showingOf", { shown: shown.length, count: summary.data.session_count, period: periodPhrase })
@@ -306,11 +298,10 @@ function NoMatchState({ slug, filters, agents, periodPhrase, onClear, onWiden, o
 
   return (
     <EmptyState
-      icon={ListFilter}
       title={t("sessions.noMatch.title")}
       description={description}
       action={
-        <div className="flex flex-wrap items-center justify-center gap-2">
+        <div className="flex flex-wrap items-center gap-[8px]">
           {parts.length ? (
             <Button variant="outline" onClick={onClear}>
               {t("sessions.noMatch.clear")}

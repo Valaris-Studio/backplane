@@ -28,7 +28,7 @@ function renderRunnerConsole(initialPath: string) {
 describe("RunnerLayout (Runner Console shell)", () => {
   it("renders a tab nav with the four consolidated runner-console tabs", () => {
     renderRunnerConsole("/acme/runner/overview");
-    const nav = screen.getByRole("navigation");
+    const nav = screen.getByRole("navigation", { name: "Runner console sections" });
     // Redesign: 6 tabs collapsed to 4. Roles+Prompts folded into Pipeline
     // (role nodes open their lifecycle + prompts); Teams folded into Runners
     // (per-runner inline role binding); Activity promoted to first-class.
@@ -44,7 +44,7 @@ describe("RunnerLayout (Runner Console shell)", () => {
 
   it("links each tab to its /:slug/runner/* sub-route", () => {
     renderRunnerConsole("/acme/runner/overview");
-    const nav = screen.getByRole("navigation");
+    const nav = screen.getByRole("navigation", { name: "Runner console sections" });
     expect(within(nav).getByRole("link", { name: /overview/i })).toHaveAttribute(
       "href",
       "/acme/runner/overview",
@@ -57,7 +57,7 @@ describe("RunnerLayout (Runner Console shell)", () => {
 
   it("carries a Loops tab immediately after Pipeline", () => {
     renderRunnerConsole("/acme/runner/overview");
-    const nav = screen.getByRole("navigation");
+    const nav = screen.getByRole("navigation", { name: "Runner console sections" });
     const loops = within(nav).getByRole("link", { name: /loops/i });
     expect(loops).toHaveAttribute("href", "/acme/runner/loops");
 
@@ -78,7 +78,7 @@ describe("RunnerLayout (Runner Console shell)", () => {
   it("marks the Loops tab active on its own route", () => {
     renderRunnerConsole("/acme/runner/loops");
     expect(screen.getByText("loops-tab-body")).toBeInTheDocument();
-    const nav = screen.getByRole("navigation");
+    const nav = screen.getByRole("navigation", { name: "Runner console sections" });
     // The active tab drops the muted class the inactive ones carry.
     expect(
       within(nav).getByRole("link", { name: /loops/i }).className,

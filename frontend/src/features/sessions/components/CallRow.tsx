@@ -5,7 +5,6 @@ import { useReaderValue } from "../hooks/use-find-navigation";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  AlertCircle,
   Check,
   Copy,
   FilePen,
@@ -18,6 +17,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
@@ -30,16 +30,18 @@ import { formatBytes, formatClock } from "../utils/format";
 import { presentArgs } from "../utils/presenter";
 import { CallContentText } from "./PromptText";
 import { SessionCallContent } from "./SessionCallContent";
+import { LinePlaceholders } from "./SessionStates";
 import { WithheldChip } from "./WithheldChip";
 import { WorkChip } from "./WorkChip";
 
 type KindTone = "tool" | "file" | "work" | "error";
 
+// Call kinds are not states: they read by icon and ink weight. Only a failed call is lit.
 const TONE_COLOR: Record<KindTone, string> = {
-  tool: "var(--color-kind-tool)",
-  file: "var(--color-kind-file)",
-  work: "var(--color-kind-work)",
-  error: "var(--color-kind-error)",
+  tool: "var(--color-ink-2)",
+  file: "var(--color-ink-2)",
+  work: "var(--color-foreground)",
+  error: "var(--color-failure)",
 };
 
 const TOOL_ICONS: [RegExp, LucideIcon, KindTone][] = [
@@ -71,7 +73,7 @@ function withheldBytes(item: SessionCallItem, field: WithheldField): number | nu
   return entry ? entry.bytes : undefined;
 }
 
-const ARGS_CLASSES = "min-w-0 truncate font-mono text-[0.82rem] text-muted-foreground";
+const ARGS_CLASSES = "min-w-0 truncate font-mono text-xs text-muted-foreground";
 
 function CallArguments({ toolName, args }: { toolName: string | null; args: string }) {
   const promptsHidden = usePromptsHidden();
@@ -116,7 +118,7 @@ export function CallRow({ slug, sessionId, item, evidenceProvenance }: CallRowPr
 
   return (
     <li data-call-row="" data-call-key={item.key} id={`session-call-${item.key}`} tabIndex={-1}>
-      {evidenceProvenance ? <div className="mb-1.5 grid gap-0.5 text-[0.8rem] text-muted-foreground">
+      {evidenceProvenance ? <div className="mb-1.5 grid gap-0.5 text-[13px] text-ink-2">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           <time dateTime={item.started_at} className="tabular-nums">{formatClock(item.started_at)}</time>
           <span className="font-semibold">{t(`sessions.evidence.${evidenceProvenance}`)}</span>
@@ -125,8 +127,7 @@ export function CallRow({ slug, sessionId, item, evidenceProvenance }: CallRowPr
       </div> : null}
       <div
         className={cn(
-          "-mx-2 grid grid-cols-[1.6rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[var(--radius-cap)] px-2 py-1 text-[0.89rem] transition-colors duration-150 hover:bg-accent/75",
-          failed && "bg-[color:color-mix(in_oklab,var(--color-error)_6%,transparent)] hover:bg-[color:color-mix(in_oklab,var(--color-error)_10%,transparent)]",
+          "-mx-2 grid grid-cols-[1.6rem_minmax(0,1fr)_auto] items-center gap-x-2.5 rounded-[var(--radius-cap)] px-2 py-1 text-small transition-colors duration-150 ease-out hover:bg-surface-1",
         )}
       >
         <KindIcon Icon={Icon} tone={tone} />
@@ -156,7 +157,7 @@ export function CallRow({ slug, sessionId, item, evidenceProvenance }: CallRowPr
             <WorkChip key={`${ref.workspace_id}-${ref.entity_type}-${ref.entity_id}-${ref.relation}`} slug={slug} work={ref} className="shrink" />
           ))}
         </div>
-        <div className="flex items-center gap-3 whitespace-nowrap text-[0.8rem] text-muted-foreground">
+        <div className="flex items-center gap-3 whitespace-nowrap text-[13px] text-ink-2">
           {/* Expanded, the panel states the output once; the row stays quiet. */}
           {expanded ? null : item.output === "withheld" ? (
             <WithheldChip
@@ -173,7 +174,7 @@ export function CallRow({ slug, sessionId, item, evidenceProvenance }: CallRowPr
               className="max-md:hidden"
             />
           ) : null}
-          {item.duration_ms !== null ? <span className="tabular-nums">{formatCallDuration(item.duration_ms)}</span> : null}
+          {item.duration_ms !== null ? <span className="font-data text-xs">{formatCallDuration(item.duration_ms)}</span> : null}
           <CallOutcome item={item} />
         </div>
       </div>
@@ -190,13 +191,13 @@ function CallOutcome({ item }: { item: SessionCallItem }) {
         <Check
           role="img"
           aria-label={t("sessions.timeline.outcome.succeeded")}
-          className="size-3.5 text-[color:var(--color-success-foreground)]"
+          className="size-3.5 text-ink-2"
         />
       );
     case "failed":
       return (
-        <span className="inline-flex items-center gap-1 font-bold text-[color:var(--color-error-ink)]">
-          <AlertCircle aria-hidden className="size-3.5" />
+        <span className="inline-flex items-center gap-1.5 font-semibold text-failure">
+          <Lamp kind="failure" />
           {item.exit_code !== null
             ? t("sessions.timeline.outcome.exit", { code: item.exit_code })
             : t("sessions.timeline.outcome.failed")}
@@ -233,23 +234,23 @@ function CallDetailPanel({ id, slug, sessionId, item }: CallDetailPanelProps) {
   return (
     <div
       id={id}
-      className="mb-2 ml-[2.1rem] mt-1 grid gap-2 rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-2)] px-3 py-2.5 text-[0.84rem]"
+      className="mt-1 mb-2 ml-[2.1rem] grid gap-2 border-l border-control py-1 pl-3.5 text-[13.5px]"
     >
       {detail.isPending ? (
-        <p className="text-muted-foreground">{t("sessions.timeline.detail.loading")}</p>
+        <LinePlaceholders label={t("sessions.timeline.detail.loading")} />
       ) : detail.isError ? (
-        <p className="text-muted-foreground">{t("sessions.timeline.detail.loadError")}</p>
+        <p className="text-failure">{t("sessions.timeline.detail.loadError")}</p>
       ) : null}
       <dl className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-x-3 gap-y-1.5">
         {error ? (
           <>
-            <dt className="text-[0.78rem] font-semibold text-muted-foreground">{t("sessions.timeline.detail.error")}</dt>
-            <dd className="whitespace-pre-wrap break-words font-mono text-[0.8rem] text-[color:var(--color-error-ink)]">
+            <dt className="text-xs font-semibold text-ink-2">{t("sessions.timeline.detail.error")}</dt>
+            <dd className="whitespace-pre-wrap break-words font-mono text-[13px] text-failure">
               <CallContentText text={error} />
             </dd>
           </>
         ) : null}
-        <dt className="text-[0.78rem] font-semibold text-muted-foreground">{t("sessions.timeline.detail.output")}</dt>
+        <dt className="text-xs font-semibold text-ink-2">{t("sessions.timeline.detail.output")}</dt>
         <dd className="min-w-0">
           {item.output === "withheld" ? (
             <span className="flex flex-wrap items-center gap-2 text-muted-foreground">
@@ -266,7 +267,7 @@ function CallDetailPanel({ id, slug, sessionId, item }: CallDetailPanelProps) {
             <span className="text-muted-foreground">{t("sessions.timeline.detail.noOutput")}</span>
           ) : shownOutput ? (
             <div className="grid gap-1.5">
-              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-cap)] bg-card p-2 font-mono text-[0.8rem] leading-relaxed">
+              <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-cap)] bg-surface-1 p-2.5 font-mono text-[13px] leading-relaxed">
                 <CallContentText text={shownOutput} />
               </pre>
               <div className="flex items-center gap-3">
@@ -282,7 +283,7 @@ function CallDetailPanel({ id, slug, sessionId, item }: CallDetailPanelProps) {
                 </Button>
                 )}
                 {shownOutput !== output ? (
-                  <span className="text-[0.78rem] text-muted-foreground">{t("sessions.timeline.detail.truncated")}</span>
+                  <span className="text-xs text-ink-2">{t("sessions.timeline.detail.truncated")}</span>
                 ) : null}
               </div>
             </div>
@@ -290,8 +291,8 @@ function CallDetailPanel({ id, slug, sessionId, item }: CallDetailPanelProps) {
         </dd>
         {item.call_id ? (
           <>
-            <dt className="text-[0.78rem] font-semibold text-muted-foreground">{t("sessions.timeline.detail.callId")}</dt>
-            <dd className="truncate font-mono text-[0.8rem]">{item.call_id}</dd>
+            <dt className="text-xs font-semibold text-ink-2">{t("sessions.timeline.detail.callId")}</dt>
+            <dd className="truncate font-mono text-xs">{item.call_id}</dd>
           </>
         ) : null}
       </dl>

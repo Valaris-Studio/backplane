@@ -11,16 +11,9 @@ import {
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 
-// Owner visual validation (2026-08-04) produced three contracts on the step
-// CARD. The rail refactor replaced the cards with pills, so the two that are
-// about meaning rather than card geometry carry over here:
-// - the done state is UNMISTAKABLE — a green check that stays green in both
-//   themes, and each state is visually distinct from the others;
-// - exactly one status marker per step, so the celebration can never tween a
-//   stale node.
-// The third (an icon tile straddling the card edge, skip folded inline beside
-// the toggle) died with the card: a pill carries no controls and no overhang.
-// Nested-button safety is re-pinned on the modal, where skip now lives.
+// The done state stays unmistakable, now in words: each row states its step with
+// one lamp and one word, and no state is told by a tinted box. Each row carries a
+// single control; skip and revisit live in the step's modal.
 import { OnboardingChecklist } from "../OnboardingChecklist";
 
 const SLUG = "acme";
@@ -121,8 +114,8 @@ function stepEl(container: HTMLElement, id: string) {
   )!;
 }
 
-function statusIcon(step: HTMLElement) {
-  return step.querySelector<SVGElement>("[data-step-status-icon]")!;
+function statusOf(step: HTMLElement) {
+  return step.querySelector<HTMLElement>("[data-step-status]")!;
 }
 
 function modalEl() {
@@ -159,7 +152,7 @@ function installMixedWorkspace() {
 }
 
 describe("OnboardingChecklist — unmistakable done state", () => {
-  it("marks a done step with a green check that is theme-independent", async () => {
+  it("marks a done step with the done lamp and the word", async () => {
     installMixedWorkspace();
     const { container } = renderChecklist();
 
@@ -169,13 +162,8 @@ describe("OnboardingChecklist — unmistakable done state", () => {
       expect(boardStep.getAttribute("data-step-state")).toBe("done"),
     );
 
-    const iconClass = statusIcon(boardStep).getAttribute("class")!;
-    // --color-success-foreground is a foreground-ON-TINTED-BG pairing token:
-    // near-black green in light mode, so it rendered gray on the untinted
-    // pill. --color-success is the standalone-glyph green and is NOT
-    // overridden per theme, so it stays green in light AND dark.
-    expect(iconClass).toContain("var(--color-success)");
-    expect(iconClass).not.toContain("success-foreground");
+    expect(statusOf(boardStep)).toHaveTextContent("Done");
+    expect(statusOf(boardStep).querySelector('[data-lamp="done"]')).not.toBeNull();
   });
 
   it("mounts exactly one status marker per step, in every state", async () => {
@@ -191,13 +179,12 @@ describe("OnboardingChecklist — unmistakable done state", () => {
     );
     await skipStep(user, container, "notes");
 
-    // Two markers would mean two elements racing for statusIconRef, and the
-    // celebration could tween the unmounted one.
     for (const id of STEP_IDS) {
       expect(
-        stepEl(container, id).querySelectorAll("[data-step-status-icon]"),
+        stepEl(container, id).querySelectorAll("[data-step-status]"),
         `step "${id}" has more than one status marker`,
       ).toHaveLength(1);
+      expect(stepEl(container, id).querySelectorAll("[data-lamp]")).toHaveLength(1);
     }
   });
 
@@ -212,7 +199,7 @@ describe("OnboardingChecklist — unmistakable done state", () => {
       expect(boardStep.getAttribute("data-step-state")).toBe("done"),
     );
 
-    // The pill has no room for a word, so "Done" lives in the modal header.
+    // The modal names the state too, since it opens over the row.
     await user.click(within(boardStep).getByRole("button"));
     expect(within(modalEl()).getByText("Done")).toBeInTheDocument();
     await user.keyboard("{Escape}");
@@ -223,41 +210,31 @@ describe("OnboardingChecklist — unmistakable done state", () => {
     expect(within(modalEl()).queryByText("Done")).toBeNull();
   });
 
-  it("tints the done pill with success, keeps skipped muted and empty inviting", async () => {
+  it("fills no step: the state lives in the lamp and the word, never in a tinted box", async () => {
     installMixedWorkspace();
     const user = userEvent.setup();
     const { container } = renderChecklist();
 
     await screen.findByRole("button", { name: /Board/ });
-    const boardStep = stepEl(container, "board");
     await waitFor(() =>
-      expect(boardStep.getAttribute("data-step-state")).toBe("done"),
+      expect(stepEl(container, "board").getAttribute("data-step-state")).toBe("done"),
     );
     await skipStep(user, container, "notes");
 
-    const pillClass = (id: string) =>
-      within(stepEl(container, id)).getByRole("button").className;
-    const doneClass = pillClass("board");
-    const skippedClass = pillClass("notes");
-    const emptyClass = pillClass("members");
-
-    // Done reads as success, not as "another gray pill".
-    expect(doneClass).toContain("success");
-    expect(skippedClass).not.toContain("success");
-    expect(emptyClass).not.toContain("success");
-
-    // Skipped stays deliberately quiet; empty stays the inviting primary tint
-    // (members is the first unresolved step here, so it also reads as active).
-    expect(skippedClass).toContain("muted");
-    expect(emptyClass).toContain("primary");
-
-    // The three states are visually distinct from one another.
-    expect(new Set([doneClass, skippedClass, emptyClass]).size).toBe(3);
+    for (const id of STEP_IDS) {
+      const row = stepEl(container, id);
+      for (const element of [row, within(row).getByRole("button")]) {
+        expect(element.className, `step "${id}"`).not.toMatch(/\bbg-|success|\brounded-\[var\(--radius-cap\)\]/);
+      }
+    }
+    expect(new Set(["board", "notes", "members"].map((id) => statusOf(stepEl(container, id)).textContent))).toEqual(
+      new Set(["Done", "Skipped", "Pending"]),
+    );
   });
 });
 
-describe("OnboardingChecklist — the rail pill carries no nested controls", () => {
-  it("keeps every pill a single button with no button nested inside it", async () => {
+describe("OnboardingChecklist — each row carries one control", () => {
+  it("keeps every row a single button with no button nested inside it", async () => {
     installWorkspaceHandlers();
     const { container } = renderChecklist();
 
@@ -265,7 +242,7 @@ describe("OnboardingChecklist — the rail pill carries no nested controls", () 
 
     for (const id of STEP_IDS) {
       const step = stepEl(container, id);
-      // One control per step: the pill itself. Skip/revisit moved to the
+      // One control per step: the row's action. Skip/revisit live in the
       // modal, so the old "skip nested in the toggle" hazard cannot recur.
       expect(
         within(step).getAllByRole("button"),
@@ -276,6 +253,10 @@ describe("OnboardingChecklist — the rail pill carries no nested controls", () 
         `step "${id}" has a nested button`,
       ).toBe(0);
       expect(within(step).queryByText("Skip")).toBeNull();
+      // Accessibility review F14: the row's action is 44px tall to a finger.
+      expect(within(step).getByRole("button").className).toContain("pointer-coarse:min-h-[44px]");
+      // "Ver" is one short word: the target is 44px wide as well.
+      expect(within(step).getByRole("button").className).toContain("pointer-coarse:min-w-[44px]");
     }
   });
 

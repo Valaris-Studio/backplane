@@ -38,7 +38,7 @@ export function ConnectGitHubButton({
   }
 
   const button = (
-    <Button onClick={handleClick} disabled={disabled || !oauthConfigured}>
+    <Button variant="outline" onClick={handleClick} disabled={disabled || !oauthConfigured}>
       <Github className="h-4 w-4" />
       {t("integrations.connectGitHub")}
     </Button>

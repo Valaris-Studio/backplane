@@ -1,57 +1,40 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Suspense, useMemo, useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { Outlet } from "react-router-dom";
 import { ChevronDown, Menu } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RouteFallback } from "@/components/layout/RouteFallback";
 import { TocSidebar } from "@/pages/documentation/shell/TocSidebar";
+import { useCurrentDocumentationSlug } from "@/pages/documentation/use-current-documentation-slug";
 import { useDocumentationCopy } from "@/pages/documentation/use-documentation-copy";
-import { useDocsBasePath } from "@/pages/documentation/use-docs-base-path";
 
 const DESKTOP_BREAKPOINT = "(min-width: 1024px)";
 
+// The documentation frame, shared by the workspace route (inside the app
+// shell, which owns the main landmark) and the standalone one. The landing
+// carries the page title; a section's own paper carries its title.
 export function DocumentationPage() {
   const isDesktop = useMediaQuery(DESKTOP_BREAKPOINT);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const basePath = useDocsBasePath();
   const { copy } = useDocumentationCopy();
-  const { pathname } = useLocation();
-
-  const currentSlug = useMemo(() => {
-    if (pathname === basePath || pathname === `${basePath}/`) return undefined;
-    const remainder = pathname.replace(`${basePath}/`, "");
-    return remainder.split("/")[0] || undefined;
-  }, [basePath, pathname]);
+  const currentSlug = useCurrentDocumentationSlug();
 
   return (
     <div className="space-y-[var(--page-section-gap)]">
-      <PageHeader
-        eyebrow={copy.shell.eyebrow}
-        title={copy.shell.title}
-        description={copy.shell.description}
-      />
+      {currentSlug ? null : (
+        <PageHeader title={copy.shell.title} description={<p>{copy.shell.description}</p>} />
+      )}
 
-      <div
-        className={cn(
-          "flex gap-8",
-          isDesktop ? "flex-row" : "flex-col",
-        )}
-      >
+      <div className={cn("flex", isDesktop ? "flex-row gap-12" : "flex-col gap-6")}>
         {isDesktop ? (
-          <aside
-            className="w-[260px] shrink-0"
-            aria-label={copy.shell.tableOfContentsAriaLabel}
-          >
+          <aside className="w-[260px] shrink-0" aria-label={copy.shell.tableOfContentsAriaLabel}>
             <div
               data-toc-scroll
-              className={cn(
-                "sticky top-[calc(var(--topbar-height)+1rem)] max-h-[calc(100vh-var(--topbar-height)-2rem)] overflow-y-auto rounded-[var(--radius-lg)] border border-border/70 bg-[color:var(--color-surface-1)]/80 p-4 shadow-soft",
-                "scroll-fade-bottom",
-              )}
+              className="scroll-fade-bottom sticky top-[calc(var(--topbar-height)+1.5rem)] max-h-[calc(100vh-var(--topbar-height)-3rem)] overflow-y-auto pr-2"
             >
               <TocSidebar currentSlug={currentSlug} />
             </div>
@@ -66,11 +49,11 @@ export function DocumentationPage() {
           />
         )}
 
-        <main className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1">
           <Suspense fallback={<RouteFallback />}>
             <Outlet />
           </Suspense>
-        </main>
+        </div>
       </div>
     </div>
   );
@@ -92,20 +75,20 @@ function MobileTocDropdown({
   onNavigate,
 }: MobileTocDropdownProps) {
   return (
-    <div className="rounded-[var(--radius-lg)] border border-border/70 bg-[color:var(--color-surface-1)]/85 shadow-soft">
+    <div className="border-y border-border">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-foreground"
+        className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-sm text-body font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex items-center gap-2">
-          <Menu className="h-4 w-4" aria-hidden />
+          <Menu className="size-4 text-ink-2" aria-hidden />
           {tableOfContentsLabel}
         </span>
         <ChevronDown
           className={cn(
-            "h-4 w-4 transition-transform",
+            "size-4 text-muted-foreground transition-transform duration-200 ease-out-expo",
             open && "rotate-180",
           )}
           aria-hidden
@@ -114,7 +97,7 @@ function MobileTocDropdown({
       {open ? (
         <div
           data-toc-scroll
-          className="scroll-fade-bottom max-h-[70vh] overflow-y-auto border-t border-border/60 px-4 py-4"
+          className="scroll-fade-bottom max-h-[70vh] overflow-y-auto border-t border-border pt-4"
         >
           <TocSidebar currentSlug={currentSlug} onNavigate={onNavigate} />
         </div>

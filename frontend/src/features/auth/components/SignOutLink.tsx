@@ -17,7 +17,7 @@ export function SignOutLink({ collapsed = false }: { collapsed?: boolean }) {
   if (!modes || (!modes.oidc_enabled && !modes.password_enabled)) return null;
 
   const className = cn(
-    "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+    "flex h-[34px] items-center gap-[11px] rounded-sm px-2 text-body font-medium text-sidebar-foreground transition-colors duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
     collapsed && "justify-center gap-0 px-0",
   );
   const content = (

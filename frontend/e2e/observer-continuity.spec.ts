@@ -89,7 +89,8 @@ for (const [locale, width] of [["en", 1440], ["es", 390], ["pt-BR", 390]] as con
     await assertUI.soft(list).toContainText("synthetic-note-event");
     await assertUI.soft(list).toContainText("synthetic-unknown-event");
     await expectNoHorizontalOverflow(page);
-    await panel.getByRole("heading", { name: labelsByLocale[locale].observer.title, exact: true }).hover();
+    // The heading names the sheet and carries no tip (ruling 29.2); Pause's tip is the one inside it.
+    await panel.getByRole("button", { name: labelsByLocale[locale].observer.actions.pause, exact: true }).hover();
     const tooltip = page.getByRole("tooltip");
     await expect(tooltip).toBeVisible();
     const tooltipBounds = await tooltip.boundingBox();
@@ -97,6 +98,10 @@ for (const [locale, width] of [["en", 1440], ["es", 390], ["pt-BR", 390]] as con
     expect(tooltipBounds!.x).toBeGreaterThanOrEqual(8);
     expect(tooltipBounds!.x + tooltipBounds!.width).toBeLessThanOrEqual(width - 8);
     await page.screenshot({ path: test.info().outputPath("all-namespaces.png") });
+    // The first Escape dismisses the open tooltip (WCAG 1.4.13); the next one closes the panel.
+    await page.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await expect(panel).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(panel).toBeHidden();
     const returnTarget = await trigger.isVisible()
@@ -115,12 +120,12 @@ test("open arrivals are seen and pause preserves the displayed snapshot until ca
   const list = page.getByTestId("observer-event-list");
   await expect(list).toContainText("seen-while-open");
   await assertUI.soft(page.getByTestId("observer-unread-badge")).toHaveCount(0);
-  await page.getByLabel(en.observer.actions.pause, { exact: true }).click();
+  await page.getByRole("button", { name: en.observer.actions.pause, exact: true }).click();
   state.publish("card.moved", "captured-while-paused");
   await expect(list.locator("li")).toHaveCount(1);
   await expect(list).toContainText("seen-while-open");
   await expect(list).not.toContainText("captured-while-paused");
-  await page.getByLabel(en.observer.actions.resume, { exact: true }).click();
+  await page.getByRole("button", { name: en.observer.actions.resume, exact: true }).click();
   await assertUI.soft(list).toContainText("captured-while-paused");
   await expect(list).toContainText("seen-while-open");
   await assertUI.soft(page.getByTestId("observer-unread-badge")).toHaveCount(0);
@@ -174,7 +179,7 @@ test("burst capture stays bounded through pause, filtering, resume and clear", a
   samples.firstBurstMs = Date.now() - firstStart;
   await cdp.send("HeapProfiler.collectGarbage");
   samples.firstBuffer = await cdp.send("Runtime.getHeapUsage");
-  await page.getByLabel(en.observer.actions.pause, { exact: true }).click();
+  await page.getByRole("button", { name: en.observer.actions.pause, exact: true }).click();
   for (let index = 1300; index < 2600; index += 1) state.publish("future_namespace.burst", `burst-${index}`);
   await expect(page.getByRole("group", { name: en.observer.diagnostics.label })).toContainText("1600");
   await expect(list.locator("li")).toHaveCount(1000);
@@ -186,7 +191,7 @@ test("burst capture stays bounded through pause, filtering, resume and clear", a
   await page.getByTestId("observer-search").fill("no-matching-frame");
   await expect(list).toContainText(en.observer.empty.filteredTitle);
   await page.getByTestId("observer-search").clear();
-  await page.getByLabel(en.observer.actions.resume, { exact: true }).click();
+  await page.getByRole("button", { name: en.observer.actions.resume, exact: true }).click();
   await expect(list.locator("li")).toHaveCount(1000);
   await expect(list).toContainText("burst-2599");
   await expect(list).not.toContainText("burst-1299");

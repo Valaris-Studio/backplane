@@ -121,6 +121,30 @@ def validate_batch_shape(body) -> list[dict]:
     return records
 
 
+def _event_without_nul(value, path: tuple[str, ...] = ()):
+    """PostgreSQL text and JSONB cannot store NUL, even in object keys."""
+    if isinstance(value, str):
+        # Replacing a character in an identity could merge two events or calls.
+        if "\x00" in value and path in {
+            ("event", "id"),
+            ("gen_ai", "tool", "call", "id"),
+            ("trace", "span_id"),
+        }:
+            raise _Rejected(Reason.INVALID)
+        return value.replace("\x00", "\ufffd")
+    if isinstance(value, list):
+        return [_event_without_nul(item, (*path, "[]")) for item in value]
+    if isinstance(value, dict):
+        cleaned = {}
+        for key, item in value.items():
+            key = key.replace("\x00", "\ufffd")
+            if key in cleaned:
+                raise _Rejected(Reason.INVALID)
+            cleaned[key] = _event_without_nul(item, (*path, key))
+        return cleaned
+    return value
+
+
 def _validate_record(raw: dict, now: datetime) -> _ValidRecord:
     encoded = canonical_json(raw)
     if len(encoded.encode()) > MAX_INGEST_RECORD_BYTES:
@@ -141,6 +165,16 @@ def _validate_record(raw: dict, now: datetime) -> _ValidRecord:
         raise _Rejected(Reason.INVALID)
     if strict:
         record = _strict_record(record)
+    if any(
+        "\x00" in (field or "")
+        for field in (
+            record.harness_version,
+            record.beacon.commit,
+            record.beacon.schema_version,
+            *(item.event_id for item in record.contents),
+        )
+    ):
+        raise _Rejected(Reason.INVALID)
     # Session facts (title, model, branch, tokens) are read from the parsed
     # events, so a strict harness's events are cut to its allowlist first.
     events = (
@@ -148,14 +182,22 @@ def _validate_record(raw: dict, now: datetime) -> _ValidRecord:
         if strict
         else record.events
     )
+    if strict:
+        encoded = canonical_json(_strict_receipt_document(raw, record, events))
     promoted = []
+    stored_events = []
     for event in events:
-        if len(canonical_json(event).encode()) > MAX_INGEST_EVENT_BYTES:
+        event_bytes = canonical_json(event).encode()
+        if len(event_bytes) > MAX_INGEST_EVENT_BYTES:
             raise _Rejected(Reason.TOO_LARGE)
         if strict and not _STRICT_EVENT_ID.fullmatch(
             str((event.get("event") or {}).get("id", ""))
         ):
             raise _Rejected(Reason.INVALID)
+        # Hash the original input, but derive columns and search text from the
+        # same safe event we persist. Never rewrite digest-bound content bodies.
+        if b"\\u0000" in event_bytes:
+            event = _event_without_nul(event)
         try:
             parsed = BeaconEvent.model_validate(event)
         except (SchemaValidationError, ValueError):
@@ -168,16 +210,17 @@ def _validate_record(raw: dict, now: datetime) -> _ValidRecord:
             raise _Rejected(Reason.INVALID)
         if parsed.timestamp > latest_allowed:
             raise _Rejected(Reason.INVALID)
+        if parsed.event.id is None:
+            parsed.event.id = hashlib.sha256(event_bytes).hexdigest()
+        stored_events.append(event)
         promoted.append(promote(event, parsed, record.collection_method))
     # A strict harness names each event once, so a repeated id has no copy
     # to keep.
     if strict and len({event.event_id for event in promoted}) < len(promoted):
         raise _Rejected(Reason.CONFLICT)
-    if strict:
-        encoded = canonical_json(_strict_receipt_document(raw, record, events))
     return _ValidRecord(
         record=record,
-        raw_events=events,
+        raw_events=stored_events,
         promoted=promoted,
         content_hash=hashlib.sha256(encoded.encode()).hexdigest(),
     )
@@ -565,6 +608,8 @@ class AgentSessionIngestService:
             mapping is None
             or not isinstance(harness, str)
             or not isinstance(native_session_id, str)
+            or "\x00" in harness
+            or "\x00" in native_session_id
         ):
             return
         async with self.db.begin_nested():

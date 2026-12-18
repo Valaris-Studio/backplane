@@ -561,3 +561,56 @@ describe("StackedBars reduced motion", () => {
     expect(screen.getByTestId(READOUT)).toHaveTextContent("12 events");
   });
 });
+
+// Bars do not animate in. A staggered scaleY entrance used to keep restarting
+// on the global trend and drew bars at a fraction of their height for seconds,
+// under a summary that printed the real figures.
+describe("StackedBars draws every bar in place", () => {
+  it("renders each bar at its real height at once, with motion allowed", () => {
+    stubReducedMotion(false);
+    renderChart();
+    const sunday = segmentsOf(bar(/^Sunday/))[0]!.parentElement as HTMLElement;
+    const thursday = segmentsOf(bar(/^Thursday/))[0]!.parentElement as HTMLElement;
+
+    expect(sunday.style.height).toBe(`${(12 / 15) * 100}%`);
+    expect(thursday.style.height).toBe("100%");
+    for (const stack of [sunday, thursday]) {
+      expect(stack.style.transform).toBe("");
+      expect(stack.className).not.toMatch(/transition/);
+    }
+  });
+});
+
+describe("StackedBars plot height", () => {
+  function renderWithPlotClass(plotClassName?: string) {
+    return renderWithProviders(
+      <StackedBars
+        label={PLOT_LABEL}
+        buckets={BUCKETS}
+        max={15}
+        ticks={[{ value: 0, label: "0" }, { value: 15, label: "15" }]}
+        linkLabel="View in history"
+        plotClassName={plotClassName}
+      />,
+    );
+  }
+
+  // The plot group fills its parent, so the parent carries the height.
+  function plotArea() {
+    return plot().parentElement!;
+  }
+
+  it("keeps its usual height when the caller says nothing", () => {
+    renderWithPlotClass();
+
+    expect(plotArea()).toHaveClass("h-[140px]", "sm:h-[168px]");
+  });
+
+  it("lets the caller give the plot more height, replacing the default for that breakpoint", () => {
+    renderWithPlotClass("sm:h-[240px] lg:h-[280px]");
+
+    expect(plotArea()).toHaveClass("h-[140px]", "sm:h-[240px]", "lg:h-[280px]");
+    expect(plotArea()).not.toHaveClass("sm:h-[168px]");
+    expect(bars()).toHaveLength(ACTIVE_BUCKETS.length);
+  });
+});

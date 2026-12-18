@@ -4,12 +4,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
+import en from "@/i18n/locales/en.json";
+import es from "@/i18n/locales/es.json";
+import ptBr from "@/i18n/locales/pt-BR.json";
 import { SUPPORTED_LANGUAGES } from "@/i18n/supported-languages";
 import { exportDocumentation } from "../agent-export";
 import { getDocumentationCopy } from "../content";
 import { DOC_SECTIONS } from "../routes";
 import { DocumentationSectionTranslationProvider } from "../section-localization";
-import { resolveDocumentationSection } from "../section-registry";
+import { getDocumentationSourceStrings, resolveDocumentationSection } from "../section-registry";
 
 vi.mock("@/hooks/use-reduced-motion", () => ({ useReducedMotion: () => true }));
 vi.mock("@/hooks/use-media-query", () => ({ useMediaQuery: () => true }));
@@ -54,4 +57,39 @@ describe("current product guides", () => {
       }
     }
   }, 30000);
+});
+
+describe.each(SUPPORTED_LANGUAGES)("%s navigation in product guides", locale => {
+  const ui = { en, es, "pt-BR": ptBr }[locale];
+  function guide(slug: string) {
+    const { translations } = resolveDocumentationSection(locale, slug)!;
+    return getDocumentationSourceStrings(slug).map(source => translations[source] ?? source).join(" ");
+  }
+
+  it("distinguishes the first workspace from the add button beside the directory", () => {
+    const home = guide("creating-your-first-workspace");
+    expect(home).toContain(ui.workspaces.newWorkspace);
+    expect(home).toContain(ui.workspaces.createWorkspace);
+    expect(home).toContain(ui.resolution.title);
+  });
+
+  it("identifies the global and workspace entry points and the compact question chooser", () => {
+    const notes = guide("notes");
+    expect(notes).toContain(ui.resolution.allWorkspaces);
+    expect(notes).toContain(ui.resolutionPanels.choose);
+  });
+
+  it("locates password changes under the account menu", () => {
+    const auth = guide("api-authentication-modes");
+    expect(auth).toContain(ui.a11y.account.menu);
+    expect(auth).toContain(ui.auth.changePassword);
+  });
+
+  it("keeps global routes outside the workspace slug rule", () => {
+    for (const section of ["quick-tour", "workspaces-boards-columns-cards"]) {
+      expect.soft(guide(section)).toContain(ui.resolution.title);
+    }
+    const usage = ui.ui.tooltips.workspace.create.slug.rows.find(row => row.value.includes("/{slug}/..."));
+    expect(usage?.value).not.toMatch(/every route|cada ruta|todas as rotas/i);
+  });
 });

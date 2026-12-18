@@ -4,13 +4,22 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate, type Location } from "react-router-dom";
-import { CheckCircle2, Clock, ShieldAlert, XCircle } from "lucide-react";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import type { LampKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { isApiError } from "@/lib/api-error";
 import { formatDateTime, formatTime } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { useAuthModes } from "@/features/auth/api/use-auth-modes";
+import { Notice } from "@/features/auth/components/Notice";
+import {
+  StandaloneFact,
+  StandaloneFacts,
+  StandaloneHeading,
+  StandaloneOutcome,
+  StandalonePage,
+} from "@/features/auth/components/StandalonePage";
+import { useDocumentTitle } from "@/features/goto/use-document-title";
 import {
   forgetReturnedFromSignIn,
   redirectToLogin,
@@ -85,6 +94,21 @@ function codeFromLink(location: Location): string | null {
   );
 }
 
+type OutcomeKey = "companionOff" | "approved" | "denied" | "expired" | "invalid";
+
+// Shape plus word: only an unrecognised code is a failure; the rest are quiet
+// ends of the flow.
+const OUTCOME_LAMP: Record<OutcomeKey, LampKind> = {
+  approved: "done",
+  denied: "idle",
+  companionOff: "idle",
+  expired: "idle",
+  invalid: "failure",
+};
+
+// 44px touch targets on a phone, the comps' 40px from the small breakpoint up.
+const ACTION_SIZE = "h-[44px] text-body sm:h-[40px]";
+
 const FINISHED_VIEWS: ReadonlySet<View> = new Set([
   "companionOff",
   "approved",
@@ -106,7 +130,9 @@ export function CompanionPairPage() {
       "",
   );
   const [userCode, setUserCode] = useState(() => normalizeUserCode(linkedCode));
-  const [typedCode, setTypedCode] = useState(userCode ?? linkedCode);
+  // Only a value that can be a code reaches the field: a link anyone can craft
+  // must not put its own sentence on this page.
+  const [typedCode, setTypedCode] = useState(userCode ?? "");
   const [typedMalformed, setTypedMalformed] = useState(false);
 
   // Read in render, which may run twice (StrictMode); forgotten once mounted.
@@ -156,134 +182,104 @@ export function CompanionPairPage() {
   }, [userCode, view]);
 
   const deciding = approve.isPending || deny.isPending;
+  useDocumentTitle([t("companionPairing.title")]);
   const showsCodeForm =
     view !== "companionOff" && view !== "approved" && view !== "denied" && view !== "signIn";
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
-        <BrandLogo className="mx-auto h-8 w-auto" />
-        <div className="space-y-1.5 text-center">
-          <h1 className="text-xl font-bold tracking-tight">{t("companionPairing.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("companionPairing.subtitle")}</p>
-        </div>
+    <StandalonePage>
+      <StandaloneHeading title={t("companionPairing.title")} lead={t("companionPairing.subtitle")} />
 
-        {showsCodeForm && (
-          <form onSubmit={submitCode} noValidate className="space-y-1.5">
-            <label htmlFor="companion-pairing-code" className="text-sm font-medium">
-              {t("companionPairing.codeLabel")}
-            </label>
-            <div className="flex gap-2">
-              <Input
-                id="companion-pairing-code"
-                autoComplete="off"
-                autoCapitalize="characters"
-                spellCheck={false}
-                className="font-mono tracking-widest"
-                value={typedCode}
-                onChange={(event) => setTypedCode(event.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                {t("companionPairing.continue")}
-              </Button>
-            </div>
-          </form>
-        )}
-
-        {view === "loading" && (
-          <p role="status" className="text-center text-sm text-muted-foreground">
-            {t("companionPairing.loading")}
-          </p>
-        )}
-
-        {view === "pending" && lookup.data && (
-          <section className="space-y-4 rounded-lg border bg-card p-4">
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-muted-foreground">{t("companionPairing.device")}</dt>
-              <dd className="font-medium break-words">
-                {lookup.data.name ?? t("companionPairing.unnamedDevice")}
-              </dd>
-              <dt className="text-muted-foreground">{t("companionPairing.platform")}</dt>
-              <dd className="font-mono">{`${lookup.data.platform}/${lookup.data.arch}`}</dd>
-              <dt className="text-muted-foreground">{t("companionPairing.requested")}</dt>
-              <dd>{formatDateTime(lookup.data.requested_at)}</dd>
-              <dt className="text-muted-foreground">{t("companionPairing.expires")}</dt>
-              <dd>{formatTime(lookup.data.expires_at)}</dd>
-            </dl>
-            <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
-              <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>{t("companionPairing.warning")}</span>
-            </p>
-            {decisionError && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("companionPairing.unavailable")}
-              </p>
-            )}
-            <div className="flex gap-2">
-              <Button className="flex-1" disabled={deciding} onClick={() => approve.mutate()}>
-                {t("companionPairing.approve")}
-              </Button>
-              <Button
-                className="flex-1"
-                variant="outline"
-                disabled={deciding}
-                onClick={() => deny.mutate()}
-              >
-                {t("companionPairing.deny")}
-              </Button>
-            </div>
-          </section>
-        )}
-
-        {view === "companionOff" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-muted-foreground" />} titleKey="companionOff" />
-        )}
-        {view === "approved" && (
-          <Outcome icon={<CheckCircle2 className="h-6 w-6 text-emerald-600" />} titleKey="approved" />
-        )}
-        {view === "denied" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-muted-foreground" />} titleKey="denied" />
-        )}
-        {view === "expired" && (
-          <Outcome icon={<Clock className="h-6 w-6 text-muted-foreground" />} titleKey="expired" />
-        )}
-        {view === "invalid" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-destructive" />} titleKey="invalid" />
-        )}
-        {view === "rateLimited" && (
-          <p role="alert" className="text-center text-sm text-destructive">
-            {t("companionPairing.rateLimited")}
-          </p>
-        )}
-        {view === "unavailable" && (
-          <p role="alert" className="text-center text-sm text-destructive">
-            {t("companionPairing.unavailable")}
-          </p>
-        )}
-        {view === "signIn" && (
-          <div className="space-y-3 text-center">
-            <p className="text-sm text-muted-foreground">{t("companionPairing.signInBody")}</p>
-            <Button onClick={() => redirectToLogin()}>{t("companionPairing.signIn")}</Button>
+      {showsCodeForm && (
+        <form onSubmit={submitCode} noValidate className="mt-7">
+          <label htmlFor="companion-pairing-code" className="mb-[6px] block text-small font-semibold">
+            {t("companionPairing.codeLabel")}
+          </label>
+          <div className="flex gap-2">
+            <Input
+              id="companion-pairing-code"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              className="h-[44px] font-data text-lead tracking-[0.12em] sm:h-[40px] md:text-lead"
+              value={typedCode}
+              onChange={(event) => setTypedCode(event.target.value)}
+            />
+            <Button type="submit" variant="outline" className={cn("shrink-0", ACTION_SIZE)}>
+              {t("companionPairing.continue")}
+            </Button>
           </div>
-        )}
-      </div>
-    </div>
+        </form>
+      )}
+
+      {view === "loading" && (
+        <p role="status" className="mt-6 text-body text-muted-foreground">
+          {t("companionPairing.loading")}
+        </p>
+      )}
+
+      {view === "pending" && lookup.data && (
+        <section className="mt-8">
+          <StandaloneFacts>
+            <StandaloneFact term={t("companionPairing.device")} className="font-semibold">
+              {lookup.data.name ?? t("companionPairing.unnamedDevice")}
+            </StandaloneFact>
+            <StandaloneFact term={t("companionPairing.platform")} className="font-data text-figure tracking-[-0.01em]">
+              {`${lookup.data.platform}/${lookup.data.arch}`}
+            </StandaloneFact>
+            <StandaloneFact term={t("companionPairing.requested")}>
+              {formatDateTime(lookup.data.requested_at)}
+            </StandaloneFact>
+            <StandaloneFact term={t("companionPairing.expires")}>
+              {formatTime(lookup.data.expires_at)}
+            </StandaloneFact>
+          </StandaloneFacts>
+          <Notice kind="waiting" className="mt-4 text-body font-medium">
+            {t("companionPairing.warning")}
+          </Notice>
+          {decisionError && <Notice className="mt-4">{t("companionPairing.unavailable")}</Notice>}
+          <div className="mt-6 flex gap-2">
+            <Button className={cn("flex-1", ACTION_SIZE)} disabled={deciding} onClick={() => approve.mutate()}>
+              {t("companionPairing.approve")}
+            </Button>
+            <Button
+              className={cn("flex-1", ACTION_SIZE)}
+              variant="outline"
+              disabled={deciding}
+              onClick={() => deny.mutate()}
+            >
+              {t("companionPairing.deny")}
+            </Button>
+          </div>
+        </section>
+      )}
+
+      {view === "companionOff" && <Outcome outcome="companionOff" />}
+      {view === "approved" && <Outcome outcome="approved" />}
+      {view === "denied" && <Outcome outcome="denied" />}
+      {view === "expired" && <Outcome outcome="expired" />}
+      {view === "invalid" && <Outcome outcome="invalid" />}
+      {view === "rateLimited" && <Notice className="mt-6">{t("companionPairing.rateLimited")}</Notice>}
+      {view === "unavailable" && <Notice className="mt-6">{t("companionPairing.unavailable")}</Notice>}
+      {view === "signIn" && (
+        <div className="mt-7 space-y-4">
+          <p className="text-body text-ink-2">{t("companionPairing.signInBody")}</p>
+          <Button className={ACTION_SIZE} onClick={() => redirectToLogin()}>
+            {t("companionPairing.signIn")}
+          </Button>
+        </div>
+      )}
+    </StandalonePage>
   );
 }
 
-function Outcome({
-  icon,
-  titleKey,
-}: {
-  icon: React.ReactNode;
-  titleKey: "companionOff" | "approved" | "denied" | "expired" | "invalid";
-}) {
+function Outcome({ outcome }: { outcome: OutcomeKey }) {
   const { t } = useTranslation();
   return (
-    <section className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-center">
-      {icon}
-      <h2 className="text-base font-semibold">{t(`companionPairing.outcome.${titleKey}.title`)}</h2>
-      <p className="text-sm text-muted-foreground">{t(`companionPairing.outcome.${titleKey}.body`)}</p>
-    </section>
+    <StandaloneOutcome
+      lamp={OUTCOME_LAMP[outcome]}
+      title={t(`companionPairing.outcome.${outcome}.title`)}
+      body={t(`companionPairing.outcome.${outcome}.body`)}
+    />
   );
 }

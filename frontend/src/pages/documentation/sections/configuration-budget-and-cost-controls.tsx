@@ -48,10 +48,10 @@ export function ConfigurationBudgetAndCostControls() {
 
       <Screenshot
         aspectRatio="4:3"
-        alt="Budget Status panel for one Runner with a configured cap"
+        alt="Budget status panel for one Runner with a configured cap"
         caption="The panel reports the rolling budget status returned by the backend and lets an operator replace or clear the cap."
         description={[
-          "Card header 'Budget Status' with a dollar icon and, when applicable, a status badge.",
+          "Card header 'Budget status' with a dollar icon and, when applicable, a status badge.",
           "A usage row with the percentage used, spent and budget amounts, and a horizontal progress bar.",
           "A three-column summary labeled 'Monthly Budget (USD)', 'Spent', and 'Remaining'.",
           "A numeric budget field; changing it reveals the 'Save' button. Clearing the field saves a null cap.",

@@ -196,21 +196,27 @@ export function McpToolReference({
     visiblePrompts.length === 0 &&
     visibleResources.length === 0;
 
+  // data-doc-ui: an interface inside a reading page keeps the UI face and its
+  // own spacing; reading.css leaves everything under it alone.
   if (!isDesktop) {
-    return resolved ? (
-      <DetailPane
-        resolved={resolved}
-        onSelectTool={selectTool}
-        onBack={() => select(null)}
-        focusRef={detailRef}
-      />
-    ) : (
-      navPane
+    return (
+      <div data-doc-ui className="font-sans text-body">
+        {resolved ? (
+          <DetailPane
+            resolved={resolved}
+            onSelectTool={selectTool}
+            onBack={() => select(null)}
+            focusRef={detailRef}
+          />
+        ) : (
+          navPane
+        )}
+      </div>
     );
   }
 
   return (
-    <div className="grid items-start gap-8 md:grid-cols-[270px_minmax(0,1fr)]">
+    <div data-doc-ui className="grid items-start gap-8 font-sans text-body md:grid-cols-[250px_minmax(0,1fr)]">
       {navPane}
       {resolved ? (
         <DetailPane
@@ -219,7 +225,7 @@ export function McpToolReference({
           focusRef={detailRef}
         />
       ) : (
-        <div className="rounded-[var(--radius-md)] border border-dashed border-border/70 p-8 text-sm text-muted-foreground">
+        <p className="border-y border-border py-4 text-body text-ink-2">
           {noMatches ? (
             <>
               {copy.mcpReference.noResultsDetail}
@@ -227,13 +233,13 @@ export function McpToolReference({
           ) : (
             <>
               {copy.mcpReference.selectDetailBeforeShortcut}{" "}
-              <kbd className="rounded-[var(--radius-sm)] border border-border/70 px-1 font-mono">
+              <kbd className="rounded-sm px-1.5 font-data text-figure text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]">
                 /
               </kbd>{" "}
               {copy.mcpReference.selectDetailAfterShortcut}
             </>
           )}
-        </div>
+        </p>
       )}
     </div>
   );

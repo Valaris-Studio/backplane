@@ -58,6 +58,6 @@ describe("Badge — size axis", () => {
     );
     const badge = screen.getByText(LABEL);
     expect(badge.className).toContain(BADGE_SIZE_SM);
-    expect(badge.className).toContain("border-border/70");
+    expect(badge.className).toContain("border-border");
   });
 });

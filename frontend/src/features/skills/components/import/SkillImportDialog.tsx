@@ -194,7 +194,7 @@ function SkillImportSession({
               </DialogFooter>
             }
           >
-            <p role="alert" className="text-sm leading-6 text-foreground">
+            <p role="alert" className="text-body leading-6 text-foreground">
               {failureView.message}
             </p>
           </ImportStepLayout>

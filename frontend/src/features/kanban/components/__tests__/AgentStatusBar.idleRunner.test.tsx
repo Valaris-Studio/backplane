@@ -122,7 +122,7 @@ describe("AgentStatusBar — a bound runner between iterations (card db510916)",
     );
 
     // The honest reading: nobody is mid-execution, but the board is served.
-    expect(await screen.findByText(/0 runners working/i)).toBeInTheDocument();
+    expect(await screen.findByTestId("agent-bar-working")).toHaveTextContent(/^0\s+runners working$/);
     const presence = screen.getByTestId("agent-bar-presence");
     expect(presence.textContent).toMatch(/\b1\b/);
     expect(presence.textContent).toMatch(/\b2\b/);

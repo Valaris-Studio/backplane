@@ -124,6 +124,38 @@ beforeEach(() => {
 
 afterEach(() => stubReducedMotion(false));
 
+describe("BoardSettingsDialog navigation", () => {
+  it("keeps the draft when jumping between labeled sections and cancelling", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { onOpenChange } = renderDialog();
+    const input = screen.getByRole("textbox", { name: "Board name" });
+    await user.type(input, " draft");
+    const jump = screen.getByRole("button", { name: "Board actions" });
+    await user.click(jump);
+    const actions = screen.getByRole("region", { name: "Board actions" });
+    expect(actions).toHaveFocus();
+    expect(jump).toHaveAttribute("aria-controls", actions.id);
+    expect(actions).toContainElement(screen.getByRole("button", { name: "Delete board" }));
+    await user.click(screen.getByRole("button", { name: "Details" }));
+    expect(input).toHaveValue("Ops Board draft");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(prompt()).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("names the editable fields and tag removal, and skips restricted sections for members", async () => {
+    adminState.current.role = "member";
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    renderDialog();
+    expect(screen.getByRole("navigation", { name: "Board settings" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Landing and completion" })).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Description (optional)" })).toBeInTheDocument();
+    await user.type(screen.getByRole("textbox", { name: /^Tags/ }), "triage{Enter}");
+    await user.click(screen.getByRole("button", { name: "Remove triage" }));
+    expect(screen.queryByText("triage")).not.toBeInTheDocument();
+  });
+});
+
 describe("BoardSettingsDialog — unsaved-changes close guard", () => {
   it("Escape does not close a dirty dialog; it raises the prompt", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });

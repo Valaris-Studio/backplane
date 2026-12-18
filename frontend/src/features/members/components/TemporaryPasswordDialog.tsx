@@ -58,11 +58,11 @@ export function TemporaryPasswordDialog({
 
         {secret ? (
           <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-body text-muted-foreground">
               {t("members.tempPasswordShownOnce")}
             </p>
             <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-lg border border-border/70 bg-muted px-3 py-2 font-mono text-sm">
+              <code className="flex-1 rounded-[var(--radius-sm)] border border-control bg-surface-1 px-3 py-2 font-mono text-body break-all">
                 {secret}
               </code>
               <Button
@@ -83,7 +83,7 @@ export function TemporaryPasswordDialog({
           setTemporaryPassword.isError && (
             <p
               role="alert"
-              className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+              className="rounded-[var(--radius-sm)] bg-failure-soft px-3 py-2 text-body text-failure-soft-foreground"
             >
               {t("members.tempPasswordFailed")}
             </p>

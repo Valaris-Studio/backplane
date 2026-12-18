@@ -20,9 +20,9 @@ import { SkillUpdateCheck } from "./SkillUpdateCheck";
 import { SourceNoteTooltip } from "./SourceNoteTooltip";
 
 export const DETAIL_SECTION_HEADING_CLASS =
-  "text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground";
-export const DETAIL_SECTION_CLASS =
-  "rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-surface-1)] p-3";
+  "font-display text-section font-semibold text-foreground";
+// A section of the detail sits on a fine rule, never in a box of its own.
+export const DETAIL_SECTION_CLASS = "border-t border-border pt-4";
 
 interface SkillOriginBlockProps {
   workspaceSlug: string;
@@ -75,7 +75,7 @@ export function SkillOriginBlock({
           href={source.source_url}
           target="_blank"
           rel="noreferrer"
-          className="group inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[var(--radius-cap)] text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="group inline-flex max-w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-[var(--radius-cap)] text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Github aria-hidden className="h-4 w-4 shrink-0 text-foreground" />
           <span className="font-medium text-foreground underline-offset-2 group-hover:underline">

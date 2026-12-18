@@ -34,7 +34,7 @@ export function MetaChip({
       aria-label={ariaLabel}
       className={cn(
         "inline-flex items-center gap-1 transition-colors duration-200",
-        active ? "font-semibold text-foreground" : "text-muted-foreground/70",
+        active ? "font-semibold text-foreground" : "text-muted-foreground",
         className,
       )}
     >

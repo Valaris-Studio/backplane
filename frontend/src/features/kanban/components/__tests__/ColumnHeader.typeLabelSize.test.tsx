@@ -34,27 +34,27 @@ function renderHeader() {
   );
 }
 
-describe("ColumnHeader — column-type label sizing", () => {
-  it("renders the type badge at the small board-chrome size, not the default", () => {
+// The owner asked for the column-type label and the loop state to read at one
+// size when both were header pills. Neither is a pill any more: the type is a
+// quiet word beside the column name, and the loop state is a clause of the
+// board's status line. What must hold is that neither comes back as a pill.
+describe("ColumnHeader: the column type is a word, not a pill", () => {
+  it("renders the type as quiet text at the small chrome size, without pill geometry", () => {
     renderHeader();
-    const typeBadge = screen.getByLabelText(TYPE_LABEL);
-    expect(typeBadge.className).toContain(BADGE_SIZE_SM);
-    expect(typeBadge.className).not.toContain(BADGE_SIZE_MD);
+    // Named by hidden words, not an aria-label (which a plain span cannot carry).
+    const typeLabel = screen.getByText("backlog");
+    expect(typeLabel).toHaveTextContent(new RegExp(`^${TYPE_LABEL}:\\s*backlog$`));
+    expect(typeLabel.className).toContain(BADGE_SIZE_SM);
+    expect(typeLabel.className).not.toContain(BADGE_SIZE_MD);
+    expect(typeLabel.className).not.toMatch(/rounded-full|\bborder\b/);
   });
 
-  // The anti-drift assertion, and the one that encodes the owner's actual ask:
-  // both pills must resolve to the SAME exported constant, so they cannot
-  // silently diverge again the way two independent literals did.
-  it("resolves to the same shared size token as the loop pill", () => {
-    renderHeader();
-    const typeBadge = screen.getByLabelText(TYPE_LABEL);
-
+  it("keeps the loop state off pill geometry too, as a status-line clause", () => {
     renderWithProviders(
       <BoardLoopStatusChip state="off" status={undefined} onClick={vi.fn()} />,
     );
-    const loopChip = screen.getByTestId("loop-status-chip");
-
-    expect(typeBadge.className).toContain(BADGE_SIZE_SM);
-    expect(loopChip.className).toContain(BADGE_SIZE_SM);
+    const loopClause = screen.getByTestId("loop-status-chip");
+    expect(loopClause.className).not.toMatch(/rounded-full|\bborder\b/);
+    expect(loopClause.querySelector("[data-lamp]")).not.toBeNull();
   });
 });

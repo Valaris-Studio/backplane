@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { HelpCircle, MoreHorizontal, Pencil, ShieldCheck, Tag, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, ArrowRight, Ellipsis, HelpCircle, Info, Pencil, ShieldCheck, Tag, Trash2 } from "lucide-react";
+import { Figure } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +22,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { RichTooltip, useTooltipContent } from "@/components/ui/rich-tooltip";
+import { RichTooltip, useTooltipContent, type RichTooltipPanel } from "@/components/ui/rich-tooltip";
 import {
   Select,
   SelectContent,
@@ -30,8 +31,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useWorkspaceConfig } from "@/features/agents/hooks/useWorkspaceConfig";
+import { cn } from "@/lib/utils";
 import type { ColumnType } from "@/types/kanban";
 import { resolveDoneGate } from "../utils/done-gate";
+import { ColumnHelpDialog } from "./ColumnHelpDialog";
 import { ColumnSortDropdown } from "./ColumnSortDropdown";
 import type { ColumnSortMode } from "../hooks/use-column-sort";
 
@@ -59,6 +62,17 @@ interface Props {
    * inherits the workspace flag (see resolveDoneGate).
    */
   doneGateOverride?: boolean | null;
+  // The keyboard and touch alternative to dragging the header. Absent at
+  // either end of the board and on a frozen board.
+  onMoveLeft?: () => void;
+  onMoveRight?: () => void;
+  /**
+   * On a phone the head folds into the column picker's row: nothing is drawn
+   * above the cards, and the sort and menu render into `foldedInto` once it is
+   * mounted. Renaming and the type editor still open in the column.
+   */
+  folded?: boolean;
+  foldedInto?: HTMLElement | null;
 }
 
 const COLUMN_TYPES: ColumnType[] = [
@@ -94,9 +108,17 @@ export function ColumnHeader({
   onSortChange,
   sortDisabled = false,
   doneGateOverride,
+  onMoveLeft,
+  onMoveRight,
+  folded = false,
+  foldedInto = null,
 }: Props) {
   const { t } = useTranslation();
   const warningTooltip = useTooltipContent("columnTypeChangeWarning");
+  const nameHelp = useTooltipContent("kanban.columnName");
+  const countHelp = useTooltipContent("kanban.cardCount");
+  const typeHelp = useTooltipContent("kanban.columnType");
+  const gateHelp = useTooltipContent("kanban.doneGateEnforced");
   const { data: workspaceConfig } = useWorkspaceConfig(slug);
   const showDoneGateIndicator =
     columnType === "done" &&
@@ -106,6 +128,7 @@ export function ColumnHeader({
     );
 
   const [renaming, setRenaming] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [editingType, setEditingType] = useState(false);
   const [nameDraft, setNameDraft] = useState(name);
@@ -156,9 +179,13 @@ export function ColumnHeader({
     return value ? t(`columns.type.${value}`) : t("columns.typeNone");
   }
 
+  function typeWord(value: ColumnType | null): string {
+    return t(`kanban.board.column.type.${value ?? "none"}`);
+  }
+
   if (renaming) {
     return (
-      <div className="border-b border-border/70 px-3 py-3">
+      <div className="py-1">
         <Input
           value={nameDraft}
           onChange={(e) => setNameDraft(e.target.value)}
@@ -168,7 +195,8 @@ export function ColumnHeader({
             if (e.key === "Escape") setRenaming(false);
           }}
           autoFocus
-          className="h-10 text-sm font-semibold"
+          aria-label={t("columns.nameLabel")}
+          className="h-[36px] font-display text-[15px] font-semibold"
         />
       </div>
     );
@@ -179,7 +207,7 @@ export function ColumnHeader({
       typeDraft !== columnType && cardCount > 0;
     return (
       <div
-        className="flex flex-col gap-2 border-b border-border/70 bg-card/55 px-3 py-3"
+        className="flex flex-col gap-[8px] border-b border-border py-[8px]"
         onKeyDown={(e) => {
           if (e.key === "Enter") {
             e.preventDefault();
@@ -188,13 +216,13 @@ export function ColumnHeader({
         }}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="truncate text-sm font-semibold text-foreground">
+          <span className="truncate font-display text-[15px] font-semibold text-foreground">
             {name}
           </span>
           <RichTooltip i18nKey="kanban.columnType" side="bottom">
             <HelpCircle
               aria-label={t("columns.typeLabel")}
-              className="h-4 w-4 text-muted-foreground"
+              className="size-[16px] text-muted-foreground"
             />
           </RichTooltip>
         </div>
@@ -202,7 +230,7 @@ export function ColumnHeader({
           value={serializeType(typeDraft)}
           onValueChange={(raw) => setTypeDraft(deserializeType(raw))}
         >
-          <SelectTrigger aria-label={t("columns.typeLabel")} className="h-9 w-full">
+          <SelectTrigger aria-label={t("columns.typeLabel")} className="h-[36px] w-full">
             <SelectValue>{typeLabel(typeDraft)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -217,7 +245,7 @@ export function ColumnHeader({
         {pendingChange ? (
           <p
             role="note"
-            className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-1.5 text-xs leading-snug text-muted-foreground"
+            className="flex items-start gap-2 text-xs leading-snug text-waiting"
           >
             {warningTooltip.summary}
           </p>
@@ -239,92 +267,23 @@ export function ColumnHeader({
   // `totalCount`, the unfiltered truth, never the filtered visible count.
   const destroyedCardCount = totalCount ?? cardCount;
 
-  return (
-    <>
-    <div
-      data-column-header
-      // Pinned by structure, not position: the header is a flex sibling ABOVE
-      // the column's ScrollArea, so it stays put while cards scroll — provided
-      // the board is viewport-bound (see useViewportBoundHeight in
-      // BoardLayout). Compact padding reclaims vertical room for cards.
-      className="flex items-center justify-between gap-2 border-b border-border/70 bg-card px-3 py-2"
-    >
-      <div className="flex min-w-0 items-center gap-1.5">
-        <RichTooltip i18nKey="kanban.columnName" side="bottom">
-          <span className="truncate text-sm font-semibold text-foreground">
-            {name}
-          </span>
-        </RichTooltip>
-        <RichTooltip i18nKey="kanban.cardCount" side="bottom">
-          <Badge variant="outline">
-            {visibleCount !== undefined &&
-            totalCount !== undefined &&
-            visibleCount !== totalCount
-              ? `${visibleCount}/${totalCount}`
-              : cardCount}
-          </Badge>
-        </RichTooltip>
-        <RichTooltip i18nKey="kanban.columnType" side="bottom">
-          <Badge variant="outline" size="sm" aria-label={t("columns.typeLabel")}>
-            {typeLabel(columnType)}
-          </Badge>
-        </RichTooltip>
-        {showDoneGateIndicator ? (
-          <RichTooltip i18nKey="kanban.doneGateEnforced" side="bottom">
-            {/* Icon-only: the text label ("Merge required") wrapped in narrow
-                columns and broke the header row height. The tooltip explains
-                the gate; the aria-label keeps the badge's accessible name. */}
-            <Badge
-              data-testid="column-done-gate-indicator"
-              variant="outline"
-              aria-label={t("columns.doneGateBadge")}
-            >
-              <ShieldCheck className="h-3 w-3" aria-hidden />
-            </Badge>
-          </RichTooltip>
-        ) : null}
-      </div>
+  const isFiltered =
+    visibleCount !== undefined && totalCount !== undefined && visibleCount !== totalCount;
 
-      <div className="flex items-center gap-1">
-        <ColumnSortDropdown
-          value={sortMode}
-          onChange={onSortChange}
-          disabled={sortDisabled}
-        />
+  const headHelpSections = [
+    { title: t("columns.typeLabel"), ...typeHelp },
+    { title: t("kanban.board.list.headers.cards"), ...countHelp },
+    ...(showDoneGateIndicator ? [{ title: t("columns.doneGateBadge"), ...gateHelp }] : []),
+  ];
+  // The name's documentation link is also the type's: offered once.
+  const sectionHrefs = new Set(headHelpSections.flatMap((section) => section.links ?? []).map((link) => link.href));
+  const headHelpPanel: RichTooltipPanel = {
+    callouts: nameHelp.callouts,
+    links: nameHelp.links?.filter((link) => !sectionHrefs.has(link.href)),
+    sections: headHelpSections,
+  };
 
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label={t("a11y.column.more")}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
-        >
-          <MoreHorizontal className="h-4 w-4" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent>
-          <DropdownMenuItem
-            onClick={() => {
-              setNameDraft(name);
-              setRenaming(true);
-            }}
-          >
-            <Pencil className="h-4 w-4" />
-            {t("common.rename")}
-          </DropdownMenuItem>
-          <DropdownMenuItem onClick={enterTypeEditor}>
-            <Tag className="h-4 w-4" />
-            {t("columns.editType")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => setConfirmDelete(true)}
-            className="text-destructive"
-          >
-            <Trash2 className="h-4 w-4" />
-            {t("common.delete")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      </div>
-    </div>
-
+  const deleteDialog = (
     <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
       <DialogContent>
         <DialogHeader>
@@ -352,6 +311,181 @@ export function ColumnHeader({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+
+  if (folded) {
+    // On a phone the picker row already shows the name, count and type; the
+    // column's own controls join that row, at full touch size.
+    return (
+      <>
+        {foldedInto
+          ? createPortal(
+              <span className="flex items-center" onPointerDown={(event) => event.stopPropagation()}>
+                {showDoneGateIndicator ? (
+                  <span
+                    data-testid="column-done-gate-indicator"
+                    role="img"
+                    aria-label={t("columns.doneGateBadge")}
+                    className="inline-grid size-[44px] place-items-center text-ink-2"
+                  >
+                    <ShieldCheck className="size-[16px]" aria-hidden />
+                  </span>
+                ) : null}
+                <ColumnSortDropdown
+                  value={sortMode}
+                  onChange={onSortChange}
+                  disabled={sortDisabled}
+                  className="size-[44px]"
+                />
+                {renderMenu("size-[44px]", true)}
+              </span>,
+              foldedInto,
+            )
+          : null}
+        {deleteDialog}
+        <ColumnHelpDialog
+          open={helpOpen}
+          onOpenChange={(open) => {
+            setHelpOpen(open);
+            // The menu item that opened it is gone: closing hands focus back
+            // to the column's ⋯ (ruling 29.4).
+            if (!open) window.requestAnimationFrame(() => foldedInto?.querySelector<HTMLElement>("[data-column-actions]")?.focus());
+          }}
+          name={name}
+          summary={nameHelp.summary}
+          panel={headHelpPanel}
+          slug={slug}
+        />
+      </>
+    );
+  }
+
+  return (
+    <>
+    <div
+      data-column-header
+      // Pinned by structure, not position: the header is a flex sibling ABOVE
+      // the column's ScrollArea, so it stays put while cards scroll, provided
+      // the board is viewport-bound (see BoardLayout).
+      className="flex h-[28px] items-center gap-[8px] pl-[2px]"
+    >
+      <div className="flex min-w-0 items-baseline gap-[8px]">
+        <h2 className="min-w-0 truncate font-display text-[15px] font-semibold leading-[20px] text-foreground">
+          {/* The head's one help stop (ruling 29.2): the name's tip, with the
+              count, the type and the merge gate explained in its detail.
+              Every box down to the name may shrink, so a long name ends in an
+              ellipsis instead of a cut word when the count and type follow. */}
+          <RichTooltip
+            summary={nameHelp.summary}
+            panel={headHelpPanel}
+            side="bottom"
+            className="min-w-0 max-w-full [&_*]:min-w-0 [&_*]:max-w-full"
+          >
+            <span className="block min-w-0 truncate">{name}</span>
+          </RichTooltip>
+        </h2>
+        <span data-column-count className="inline-flex">
+          <Figure className="text-figure text-ink-2">
+            {isFiltered ? `${visibleCount}/${totalCount}` : cardCount}
+          </Figure>
+        </span>
+        {isFiltered ? (
+          <span className="sr-only">
+            {t("kanban.board.column.countFiltered", { visible: visibleCount, total: totalCount })}
+          </span>
+        ) : null}
+        <span className="whitespace-nowrap text-fine text-muted-foreground">
+          <span className="sr-only">{t("columns.typeLabel")}: </span>
+          {typeWord(columnType)}
+        </span>
+        {showDoneGateIndicator ? (
+          // Icon-only: the label ("Merge required") wrapped in narrow columns.
+          <span
+            data-testid="column-done-gate-indicator"
+            role="img"
+            aria-label={t("columns.doneGateBadge")}
+            className="inline-flex self-center text-ink-2"
+          >
+            <ShieldCheck className="size-[14px]" aria-hidden />
+          </span>
+        ) : null}
+      </div>
+
+      <div
+        className="ml-auto flex shrink-0 items-center"
+        // Sort and menu are pressed, not dragged: keep them from starting a
+        // column drag.
+        onPointerDown={(event) => event.stopPropagation()}
+      >
+        <ColumnSortDropdown
+          value={sortMode}
+          onChange={onSortChange}
+          disabled={sortDisabled}
+        />
+
+        {renderMenu("size-[24px] pointer-coarse:size-[44px]")}
+      </div>
+    </div>
+    {deleteDialog}
     </>
   );
+
+  // `withAbout`: on a phone the head's help has no stop of its own, so the
+  // menu opens with the way to it.
+  function renderMenu(sizeClass: string, withAbout = false) {
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("kanban.board.column.actionsFor", { name })}
+          data-column-actions
+          className={cn(
+            "inline-grid place-items-center rounded-[2px] text-ink-2 hover:bg-accent hover:text-foreground",
+            sizeClass,
+          )}
+        >
+          <Ellipsis className="size-[16px]" aria-hidden />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {withAbout ? (
+            <DropdownMenuItem onClick={() => setHelpOpen(true)}>
+              <Info className="size-[16px]" />
+              {t("kanban.board.column.about")}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem
+            onClick={() => {
+              setNameDraft(name);
+              setRenaming(true);
+            }}
+          >
+            <Pencil className="size-[16px]" />
+            {t("common.rename")}
+          </DropdownMenuItem>
+          {onMoveLeft ? (
+            <DropdownMenuItem onClick={onMoveLeft}>
+              <ArrowLeft className="size-[16px]" />
+              {t("kanban.board.column.moveLeft")}
+            </DropdownMenuItem>
+          ) : null}
+          {onMoveRight ? (
+            <DropdownMenuItem onClick={onMoveRight}>
+              <ArrowRight className="size-[16px]" />
+              {t("kanban.board.column.moveRight")}
+            </DropdownMenuItem>
+          ) : null}
+          <DropdownMenuItem onClick={enterTypeEditor}>
+            <Tag className="size-[16px]" />
+            {t("columns.editType")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            onClick={() => setConfirmDelete(true)}
+            className="text-failure"
+          >
+            <Trash2 className="size-[16px]" />
+            {t("common.delete")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
+  }
 }

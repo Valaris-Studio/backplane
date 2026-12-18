@@ -165,16 +165,16 @@ describe("LoopTemplateVersionsTab", () => {
 
     const added = screen.getByText("Never touch main.").closest("[data-testid^='line-diff-row-']");
     const removed = screen.getByText("Follow the rails.").closest("[data-testid^='line-diff-row-']");
-    expect(added?.className).toContain("bg-success/15");
-    expect(removed?.className).toContain("bg-destructive/15");
+    expect(added?.className).toContain("bg-live-soft");
+    expect(removed?.className).toContain("bg-failure-soft");
 
     // The unchanged first line must NOT be tinted, or the diff claims a
     // whole-prompt rewrite.
     const unchanged = screen
       .getByText("You are a careful agent.")
       .closest("[data-testid^='line-diff-row-']");
-    expect(unchanged?.className).not.toContain("bg-success/15");
-    expect(unchanged?.className).not.toContain("bg-destructive/15");
+    expect(unchanged?.className).not.toContain("bg-live-soft");
+    expect(unchanged?.className).not.toContain("bg-failure-soft");
   });
 
   it("summarizes structural counts that a line diff of prose would hide", async () => {
@@ -205,6 +205,18 @@ describe("LoopTemplateVersionsTab", () => {
 
     await user.click(screen.getByTestId("loop-template-version-restore-confirm"));
     await waitFor(() => expect(restoreCalls).toEqual([2]));
+  });
+
+  it("names each restore action after its version and lists versions as rows", async () => {
+    serve();
+    render();
+
+    expect(
+      await screen.findByRole("button", { name: "Restore as draft: v2" }),
+    ).toBeInTheDocument();
+    const row = screen.getByTestId("loop-template-version-2");
+    expect(row.tagName).toBe("LI");
+    expect(row.closest("ul")).toHaveAttribute("role", "list");
   });
 
   it("restores the version whose button was clicked, not the newest", async () => {

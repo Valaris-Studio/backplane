@@ -59,7 +59,7 @@ export function RestoreSkillVersionDialog({
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
-            <label htmlFor={reasonId} className="text-sm font-medium">
+            <label htmlFor={reasonId} className="text-body font-medium">
               {t("skills.history.restore.reasonLabel")}
             </label>
             <Textarea
@@ -71,7 +71,7 @@ export function RestoreSkillVersionDialog({
             />
           </div>
           {errorMessage && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-body text-destructive">
               {errorMessage}
             </p>
           )}

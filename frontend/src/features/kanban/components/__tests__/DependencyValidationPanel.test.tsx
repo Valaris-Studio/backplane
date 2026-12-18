@@ -82,6 +82,29 @@ describe("DependencyValidationPanel", () => {
     expect(screen.getByText(/2 conflicts/i)).toBeInTheDocument();
   });
 
+  it("states health and issues as lamp plus word, not tinted boxes", () => {
+    const view = renderWithProviders(<DependencyValidationPanel validation={ok} />);
+    expect(screen.getByText(/no dependency issues/i).closest("[data-status]")).toHaveAttribute("data-status", "done");
+    view.unmount();
+    renderWithProviders(
+      <DependencyValidationPanel validation={{ ok: false, cycles: [{ card_ids: ["a"], titles: ["A"], summary: "loop" }], conflicts: [], orphans: [] }} />,
+    );
+    expect(screen.getByText(/1 dependency issue/i).closest("[data-status]")).toHaveAttribute("data-status", "failure");
+  });
+
+  it("shows an issue that names no card on this board as text, not a disabled button", () => {
+    renderWithProviders(
+      <DependencyValidationPanel
+        validation={{
+          ok: false, cycles: [], conflicts: [],
+          orphans: [{ card_id: "x", depends_on_card_id: "y", card_on_board: false, depends_on_on_board: false, summary: "Off-board link" }],
+        }}
+        onFocusCard={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Off-board link").closest("button")).toBeNull();
+  });
+
   it("invokes onFocusCard when a cycle item is clicked", async () => {
     const onFocusCard = vi.fn();
     const validation: BoardDependencyValidation = {

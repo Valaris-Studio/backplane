@@ -36,7 +36,7 @@ export function DocumentationSection() {
 
   if (!section || !resolvedSection) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-4">
         <BreadcrumbBar
           rootHref={basePath}
           currentTitle={copy.shell.notFoundBreadcrumb}
@@ -56,19 +56,17 @@ export function DocumentationSection() {
       eyebrow={groupTitle}
     >
       <DocumentationSectionTranslationProvider translations={translations}>
-        <div className="space-y-6">
+        <div className="space-y-4">
           <BreadcrumbBar rootHref={basePath} currentTitle={section.title} />
           {status === "fallback" || status === "missing" ? (
             <aside
               role="note"
-              className="rounded-[var(--radius-md)] border border-primary/35 bg-primary/5 px-4 py-3 text-sm text-foreground/85"
+              className="max-w-[780px] border-l border-control py-0.5 pl-4 text-body"
             >
               <p className="font-semibold text-foreground">
                 {copy.shell.fallbackTitle}
               </p>
-              <p className="mt-1 text-muted-foreground">
-                {copy.shell.fallbackBody}
-              </p>
+              <p className="mt-0.5 text-ink-2">{copy.shell.fallbackBody}</p>
             </aside>
           ) : null}
           <Component />

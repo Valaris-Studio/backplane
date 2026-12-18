@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
 import {
-  boardPath, cardA, cardHref, cardNames, installCardNavigationFixture, originalCards,
+  boardPath, cardA, cardHref, cardNames, cardSheetName, installCardNavigationFixture, originalCards,
   type CardNavigationFixture,
 } from "./fixtures/uxc-card-navigation-review";
 
@@ -38,7 +38,7 @@ const states = new Map<Page, {
   observations: unknown[];
 }>();
 
-const editor = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+const editor = (page: Page) => page.getByRole("dialog", { name: cardSheetName(), includeHidden: true });
 const body = (page: Page) => editor(page).locator('[contenteditable="true"]');
 const prompt = (page: Page) => page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true });
 const picker = (page: Page) => page.getByRole("listbox", { name: en.mentions.listLabel, exact: true });

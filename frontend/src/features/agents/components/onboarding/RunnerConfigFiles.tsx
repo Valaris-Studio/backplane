@@ -3,9 +3,10 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Download, FileCode2 } from "lucide-react";
+import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { Lamp } from "@/components/signal";
 import { downloadBlobAs } from "@/lib/download";
 import type { RunnerConfig } from "@/features/git/api/use-runner-config";
 
@@ -192,17 +193,20 @@ export function RunnerConfigFiles({
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
-        <Skeleton className="h-5 w-2/3" />
-        <Skeleton className="h-20 w-full" />
-        <Skeleton className="h-10 w-full" />
-      </div>
+      <SkeletonRegion className="grid gap-[10px]">
+        <Skeleton className="h-[18px] w-2/3" />
+        <Skeleton className="h-[64px] w-full" />
+        <Skeleton className="h-[36px] w-full" />
+      </SkeletonRegion>
     );
   }
   if (isError || !data) {
     return (
-      <div role="alert" className="space-y-2">
-        <p className="text-sm text-destructive">{t("runnerConfig.error")}</p>
+      <div role="alert" className="grid justify-items-start gap-[8px]">
+        <p className="flex items-start gap-[8px] text-body text-failure">
+          <Lamp kind="failure" className="mt-[5px]" />
+          {t("runnerConfig.error")}
+        </p>
         {onRetry && <Button variant="outline" onClick={onRetry}>{t("runners.retry")}</Button>}
       </div>
     );
@@ -218,33 +222,36 @@ export function RunnerConfigFiles({
     : data.prerequisites;
 
   return (
-    <div className="space-y-6">
-      {downloadError && <p role="alert" className="text-sm text-destructive">{t("runner.launchWizard.downloadError")}</p>}
-      <div className="space-y-3">
-        <h3 className="text-sm font-medium text-foreground">
+    <div className="grid gap-[18px]">
+      {downloadError && (
+        <p role="alert" className="flex items-start gap-[8px] text-body text-failure">
+          <Lamp kind="failure" className="mt-[5px]" />
+          {t("runner.launchWizard.downloadError")}
+        </p>
+      )}
+      <section className="grid gap-[8px]">
+        <h3 className="text-body font-semibold text-foreground">
           {t("runnerConfig.prerequisitesHeading")}
         </h3>
-        <ul className="space-y-2.5">
+        <ol className="grid list-decimal gap-y-[6px] pl-[1.4em] text-body text-ink-2 marker:font-data marker:text-figure marker:text-muted-foreground">
           {prerequisites.map((item, index) => (
-            <li key={index} className="flex items-start gap-2.5 text-sm">
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-              <span className="text-muted-foreground">{item}</span>
+            <li key={index} className="pl-[4px]">
+              {item}
             </li>
           ))}
-        </ul>
-      </div>
+        </ol>
+      </section>
 
-      <div className="space-y-2">
-        <h3 className="text-sm font-medium text-foreground">
+      <section className="grid gap-[8px]">
+        <h3 className="text-body font-semibold text-foreground">
           {t("runnerConfig.filesHeading")}
         </h3>
-        <p className="text-xs text-muted-foreground">{t("runnerConfig.filesHint")}</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="text-small text-ink-2">{t("runnerConfig.filesHint")}</p>
+        <div className="flex flex-wrap gap-[8px]">
           {onDownloadAgentConfig ? (
             <Button variant="outline" onClick={() => void download()} disabled={downloading} data-testid="download-agent-config">
-              <FileCode2 className="h-4 w-4" />
+              <Download aria-hidden="true" />
               {t("runnerConfig.configBundle")}
-              <Download className="h-3.5 w-3.5 opacity-70" />
             </Button>
           ) : (
             <Button
@@ -252,9 +259,8 @@ export function RunnerConfigFiles({
               onClick={() => downloadBlobAs("runner.yaml", new Blob([data.runner_yaml], { type: "text/yaml" }))}
               data-testid="download-board-yaml"
             >
-              <FileCode2 className="h-4 w-4" />
-              runner.yaml
-              <Download className="h-3.5 w-3.5 opacity-70" />
+              <Download aria-hidden="true" />
+              <span className="font-data font-normal">runner.yaml</span>
             </Button>
           )}
           <Button
@@ -267,12 +273,11 @@ export function RunnerConfigFiles({
             }
             data-testid="download-mcp-config"
           >
-            <FileCode2 className="h-4 w-4" />
-            mcp-config.json
-            <Download className="h-3.5 w-3.5 opacity-70" />
+            <Download aria-hidden="true" />
+            <span className="font-data font-normal">mcp-config.json</span>
           </Button>
         </div>
-      </div>
+      </section>
     </div>
   );
 }

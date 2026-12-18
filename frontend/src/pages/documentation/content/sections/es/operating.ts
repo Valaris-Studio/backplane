@@ -3,7 +3,7 @@
 
 export const ES_OPERATING = {
   "reading-the-runner-overview": {
-    "The Runner Console at ": "La Consola de runners en ",
+    "The Runner console at ": "La Consola de runners en ",
     " has four tabs:": " tiene cuatro pestañas:",
     Overview: "Vista general",
     Pipeline: "Pipeline",
@@ -16,7 +16,7 @@ export const ES_OPERATING = {
       "Vista general de runners con cinco métricas principales, aprobaciones pendientes y analítica",
     "Overview is a health summary. Its metric cards link to the tabs that own the detail.":
       "Vista general es un resumen de salud. Sus tarjetas de métricas enlazan a las pestañas que contienen el detalle.",
-    "Runner Console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.":
+    "Runner console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.":
       "Pestañas de la Consola de runners: Vista general, Pipeline, Runners y Actividad, con Vista general activa.",
     "An optional configuration-error alert links to Runners; a no-runners hint does the same.":
       "Una alerta opcional de errores de configuración enlaza a Runners; la indicación de que no hay runners hace lo mismo.",
@@ -101,7 +101,7 @@ export const ES_OPERATING = {
     Timeline: "Línea de tiempo",
     " tab when replaying board state will clarify the sequence.":
       " cuando reproducir el estado del tablero ayude a aclarar la secuencia.",
-    "Open the Runner Console's ": "Abre la pestaña ",
+    "Open the Runner console's ": "Abre la pestaña ",
     Runners: "Runners",
     " tab for last heartbeat, liveness, inactive state, and ":
       " de la Consola de runners para revisar el último heartbeat, liveness, el estado inactivo y ",
@@ -138,8 +138,8 @@ export const ES_OPERATING = {
   },
   "activity-history-and-audit-logs": {
     "Recorded platform mutations write durable ": "Las mutaciones registradas de la plataforma escriben filas duraderas de ",
-    " rows and publish live bus events. Workspace History at":
-      " y publican eventos en vivo en el bus. El Historial del espacio de trabajo en",
+    " rows and publish live bus events. Workspace history at":
+      " y publican eventos en vivo en el bus. El Historial del espacio en",
     " spans the workspace; a board's History tab scopes the same feed to that board. The stored feed is the source to use for audit questions after a live WebSocket event has passed.":
       " abarca todo el espacio de trabajo; la pestaña Historial de un tablero limita el mismo flujo a ese tablero. El flujo almacenado es la fuente que se debe usar para preguntas de auditoría después de que haya pasado un evento WebSocket en vivo.",
     "History feed with entity, action, and search controls":
@@ -193,10 +193,10 @@ export const ES_OPERATING = {
   "webhooks-and-external-notifications": {
     "A webhook sends the workspace events you select to an external destination. Choose a message format for Slack or Teams Workflows, or signed JSON for a service that processes Backplane events.":
       "Un webhook envía los eventos que elijas del espacio de trabajo a un destino externo. Elige el formato de mensaje para Slack o Flujos de trabajo de Teams, o JSON firmado para un servicio que procese eventos de Backplane.",
-    "Set up a destination in Workspace Settings":
+    "Set up a destination in Workspace settings":
       "Configurar un destino en Ajustes del espacio de trabajo",
-    "Workspace owners and admins can manage webhooks in Workspace Settings, through the REST API, or through MCP. Existing API keys use the permissions of their workspace identity.":
-      "Los propietarios y administradores pueden gestionar webhooks en los ajustes del espacio de trabajo, a través de la API REST o mediante MCP. Las claves de API existentes usan los permisos de su identidad en el espacio de trabajo.",
+    "Workspace owners and admins can manage webhooks in Workspace settings, through the REST API, or through MCP. Existing API keys use the permissions of their workspace identity.":
+      "Los propietarios y administradores pueden gestionar webhooks en Ajustes del espacio de trabajo, a través de la API REST o mediante MCP. Las claves de API existentes usan los permisos de su identidad en el espacio de trabajo.",
     "Under Webhooks, add a destination, paste its HTTPS URL, and choose the exact events it should receive. Give it a name that identifies the channel or service. For example, send approval requests to a review channel and cost alerts to your operations team.":
       "En Webhooks, añade un destino, pega su URL HTTPS y elige los eventos exactos que debe recibir. Dale un nombre que identifique el canal o servicio. Por ejemplo, envía solicitudes de aprobación a un canal de revisión y alertas de coste al equipo de operaciones.",
     "For Slack, enable incoming webhooks in your app and copy the URL for the intended channel. For Teams, create a workflow with the incoming webhook trigger, allow requests from Anyone, and select the channel where the workflow should post the card.":

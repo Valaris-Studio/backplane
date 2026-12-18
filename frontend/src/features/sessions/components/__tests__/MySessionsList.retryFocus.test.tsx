@@ -351,8 +351,8 @@ describe("My sessions retry scope includes a locally filtered agent family", () 
       expect(retry).toHaveFocus();
       expect(requests.filter(({ kind, settled }) => kind === "any-probe" && !settled)).toHaveLength(1);
 
-      await userEvent.click(screen.getByRole("button", { name: "Only Codex" }));
-      expect(screen.getByRole("button", { name: "Only Codex" })).toHaveAttribute("aria-pressed", "true");
+      await userEvent.click(screen.getByRole("button", { name: "Codex, only this agent" }));
+      expect(screen.getByRole("button", { name: "Codex, only this agent" })).toHaveAttribute("aria-pressed", "true");
       expect(screen.getByTestId("list-location")).toHaveTextContent("agent=codex");
       // Preserve the late-response control even if the held-state assertion
       // fails: this is a real local-family change, not a fresh server query.
@@ -372,7 +372,7 @@ describe("My sessions retry scope includes a locally filtered agent family", () 
       expect(screen.queryByText(denialCopy)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: retryName })).not.toBeInTheDocument();
       expect(screen.queryByTestId("sessions-skeleton")).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Only Codex" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Codex, only this agent" })).toHaveAttribute("aria-pressed", "true");
       expect(requests.filter(({ kind }) => kind === "main")).toHaveLength(1);
       expect(requests.filter(({ kind }) => kind === "root-probe")).toHaveLength(1);
       const probes = requests.filter(({ kind }) => kind === "any-probe");

@@ -41,7 +41,8 @@ function setup(overrides: Partial<React.ComponentProps<typeof ColumnHeader>> = {
 }
 
 async function openDeleteMenuItem(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole("button", { name: en.a11y.column.more }));
+  // The menu names the column it acts on.
+  await user.click(screen.getByRole("button", { name: new RegExp(`^${en.a11y.column.more}: `) }));
   await user.click(await screen.findByRole("menuitem", { name: en.common.delete }));
 }
 

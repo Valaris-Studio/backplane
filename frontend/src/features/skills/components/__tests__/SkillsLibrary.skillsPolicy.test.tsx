@@ -236,7 +236,7 @@ async function openCatalog(_user: ReturnType<typeof userEvent.setup>) {
   const catalog = await screen.findByRole("group", {
     name: /^Built-in catalog/,
   });
-  await within(catalog).findByRole("option", { name: /Postmortem Writer/ });
+  await within(catalog).findByRole("button", { name: /Postmortem Writer/ });
 }
 
 // The policy arrives asynchronously, so absence must be asserted only after

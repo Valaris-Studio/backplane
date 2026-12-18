@@ -57,8 +57,14 @@ async function setup(page: Page, locale: Locale, width: number) {
 }
 
 async function openNote(page: Page, locale: Locale, note = historyNote) {
-  const row = page.getByRole("button").filter({ has: page.getByText(note.title, { exact: true }) });
-  if (page.viewportSize()?.width === 390) await row.tap(); else await row.click();
+  const row = page.getByRole("link", { name: note.title, exact: true });
+  const touch = page.viewportSize()?.width === 390;
+  if (touch) await row.tap(); else await row.click();
+  const reading = page.getByRole("dialog", { name: `${catalogs[locale].notes.reading.sheetLabel} ${note.title}`, exact: true });
+  await expect(reading.getByRole("heading", { name: note.title, exact: true })).toBeVisible();
+  await expect(reading.locator(".tiptap")).toContainText(retainedMarker);
+  const edit = reading.getByRole("button", { name: catalogs[locale].notes.reading.edit, exact: true });
+  if (touch) await edit.tap(); else await edit.click();
   const sheet = page.getByRole("dialog", { name: catalogs[locale].notes.editTitle, exact: true });
   await expect(sheet.getByRole("textbox", { name: catalogs[locale].cards.titleLabel, exact: true })).toHaveValue(note.title);
   await expect(sheet.locator(".tiptap[contenteditable=true]")).toContainText(retainedMarker);
@@ -69,7 +75,10 @@ async function openHistory(page: Page, locale: Locale, sheet: Locator) {
   const editorRoot = await sheet.elementHandle();
   const opener = sheet.getByRole("button", { name: copy[locale].action });
   await expect(opener, "B04 adds History to ordinary authorized notes").toBeVisible();
-  await expect(sheet.getByText(copy[locale].retention)).toBeVisible();
+  await expect(opener).toHaveAccessibleDescription(copy[locale].retention);
+  const retention = sheet.getByRole("button", { name: catalogs[locale].notes.history.retention, exact: true });
+  await retention.focus();
+  await expect(page.getByRole("tooltip", { name: copy[locale].retention })).toBeVisible();
   if (page.viewportSize()?.width === 390) await opener.tap();
   else { await opener.focus(); await page.keyboard.press("Enter"); }
   const dialog = historyDialog(page, locale);
@@ -223,7 +232,7 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
         expect(await title.evaluate((node, original) => node === original, titleNode)).toBe(true);
         expect(await body.evaluate((node, original) => node === original, bodyNode)).toBe(true);
         await expect(page.getByTestId("unsaved-changes-prompt")).toHaveCount(0);
-        await expect(sheet.getByRole("button", { name: catalogs[locale].common.save, exact: true })).toBeEnabled();
+        await expect(sheet.getByRole("button", { name: catalogs[locale].notes.saveAndClose, exact: true })).toBeEnabled();
         expect(await page.evaluate(() => ({ href: location.href, entry: history.state }))).toEqual(before);
         expect(state.historyRequests.every((request) => request.method === "GET")).toBe(true);
         await assertPrivateState(page);

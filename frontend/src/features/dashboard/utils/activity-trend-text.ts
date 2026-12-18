@@ -134,7 +134,8 @@ interface ChartBucketOptions {
   weekly: boolean;
   /** Wide enough for the denser label cadence. */
   roomyAxis: boolean;
-  historyHref: (untilDay: string) => string;
+  /** Left out where there is no history to open, e.g. across workspaces. */
+  historyHref?: (untilDay: string) => string;
 }
 
 export function toChartBuckets({
@@ -198,7 +199,7 @@ export function toChartBuckets({
         ? t("dashboard.activityTrend.partialNote")
         : undefined,
       href:
-        bucket.beforeWorkspace && bucket.total === 0
+        !historyHref || (bucket.beforeWorkspace && bucket.total === 0)
           ? undefined
           : historyHref(bucket.end),
     };

@@ -10,7 +10,7 @@ import { http, HttpResponse, server } from "@/test/msw-server";
 import type { Note } from "@/types/note";
 import { noteKeys } from "@/lib/query-keys";
 
-vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
+vi.mock("../NoteEditorMeta", () => ({ NoteOriginLine: () => null, NoteSignature: () => null, NoteFindings: () => null, NoteLinks: () => null }));
 vi.mock("../CreateNoteDialog", () => ({ CreateNoteDialog: () => null }));
 vi.mock("@/features/members/api/use-members", () => ({ useMembers: () => ({ data: [] }) }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({ CompletionContextWarning: () => null }));
@@ -120,6 +120,9 @@ function mount(context: TestContext, status = 200) {
 }
 
 async function edit(trace: ReturnType<typeof diagnostic>) {
+  // The deep link opens the note for reading; editing is one deliberate step from there.
+  await screen.findByRole("heading", { name: "Saved title" });
+  fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
   const title = await screen.findByDisplayValue("Saved title");
   trace.record("before-title-change", { target: trace.field(title) });
   fireEvent.change(title, { target: { value: "Reviewed title" } });

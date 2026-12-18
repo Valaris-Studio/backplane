@@ -47,7 +47,7 @@ export function ImportLeaveOutPanel({
         )}
         {/* Focus stays on the button that sent the import, so the refusal
             is announced rather than found. */}
-        <p role="alert" className="text-sm text-foreground">
+        <p role="alert" className="text-body text-foreground">
           {view.message}
         </p>
       </div>
@@ -168,7 +168,7 @@ function FileChecklist({
               "text-xs font-medium tabular-nums",
               fitsTheLimit
                 ? "text-muted-foreground"
-                : "text-amber-700 dark:text-amber-300",
+                : "text-waiting",
             )}
           >
             {countsFiles
@@ -215,7 +215,7 @@ function NamedPaths({
       </ul>
       {view.leaveOut === "offered" && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {t("skills.import.errors.unsupportedNamesQuestion")}
           </p>
           <Button
@@ -229,7 +229,7 @@ function NamedPaths({
         </div>
       )}
       {view.leaveOut === "too-many" && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("skills.import.errors.tooManyToLeaveOut")}
         </p>
       )}

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { hasToolsets, type SkillCatalogEntry } from "@/types/skill";
 
@@ -25,28 +24,28 @@ export function CatalogEntryDetail({
   return (
     <>
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <h2
             tabIndex={-1}
-            className="break-words text-lg font-semibold text-foreground outline-none"
+            className="font-display text-[22px] leading-[28px] font-semibold tracking-[-0.01em] break-words text-balance text-foreground outline-none"
           >
             {entry.name}
           </h2>
-          <Badge variant="secondary">
+          <span className="text-small font-medium text-ink-2">
             {t("skills.detail.provenanceCatalog")}
-          </Badge>
+          </span>
           {hasToolsets(entry) &&
             (entry.toolsets ?? []).map((toolsetId) => (
-              <Badge
+              <span
                 key={toolsetId}
-                variant="secondary"
                 data-testid="skill-toolset-chip"
+                className="font-data text-figure text-ink-2"
               >
                 {toolsetId}
-              </Badge>
+              </span>
             ))}
         </div>
-        <p className="text-sm text-muted-foreground">{entry.description}</p>
+        <p className="max-w-[65ch] text-body text-ink-2">{entry.description}</p>
       </div>
 
       {canWriteSkills ? (
@@ -54,12 +53,12 @@ export function CatalogEntryDetail({
           <Button type="button" disabled={activatePending} onClick={onActivate}>
             {t("skills.catalog.activate")}
           </Button>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {t("skills.catalog.detailNote")}
           </p>
         </div>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("skills.catalog.needsRights")}
         </p>
       )}

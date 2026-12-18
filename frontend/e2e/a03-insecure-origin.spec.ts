@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { installNavigationFixture, notePath, type NavigationFixture } from "./fixtures/uxc-navigation-fixture";
-import { discoveryPath, listPath, overviewPath, retainedSessions, workspaces } from "./fixtures/a03-owner-discovery";
+import { centerPath, discoveryPath, listPath, overviewPath, retainedSessions, workspaces } from "./fixtures/a03-owner-discovery";
 import { boardId, cardId, contentsPath, routePath, session, sessionId, sessionPath, sha, slug } from "./fixtures/session-window-fixture";
 
 test.skip(process.env.BACKPLANE_E2E_INSECURE_ORIGIN_FIXTURE !== "1", "Requires explicit insecure-origin synthetic-fixture opt-in");
@@ -64,10 +64,16 @@ async function setup(page: Page) {
     if (request.method() === "POST" && path === `${contentsPath}/metadata`) return route.fallback();
     fixture.inflight += 1;
     try {
-      assert(url.origin === origin && request.method() === "GET" && [listPath, overviewPath, "/api/workspaces"].includes(path), `Unexpected insecure-origin API: ${request.method()} ${url.href}`);
+      assert(url.origin === origin && request.method() === "GET" && [listPath, overviewPath, centerPath, "/api/workspaces"].includes(path), `Unexpected insecure-origin API: ${request.method()} ${url.href}`);
       assert(!request.headers().authorization && !request.headers().cookie, "Synthetic requests have no credentials");
       let value: unknown;
       if (path === "/api/workspaces") value = workspaces;
+      else if (path === centerPath) {
+        const section = url.searchParams.get("section");
+        assert(section === "approvals" || section === "questions");
+        assert.equal(url.searchParams.get("status"), "active");
+        value = { checked_at: session.started_at, [section]: { status: "complete", items: [], total: 0 } };
+      }
       else if (path === overviewPath) {
         assert.deepEqual([...url.searchParams.keys()].sort(), ["active_limit", "recent_limit"]);
         assert.equal(url.searchParams.get("active_limit"), "6"); assert.equal(url.searchParams.get("recent_limit"), "6");
@@ -157,8 +163,10 @@ test.afterEach(async ({ page }, info) => {
 test("plain-HTTP Home and global owner discovery render without a secure-context UUID dependency", async ({ page }) => {
   const run = await setup(page); await insecureDocument(page, "/");
   const home = page.getByRole("region", { name: en.sessions.discovery.title, exact: true });
-  await healthy(page, home); await expect(home.getByRole("region", { name: en.sessions.discovery.active, exact: true }).locator("li")).toHaveCount(6);
-  await expect(home.getByRole("region", { name: en.sessions.discovery.recent, exact: true }).locator("li")).toHaveCount(6);
+  await healthy(page, home);
+  const latest = retainedSessions().slice(0, 12)
+    .sort((a, b) => Date.parse(b.last_event_at) - Date.parse(a.last_event_at)).slice(0, 3);
+  await expect(home.locator('a[id^="owner-session-link-"]')).toHaveText(latest.map((row) => row.title!));
   await settle(run); await observe(page, "home-on-insecure-origin");
   await home.getByRole("link", { name: en.sessions.discovery.viewAll, exact: true }).click();
   await healthy(page, page.getByRole("heading", { name: en.sessions.discovery.allSessions, exact: true }));

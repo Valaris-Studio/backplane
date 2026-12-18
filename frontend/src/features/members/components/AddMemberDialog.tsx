@@ -84,7 +84,7 @@ export function AddMemberDialog({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("members.emailPlaceholder")}</label>
+              <label className="text-body font-medium">{t("members.emailPlaceholder")}</label>
               <Input
                 type="email"
                 value={email}
@@ -94,11 +94,11 @@ export function AddMemberDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-sm font-medium">
+              <label className="flex items-center gap-1.5 text-body font-medium">
                 {t("members.rolePlaceholder")}
                 <RichTooltip i18nKey="workspace.members.roles" side="right">
                   <HelpCircle
-                    aria-label={t("members.rolePlaceholder")}
+                    aria-label={t("members.roleHelp")}
                     className="h-3.5 w-3.5 text-muted-foreground"
                   />
                 </RichTooltip>
@@ -120,7 +120,7 @@ export function AddMemberDialog({
               <div className="space-y-2">
                 <label
                   htmlFor="member-initial-password"
-                  className="text-sm font-medium"
+                  className="text-body font-medium"
                 >
                   {t("members.initialPassword")}
                 </label>
@@ -137,7 +137,7 @@ export function AddMemberDialog({
               </div>
             )}
             {errorMessage ? (
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <p className="text-body text-destructive">{errorMessage}</p>
             ) : null}
           </div>
 

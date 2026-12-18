@@ -26,21 +26,17 @@ export function CopyableToolName({ tool }: { tool: string }) {
 
   return (
     <div className="flex items-center gap-1.5">
-      <code className="rounded-[var(--radius-sm)] bg-[color:var(--color-muted)] px-1.5 py-0.5 font-mono text-[0.78rem] font-medium text-foreground">
+      <code className="rounded-sm bg-surface-1 px-1.5 py-0.5 font-mono text-figure font-medium text-foreground">
         {tool}
       </code>
       <Button
         variant="ghost"
         size="icon"
         onClick={copy}
-        className="h-6 w-6 shrink-0"
+        className="size-[30px] shrink-0"
         aria-label={`${t("a11y.mcpOnboarding.copyToolName")}: ${tool}`}
       >
-        {copied ? (
-          <Check className="h-3 w-3 text-success motion-safe:animate-pop-in" />
-        ) : (
-          <Copy className="h-3 w-3" />
-        )}
+        {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
       </Button>
     </div>
   );

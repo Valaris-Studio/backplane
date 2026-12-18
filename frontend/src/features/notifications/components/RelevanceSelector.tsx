@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Select,
@@ -31,6 +32,8 @@ export function RelevanceSelector({
   disabled,
 }: RelevanceSelectorProps) {
   const { t } = useTranslation();
+  // A visible label the select is named by: a <label> cannot point at the button trigger.
+  const labelId = useId();
   const helpKey =
     value === "watching"
       ? "notifications.prefs.relevance.watchingHelp"
@@ -38,16 +41,17 @@ export function RelevanceSelector({
 
   return (
     <div className="space-y-2">
-      <label className="text-sm font-medium text-foreground">
+      <span id={labelId} className="block text-body font-semibold text-foreground">
         {t("notifications.prefs.relevance.label")}
-      </label>
+      </span>
       <Select
         value={value}
         onValueChange={(next) => onChange(next as RelevanceScope)}
       >
         <SelectTrigger
-          aria-label={t("notifications.prefs.relevance.label")}
+          aria-labelledby={labelId}
           disabled={disabled}
+          className="sm:max-w-md"
         >
           <SelectValue />
         </SelectTrigger>
@@ -59,7 +63,7 @@ export function RelevanceSelector({
           ))}
         </SelectContent>
       </Select>
-      <p className="text-xs leading-relaxed text-muted-foreground">{t(helpKey)}</p>
+      <p className="max-w-[65ch] text-small text-ink-2">{t(helpKey)}</p>
     </div>
   );
 }

@@ -3,23 +3,20 @@
 
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowRight, BookOpen, Check, Hash, Link2, MoreVertical } from "lucide-react";
+import { ArrowRight, Check, Hash, Link2, MoreVertical } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { PageHeader } from "@/components/layout/PageHeader";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SettingsSection } from "@/features/settings/components/SettingsSection";
+import { SettingsSectionIndex, type SettingsSectionLink } from "@/features/settings/components/SettingsSectionIndex";
+import { SettingsStatusSentence } from "@/features/settings/components/SettingsStatusSentence";
 import { WebhooksSection } from "@/features/settings/components/WebhooksSection";
+import { useScrollToLocationHash } from "@/features/settings/hooks/use-scroll-to-location-hash";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { IntegrationsPanel } from "@/features/integrations/components/IntegrationsPanel";
 import { NotificationPreferences } from "@/features/notifications";
@@ -38,6 +35,8 @@ export function WorkspaceSettingsPage() {
   const workspace = workspaces?.find((w) => w.slug === slug);
   const [idCopied, setIdCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const canSeeWebhooks = Boolean(slug) && isAdmin && !accessLost;
+  useScrollToLocationHash();
 
   function copyWorkspaceId() {
     if (!workspace) return;
@@ -58,34 +57,44 @@ export function WorkspaceSettingsPage() {
     });
   }
 
+  const sections: SettingsSectionLink[] = [
+    { id: "integrations", label: t("integrations.title") },
+    ...(canSeeWebhooks ? [{ id: "webhooks", label: t("webhooks.title") }] : []),
+    { id: "skills-policy", label: t("skills.policy.title") },
+    { id: "notifications", label: t("notifications.prefs.section.title") },
+    { id: "mcp-setup", label: t("settings.sectionIndex.mcpSetup") },
+    { id: "danger-zone", label: t("workspaces.danger.title") },
+  ];
+
   return (
-    <div className="space-y-[var(--page-section-gap)]">
+    <div className="max-w-[1120px] space-y-[18px]">
+      {/* One row at every width: the page's only header action is a small menu, never a line of its own. */}
       <PageHeader
+        className="flex-nowrap"
         title={t("settings.title")}
-        description={t("settings.subtitle")}
         actions={
           workspace ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 aria-label={t("workspaces.actions.more")}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                className="inline-flex size-[44px] items-center justify-center rounded-sm text-ink-2 transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:size-[36px]"
               >
-                <MoreVertical className="h-4 w-4" />
+                <MoreVertical aria-hidden className="size-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onClick={copyWorkspaceId} closeOnClick={false}>
                   {idCopied ? (
-                    <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
+                    <Check aria-hidden className="mr-2 size-4 text-live" />
                   ) : (
-                    <Hash className="mr-2 h-4 w-4" />
+                    <Hash aria-hidden className="mr-2 size-4" />
                   )}
                   {idCopied ? t("workspaces.actions.idCopied") : t("workspaces.actions.copyId")}
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={copyWorkspaceLink} closeOnClick={false}>
                   {linkCopied ? (
-                    <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
+                    <Check aria-hidden className="mr-2 size-4 text-live" />
                   ) : (
-                    <Link2 className="mr-2 h-4 w-4" />
+                    <Link2 aria-hidden className="mr-2 size-4" />
                   )}
                   {linkCopied ? t("workspaces.actions.linkCopied") : t("workspaces.actions.copyLink")}
                 </DropdownMenuItem>
@@ -95,41 +104,41 @@ export function WorkspaceSettingsPage() {
         }
       />
 
-      {slug ? <IntegrationsPanel slug={slug} /> : null}
+      {slug ? <SettingsStatusSentence slug={slug} includeWebhooks={canSeeWebhooks} /> : null}
 
-      {slug && isAdmin && !accessLost ? <WebhooksSection key={slug} slug={slug} /> : null}
+      <div className="grid items-start gap-x-[32px] gap-y-[24px] border-t border-border pt-[18px] xl:grid-cols-[216px_minmax(0,1fr)]">
+        <SettingsSectionIndex
+          sections={sections}
+          className="xl:sticky xl:top-[calc(var(--topbar-height)+20px)] xl:max-h-[calc(100dvh-var(--topbar-height)-40px)] xl:overflow-y-auto xl:p-[4px]"
+        />
 
-      {slug ? <SkillsPolicySection slug={slug} /> : null}
+        <div className="min-w-0 space-y-[36px] xl:border-l xl:border-border xl:pl-[32px]">
+          {slug ? <IntegrationsPanel slug={slug} /> : null}
 
-      {slug ? <NotificationPreferences slug={slug} /> : null}
+          {canSeeWebhooks && slug ? <WebhooksSection key={slug} slug={slug} /> : null}
 
-      {/* MCP install/config moved to docs; personal keys to the account menu */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-primary/10">
-              <BookOpen className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <CardTitle>{t("settings.docsPointer.title")}</CardTitle>
-              <CardDescription>
-                {t("settings.docsPointer.description")}
-              </CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <Link
-            to={`${docsBasePath}/installing-the-mcp-server`}
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+          {slug ? <SkillsPolicySection slug={slug} /> : null}
+
+          {slug ? <NotificationPreferences slug={slug} /> : null}
+
+          {/* MCP install/config moved to docs; personal keys to the account menu */}
+          <SettingsSection
+            id="mcp-setup"
+            title={t("settings.docsPointer.title")}
+            description={t("settings.docsPointer.description")}
           >
-            {t("settings.docsPointer.link")}
-            <ArrowRight className="h-4 w-4" />
-          </Link>
-        </CardContent>
-      </Card>
+            <Link
+              to={`${docsBasePath}/installing-the-mcp-server`}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-body font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-0"
+            >
+              {t("settings.docsPointer.link")}
+              <ArrowRight aria-hidden className="size-4" />
+            </Link>
+          </SettingsSection>
 
-      {slug ? <DangerZoneSection slug={slug} /> : null}
+          {slug ? <DangerZoneSection slug={slug} /> : null}
+        </div>
+      </div>
     </div>
   );
 }

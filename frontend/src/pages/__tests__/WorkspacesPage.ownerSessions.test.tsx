@@ -82,25 +82,29 @@ function overviewReads() { return requests.filter((request) => request.pathname 
 function sessionLinks() { return screen.getAllByRole("link").filter((link) => /\/(acme|orbit)\/sessions\/root-/.test(link.getAttribute("href") ?? "")); }
 
 describe("Home owner-session discovery through the real page, Query and HTTP", () => {
-  it("places only the three newest distinct sessions above a still-usable workspace chooser, without private label reads", async () => {
+  it("places only the three newest distinct sessions beside a still-usable workspace chooser, without private label reads", async () => {
     const user = userEvent.setup();
     const { client } = renderHome();
     // Existing chooser is the positive control before the new-feature oracle.
     const chooser = await screen.findByRole("textbox", { name: /search workspaces/i });
+    // Session rows link their workspaces too; the chooser is the directory table.
+    const directory = () => within(screen.getByRole("table", { name: /workspaces/i }));
     await user.type(chooser, "orbit");
-    expect(screen.getByRole("button", { name: /orbit tools/i })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /acme platform/i })).not.toBeInTheDocument();
+    expect(directory().getByRole("link", { name: /orbit tools/i })).toBeInTheDocument();
+    expect(directory().queryByRole("link", { name: /acme platform/i })).not.toBeInTheDocument();
     await user.clear(chooser);
-    expect(screen.getByRole("button", { name: /acme platform/i })).toBeInTheDocument();
+    expect(directory().getByRole("link", { name: /acme platform/i })).toBeInTheDocument();
 
     const heading = await screen.findByRole("heading", { name: /your sessions/i });
-    expect(heading.compareDocumentPosition(chooser) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const sideColumn = screen.getByRole("complementary");
+    expect(sideColumn).toContainElement(heading);
+    expect(sideColumn).not.toContainElement(chooser);
     await screen.findByRole("link", { name: LONG_TITLE });
     expect(sessionLinks().map((link) => link.getAttribute("href"))).toEqual(NEWEST_THREE);
     for (const link of sessionLinks()) expect(link).toHaveAccessibleName();
     expect(screen.queryByRole("region", { name: "Active capture" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Recent" })).not.toBeInTheDocument();
-    expect(screen.getAllByRole("img", { name: "Operator agent" })).toHaveLength(3);
+    expect(screen.getAllByText("Operator agent", { exact: true })).toHaveLength(3);
     expect(screen.getByText(/2 subagents/i)).toBeInTheDocument();
     expect(screen.getAllByText("Live", { exact: true })).toHaveLength(1);
     expect(screen.getAllByText("Ended", { exact: true })).toHaveLength(2);
@@ -111,9 +115,9 @@ describe("Home owner-session discovery through the real page, Query and HTTP", (
     expect(screen.getAllByRole("link", { name: "operator/work" })[0]).toHaveAttribute("href", "/-/sessions?q=operator%2Fwork");
     expect(screen.queryByRole("link", { name: /authorized cross-workspace card/i })).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /sort workspaces/i }));
+    await user.click(screen.getByRole("button", { name: /^sort by:/i }));
     await user.click(screen.getByRole("menuitemradio", { name: /^name$/i }));
-    expect(screen.getAllByRole("button", { name: /acme platform|orbit tools/i })[0]).toHaveAccessibleName(/acme platform/i);
+    expect(directory().getAllByRole("link", { name: /acme platform|orbit tools/i })[0]).toHaveAccessibleName(/acme platform/i);
     await user.click(screen.getByRole("button", { name: /new workspace/i }));
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
     await waitFor(() => expect(client.isFetching()).toBe(0));
@@ -129,7 +133,15 @@ describe("Home owner-session discovery through the real page, Query and HTTP", (
     const title = await screen.findByRole("link", { name: LONG_TITLE });
     const row = title.closest("li")!;
     expect(within(row).getAllByText(LONG_TITLE)).toHaveLength(1);
-    expect(row.querySelector("[data-marquee]")).not.toBeNull();
+    // Nothing scrolls on its own (WCAG 2.2.2): a long title truncates, and the full
+    // title stays its accessible name, its hover title, and unfolds on keyboard focus.
+    expect(row.querySelector("[data-marquee]")).toBeNull();
+    expect(title).toHaveAttribute("title", LONG_TITLE);
+    expect(title.querySelector("[data-session-title]")).toHaveClass("truncate");
+    // The entry says when in one form (section 26): over 30 days ago reads as a short date.
+    const time = row.querySelector("time")!;
+    expect(time.querySelector('[aria-hidden="true"]')).toHaveTextContent(/^Oct 18(, 2026)?$/);
+    expect(time.querySelector(".sr-only")).toHaveTextContent(/Oct 18, 2026, \d{2}:\d{2}/);
     // Rows without linked items offer no empty disclosure.
     expect(screen.getAllByRole("button", { name: /linked item/i })).toHaveLength(1);
     const toggle = within(row).getByRole("button", { name: "3 linked items" });
@@ -150,6 +162,31 @@ describe("Home owner-session discovery through the real page, Query and HTTP", (
     expect(within(row).queryByRole("link", { name: /authorized workspace note/i })).not.toBeInTheDocument();
   });
 
+  it("lays a session out in three parts: the title, the state line, and one wrapping line of facts", async () => {
+    renderHome();
+    const title = await screen.findByRole("link", { name: LONG_TITLE });
+    const row = title.closest("li")!;
+    const parts = Array.from(row.children) as HTMLElement[];
+    expect(parts).toHaveLength(3);
+    const [first, stateLine, facts] = parts;
+    expect(first).toBe(title);
+    expect(within(stateLine!).getByText("Live", { exact: true })).toBeInTheDocument();
+    expect(within(stateLine!).getByText("Operator agent", { exact: true })).toBeInTheDocument();
+    expect(within(stateLine!).getByText(/2 subagents/i)).toBeInTheDocument();
+    expect(stateLine!.querySelector("time")).not.toBeNull();
+    // Every place is still there and still a link, in one line that wraps between facts.
+    expect(within(facts!).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Acme Platform", "acme board", "valaris/backplane", "operator/work",
+    ]);
+    expect(within(facts!).getByRole("button", { name: "3 linked items" })).toBeInTheDocument();
+    expect(within(facts!).getByText("valaris/backplane")).toHaveClass("font-data");
+    expect(within(facts!).getByText("operator/work")).toHaveClass("font-data");
+    // Separators are each fact's own leading mark (CSS), never a text node that could end a line.
+    expect(facts!.textContent).not.toContain("·");
+    expect(facts).toHaveAttribute("data-fact-line");
+    expect(facts!.firstElementChild!.children).toHaveLength(5);
+  });
+
   it("leaves the full session browser row presenting its linked items inline", () => {
     const row = session(0, true) as OwnerSession;
     renderWithProviders(<ul><OwnerSessionRow session={row} /></ul>);
@@ -162,7 +199,8 @@ describe("Home owner-session discovery through the real page, Query and HTTP", (
   it("makes no discovery request when capture is disabled, while workspace navigation remains usable", async () => {
     stubAuthModes(false);
     const { client } = renderHome();
-    await screen.findByRole("button", { name: /acme platform/i });
+    const directoryRow = await screen.findByRole("rowheader", { name: /acme platform/i });
+    expect(within(directoryRow).getByRole("link", { name: /acme platform/i })).toHaveAttribute("href", "/acme");
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(requests.some((request) => request.pathname.startsWith("/api/me/sessions"))).toBe(false);
     expect(screen.queryByText(/couldn.t load|failed to load|unable to load/i)).not.toBeInTheDocument();

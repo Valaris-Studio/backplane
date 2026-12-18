@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { LINKED_CARDS_DIRECTIONS } from "../../../lib/contextSourceCatalog";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { direction?: "depends_on" | "blocks" | "both", limit?: number } }`.
 // Backend treats omitted fields as "no constraint on this dimension".
@@ -44,24 +46,29 @@ function patch(
 
 export function LinkedCardsFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const rootId = useId();
+  const fieldId = (name: string) => `${rootId}-${name}`;
   const directionValue =
     value.direction === undefined || value.direction === ""
       ? ANY_SENTINEL
       : value.direction;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid={id}>
+    <div className="grid gap-[10px] sm:grid-cols-2" data-testid={id}>
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel id={fieldId("direction-label")}>
           {t("pipelineBuilder.llm.contextSources.filter.linkedCards.direction")}
-        </label>
+        </FieldLabel>
         <Select
           value={directionValue}
           onValueChange={(v) =>
             onChange(patch(value, "direction", v === ANY_SENTINEL ? undefined : v))
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger
+            id={fieldId("direction")}
+            aria-labelledby={`${fieldId("direction-label")} ${fieldId("direction")}`}
+          >
             <SelectValue>
               {value.direction ||
                 t(
@@ -85,10 +92,11 @@ export function LinkedCardsFilter({ value, onChange, id }: Props) {
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={fieldId("limit")}>
           {t("pipelineBuilder.llm.contextSources.filter.linkedCards.limit")}
-        </label>
+        </FieldLabel>
         <Input
+          id={fieldId("limit")}
           type="number"
           min={1}
           max={50}
@@ -103,7 +111,7 @@ export function LinkedCardsFilter({ value, onChange, id }: Props) {
             onChange(patch(value, "limit", Number.isFinite(n) ? n : undefined));
           }}
           placeholder="10"
-          className="h-8 text-xs"
+          className="font-data"
         />
       </div>
     </div>

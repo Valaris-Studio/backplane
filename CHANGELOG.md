@@ -51,6 +51,31 @@ Merged changes that are not yet part of a published release.
 - `MCP_RECOMMENDED_VERSION` overrides the version an instance recommends, or
   turns recommendations off with `off`. Empty recommends the version the
   platform release was qualified with.
+- Home shows activity across your workspaces and how many decisions need
+  your answer in each one. Open a workspace by name, preview it from the rest
+  of the row, or follow the count to your pending questions.
+
+#### Changed
+
+- Resize the panels on Home and in the Resolution center with the mouse or
+  keyboard. On wide screens you can read the source and compose an answer
+  alongside the inbox. On smaller screens you can move between them.
+- Board and workspace notes use the available width in both reading and
+  editing modes. Board and workspace settings have section indexes, and
+  the Skills library keeps your search when you return from a skill.
+
+#### Fixed
+
+- When a shared delivery limit blocks a decision request, the dialog
+  explains why and lets you keep the draft while the source stays open.
+  Resuming shows a fresh preview and requires confirmation before sending.
+- Companion uploads can continue when a tool's output contains a NUL
+  character.
+
+#### Security
+
+- Update the development server to Vite 6.4.6 and the development tools'
+  semver dependencies to 6.3.2 and 7.8.6.
 
 ### Companion desktop 0.1.1-preview.4
 
@@ -97,6 +122,9 @@ Merged changes that are not yet part of a published release.
 - The toolsets hints say where a startup setting belongs: when two MCP
   definitions share a server name, the client launches only one of them. In
   Claude Code, `claude mcp get <name>` shows the one in use.
+- When `request_decision` reaches a shared delivery limit, its response
+  explains that nothing was sent or queued and asks the client to wait
+  for approval before retrying.
 
 ---
 

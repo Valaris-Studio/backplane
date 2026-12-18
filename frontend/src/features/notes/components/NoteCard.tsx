@@ -1,65 +1,68 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Bot, Pin, SquarePen, StickyNote } from "lucide-react";
-import { CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { WaveCard } from "@/features/visuals/components/WaveCard";
-import { formatRelativeShort } from "@/lib/date-format";
-import { cn } from "@/lib/utils";
+import { Pin } from "lucide-react";
+import { NoteStamp } from "./NoteStamp";
 import type { NoteSummary } from "@/types/note";
-import { isAgentNote } from "../lib/noteKinds";
-import { NoteKindBadge } from "./NoteKindBadge";
+import { NoteKindBadge, NoteKindExplanation, useNoteKindExplanation } from "./NoteKindBadge";
+import { isPlainActivation } from "../utils/plain-activation";
 
 interface NoteCardProps {
   note: NoteSummary;
+  /** The note's own address (?note=<id>): for a new tab, a middle click or a copied link. */
+  href: string;
   authorName: string;
-  onClick: () => void;
+  onOpen: () => void;
 }
 
-export function NoteCard({ note, authorName, onClick }: NoteCardProps) {
+// The grid view's entry: the same facts as a row, with room for the preview to run
+// three lines. A rule above, no box: the columns are the only structure. The title is the
+// entry's one control, a link stretched over it, as in the row.
+export function NoteCard({ note, href, authorName, onOpen }: NoteCardProps) {
   const { t } = useTranslation();
-  const agentic = isAgentNote(note.kind);
-  const Icon = agentic ? Bot : StickyNote;
+  const explanation = useNoteKindExplanation(note.kind, note.failure_class);
+  const explanationId = useId();
+  const pinnedId = useId();
+  const describedBy = [note.pinned ? pinnedId : null, explanation ? explanationId : null].filter(Boolean).join(" ");
 
   return (
-    <button type="button" onClick={onClick} className="text-left w-full">
-      <WaveCard
-        className={cn(
-          "h-full border-border/75 transition-transform duration-200 hover:-translate-y-1 hover:border-primary/20 hover:shadow-panel",
-          // Agentic notes get a tinted left accent so runner output is
-          // distinguishable from human notes at a glance.
-          agentic && "border-l-2 border-l-primary/50 bg-primary/[0.03]",
-        )}
-      >
-        <CardHeader className="gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/10 text-primary shadow-soft">
-              <Icon className="h-[1.15rem] w-[1.15rem]" />
-            </div>
-            <CardTitle className="line-clamp-2 min-w-0 flex-1 text-base leading-snug">
-              {note.title}
-            </CardTitle>
-            {note.pinned ? (
-              <Pin className="h-4 w-4 shrink-0 text-primary" />
-            ) : null}
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border/70 bg-card/70 text-muted-foreground opacity-0 transition-all duration-200 group-hover:opacity-100">
-              <SquarePen className="h-4 w-4" />
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <NoteKindBadge kind={note.kind} failureClass={note.failure_class} />
-          <p className="line-clamp-3 text-sm text-muted-foreground">
-            {note.preview || t("notes.contentOptionalPlaceholder")}
-          </p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span>{authorName}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t("collection.updatedAt", { value: formatRelativeShort(note.updated_at) })}</span>
-          </div>
-        </CardContent>
-      </WaveCard>
-    </button>
+    <div
+      data-note-entry
+      className="group relative grid h-full w-full content-start gap-2 border-t border-border px-2 pt-3.5 pb-4 transition-colors duration-150 ease-out hover:bg-surface-1 has-[:focus-visible]:bg-surface-1"
+    >
+      <span className="flex min-w-0 items-start gap-2">
+        <Link
+          to={href}
+          aria-describedby={describedBy || undefined}
+          onClick={(event) => {
+            if (!isPlainActivation(event)) return;
+            event.preventDefault();
+            onOpen();
+          }}
+          className="line-clamp-2 min-w-0 flex-1 text-row font-semibold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+        >
+          {note.title}
+        </Link>
+        {note.pinned ? (
+          <>
+            <Pin aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-foreground" />
+            <span id={pinnedId} className="sr-only">{t("notes.reading.pinned")}</span>
+          </>
+        ) : null}
+      </span>
+      <NoteKindBadge kind={note.kind} failureClass={note.failure_class} explained={false} className="peer relative z-[1] justify-self-start text-[13px] text-ink-2" />
+      {explanation ? <NoteKindExplanation id={explanationId}>{explanation}</NoteKindExplanation> : null}
+      <span className="line-clamp-3 text-[13.5px] leading-5 text-ink-2">
+        {note.preview || t("notes.contentOptionalPlaceholder")}
+      </span>
+      <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted-foreground">
+        <span>{authorName}</span>
+        <span aria-hidden="true">·</span>
+        <NoteStamp kind="updated" at={note.updated_at} className="relative z-[1] tabular-nums" />
+      </span>
+    </div>
   );
 }

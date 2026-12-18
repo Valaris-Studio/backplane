@@ -266,7 +266,7 @@ function SessionTranscriptReader({ slug, session, active = true, headingRef, des
     <TranscriptFrame headingId={headingId} headingRef={setHeading} actionsHeight={actionsHeight}
       controls={<Segmented className="ml-auto" label={t("sessions.contents.filterLabel")} value={view} onChange={setView}
         options={[{ value: "conversation", label: t("sessions.contents.filters.conversation") }, { value: "everything", label: t("sessions.contents.filters.everything") }]} />}>
-      <div className="grid gap-2 border-b border-border/60 px-[var(--card-padding)] py-3">
+      <div className="grid gap-2 border-b border-border py-3">
         <nav aria-label={t("sessions.contents.window.label")} className="flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" className="max-sm:min-h-[44px]" disabled={pending || (contents.unsupported && !contents.legacy)} onClick={() => navigate({ mode: "beginning" })}>{t("sessions.contents.window.beginning")}</Button>
           {!contents.legacy ? <>
@@ -279,26 +279,26 @@ function SessionTranscriptReader({ slug, session, active = true, headingRef, des
         {contents.legacy ? <p className="text-xs text-muted-foreground">{t("sessions.contents.window.beginningScope")}</p> : null}
         {items.length ? <p className="text-xs text-muted-foreground">{t("sessions.contents.window.scope")}</p> : null}
         {nativeCount ? <p className="text-xs text-muted-foreground">{t("sessions.contents.window.nativeHidden", { count: nativeCount })}</p> : null}
-        {snapshots.size >= MAX_SELECTED_RECORDS ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.contents.window.selectionLimit")}</p> : null}
+        {snapshots.size >= MAX_SELECTED_RECORDS ? <p role="status" className="text-body text-muted-foreground">{t("sessions.contents.window.selectionLimit")}</p> : null}
       </div>
-      {nativeTarget ? <div id={itemAnchor(nativeTarget)} tabIndex={-1} className="grid scroll-mt-[calc(var(--topbar-height)+1rem)] gap-1 border-b border-border/60 px-[var(--card-padding)] py-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+      {nativeTarget ? <div id={itemAnchor(nativeTarget)} tabIndex={-1} className="grid scroll-mt-[calc(var(--topbar-height)+1rem)] gap-1 border-b border-border py-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
         <p className="font-semibold">{t("sessions.contents.labels.native_record")}</p>
         <p className="text-muted-foreground">{t("sessions.contents.source.reference", { source: t(`sessions.contents.source.${nativeTarget.source.kind}`), order: nativeTarget.source.order })}</p>
         <CoverageNote item={nativeTarget} />
       </div> : null}
-      {restoration && contents.changed ? <div className="grid justify-items-start gap-2 px-[var(--card-padding)] py-3">
-        <p role="status" className="text-sm">{t("sessions.find.returnChanged")}</p>
+      {restoration && contents.changed ? <div className="grid justify-items-start gap-2 py-3">
+        <p role="status" className="text-body">{t("sessions.find.returnChanged")}</p>
         <Button variant="outline" className="min-h-[44px] min-w-[44px]" onClick={onReturnAnchor}>{t("sessions.find.returnAnchor")}</Button>
-      </div> : contents.changed ? <p role="status" className="border-b border-border px-[var(--card-padding)] py-3 text-sm">{t("sessions.contents.window.changed")}</p> : null}
-      {destination?.hit.source_state === "unavailable" ? <p role="status" className="px-[var(--card-padding)] py-3 text-sm">{t("sessions.find.sourceUnavailable")}</p> : null}
-      {contents.unsupported && !contents.legacy ? <div className="grid justify-items-start gap-3 px-[var(--card-padding)] py-6 text-sm">
+      </div> : contents.changed ? <p role="status" className="border-b border-border py-3 text-body">{t("sessions.contents.window.changed")}</p> : null}
+      {destination?.hit.source_state === "unavailable" ? <p role="status" className="py-3 text-body">{t("sessions.find.sourceUnavailable")}</p> : null}
+      {contents.unsupported && !contents.legacy ? <div className="grid justify-items-start gap-3 py-6 text-body">
         <p>{t("sessions.contents.window.unsupported")}</p>
         <Button variant="outline" size="sm" onClick={contents.readBeginningFallback}>{t("sessions.contents.window.beginningFallback")}</Button>
-      </div> : unavailable ? <p role="status" className="px-[var(--card-padding)] py-6 text-sm">{t("sessions.contents.window.unavailable")}</p> : contents.isError && !contents.changed ? <div className="grid justify-items-start gap-3 px-[var(--card-padding)] py-6 text-sm text-muted-foreground">
+      </div> : unavailable ? <p role="status" className="py-6 text-body">{t("sessions.contents.window.unavailable")}</p> : contents.isError && !contents.changed ? <div className="grid justify-items-start gap-3 py-6 text-body text-muted-foreground">
         <p>{t(refused ? "sessions.contents.refused" : "sessions.contents.loadError")}</p>
         {!refused ? <Button variant="outline" size="sm" onClick={() => void contents.refetch()}><RotateCw aria-hidden />{t("sessions.contents.retry")}</Button> : null}
       </div> : null}
-      {unlocated ? <p role="status" className="px-[var(--card-padding)] py-3 text-sm">{t("sessions.contents.window.anchorUnlocated")}</p> : null}
+      {unlocated ? <p role="status" className="py-3 text-body">{t("sessions.contents.window.anchorUnlocated")}</p> : null}
       <SessionExcerpt key="excerpt" slug={slug} session={session} items={selectedItems} selected={selected} hasMore={hasMore} loadedCount={items.length} revalidateSources active={active} draft={draft} onDraftChange={handoff.setDraft} handoff={handoff} onClear={() => handoff.select(new Map())} onActionsHeightChange={setActionsHeight} />
       {!refused && !unavailable ? <div aria-busy={pending}>
         {visibleItems.length ? <LoadedContentNavigation session={session} items={visibleItems} hasMore={hasMore} /> : null}
@@ -306,7 +306,7 @@ function SessionTranscriptReader({ slug, session, active = true, headingRef, des
           {entries.map((entry) => entry.type === "call"
             ? <TranscriptCall key={entry.callId} slug={slug} sessionId={session.id} callId={entry.callId} parts={entry.parts} selected={selected} onSelect={onSelect} active={active && !contents.isPlaceholderData} suppressHash={suppressHash} destination={restoration ? null : destination} />
             : <TranscriptMessage key={entry.item.id} slug={slug} session={session} item={entry.item} selected={selected} onSelect={onSelect} match={restoration ? undefined : contentMatch(destination, entry.item.id)} />)}
-        </ol> : contents.isSuccess ? <p className="px-[var(--card-padding)] py-8 text-center text-sm text-muted-foreground">{t(items.length ? "sessions.contents.onlyRaw" : "sessions.contents.emptyRich")}</p> : null}
+        </ol> : contents.isSuccess ? <p className="py-8 text-center text-body text-muted-foreground">{t(items.length ? "sessions.contents.onlyRaw" : "sessions.contents.emptyRich")}</p> : null}
       </div> : null}
     </TranscriptFrame>
   );
@@ -321,13 +321,13 @@ const LoadedContentNavigation = memo(function LoadedContentNavigation({ session,
   const id = useId();
   const location = useLocation();
   const navigate = useNavigate();
-  return <div className="grid gap-2 border-b border-border/60 px-[var(--card-padding)] py-3">
+  return <div className="grid gap-2 border-b border-border py-3">
     <label htmlFor={id} className="sr-only">{t("sessions.contents.navigation.label")}</label>
     <select
       id={id}
       value=""
       aria-describedby={`${id}-scope`}
-      className="h-10 w-full min-w-0 rounded-[var(--radius-cap)] border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-[44px] max-sm:min-w-[44px]"
+      className="h-10 w-full min-w-0 rounded-[var(--radius-cap)] border border-control bg-background px-3 text-body focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-[44px] max-sm:min-w-[44px]"
       onChange={(event) => {
         if (!items.some((item) => item.id === event.target.value)) return;
         navigate({ pathname: location.pathname, search: location.search, hash: `${ANCHOR_PREFIX}${event.target.value}` }, { replace: true, preventScrollReset: true, state: location.state });
@@ -351,10 +351,10 @@ function TranscriptFrame({ headingId, headingRef, actionsHeight, controls, child
     <section
       aria-labelledby={headingId}
       style={{ "--session-excerpt-actions-height": `${actionsHeight}px` } as CSSProperties}
-      className="rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] shadow-panel"
+      className="min-w-0"
     >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-padding)] py-2.5">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="scroll-mt-[calc(var(--topbar-height)+1rem)] rounded-[var(--radius-cap)] text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-2.5">
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="scroll-mt-[calc(var(--topbar-height)+1rem)] rounded-[var(--radius-cap)] font-display text-section font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t("sessions.contents.title")}
         </h2>
         {controls}
@@ -427,7 +427,7 @@ function messageLabel(item: SessionContent, session: AgentSession, t: (key: stri
 function ItemMeta({ item, onCopy }: { item: SessionContent; onCopy: () => void }) {
   const { t } = useTranslation();
   return (
-    <span className="ml-auto flex items-center gap-2 whitespace-nowrap text-[0.78rem] tabular-nums text-muted-foreground">
+    <span className="ml-auto flex items-center gap-2 whitespace-nowrap text-xs tabular-nums text-ink-2">
       <span className="max-sm:hidden">
         {t("sessions.contents.source.reference", { source: t(`sessions.contents.source.${item.source.kind}`), order: item.source.order })}
       </span>
@@ -440,8 +440,8 @@ function ItemMeta({ item, onCopy }: { item: SessionContent; onCopy: () => void }
 }
 
 const ITEM_CLASSES =
-  "grid scroll-mt-[calc(var(--topbar-height)+var(--session-excerpt-actions-height,0px)+1rem)] gap-1.5 border-t border-border/60 px-[var(--card-padding)] py-3 first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
-const LABEL_CLASSES = "text-[0.75rem] font-bold uppercase tracking-[0.08em] text-muted-foreground";
+  "grid scroll-mt-[calc(var(--topbar-height)+var(--session-excerpt-actions-height,0px)+1rem)] gap-1.5 border-t border-border py-3.5 first:border-t-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+const LABEL_CLASSES = "text-xs font-semibold text-ink-2";
 
 interface ExcerptSelection {
   selected: ReadonlySet<string>;
@@ -459,7 +459,7 @@ const TranscriptMessage = memo(function TranscriptMessage({ slug, session, item,
         <span id={labelId} className={LABEL_CLASSES}>
           {messageLabel(item, session, t)}
         </span>
-        {item.display_path ? <span className="min-w-0 truncate font-mono text-[0.8rem] font-semibold">{item.display_path}</span> : null}
+        {item.display_path ? <span className="min-w-0 truncate font-data text-xs">{item.display_path}</span> : null}
         <ItemMeta item={item} onCopy={() => void copy(item)} />
       </div>
       <CoverageNote item={item} />
@@ -528,19 +528,19 @@ const TranscriptCall = memo(function TranscriptCall({ slug, sessionId, callId, p
           <span id={labelId} className={LABEL_CLASSES}>
             {t("sessions.contents.labels.call")}
           </span>
-          <span className="shrink-0 font-mono text-[0.78rem] text-muted-foreground">{callId}</span>
-          {summary && !open ? <CallContentText text={summary} className="min-w-0 truncate font-mono text-[0.8rem] text-muted-foreground max-sm:hidden" /> : null}
+          <span className="shrink-0 font-data text-xs text-ink-2">{callId}</span>
+          {summary && !open ? <CallContentText text={summary} className="min-w-0 truncate font-mono text-xs text-muted-foreground max-sm:hidden" /> : null}
         </button>
         {open ? null : gaps.map((coverage) => <CoverageBadge key={coverage} coverage={coverage} />)}
         <ItemMeta item={first} onCopy={() => void copy(first)} />
       </div>
       {open ? (
-        <div id={panelId} className="ml-[2.1rem] grid gap-3 rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-2)] px-3 py-2.5">
+        <div id={panelId} className="ml-[2.1rem] grid gap-3 border-l border-control py-1 pl-3.5">
           {parts.map((part) => (
             <div key={part.id} id={part === first ? undefined : itemAnchor(part)} tabIndex={-1} className="grid scroll-mt-[calc(var(--topbar-height)+var(--session-excerpt-actions-height,0px)+1rem)] gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <div className="flex items-center gap-2">
                 <ExcerptCheckbox item={part} selected={selected} onSelect={onSelect} />
-                <h3 className="text-[0.78rem] font-semibold text-muted-foreground">{partLabel(part, t)}</h3>
+                <h3 className="text-xs font-semibold text-ink-2">{partLabel(part, t)}</h3>
               </div>
               <CoverageNote item={part} />
               <ContentBody slug={slug} sessionId={sessionId} content={part} prose={false} match={contentMatch(destination, part.id)} />

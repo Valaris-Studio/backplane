@@ -7,7 +7,6 @@ export const PT_BR_DOCUMENTATION: DocumentationLocaleCopy = {
   locale: "pt-BR",
   version: "2026-08-25.1",
   shell: {
-    eyebrow: "Plataforma",
     title: "Documentação",
     description: "Um guia do Backplane para operadores, equipes e pessoas curiosas.",
     tableOfContents: "Sumário",
@@ -29,11 +28,10 @@ export const PT_BR_DOCUMENTATION: DocumentationLocaleCopy = {
     screenshotPlaceholder: "[CAPTURA DE TELA]",
   },
   landing: {
-    eyebrow: "Documentação",
     title: "Conheça a plataforma, configure-a para sua equipe e acompanhe o trabalho dos runners.",
     description:
       "Um guia do Backplane pensado para operadores, desde a compreensão dos runners até a configuração de funções personalizadas. Ele explica diretamente o que funciona e o que ainda precisa evoluir.",
-    featuredLabel: "Comece aqui",
+    featuredLink: "Comece aqui: {{title}}",
     featuredDescription:
       "Uma explicação breve sobre o que a plataforma faz, para quem ela foi criada e onde continuar.",
   },

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import {
   renderWithProviders,
   screen,
@@ -107,6 +107,16 @@ const sheetCloseButton = (): HTMLButtonElement => {
   if (!btn) throw new Error("Close text not inside a button");
   return btn as HTMLButtonElement;
 };
+
+// A click into the real editor makes prosemirror-view probe DOM geometry APIs jsdom
+// doesn't implement (document.elementFromPoint, Range rects), as the editor's own tests stub.
+beforeAll(() => {
+  const rect = { top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+  Range.prototype.getBoundingClientRect = () => rect;
+  Range.prototype.getClientRects = () =>
+    ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] }) as unknown as DOMRectList;
+  document.elementFromPoint = () => null;
+});
 
 beforeEach(() => {
   deleteMutate.mockReset();
@@ -319,6 +329,24 @@ describe("CardDetailSheet — unsaved-changes close guard", () => {
 
     expect(prompt()).not.toBeInTheDocument();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("an empty description shows its invitation, and visiting it untouched neither dirties the sheet nor saves", async () => {
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    const { onOpenChange } = renderSheet(makeCard({ description: "" }));
+    const invitation = await waitFor(() => {
+      const line = document.querySelector<HTMLElement>(".tiptap-editor p.is-editor-empty");
+      expect(line).toHaveAttribute("data-placeholder", "Add a description: what needs doing and why.");
+      return line as HTMLElement;
+    });
+
+    await user.click(invitation);
+    await user.click(screen.getByDisplayValue("Throwaway"));
+    await user.keyboard("{Escape}");
+
+    expect(prompt()).not.toBeInTheDocument();
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(updateMutate).not.toHaveBeenCalled();
   });
 });
 

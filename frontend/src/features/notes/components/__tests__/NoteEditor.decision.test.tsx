@@ -11,7 +11,7 @@ import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
 import type { Note } from "@/types/note";
 import { NoteEditor } from "../NoteEditor";
 
-vi.mock("../NoteEditorMeta", () => ({ NoteEditorMeta: () => null }));
+vi.mock("../NoteEditorMeta", () => ({ NoteOriginLine: () => null, NoteSignature: () => null, NoteFindings: () => null, NoteLinks: () => null }));
 vi.mock("@/features/kanban/components/CompletionContextWarning", () => ({
   CompletionContextWarning: () => null,
 }));
@@ -69,7 +69,7 @@ function mount(writer: boolean | undefined, record = note, role = "member") {
     onOpenChange: vi.fn(),
   };
   return {
-    ...renderWithProviders(<NoteEditor {...props} />, { queryClient: client }),
+    ...renderWithProviders(<NoteEditor initialMode="edit" {...props} />, { queryClient: client }),
     props,
   };
 }
@@ -108,12 +108,14 @@ it("asks from a saved workspace note, links to the workspace receipt and protect
   const user = userEvent.setup({ pointerEventsCheck: 0 });
   const ask = () => screen.getByText("Request a decision").closest("button")!;
   expect(await screen.findByText("Request a decision")).toBeInTheDocument();
-  rerender(<NoteEditor {...props} isBodyAuthoritative={false} />);
+  rerender(<NoteEditor initialMode="edit" {...props} isBodyAuthoritative={false} />);
   expect(ask()).toBeDisabled();
-  rerender(<NoteEditor {...props} />);
+  rerender(<NoteEditor initialMode="edit" {...props} />);
   await user.click(ask());
   await user.type(screen.getByLabelText("Question"), receipt.question);
-  await user.selectOptions(screen.getByLabelText("Responder"), "ana");
+  // The responder is the product Select: open it by its label, then choose the person.
+  await user.click(screen.getByLabelText("Responder"));
+  await user.click(await screen.findByRole("option", { name: "Ana (ana@example.test)" }));
   expect(confirms).not.toHaveBeenCalled();
   const send = screen.getByRole("button", { name: "Send request" });
   await vi.waitFor(() => expect(send).toBeEnabled());

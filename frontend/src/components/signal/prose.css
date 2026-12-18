@@ -1,0 +1,249 @@
+/* Copyright (c) 2026 Valaris Studio
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The prose voice for text a person wrote.
+
+   Unlayered on purpose: index.css styles the rich-text renderer's `.tiptap-editor` output with
+   unlayered rules, and unlayered rules beat every layered Tailwind utility. Each selector below
+   starts with :is(.signal-prose, .signal-prose .tiptap-editor), and :is() takes the specificity of
+   its most specific argument, so these rules outrank the renderer's (0,1,1) whether or not the
+   text came through it. Task lists keep the renderer's layout; only their type changes. */
+
+.signal-prose {
+  font-family: var(--font-prose);
+  font-size: var(--text-prose);
+  line-height: var(--text-prose--line-height);
+  font-optical-sizing: auto;
+  color: var(--color-foreground);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  hanging-punctuation: first;
+}
+
+/* The renderer and the editor carry a small UI text size on the surface and on the wrappers around it
+   (the editor's shell and its content wrapper). Every element that holds the surface, at any depth,
+   hands the prose size down, so editing sits in the same voice as reading. */
+.signal-prose .tiptap-editor,
+.signal-prose div:has(.tiptap-editor) {
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* The editor's toolbar is interface, not prose: it keeps the face and size the shell gave it. */
+.signal-prose [role="toolbar"] {
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+:is(.signal-prose, .signal-prose .ProseMirror) > :first-child {
+  margin-top: 0;
+}
+
+:is(.signal-prose, .signal-prose .ProseMirror) > :last-child {
+  margin-bottom: 0;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) p {
+  max-width: 68ch;
+  margin: 0 0 16px;
+  line-height: var(--text-prose--line-height);
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) :is(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--color-foreground);
+  text-wrap: balance;
+}
+
+/* The comps fix 20/26 for headings inside a note and no named size matches; h1 steps one above it. */
+:is(.signal-prose, .signal-prose .tiptap-editor) h1 {
+  margin: 40px 0 12px;
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.015em;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) h2 {
+  margin: 36px 0 10px;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.005em;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) :is(h3, h4) {
+  margin: 28px 0 8px;
+  font-size: var(--text-section);
+  line-height: var(--text-section--line-height);
+  letter-spacing: -0.005em;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) :is(ul:not([data-type="taskList"]), ol) {
+  max-width: 68ch;
+  margin: 0 0 16px;
+  padding-left: 1.4em;
+}
+
+/* The global reset strips list markers; prose restores them per level. The task list keeps none:
+   its checkbox is the marker. Each rule outranks the deeper-nesting rule it must beat. */
+:is(.signal-prose, .signal-prose .tiptap-editor) ul {
+  list-style-type: disc;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ul ul {
+  list-style-type: circle;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ul ul ul {
+  list-style-type: square;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ol {
+  list-style-type: decimal;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ol ol {
+  list-style-type: lower-alpha;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ol ol ol {
+  list-style-type: lower-roman;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) ul[data-type="taskList"] {
+  list-style-type: none;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) li > :is(ul:not([data-type="taskList"]), ol) {
+  margin: 6px 0 0;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) li {
+  margin-bottom: 6px;
+  line-height: inherit;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) li > p {
+  margin-bottom: 4px;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) li::marker {
+  color: var(--color-muted-foreground);
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) blockquote {
+  max-width: 68ch;
+  margin: 6px 0 22px;
+  padding: 2px 0 2px 18px;
+  border-left: 1px solid var(--color-control);
+  color: var(--color-ink-2);
+  font-style: normal;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) strong {
+  font-weight: 600;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) mark {
+  padding: 0 0.1em;
+  background-color: var(--color-waiting-fill);
+  color: var(--color-waiting-fill-foreground);
+  box-decoration-break: clone;
+}
+
+/* Code stays in the mono stack; the fill is tinted from the ink so it reads on paper in both themes. */
+:is(.signal-prose, .signal-prose .tiptap-editor) code {
+  padding: 0.12em 0.35em;
+  border-radius: var(--radius-cap);
+  background-color: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) pre {
+  margin: 4px 0 18px;
+  padding: 12px 16px;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background-color: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+  font-family: var(--font-mono);
+  font-size: var(--text-small);
+  line-height: var(--text-small--line-height);
+  tab-size: 2;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) pre code {
+  padding: 0;
+  background: none;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* Tables are data, not prose: the UI face, fine row rules, no cell boxes. */
+:is(.signal-prose, .signal-prose .tiptap-editor) table {
+  width: 100%;
+  margin: 10px 0 18px;
+  border-collapse: collapse;
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
+  font-weight: 500;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) :is(th, td) {
+  padding: 10px 12px 10px 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+  vertical-align: top;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) th {
+  padding-top: 0;
+  padding-bottom: 8px;
+  border-bottom-color: var(--color-control);
+  background: none;
+  color: var(--color-ink-2);
+  font-size: var(--text-fine);
+  font-weight: 700;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) :is(th, td) p {
+  max-width: none;
+  margin: 0;
+  line-height: inherit;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--color-control);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 150ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) a:hover {
+  color: var(--color-foreground);
+  text-decoration-color: currentColor;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) a:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) img {
+  max-width: 100%;
+  height: auto;
+  margin: 16px 0;
+  border-radius: var(--radius-sm);
+}
+
+:is(.signal-prose, .signal-prose .tiptap-editor) hr {
+  margin: 28px 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}

@@ -15,7 +15,7 @@ export function RouteFallback() {
       role="status"
       aria-live="polite"
     >
-      <Loader2 className="h-5 w-5 animate-spin" aria-hidden />
+      <Loader2 className="size-[20px] animate-spin" aria-hidden />
       <span className="sr-only">{t("common.loading")}</span>
     </div>
   );

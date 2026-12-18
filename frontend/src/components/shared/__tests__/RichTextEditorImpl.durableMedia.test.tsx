@@ -180,7 +180,7 @@ describe("upload failures surface with a retry — never a broken image", () => 
     const { title, options } = lastErrorToast();
     expect(title).toContain("shot.png");
     expect(options.description).toMatch(/storage.*temporarily unavailable/i);
-    expect(options.action?.label).toMatch(/retry/i);
+    expect(options.action?.label).toMatch(/try again/i);
     expect(editorEl.querySelector("img")).toBeNull();
 
     serveUploads(IMAGE_PATH);
@@ -208,7 +208,7 @@ describe("upload failures surface with a retry — never a broken image", () => 
     expect(title).toContain("shot.png");
     expect(options.description).not.toMatch(/storage.*temporarily/i);
     expect(options.description).toBeTruthy();
-    expect(options.action?.label).toMatch(/retry/i);
+    expect(options.action?.label).toMatch(/try again/i);
     expect(editorEl.querySelector("img")).toBeNull();
   });
 

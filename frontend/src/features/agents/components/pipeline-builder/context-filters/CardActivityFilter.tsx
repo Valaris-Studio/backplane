@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { limit?: number } }`.
 // Backend treats omitted limit as "use the default cap".
@@ -31,14 +33,16 @@ function patch(
 
 export function CardActivityFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const limitId = useId();
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid={id}>
+    <div className="grid gap-[10px] sm:grid-cols-2" data-testid={id}>
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={limitId}>
           {t("pipelineBuilder.llm.contextSources.filter.cardActivity.limit")}
-        </label>
+        </FieldLabel>
         <Input
+          id={limitId}
           type="number"
           min={1}
           max={50}
@@ -53,7 +57,7 @@ export function CardActivityFilter({ value, onChange, id }: Props) {
             onChange(patch(value, Number.isFinite(n) ? n : undefined));
           }}
           placeholder="10"
-          className="h-8 text-xs"
+          className="font-data"
         />
       </div>
     </div>

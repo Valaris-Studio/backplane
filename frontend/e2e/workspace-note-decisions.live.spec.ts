@@ -94,16 +94,18 @@ test("both participants find a saved workspace-note request from the bell and pe
   await expect(
     sent.getByRole("link").filter({ hasText: data.ask }),
   ).toBeVisible();
+  const openNote = copy.resolution.actionFor
+    .replace("{{action}}", copy.resolution.openNote)
+    .replace("{{name}}", data.title);
   await expect(
-    sent.getByRole("link", { name: data.title, exact: true }),
+    sent.getByRole("link", { name: openNote, exact: true }),
   ).toHaveAttribute("href", note);
   await responder.goto("/" + data.slug + "/notes");
-  await responder.getByLabel(copy.a11y.topbar.moreControls).tap();
   await responder
     .getByRole("button", {
       name: copy.notifications.bellAria.replace("{{count}}", "1"),
     })
-    .click();
+    .tap();
   const notification = responder.getByRole("dialog", {
     name: copy.notifications.title,
   });
@@ -118,7 +120,7 @@ test("both participants find a saved workspace-note request from the bell and pe
   });
   await notice.click();
   await expect(
-    responder.getByRole("article").getByText(data.ask, { exact: false }),
+    responder.getByRole("article").locator(".signal-prose > p").filter({ hasText: data.ask }),
   ).toBeVisible();
   const detailUrl = responder.url();
   const source = responder
@@ -130,6 +132,10 @@ test("both participants find a saved workspace-note request from the bell and pe
       () => document.documentElement.scrollWidth - innerWidth,
     ),
   ).toBeLessThanOrEqual(1);
+  await responder.screenshot({
+    animations: "disabled",
+    path: test.info().outputPath("workspace-decision-mobile.png"),
+  });
   await source.click();
   await expect(
     responder.locator(".ProseMirror p").filter({ hasText: data.ask }),

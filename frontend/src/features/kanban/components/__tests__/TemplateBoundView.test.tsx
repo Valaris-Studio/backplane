@@ -809,7 +809,7 @@ describe("TemplateBoundView — action-specific proposed binding gates", () => {
     await userEvent.click(await screen.findByTestId("bound-drift-review"));
     expect(await screen.findByRole("alert")).toHaveTextContent(/refresh|reload/i);
     expect(screen.getByTestId("bound-update")).toBeDisabled();
-    expect(screen.getByRole("button", { name: /retry|refresh|reload/i })).toBeVisible();
+    expect(screen.getByRole("button", { name: /retry|refresh|reload|try again/i })).toBeVisible();
     expect(puts).toEqual([]);
   });
 });

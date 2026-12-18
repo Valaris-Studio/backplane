@@ -13,6 +13,18 @@ interface TocSidebarProps {
   onNavigate?: () => void;
 }
 
+// An index on a fine left rule; the current page is marked by an ink rule and
+// weight, never by a tint alone. Every entry keeps a 2px rule (transparent
+// until current) so the text never shifts when the mark moves.
+function tocLinkClass(current: boolean) {
+  return cn(
+    "-ml-px flex min-h-[44px] items-center border-l-2 py-[5px] pr-2 pl-3 text-small transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:block lg:min-h-0",
+    current
+      ? "border-foreground font-bold text-foreground"
+      : "border-transparent text-ink-2 hover:border-control hover:text-foreground",
+  );
+}
+
 export function TocSidebar({
   currentSlug,
   className,
@@ -21,6 +33,7 @@ export function TocSidebar({
   const basePath = useDocsBasePath();
   const { copy, locale } = useDocumentationCopy();
   const groups = getDocGroups(locale);
+  const onLanding = !currentSlug;
 
   return (
     <nav
@@ -32,22 +45,22 @@ export function TocSidebar({
       // the container edge, which read as "the nav ends here".
       tabIndex={0}
       className={cn(
-        "flex flex-col gap-6 pb-6 text-sm focus-visible:outline-none",
+        "flex flex-col gap-5 pb-6 font-sans focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         className,
       )}
     >
-      <Link
-        to={basePath}
-        onClick={onNavigate}
-        className={cn(
-          "rounded-md px-2 py-1.5 font-semibold tracking-[-0.01em] transition-colors",
-          !currentSlug
-            ? "bg-[color:var(--color-accent)] text-accent-foreground"
-            : "text-foreground/80 hover:bg-[color:var(--color-accent)]/60 hover:text-foreground",
-        )}
-      >
-        {copy.shell.startHere}
-      </Link>
+      <ul role="list" className="border-l border-border">
+        <li>
+          <Link
+            to={basePath}
+            onClick={onNavigate}
+            aria-current={onLanding ? "page" : undefined}
+            className={tocLinkClass(onLanding)}
+          >
+            {copy.shell.startHere}
+          </Link>
+        </li>
+      </ul>
       {groups.map((group) => (
         <TocGroup
           key={group.id}
@@ -83,11 +96,13 @@ function TocGroup({
   const sections = sectionsByGroup(groupId, locale);
 
   return (
-    <div className="space-y-1.5">
-      <h3 className="px-2 text-[0.65rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+    <div>
+      {/* h2: on the landing it follows the page's h1, and a section's own
+          h1 comes after the contents; h3 here skipped a level. */}
+      <h2 className="mb-1.5 font-sans text-fine font-semibold text-muted-foreground">
         {title}
-      </h3>
-      <ul className="space-y-0.5">
+      </h2>
+      <ul role="list" className="border-l border-border">
         {sections.map((section) => {
           const active = section.slug === currentSlug;
           return (
@@ -96,12 +111,7 @@ function TocGroup({
                 to={`${basePath}/${section.slug}`}
                 onClick={onNavigate}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "block rounded-md px-2 py-1 leading-5 transition-colors",
-                  active
-                    ? "bg-[color:var(--color-accent)] font-medium text-accent-foreground"
-                    : "text-foreground/75 hover:bg-[color:var(--color-accent)]/60 hover:text-foreground",
-                )}
+                className={tocLinkClass(active)}
               >
                 {section.title}
               </Link>

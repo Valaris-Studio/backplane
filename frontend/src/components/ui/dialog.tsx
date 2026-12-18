@@ -9,6 +9,7 @@ import { X } from "lucide-react";
 import { useEffectiveMaxWidth } from "@/hooks/use-effective-max-width";
 import { useFocusTrap } from "@/hooks/use-focus-trap";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useScrollLock } from "@/hooks/use-scroll-lock";
 import { cn } from "@/lib/utils";
 
 interface DialogContextValue {
@@ -79,7 +80,7 @@ const DialogOverlay = React.forwardRef<
     <div
       ref={ref}
       className={cn(
-        "fixed inset-0 z-50 bg-[color:color-mix(in_oklab,var(--color-background)_28%,black)]/75 backdrop-blur-md",
+        "fixed inset-0 z-50 bg-[color:var(--veil)]",
         className,
       )}
       onClick={() => onOpenChange(false)}
@@ -215,6 +216,7 @@ const DialogContentImpl = React.forwardRef<
     deferInitialFocus: true,
     onEscape: () => onOpenChange(false),
   });
+  useScrollLock(open);
 
   // Lazily seeded from storage so a reopened dialog restores the operator's
   // width without a post-mount flash of the default.
@@ -362,7 +364,7 @@ const DialogContentImpl = React.forwardRef<
           inert={!open}
           tabIndex={-1}
           className={cn(
-            "pointer-events-auto grid w-full max-w-xl max-h-[calc(100dvh-1.5rem)] gap-4 overflow-y-auto rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border border-border/75 bg-card/95 p-5 shadow-panel backdrop-blur-xl focus:outline-none sm:p-6",
+            "pointer-events-auto grid w-full max-w-xl max-h-[calc(100dvh-1.5rem)] gap-4 overflow-y-auto rounded-[var(--radius-cap)] border border-border bg-popover p-5 text-popover-foreground shadow-float focus:outline-none sm:p-6",
             // An inline width must beat the consumer's `sm:max-w-*` utility, or
             // the drag would silently cap at the class-declared maximum.
             resizeActive && "sm:!max-w-none",
@@ -394,17 +396,17 @@ const DialogContentImpl = React.forwardRef<
                 // Invisible full-height hit strip along the chosen free edge —
                 // grabbable anywhere, painting only on hover/focus. Mirrors the
                 // sheet's edge zone so both surfaces are grabbed the same way.
-                "absolute inset-y-0 hidden w-2 cursor-ew-resize bg-transparent transition-colors duration-200 hover:bg-primary/40 focus:bg-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block",
+                "absolute inset-y-0 hidden w-[6px] cursor-ew-resize bg-transparent transition-colors duration-150 hover:bg-control/60 focus:bg-control/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block",
                 resizeHandleSide === "left" ? "left-0" : "right-0",
               )}
             />
           )}
           <button
             type="button"
-            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-[background-color,border-color,color,opacity] duration-200 hover:border-border/70 hover:bg-accent hover:text-accent-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+            className="absolute right-3 top-3 flex size-[32px] items-center pointer-coarse:size-[44px] justify-center rounded-[var(--radius-cap)] text-ink-2 transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={() => onOpenChange(false)}
           >
-            <X className="h-4 w-4" />
+            <X className="size-[16px]" />
             <span className="sr-only">{t("common.close")}</span>
           </button>
         </div>
@@ -453,7 +455,7 @@ const DialogHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col gap-1.5 text-center sm:text-left", className)}
+    className={cn("flex flex-col gap-1.5 text-left", className)}
     {...props}
   />
 );
@@ -483,7 +485,7 @@ const DialogTitle = React.forwardRef<
       ref={ref}
       id={id ?? titleId}
       className={cn(
-        "text-xl font-bold leading-tight tracking-[-0.04em]",
+        "font-display text-section font-semibold tracking-[-0.005em]",
         className,
       )}
       {...props}
@@ -498,7 +500,7 @@ const DialogDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm leading-6 text-muted-foreground", className)}
+    className={cn("text-body text-ink-2", className)}
     {...props}
   />
 ));

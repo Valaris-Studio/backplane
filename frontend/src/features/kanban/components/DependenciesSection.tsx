@@ -3,7 +3,7 @@
 
 import { useMemo, useState, type Ref } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Clock, Plus, X } from "lucide-react";
+import { Info, Plus, X } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -12,7 +12,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
@@ -24,6 +23,8 @@ import {
 import { buildCardLink } from "../utils/card-link";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
 import { cn } from "@/lib/utils";
+import { Row, RowList, StatusLabel } from "@/components/signal";
+import { sheetGroupHeading, sheetIconButton, sheetLink, sheetSectionTitle } from "./card-sheet/sheet-styles";
 import type { Card, CardDependencyRead, Column } from "@/types/kanban";
 
 interface Props {
@@ -33,13 +34,14 @@ interface Props {
   columns: Column[];
   isFrozen?: boolean;
   upstreamHeadingRef?: Ref<HTMLHeadingElement>;
+  downstreamHeadingRef?: Ref<HTMLHeadingElement>;
 }
 
 function isDependencySatisfied(dep: CardDependencyRead): boolean {
   return dep.satisfied !== undefined ? dep.satisfied : dep.depends_on_column_type === "done";
 }
 
-export function DependenciesSection({ card, slug, boardId, columns, isFrozen = false, upstreamHeadingRef }: Props) {
+export function DependenciesSection({ card, slug, boardId, columns, isFrozen = false, upstreamHeadingRef, downstreamHeadingRef }: Props) {
   const { t, i18n } = useTranslation();
   const { data } = useCardDependencies(slug, boardId, card.id);
   const dependsOn = data?.depends_on ?? [];
@@ -79,20 +81,21 @@ export function DependenciesSection({ card, slug, boardId, columns, isFrozen = f
   }
 
   return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-medium">{t("kanban.dependencies.title")}</h3>
+    <div className="grid gap-[14px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-[12px] gap-y-[6px]">
+        <h3 className={sheetSectionTitle}>{t("kanban.dependencies.title")}</h3>
         <Button
           disabled={isFrozen}
           variant="outline"
           size="sm"
+          className="h-[30px] max-sm:h-[44px]"
           onClick={() => {
             setMutationError(null);
             setPickerOpen(true);
           }}
           aria-label={t("kanban.dependencies.manageDependencies")}
         >
-          <Plus className="mr-1.5 h-3.5 w-3.5" />
+          <Plus aria-hidden className="size-[14px]" />
           {t("kanban.dependencies.addDependency")}
         </Button>
       </div>
@@ -100,8 +103,8 @@ export function DependenciesSection({ card, slug, boardId, columns, isFrozen = f
       {/* While the picker is open its own alert owns the message; rendering
           it here too would leave a duplicate hidden behind the backdrop. */}
       {mutationErrorMessage && !pickerOpen ? (
-        <p role="alert" className="text-xs text-destructive">
-          {mutationErrorMessage}
+        <p role="alert" className="text-small">
+          <StatusLabel kind="failure">{mutationErrorMessage}</StatusLabel>
         </p>
       ) : null}
 
@@ -119,6 +122,7 @@ export function DependenciesSection({ card, slug, boardId, columns, isFrozen = f
       />
 
       <DependencyList
+        headingRef={downstreamHeadingRef}
         heading={t("kanban.dependencies.blocksHeading", {
           count: blocks.length,
         })}
@@ -175,73 +179,61 @@ function DependencyList({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2">
-      <h4 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+    <div className="grid gap-[6px]">
+      <h4 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={cn(sheetGroupHeading, "rounded-[2px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring")}>
         {heading}
       </h4>
       {items.length === 0 ? (
-        <p className="text-xs text-muted-foreground">{empty}</p>
+        <p className="text-small text-muted-foreground">{empty}</p>
       ) : (
-        <ul className="space-y-1">
+        <RowList role="list" className="border-t border-border">
           {items.map((dep) => {
             const targetId = removable ? dep.depends_on_card_id : dep.card_id;
             const satisfied = isDependencySatisfied(dep);
             return (
-              <li
+              <Row
                 key={`${dep.card_id}->${dep.depends_on_card_id}`}
-                className="flex items-center justify-between gap-2 rounded-md border border-border/75 px-3 py-2"
+                className="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[12px] text-body"
               >
-                <div className="flex min-w-0 items-center gap-2">
-                  {satisfied ? (
-                    <CheckCircle2
-                      className="h-3.5 w-3.5 shrink-0 text-[color:var(--color-success)]"
-                      aria-label={t("completionPolicy.dependencySatisfied")}
-                    />
-                  ) : (
-                    <Clock
-                      className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                      aria-label={t("completionPolicy.dependencyUnsatisfied")}
-                    />
-                  )}
-                  {dep.depends_on_column_type ? (
-                    <Badge variant="outline" className="text-[0.6rem]">
-                      {dep.depends_on_column_type}
-                    </Badge>
-                  ) : null}
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-[10px] gap-y-[2px] py-[6px]">
+                  <StatusLabel kind={satisfied ? "done" : "idle"} className="text-small">
+                    {t(satisfied ? "cards.sheet.dependencyMet" : "cards.sheet.dependencyUnmet")}
+                  </StatusLabel>
                   {/* Plain anchor (middle-click/new-tab friendly); a normal
                       left-click is intercepted by CardDetailSheet's card-link
                       capture handler and swaps the sheet in place. */}
                   <a
                     href={buildCardLink({ slug, boardId, cardId: targetId })}
-                    className="truncate text-sm text-foreground hover:underline"
+                    className={cn(sheetLink, "min-w-0 truncate font-semibold no-underline hover:underline")}
                   >
                     {dep.depends_on_title ?? targetId}
                   </a>
+                  {dep.depends_on_column_type ? (
+                    <span className="font-data text-figure text-muted-foreground">{dep.depends_on_column_type}</span>
+                  ) : null}
                 </div>
                 {removable && onRemove ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-6 w-6"
+                  <button
+                    type="button"
+                    className={cn(sheetIconButton, "sm:size-[28px]")}
                     onClick={() => onRemove(dep)}
                     aria-label={t("kanban.dependencies.removeDependency")}
                   >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
+                    <X aria-hidden className="size-[14px]" />
+                  </button>
                 ) : !removable ? (
                   <RichTooltip
                     side="left"
                     summary={t("kanban.dependencies.removeBlockTooltip")}
                   >
-                    <span className="text-[0.65rem] text-muted-foreground">
-                      ↻
-                    </span>
+                    <Info aria-hidden className="size-[14px] text-muted-foreground" />
+                    <span className="sr-only">{t("kanban.dependencies.removeBlockTooltip")}</span>
                   </RichTooltip>
                 ) : null}
-              </li>
+              </Row>
             );
           })}
-        </ul>
+        </RowList>
       )}
     </div>
   );
@@ -339,37 +331,36 @@ function DependencyPicker({
         />
         <div className="max-h-72 overflow-y-auto">
           {candidates.length === 0 ? (
-            <p className="px-1 py-4 text-sm text-muted-foreground">
+            <p className="px-[4px] py-[12px] text-body text-muted-foreground">
               {t("kanban.dependencies.pickerEmpty")}
             </p>
           ) : (
-            <ul className="space-y-1">
+            <ul role="list" className="grid gap-[2px]">
               {candidates.map((c) => {
                 const checked = selected.has(c.id);
                 return (
                   <li key={c.id}>
+                    {/* Selection reads by weight plus a boundary, never by tint alone. */}
                     <button
                       type="button"
                       onClick={() => toggle(c.id)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-3 rounded-md border border-transparent px-3 py-2 text-left hover:border-border/75 hover:bg-muted/30",
-                        checked && "border-primary/30 bg-primary/5",
+                        "flex min-h-[44px] w-full items-center justify-between gap-[12px] rounded-[var(--radius-cap)] border border-transparent px-[10px] text-left text-body hover:border-control hover:bg-surface-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        checked && "border-control bg-surface-1 font-semibold",
                       )}
                       aria-pressed={checked}
                     >
-                      <div className="flex min-w-0 items-center gap-2">
+                      <div className="flex min-w-0 items-center gap-[8px]">
                         <input
                           type="checkbox"
                           readOnly
                           checked={checked}
                           aria-hidden
-                          className="h-3.5 w-3.5"
+                          className="size-[14px] shrink-0"
                         />
-                        <Badge variant="outline" className="text-[0.6rem]">
-                          {c.columnName}
-                        </Badge>
-                        <span className="truncate text-sm">{c.title}</span>
+                        <span className="truncate">{c.title}</span>
                       </div>
+                      <span className="shrink-0 text-small font-normal text-ink-2">{c.columnName}</span>
                     </button>
                   </li>
                 );
@@ -378,8 +369,8 @@ function DependencyPicker({
           )}
         </div>
         {errorMessage ? (
-          <p role="alert" className="text-xs text-destructive">
-            {errorMessage}
+          <p role="alert" className="text-small">
+            <StatusLabel kind="failure">{errorMessage}</StatusLabel>
           </p>
         ) : null}
         <DialogFooter>

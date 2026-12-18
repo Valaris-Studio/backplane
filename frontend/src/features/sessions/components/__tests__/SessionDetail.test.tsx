@@ -224,7 +224,7 @@ describe("Session detail — header", () => {
     );
     renderDetail();
     expect(await screen.findByRole("heading", { name: "This session isn't here anymore" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Back to My sessions" })).toHaveAttribute("href", `/${SLUG}/sessions`);
+    expect(screen.getByRole("link", { name: "Back to my sessions" })).toHaveAttribute("href", `/${SLUG}/sessions`);
   });
 
   it("links a subagent session up to its parent", async () => {

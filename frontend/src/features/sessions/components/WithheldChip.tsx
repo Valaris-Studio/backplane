@@ -18,7 +18,7 @@ export function WithheldChip({ label, accessibleLabel, className }: WithheldChip
       role={accessibleLabel ? "img" : undefined}
       aria-label={accessibleLabel}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-cap)] border border-dashed border-muted-foreground/45 px-1.5 py-px text-[0.76rem] font-semibold text-muted-foreground",
+        "inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-[var(--radius-cap)] border border-dashed border-muted-foreground/45 px-1.5 py-px text-xs font-semibold text-muted-foreground",
         className,
       )}
     >

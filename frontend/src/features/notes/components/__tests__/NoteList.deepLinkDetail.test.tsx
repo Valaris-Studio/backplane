@@ -137,7 +137,7 @@ describe("NoteList — ?note= resolves through the detail fetch, not list member
     renderList("/acme/notes?note=n999");
 
     expect(
-      await screen.findByDisplayValue("Deep on page nine"),
+      await screen.findByText("Deep on page nine", { selector: "h2" }),
     ).toBeInTheDocument();
   });
 
@@ -191,11 +191,11 @@ it("reopens the same note after closing its editor and clicking the notification
     data: noteId ? detail : undefined,
   }));
   renderList("/acme/notes?note=n999");
-  expect(await screen.findByDisplayValue("Mentioned note")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Mentioned note" })).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Close" }));
   await waitFor(() =>
-    expect(screen.queryByDisplayValue("Mentioned note")).not.toBeInTheDocument(),
+    expect(screen.queryByRole("heading", { name: "Mentioned note" })).not.toBeInTheDocument(),
   );
   await userEvent.click(screen.getByText("Open", { exact: true }));
-  expect(await screen.findByDisplayValue("Mentioned note")).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { name: "Mentioned note" })).toBeInTheDocument();
 });

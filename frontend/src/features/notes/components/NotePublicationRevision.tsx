@@ -7,7 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
 import { isApiError } from "@/lib/api-error";
-import { formatAbsolute } from "@/lib/date-format";
+import { formatExactDateTime } from "@/lib/format";
 import type { Note } from "@/types/note";
 import { useNotePublicationPresence, useNotePublicationRevision, type NotePublicationRevision } from "../api/use-note-publication-revision";
 
@@ -46,7 +46,7 @@ function PublicationRevisionResult({ slug, boardId, noteId, ownerId }: {
       {data?.recorded_at && (
         <p className="text-muted-foreground">
           <span>{t("notes.publicationRevision.recordedAt")}</span>{" "}
-          <time dateTime={data.recorded_at}>{formatAbsolute(data.recorded_at)}</time>
+          <time dateTime={data.recorded_at}>{formatExactDateTime(data.recorded_at)}</time>
         </p>
       )}
       {data && data.status !== "no_record" && (
@@ -63,11 +63,11 @@ function PublicationRevisionResult({ slug, boardId, noteId, ownerId }: {
               <dl className="space-y-2">
                 {data.published_revision_sha256 && <div>
                   <dt>{t("notes.publicationRevision.publishedDigest")}</dt>
-                  <dd className="break-all font-mono text-foreground">{data.published_revision_sha256}</dd>
+                  <dd className="break-all font-data text-[12px] text-foreground">{data.published_revision_sha256}</dd>
                 </div>}
                 {data.current_revision_sha256 && <div>
                   <dt>{t("notes.publicationRevision.currentDigest")}</dt>
-                  <dd className="break-all font-mono text-foreground">{data.current_revision_sha256}</dd>
+                  <dd className="break-all font-data text-[12px] text-foreground">{data.current_revision_sha256}</dd>
                 </div>}
               </dl>
             </div>
@@ -87,10 +87,10 @@ function PublicationRevisionDisclosure({ slug, boardId, noteId, ownerId }: {
   return (
     <div className="min-w-0">
       <button type="button" aria-expanded={open} aria-controls={panelId}
-        className="inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-small text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-[32px]"
         onClick={() => setOpen((expanded) => !expanded)}>
         {t("notes.publicationRevision.action")}
-        <ChevronDown aria-hidden="true" className={`size-3 ${open ? "rotate-180" : ""}`} />
+        <ChevronDown aria-hidden="true" className={`size-3.5 text-ink-2 ${open ? "rotate-180" : ""}`} />
       </button>
       {open && <div id={panelId}>
         <PublicationRevisionResult slug={slug} boardId={boardId} noteId={noteId} ownerId={ownerId} />

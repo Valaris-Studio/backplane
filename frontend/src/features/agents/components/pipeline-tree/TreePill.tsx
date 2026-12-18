@@ -36,13 +36,18 @@ export interface TreePillProps {
   className?: string;
   /**
    * Roving tabindex: exactly one pill in the tree is tabbable at a time, so Tab
-   * enters and leaves the whole tree in one stop and arrows move within it.
+   * enters the tree in one stop (then reaches only that node's own controls)
+   * and arrows move within it.
    * Absent ⇒ the pill is not part of a roving group and stays natively tabbable.
    */
   tabbable?: boolean;
   onFocus?: () => void;
   onKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void;
 }
+
+// Roles and steps are the objects a person named, so their names lead their
+// rows a step larger; the structural nodes read at body size.
+const NAMED_KINDS: ReadonlySet<TreeNodeKind> = new Set(["role", "step"]);
 
 export function TreePill({
   nodeKind,
@@ -91,11 +96,10 @@ export function TreePill({
         errorCount !== undefined && errorCount > 0 ? errorCount : undefined
       }
       className={cn(
-        "inline-flex max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-left text-sm font-medium",
-        "transition-[background-color,border-color,box-shadow] duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        isToggleable && "hover:brightness-105",
-        accent.className,
+        "inline-flex min-h-[36px] max-w-full items-center gap-[8px] rounded-[var(--radius-cap)] px-[6px] text-left text-foreground",
+        "transition-colors duration-150 ease-out hover:bg-surface-1",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "pointer-coarse:min-h-[44px]",
         className,
       )}
     >
@@ -103,17 +107,24 @@ export function TreePill({
         <ChevronRight
           aria-hidden
           className={cn(
-            "h-3.5 w-3.5 shrink-0 motion-safe:transition-transform motion-safe:duration-150",
+            "size-[14px] shrink-0 text-ink-2 motion-safe:transition-transform motion-safe:duration-150",
             expanded && "rotate-90",
           )}
         />
-      ) : null}
+      ) : (
+        <span aria-hidden className="size-[14px] shrink-0" />
+      )}
+      <span aria-hidden data-accent className={cn("size-[8px] shrink-0 rounded-full", accent.className)} />
       {icon ? <span className="shrink-0">{icon}</span> : null}
-      <span className="truncate">{label}</span>
+      <span className={cn("min-w-0 truncate font-semibold", NAMED_KINDS.has(nodeKind) ? "text-row" : "text-body")}>
+        {label}
+      </span>
+      {/* A zero basis lets the summary take only the space the name leaves, so
+          on a narrow row it is cut first and the name stays whole. */}
       {summary ? (
-        <span className="truncate text-xs font-normal opacity-75">{summary}</span>
+        <span className="min-w-0 flex-1 basis-0 truncate text-small text-ink-2">{summary}</span>
       ) : null}
-      {badge ? <span className="ml-auto shrink-0 pl-1">{badge}</span> : null}
+      {badge ? <span className="ml-auto shrink-0 pl-[4px]">{badge}</span> : null}
     </button>
   );
 }

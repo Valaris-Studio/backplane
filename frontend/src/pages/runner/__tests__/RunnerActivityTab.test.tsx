@@ -23,8 +23,7 @@ describe("RunnerActivityTab", () => {
     renderWithProviders(<RunnerActivityTab slug="acme" />, {
       routerProps: { initialEntries: ["/acme/runner/activity"] },
     });
-    // ExecutionTimeline renders its "Execution Timeline" title (CardTitle +
-    // empty-state both use it, so match all).
-    expect(screen.getAllByText("Execution Timeline").length).toBeGreaterThan(0);
+    // ExecutionTimeline renders its section title.
+    expect(screen.getByRole("heading", { name: "Execution timeline" })).toBeInTheDocument();
   });
 });

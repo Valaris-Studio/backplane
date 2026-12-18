@@ -58,7 +58,7 @@ describe("My sessions — loading, empty and error scaffolding", () => {
       http.get(`/api/workspaces/${SLUG}/sessions`, () => HttpResponse.json({ items: [], next_cursor: null })),
     );
     renderAt(`/${SLUG}/sessions`);
-    expect(await screen.findByRole("heading", { name: "See what your agents did" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No captured sessions yet" })).toBeInTheDocument();
   });
 
   it("says the sessions are safe and offers a retry when the server does not answer", async () => {

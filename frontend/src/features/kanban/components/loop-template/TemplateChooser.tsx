@@ -36,20 +36,20 @@ export function TemplateChooser({ slug, onPick, onStartRaw }: Props) {
   return (
     <div className="space-y-4" data-testid="board-loop-panel-choose">
       <div>
-        <h3 className="text-sm font-medium">
+        <h3 className="text-small font-medium">
           {t("boardLoop.templates.chooser.title")}
         </h3>
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-small">
           {t("boardLoop.templates.chooser.subtitle")}
         </p>
       </div>
 
       {isLoading ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-small">
           {t("boardLoop.templates.chooser.loading")}
         </p>
       ) : templates.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
+        <p className="text-muted-foreground text-small">
           {t("boardLoop.templates.chooser.empty")}
         </p>
       ) : (
@@ -77,7 +77,7 @@ export function TemplateChooser({ slug, onPick, onStartRaw }: Props) {
                   </span>
                 </span>
                 {tpl.profile.tagline ? (
-                  <span className="text-muted-foreground text-sm">
+                  <span className="text-muted-foreground text-small">
                     {tpl.profile.tagline}
                   </span>
                 ) : null}
@@ -103,7 +103,7 @@ export function TemplateChooser({ slug, onPick, onStartRaw }: Props) {
         </Button>
         <Link
           to={`/${slug}/runner/loops`}
-          className="text-muted-foreground hover:text-foreground text-sm underline"
+          className="text-muted-foreground hover:text-foreground text-small underline"
           data-testid="board-loop-manage-templates"
         >
           {t("boardLoop.templates.chooser.manage")}

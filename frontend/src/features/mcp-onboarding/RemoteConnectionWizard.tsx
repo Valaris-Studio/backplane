@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2, Plug } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -13,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { WizardSteps } from "@/components/ui/wizard-steps";
-import { fadeInUp } from "@/lib/animations";
+import { Notice } from "@/features/auth/components/Notice";
 import { useMcpConnections } from "@/features/settings/api/use-mcp-connections";
 import type { McpConnection } from "@/types/mcp-connection";
 import { DEFAULT_REMOTE_AGENT, type RemoteAgent } from "./remote-agents";
@@ -54,7 +54,6 @@ export function RemoteConnectionWizard({
   const connections = useMcpConnections({ enabled: open });
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [agent, setAgent] = useState<RemoteAgent>(DEFAULT_REMOTE_AGENT);
-  const paneRef = useRef<HTMLDivElement>(null);
 
   // Gated on `attempt === null`, like the local path: it seeds the cursor
   // once, and a later refetch never yanks the person to another step.
@@ -73,12 +72,6 @@ export function RemoteConnectionWizard({
     return () => clearTimeout(timer);
   }, [open]);
 
-  const step = attempt?.step ?? null;
-  useEffect(() => {
-    if (!step || !paneRef.current) return;
-    fadeInUp(paneRef.current, { offset: 8, duration: 0.22 });
-  }, [step]);
-
   const goTo = (next: RemoteStep) => setAttempt((current) => (current ? { ...current, step: next } : current));
   const startAnotherAttempt = () =>
     setAttempt({
@@ -90,17 +83,14 @@ export function RemoteConnectionWizard({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent role="dialog" aria-modal="true" className="max-w-2xl grid-cols-1">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plug className="h-4 w-4 text-primary" />
-            {t("mcpOnboarding.title")}
-          </DialogTitle>
+          <DialogTitle>{t("mcpOnboarding.title")}</DialogTitle>
           <DialogDescription>{t("mcpOnboarding.subtitle")}</DialogDescription>
         </DialogHeader>
 
         {attempt === null ? (
           connections.isError ? (
-            <div role="alert" className="space-y-2 rounded-[var(--radius-md)] border border-destructive/40 p-3 text-sm">
-              <p>{t("mcpOnboarding.remote.verify.requestError")}</p>
+            <div className="space-y-3 py-2">
+              <Notice>{t("mcpOnboarding.remote.verify.requestError")}</Notice>
               <Button
                 variant="outline"
                 size="sm"
@@ -111,7 +101,7 @@ export function RemoteConnectionWizard({
               </Button>
             </div>
           ) : (
-            <div data-testid="wizard-loading" className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
+            <div data-testid="wizard-loading" className="flex items-center gap-2 py-8 text-body text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               {t("mcpOnboarding.remote.loading")}
             </div>
@@ -126,7 +116,7 @@ export function RemoteConnectionWizard({
               }))}
               currentIndex={REMOTE_STEP_ORDER.indexOf(attempt.step)}
             />
-            <div ref={paneRef} data-testid="wizard-pane">
+            <div data-testid="wizard-pane">
               {attempt.step === "connect" ? (
                 <StepRemoteConnect
                   remoteMcpUrl={remoteMcpUrl}

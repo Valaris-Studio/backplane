@@ -49,10 +49,11 @@ export function WorkChip({ work, className }: WorkChipProps) {
   );
 
   const chipClasses = cn(
-    "inline-flex h-6 min-w-0 max-w-[17rem] items-center gap-1.5 rounded-[var(--radius-cap)] border px-2 text-[0.8rem] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    "inline-flex h-6 min-w-0 max-w-[17rem] items-center gap-1.5 rounded-[var(--radius-cap)] border px-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+    // Changed work reads by its pencil, weight and a 3:1 boundary; viewed work stays quieter. No hue.
     work.relation === "changed"
-      ? "border-primary/25 bg-primary/9 text-[color:color-mix(in_oklab,var(--color-primary)_72%,var(--color-foreground))] hover:bg-primary/15"
-      : "border-border bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground",
+      ? "border-control text-foreground hover:bg-accent"
+      : "border-border font-medium text-ink-2 hover:bg-accent hover:text-foreground",
     correlated && "border-dashed",
     className,
   );

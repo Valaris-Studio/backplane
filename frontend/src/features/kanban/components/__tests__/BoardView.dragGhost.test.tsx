@@ -70,9 +70,9 @@ describe("DragGhost (drag-overlay pickup)", () => {
     );
     const overlay = container.querySelector("span[aria-hidden]");
     expect(overlay).not.toBeNull();
-    const style = (overlay as HTMLElement).style;
-    expect(style.boxShadow).toContain("color-mix");
-    expect(style.opacity).toContain("--pickup-shadow");
+    // The shared float elevation (offset plus soft blur), faded in through the var.
+    expect((overlay as HTMLElement).className).toContain("shadow-float");
+    expect((overlay as HTMLElement).style.opacity).toContain("--pickup-shadow");
   });
 
   it("carries a compact row (not a full card) when dragging in compact density", () => {
@@ -90,7 +90,7 @@ describe("DragGhost (drag-overlay pickup)", () => {
       <DragGhost card={makeCard()} boardId="b1" />,
     );
     expect(fromToSpy).not.toHaveBeenCalled();
-    const wrapper = container.querySelector("div.w-80");
+    const wrapper = container.firstElementChild;
     expect(wrapper?.className).toContain("rotate-1");
   });
 });

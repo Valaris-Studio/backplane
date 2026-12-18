@@ -41,15 +41,18 @@ export function BoardSortDropdown({ value, onChange }: Props) {
 
   return (
     <DropdownMenu>
+      {/* Named by its words, the shown order included ("Sort by: Activity"),
+          so a person can say what they see; on a phone the order is hidden
+          text and the control keeps a 44px square. */}
       <DropdownMenuTrigger
-        aria-label={t("boards.sort.label")}
         className={cn(
           buttonVariants({ variant: "outline" }),
-          "shrink-0 text-muted-foreground",
+          "min-w-[44px] shrink-0 text-muted-foreground pointer-coarse:min-h-[44px]",
         )}
       >
-        <ArrowUpDown className="h-4 w-4" aria-hidden />
-        <span className="hidden sm:inline text-foreground">
+        <ArrowUpDown className="size-[16px]" aria-hidden />
+        <span className="sr-only">{t("collection.sortBy")}: </span>
+        <span className="sr-only text-foreground sm:not-sr-only">
           {t(MODE_META[value].key)}
         </span>
       </DropdownMenuTrigger>

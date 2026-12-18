@@ -51,7 +51,7 @@ describe("a retained source link whose current note cannot be read", () => {
 
   it("offers retry for a transient failure without deleting the deep link or making an empty note editable", async () => {
     const state = setup(503);
-    const retry = await screen.findByRole("button", { name: "Retry" });
+    const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.getByTestId("location").textContent).toBe(PATH);
     expect(screen.queryByText(/This note is unavailable or you no longer have access/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Note content editor" })).not.toBeInTheDocument();

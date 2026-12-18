@@ -172,9 +172,9 @@ describe("Requested related-session explanations belong to the exact card and hi
     expect(view.state.related).toEqual([]);
     await requestSection(view, cardA, status === 403);
     const originKey = view.router.state.location.key;
-    const sheet = screen.getByRole("dialog", { name: i18n.t("cards.editTitle") });
+    const sheet = screen.getByRole("dialog", { name: `Saved ${cardA}` });
     await follow(view, cardB);
-    console.info("A04_CARD_SWITCH", JSON.stringify({ sheetNodeSurvived: screen.getByRole("dialog", { name: i18n.t("cards.editTitle") }) === sheet }));
+    console.info("A04_CARD_SWITCH", JSON.stringify({ sheetNodeSurvived: screen.getByRole("dialog", { name: `Saved ${cardB}` }) === sheet }));
     // A's explicit request must not display B's otherwise quiet empty answer.
     expect(screen.queryByRole("region", { name: sectionTitle() })).not.toBeInTheDocument();
     const bSection = await requestSection(view, cardB);

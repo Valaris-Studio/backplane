@@ -90,8 +90,10 @@ describe("TreePill", () => {
     // jsdom applies no stylesheet and does no layout, so a computed-width or
     // getBoundingClientRect assertion here would be vacuous (iteration 133).
     // The class list is the cascade INPUT — that is what is real in jsdom.
+    // The accent is a small category mark beside the label, not a tinted row.
+    const mark = pill.querySelector("[data-accent]")!;
     for (const cls of treeNodeAccentFor("scheduling").className.split(/\s+/)) {
-      expect(pill.className).toContain(cls);
+      expect(mark.className).toContain(cls);
     }
   });
 
@@ -105,8 +107,15 @@ describe("TreePill", () => {
       />,
     );
     const pill = screen.getByRole("button", { name: /ship it/ });
+    const mark = pill.querySelector("[data-accent]")!;
     for (const cls of stepAccentFor("ship").className.split(/\s+/)) {
-      expect(pill.className).toContain(cls);
+      expect(mark.className).toContain(cls);
+    }
+  });
+
+  it("never borrows a state hue for a category: families use ink or the series palette", () => {
+    for (const kind of ["discover", "llm", "move_card", "create_pr", "branch", "end"] as const) {
+      expect(stepAccentFor(kind).className).not.toMatch(/success|warning|destructive|info|primary|live|waiting|failure/);
     }
   });
 

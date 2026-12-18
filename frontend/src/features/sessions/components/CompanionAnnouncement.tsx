@@ -4,7 +4,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AudioWaveform, Link2, Lock, type LucideIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -68,25 +67,18 @@ export function CompanionAnnouncement({ boardCount }: CompanionAnnouncementProps
           announcement is announced as a dialog. */}
       <DialogContent role="dialog" aria-modal="true" className="max-w-lg">
         <DialogHeader>
-          <Badge variant="outline" className="w-fit">
-            {t("sessions.announcement.badge")}
-          </Badge>
           <DialogTitle>{t("sessions.announcement.title")}</DialogTitle>
           <DialogDescription>{t("sessions.announcement.description")}</DialogDescription>
         </DialogHeader>
 
-        <ul className="grid gap-2.5">
+        {/* Rows on fine rules: each highlight is a line of words, its icon a small glyph beside it. */}
+        <ul role="list" className="grid border-t border-border">
           {HIGHLIGHTS.map(({ icon: Icon, titleKey, bodyKey }) => (
-            <li
-              key={titleKey}
-              className="flex items-start gap-3 rounded-[calc(var(--radius-md))] border border-border/60 bg-[color:var(--color-surface-1)] px-3 py-2.5"
-            >
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/10 text-primary">
-                <Icon aria-hidden className="size-4" />
-              </span>
+            <li key={titleKey} className="flex items-start gap-[10px] border-b border-border py-[10px]">
+              <Icon aria-hidden className="mt-[2px] size-4 shrink-0 text-ink-2" />
               <span>
-                <span className="block text-sm font-semibold text-foreground">{t(titleKey)}</span>
-                <span className="block text-sm text-muted-foreground">{t(bodyKey)}</span>
+                <span className="block text-body font-semibold text-foreground">{t(titleKey)}</span>
+                <span className="block text-small text-ink-2">{t(bodyKey)}</span>
               </span>
             </li>
           ))}

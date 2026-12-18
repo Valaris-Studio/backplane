@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Fragment, useId, useState, type ReactNode } from "react";
+import { Fragment, createContext, useContext, useId, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ArrowUpRight, ChevronDown, ChevronRight, Copy } from "lucide-react";
@@ -18,14 +18,14 @@ import type {
   ContextSourceInclusion,
 } from "@/features/agents/api/agents";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { formatAbsolute } from "@/lib/date-format";
+import { formatExactDateTime } from "@/lib/format";
 import { formatNumber } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const SHORT_ID_LENGTH = 8;
 
 const PROMPT_BODY_CLASS =
-  "max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 font-mono text-xs";
+  "max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-1 p-3 font-mono text-xs text-foreground";
 const DIGEST_CLASS = "break-all select-all font-mono text-xs text-foreground";
 const BOARD_DEFINITION_KIND = "board_definition";
 
@@ -78,7 +78,7 @@ function DisclosureButton({
       aria-controls={controls}
       onClick={onToggle}
       className={cn(
-        "flex min-h-9 min-w-0 items-start gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] py-1.5 text-left text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+        "flex min-h-[36px] min-w-0 items-start gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] py-1.5 text-left text-body transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         className,
       )}
     >
@@ -88,17 +88,34 @@ function DisclosureButton({
   );
 }
 
+export type ReceiptSectionLevel = 2 | 3;
+
+// The receipt's sections sit one level under the page's title: h2 on its own page, h3 inside the
+// runner console (whose own title is the page's h1). Sub-headings follow one level lower.
+const ReceiptSectionLevelContext = createContext<ReceiptSectionLevel>(2);
+
 function SectionHeading({ children }: { children: ReactNode }) {
-  return <h2 className="text-sm font-semibold text-foreground">{children}</h2>;
+  const Heading = useContext(ReceiptSectionLevelContext) === 3 ? "h3" : "h2";
+  return <Heading className="text-body font-semibold text-foreground">{children}</Heading>;
 }
 
 export function ContextReceiptSnapshot({
   slug,
   receipt,
+  sectionLevel = 2,
 }: {
   slug: string;
   receipt: ContextReceipt;
+  sectionLevel?: ReceiptSectionLevel;
 }) {
+  return (
+    <ReceiptSectionLevelContext.Provider value={sectionLevel}>
+      <ReceiptSnapshotBody slug={slug} receipt={receipt} />
+    </ReceiptSectionLevelContext.Provider>
+  );
+}
+
+function ReceiptSnapshotBody({ slug, receipt }: { slug: string; receipt: ContextReceipt }) {
   const { t } = useTranslation();
   const byteLabel = useByteLabel();
   const [systemExpanded, setSystemExpanded] = useState(false);
@@ -168,7 +185,7 @@ export function ContextReceiptSnapshot({
           {hasSystemPrompt ? (
             <pre className={PROMPT_BODY_CLASS}>{receipt.system_prompt}</pre>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-small text-ink-2">
               {t("executions.receipts.noSystemPrompt")}
             </p>
           )}
@@ -218,9 +235,9 @@ function SelectedContext({
         </p>
       ) : null}
       {sources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("executions.receipts.noSources")}</p>
+        <p className="text-small text-ink-2">{t("executions.receipts.noSources")}</p>
       ) : (
-        <ol className="divide-y divide-border/60 border-y border-border/60">
+        <ol className="divide-y divide-border border-y border-border">
           {sources.map((source) => (
             <SourceRow
               key={`${source.source_index}:${source.alias}`}
@@ -364,15 +381,15 @@ function SourceDetails({
         </p>
       ) : null}
       {admission?.outcome === "excluded" ? (
-        <p className="text-sm text-muted-foreground">{t("executions.receipts.allLeftOut")}</p>
+        <p className="text-small text-ink-2">{t("executions.receipts.allLeftOut")}</p>
       ) : admission?.outcome === "empty" ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-small text-ink-2">
           {t("executions.receipts.nothingMatchedSource")}
         </p>
       ) : source.coverage !== "record_traced" ? (
-        <p className="text-sm text-muted-foreground">{t("executions.receipts.sourceOnly")}</p>
+        <p className="text-small text-ink-2">{t("executions.receipts.sourceOnly")}</p>
       ) : source.records.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("executions.receipts.noRecords")}</p>
+        <p className="text-small text-ink-2">{t("executions.receipts.noRecords")}</p>
       ) : (
         <ol className="space-y-2">
           {source.records.map((record) => (
@@ -426,11 +443,12 @@ function LeftOut({
 }) {
   const { t } = useTranslation();
   const headingId = useId();
+  const SubHeading = useContext(ReceiptSectionLevelContext) === 3 ? "h4" : "h3";
   return (
     <div className="space-y-1.5 pt-1">
-      <h3 id={headingId} className="text-xs font-semibold text-foreground">
+      <SubHeading id={headingId} className="text-xs font-semibold text-foreground">
         {t("executions.receipts.leftOutHeading", { total })}
-      </h3>
+      </SubHeading>
       {exclusions.length > 0 ? (
         <ul aria-labelledby={headingId} className="space-y-2">
           {exclusions.map((entry, index) => (
@@ -489,7 +507,7 @@ function ExclusionEntry({ source, entry }: { source: ContextSource; entry: Conte
   // The flex gap only separates visually; the space text nodes keep the facts
   // apart in textContent, copied text and screen-reader output.
   return (
-    <li className="text-sm">
+    <li className="text-body">
       <span className="block break-words font-medium text-foreground">{label}</span>{" "}
       <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
         {facts.map((fact, index) => (
@@ -506,13 +524,13 @@ function ExclusionEntry({ source, entry }: { source: ContextSource; entry: Conte
 function RecordOccurrence({ slug, record }: { slug: string; record: ContextRecord }) {
   const { t } = useTranslation();
   return (
-    <li className="text-sm">
+    <li className="text-body">
       <EntityLink
         type="note"
         id={record.note_id}
         slug={slug}
         boardId={record.board_id ?? undefined}
-        className="inline-flex max-w-full items-baseline gap-1 break-words font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex max-w-full items-baseline gap-1 break-words rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         <span className="min-w-0 break-words">{record.title}</span>
         <ArrowUpRight aria-hidden className="h-3.5 w-3.5 shrink-0 self-center" />
@@ -521,7 +539,7 @@ function RecordOccurrence({ slug, record }: { slug: string; record: ContextRecor
       <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
         <span className="font-mono">{record.kind}</span>
         <span>
-          {t("executions.receipts.noteUpdated", { time: formatAbsolute(record.updated_at) })}
+          {t("executions.receipts.noteUpdated", { time: formatExactDateTime(record.updated_at) })}
         </span>
         <span className="tabular-nums">
           {t("executions.receipts.renderedBytes", {
@@ -600,7 +618,7 @@ function EvidenceDetails({ receipt }: { receipt: ContextReceipt }) {
       {manifest.sources.map((source) => (
         <div
           key={`${source.source_index}:${source.alias}`}
-          className="space-y-2 border-t border-border/60 pt-3"
+          className="space-y-2 border-t border-border pt-3"
         >
           <p className="break-words text-xs font-semibold text-foreground">
             {t("executions.receipts.sourceEvidenceHeading", {
@@ -641,12 +659,14 @@ function EvidenceDetails({ receipt }: { receipt: ContextReceipt }) {
   );
 }
 
-export function ContextReceiptSnapshotSkeleton() {
+export function ContextReceiptSnapshotSkeleton({ sectionLevel = 2 }: { sectionLevel?: ReceiptSectionLevel }) {
   const { t } = useTranslation();
   return (
     <div className="space-y-2" aria-busy="true">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <SectionHeading>{t("executions.receipts.promptHeading")}</SectionHeading>
+        <ReceiptSectionLevelContext.Provider value={sectionLevel}>
+          <SectionHeading>{t("executions.receipts.promptHeading")}</SectionHeading>
+        </ReceiptSectionLevelContext.Provider>
         <Button variant="outline" size="sm" disabled>
           <Copy aria-hidden />
           {t("executions.receipts.copyPrompt")}

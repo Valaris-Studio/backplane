@@ -60,11 +60,13 @@ export function CoreConceptsNotes() {
         want from the list.
       </p>
       <p>
-        Open the Resolution center from a workspace to see decisions in that
-        workspace. From the global menu it opens in All workspaces. You can change
-        the workspace filter in the center. The number at the entrance counts only
-        requests you can answer now. Sent requests and closed decisions have their
-        own views.
+        Open the Resolution center from the top bar on the Workspaces page to
+        see All workspaces. Opening it from a workspace or its pending
+        question count sets the filter to that workspace. You can
+        change the filter in the center. Counts include only requests
+        you can answer now. Sent requests and closed decisions have
+        their own views. When reading a request on a small screen, use
+        Choose a question to switch between requests.
       </p>
 
       <h2 id="ask-through-your-agent">Ask through your agent</h2>

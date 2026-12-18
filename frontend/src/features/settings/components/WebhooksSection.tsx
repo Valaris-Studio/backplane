@@ -4,10 +4,9 @@
 import { toast } from "sonner";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Ellipsis, Pause, Pencil, Play, Plus, Send, Trash2, Webhook as WebhookIcon } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Ellipsis, Pause, Pencil, Play, Plus, Send, Trash2 } from "lucide-react";
+import { Lamp, Row, RowList, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   DropdownMenu,
@@ -16,16 +15,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
 import {
   useDeleteWebhook,
   useTestWebhook,
   useUpdateWebhook,
   useWebhooks,
 } from "@/features/settings/api/use-webhooks";
+import { SettingsSection } from "@/features/settings/components/SettingsSection";
 import { WebhookEditor } from "@/features/settings/components/WebhookEditor";
 import { isApiError } from "@/lib/api-error";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import type { Webhook } from "@/types/webhook";
 
 function createdNoticeId(slug: string) {
@@ -37,11 +38,9 @@ export function WebhooksSection({ slug }: { slug: string }) {
   const destinations = useWebhooks(slug);
   if (isApiError(destinations.error) && [401, 403, 404].includes(destinations.error.status)) {
     return (
-      <Card id="webhooks" role="alert">
-        <CardContent className="py-[var(--card-padding)] text-sm text-muted-foreground">
-          {t("webhooks.accessLost")}
-        </CardContent>
-      </Card>
+      <div id="webhooks">
+        <EmptyState title={t("webhooks.accessLostTitle")} description={t("webhooks.accessLost")} className="py-4" />
+      </div>
     );
   }
   return <WebhooksPanel slug={slug} destinations={destinations} />;
@@ -58,7 +57,7 @@ function WebhooksPanel({
   const [creating, setCreating] = useState(false);
   const add = (
     <Button
-      size="sm"
+      variant="outline"
       onClick={() => {
         toast.dismiss(createdNoticeId(slug));
         setCreating(true);
@@ -70,55 +69,47 @@ function WebhooksPanel({
   );
 
   return (
-    <Card id="webhooks">
-      <CardHeader className="flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-primary/10">
-            <WebhookIcon aria-hidden className="size-5 text-primary" />
+    <SettingsSection
+      id="webhooks"
+      title={t("webhooks.title")}
+      description={t("webhooks.subtitle")}
+      actions={destinations.data?.length ? add : null}
+    >
+      {destinations.isLoading && (
+        <SkeletonRegion label={t("webhooks.loading")} className="border-t border-border">
+          <div className="flex items-center gap-3 border-b border-border py-3.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-24" />
           </div>
-          <div>
-            <CardTitle role="heading" aria-level={2}>
-              {t("webhooks.title")}
-            </CardTitle>
-            <CardDescription>{t("webhooks.subtitle")}</CardDescription>
-          </div>
-        </div>
-        {!!destinations.data?.length && add}
-      </CardHeader>
-      <CardContent>
-        {destinations.isLoading && (
-          <div role="status">
-            <span className="sr-only">{t("common.loading")}</span>
-            <Skeleton className="h-16 w-full" />
-          </div>
-        )}
-        {destinations.isError && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-            {t("webhooks.listError")}
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={destinations.isFetching}
-              onClick={() => void destinations.refetch()}
-            >
-              {t("webhooks.retry")}
-            </Button>
-          </div>
-        )}
-        {destinations.data?.length === 0 && !destinations.isError && (
-          <div className="space-y-3 border-t border-border/60 pt-4">
-            <p className="text-sm text-muted-foreground">{t("webhooks.empty")}</p>
-            {add}
-          </div>
-        )}
-        {!!destinations.data?.length && (
-          <ul className="divide-y divide-border/60 border-t border-border/60">
-            {destinations.data.map((webhook) => (
-              <WebhookRow key={webhook.id} slug={slug} webhook={webhook} />
-            ))}
-          </ul>
-        )}
-      </CardContent>
+        </SkeletonRegion>
+      )}
+      {destinations.isError && (
+        <EmptyState
+          variant="error"
+          headingLevel={3}
+          title={t("webhooks.listError")}
+          description={t("webhooks.listErrorHint")}
+          onRetry={() => void destinations.refetch()}
+          retrying={destinations.isFetching}
+          className="py-4"
+        />
+      )}
+      {destinations.data?.length === 0 && !destinations.isError && (
+        <EmptyState
+          headingLevel={3}
+          title={t("webhooks.emptyTitle")}
+          description={t("webhooks.empty")}
+          action={add}
+          className="py-4"
+        />
+      )}
+      {!!destinations.data?.length && (
+        <RowList role="list" className="border-t border-border">
+          {destinations.data.map((webhook) => (
+            <WebhookRow key={webhook.id} slug={slug} webhook={webhook} />
+          ))}
+        </RowList>
+      )}
       {creating && (
         <WebhookEditor
           slug={slug}
@@ -133,7 +124,7 @@ function WebhooksPanel({
           }}
         />
       )}
-    </Card>
+    </SettingsSection>
   );
 }
 
@@ -166,133 +157,145 @@ function WebhookRow({ slug, webhook }: { slug: string; webhook: Webhook }) {
       ? "webhooks.testRejected"
       : "webhooks.testUnreachable";
   return (
-    <li className="space-y-2 py-3 last:pb-0">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0 space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3 className="text-sm font-semibold wrap-anywhere">{name}</h3>
-            <Badge size="sm" variant={webhook.is_active ? "success" : "outline"}>
-              {t(webhook.is_active ? "webhooks.active" : "webhooks.paused")}
-            </Badge>
+    <Row className="py-3.5">
+      <div className="min-w-0 space-y-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="text-row font-semibold wrap-anywhere text-foreground">{name}</h3>
+              <StatusLabel kind={webhook.is_active ? "done" : "idle"} className="text-small">
+                {t(webhook.is_active ? "webhooks.active" : "webhooks.paused")}
+              </StatusLabel>
+            </div>
+            <p className="flex flex-wrap gap-x-2 text-small text-ink-2">
+              <span>{format}</span>
+              {host && host !== name && (
+                <>
+                  <span aria-hidden className="text-muted-foreground">·</span>
+                  <span className="font-data text-figure wrap-anywhere">{host}</span>
+                </>
+              )}
+              <span aria-hidden className="text-muted-foreground">·</span>
+              <span>{t("webhooks.eventCount", { count: webhook.events.length })}</span>
+            </p>
           </div>
-          <div className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
-            <span>{format}</span>
-            {host && host !== name && <span className="wrap-anywhere">{host}</span>}
-            <span>{t("webhooks.eventCount", { count: webhook.events.length })}</span>
-          </div>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={pending}
-            aria-label={t(testingCurrentRevision ? "webhooks.testingDestination" : "webhooks.testDestination", { name })}
-            onClick={() => test.mutate({ id: webhook.id, updated_at: webhook.updated_at })}
-          >
-            <Send aria-hidden className="size-3.5" />
-            {t(testingCurrentRevision ? "webhooks.testing" : "webhooks.test")}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger
+          <div className="flex items-center gap-1">
+            <Button
+              size="sm"
+              variant="outline"
               disabled={pending}
-              aria-label={t("webhooks.actions", { name })}
-              className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-ring disabled:opacity-50"
+              aria-label={t(testingCurrentRevision ? "webhooks.testingDestination" : "webhooks.testDestination", { name })}
+              onClick={() => test.mutate({ id: webhook.id, updated_at: webhook.updated_at })}
             >
-              <Ellipsis aria-hidden className="size-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem
-                onClick={() => {
-                  toast.dismiss(createdNoticeId(slug));
-                  setEditing(webhook);
-                }}
+              <Send aria-hidden className="size-3.5" />
+              {t(testingCurrentRevision ? "webhooks.testing" : "webhooks.test")}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                disabled={pending}
+                aria-label={t("webhooks.actions", { name })}
+                className="flex size-[44px] items-center justify-center rounded-sm text-ink-2 transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 sm:size-[36px]"
               >
-                <Pencil aria-hidden className="size-4" />
-                {t("common.edit")}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => update.mutate({ id: webhook.id, data: { is_active: !webhook.is_active } })}
-              >
-                {webhook.is_active ? (
-                  <Pause aria-hidden className="size-4" />
-                ) : (
-                  <Play aria-hidden className="size-4" />
-                )}
-                {t(webhook.is_active ? "webhooks.pause" : "webhooks.resume")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="text-[color:var(--color-error-ink)]"
-                onClick={() => {
-                  remove.reset();
-                  setConfirmDelete(true);
-                }}
-              >
-                <Trash2 aria-hidden className="size-4" />
-                {t("common.delete")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <Ellipsis aria-hidden className="size-4" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  onClick={() => {
+                    toast.dismiss(createdNoticeId(slug));
+                    setEditing(webhook);
+                  }}
+                >
+                  <Pencil aria-hidden className="size-4" />
+                  {t("common.edit")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => update.mutate({ id: webhook.id, data: { is_active: !webhook.is_active } })}
+                >
+                  {webhook.is_active ? (
+                    <Pause aria-hidden className="size-4" />
+                  ) : (
+                    <Play aria-hidden className="size-4" />
+                  )}
+                  {t(webhook.is_active ? "webhooks.pause" : "webhooks.resume")}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  className="text-failure"
+                  onClick={() => {
+                    remove.reset();
+                    setConfirmDelete(true);
+                  }}
+                >
+                  <Trash2 aria-hidden className="size-4" />
+                  {t("common.delete")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
-      </div>
-      <p className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-        <span>
-          {webhook.last_delivered_at
-            ? t("webhooks.lastDelivered", { date: formatDateTime(webhook.last_delivered_at) })
-            : t("webhooks.noDelivery")}
-        </span>
-        {webhook.failure_count > 0 && (
-          <span className="text-[color:var(--color-warning-foreground)]">
-            {t("webhooks.failures", { count: webhook.failure_count })}
-          </span>
+        <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-small text-muted-foreground">
+          {webhook.last_delivered_at ? (
+            <span title={formatExactDateTime(webhook.last_delivered_at)}>
+              {t("webhooks.lastDelivered", { date: formatWhen(webhook.last_delivered_at) })}
+              <span className="sr-only"> ({formatExactDateTime(webhook.last_delivered_at)})</span>
+            </span>
+          ) : (
+            <span>{t("webhooks.noDelivery")}</span>
+          )}
+          {webhook.failure_count > 0 && (
+            <StatusLabel kind="failure">{t("webhooks.failures", { count: webhook.failure_count })}</StatusLabel>
+          )}
+        </p>
+        {delivery && (
+          <p
+            role={delivery.delivered ? "status" : "alert"}
+            className={
+              delivery.delivered
+                ? "flex items-start gap-2 text-body text-live"
+                : "flex items-start gap-2 text-body text-failure"
+            }
+          >
+            <Lamp kind={delivery.delivered ? "done" : "failure"} className="mt-[0.3em] text-current" />
+            <span>{t(message, { code: delivery.status_code })}</span>
+          </p>
         )}
-      </p>
-      {delivery && (
-        <p
-          role={delivery.delivered ? "status" : "alert"}
-          className={
-            delivery.delivered
-              ? "text-sm text-[color:var(--color-success-foreground)]"
-              : "text-sm text-[color:var(--color-error-ink)]"
-          }
-        >
-          {t(message, { code: delivery.status_code })}
-        </p>
-      )}
-      {testedCurrentRevision && test.isError && (
-        <p role="alert" className="text-sm text-[color:var(--color-error-ink)]">
-          {t("webhooks.testError")}
-        </p>
-      )}
-      {update.isError && (
-        <p role="alert" className="text-sm text-[color:var(--color-error-ink)]">
-          {t("webhooks.stateError")}
-        </p>
-      )}
-      {editing && (
-        <WebhookEditor
-          slug={slug}
-          webhook={editing}
-          currentHost={destinationHost(editing.url)}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            test.reset();
-            update.reset();
+        {testedCurrentRevision && test.isError && (
+          <p role="alert" className="flex items-start gap-2 text-body text-failure">
+            <Lamp kind="failure" className="mt-[0.3em]" />
+            <span>{t("webhooks.testError")}</span>
+          </p>
+        )}
+        {update.isError && (
+          <p role="alert" className="flex items-start gap-2 text-body text-failure">
+            <Lamp kind="failure" className="mt-[0.3em]" />
+            <span>{t("webhooks.stateError")}</span>
+          </p>
+        )}
+        {editing && (
+          <WebhookEditor
+            slug={slug}
+            webhook={editing}
+            currentHost={destinationHost(editing.url)}
+            onClose={() => setEditing(null)}
+            onSaved={() => {
+              setEditing(null);
+              test.reset();
+              update.reset();
+            }}
+          />
+        )}
+        <ConfirmDialog
+          open={confirmDelete}
+          onOpenChange={(open) => {
+            if (!remove.isPending) setConfirmDelete(open);
           }}
+          title={t("webhooks.deleteTitle", { name })}
+          description={t(remove.isError ? "webhooks.deleteError" : "webhooks.deleteHint")}
+          confirmLabel={t("common.delete")}
+          pending={remove.isPending}
+          onConfirm={() => remove.mutate(webhook.id, { onSuccess: () => setConfirmDelete(false) })}
         />
-      )}
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={(open) => {
-          if (!remove.isPending) setConfirmDelete(open);
-        }}
-        title={t("webhooks.deleteTitle", { name })}
-        description={t(remove.isError ? "webhooks.deleteError" : "webhooks.deleteHint")}
-        confirmLabel={t("common.delete")}
-        pending={remove.isPending}
-        onConfirm={() => remove.mutate(webhook.id, { onSuccess: () => setConfirmDelete(false) })}
-      />
-    </li>
+      </div>
+    </Row>
   );
 }

@@ -52,6 +52,12 @@ function workspace(slug: string) {
   return { id: `workspace-${slug}`, slug, name: `Workspace ${slug}`, description: "", role: "owner", created_at: "2026-10-17T03:00:00Z" };
 }
 
+// Session reads other than the rail's live count, which follows session
+// events wherever the rail shows it, collapsed included.
+function historyReads(urls: string[]) {
+  return urls.filter((url) => url.includes("/sessions") && !/\/sessions\/summary(\?|$)/.test(url));
+}
+
 function serve(options: { enabled?: boolean; holdModes?: boolean; holdWorkspace?: boolean; workspaceStatus?: number } = {}) {
   const state = {
     enabled: options.enabled ?? true,
@@ -241,7 +247,7 @@ describe("WorkspaceLayout session event ownership", () => {
     expect(queryClient.getQueryState(cached.mutable)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(cached.body)?.isInvalidated).toBe(false);
     expect(queryClient.getQueryState(cached.file)?.isInvalidated).toBe(false);
-    expect(state.urls.slice(requestCount).filter((url) => url.includes("/sessions/"))).toEqual([]);
+    expect(historyReads(state.urls.slice(requestCount))).toEqual([]);
     expect(sessionSubscribers()).toBe(1);
     expect(state.unexpected).toEqual([]);
   });
@@ -280,7 +286,7 @@ describe("WorkspaceLayout session event ownership", () => {
     expect(queryClient.getQueryState(cached.mutable)?.isInvalidated).toBe(true);
     expect(queryClient.getQueryState(cached.body)?.isInvalidated).toBe(false);
     expect(queryClient.getQueryState(cached.file)?.isInvalidated).toBe(false);
-    expect(state.urls.slice(requestCount).filter((url) => url.includes("/sessions"))).toEqual([]);
+    expect(historyReads(state.urls.slice(requestCount))).toEqual([]);
     expect(sessionSubscribers()).toBe(1);
     expect(state.unexpected).toEqual([]);
   });

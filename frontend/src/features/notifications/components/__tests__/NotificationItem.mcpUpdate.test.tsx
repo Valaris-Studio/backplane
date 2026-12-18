@@ -72,7 +72,7 @@ describe("NotificationItem for an MCP update", () => {
   it("opens the API keys even when the stored link is a plain workspace link", async () => {
     renderItem(makeNotification({ kind: "workspace", workspace_slug: "acme" }));
 
-    await userEvent.setup().click(screen.getByRole("button", { name: /MCP server update/ }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /^MCP server update/ }));
 
     expect(screen.getByTestId("location")).toHaveTextContent("/acme?account=api-keys");
   });

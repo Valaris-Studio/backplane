@@ -12,14 +12,14 @@ function PageErrorFallback({ report }: { report: PageErrorReport }) {
   const { t } = useTranslation();
   return (
     <section role="alert" className="mx-auto w-full max-w-xl space-y-4 p-6 text-foreground">
-      <h1 className="text-xl font-semibold">{t("pageRecovery.title")}</h1>
+      <h1 className="font-display text-xl font-semibold text-balance">{t("pageRecovery.title")}</h1>
       <p>{t(report.kind === "module-load" ? "pageRecovery.moduleDescription" : "pageRecovery.description")}</p>
-      <p className="text-sm text-muted-foreground">{t("pageRecovery.unsavedWarning")}</p>
+      <p className="text-body text-muted-foreground">{t("pageRecovery.unsavedWarning")}</p>
       <Button type="button" onClick={reloadPage}>{t("pageRecovery.reload")}</Button>
-      <details className="text-sm">
+      <details className="text-body">
         <summary className="cursor-pointer">{t("pageRecovery.details")}</summary>
         <p className="my-2 text-muted-foreground">{t("pageRecovery.reportHelp")}</p>
-        <textarea aria-label={t("pageRecovery.details")} readOnly value={JSON.stringify(report, null, 2)} rows={10} className="w-full rounded border border-border bg-background p-3 font-mono text-xs" onFocus={(event) => event.target.select()} />
+        <textarea aria-label={t("pageRecovery.details")} readOnly value={JSON.stringify(report, null, 2)} rows={10} className="w-full rounded-[var(--radius-sm)] border border-control bg-background p-3 font-mono text-xs" onFocus={(event) => event.target.select()} />
       </details>
     </section>
   );

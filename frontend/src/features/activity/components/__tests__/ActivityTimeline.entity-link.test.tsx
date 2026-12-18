@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act } from "@testing-library/react";
 import {
   renderWithProviders,
   screen,
@@ -33,14 +34,15 @@ vi.mock("gsap", () => ({
   },
 }));
 
-const { activitiesRef } = vi.hoisted(() => ({
+const { activitiesRef, loadingRef } = vi.hoisted(() => ({
   activitiesRef: { current: [] as Activity[] },
+  loadingRef: { current: false },
 }));
 
 vi.mock("../../api/use-activity", () => ({
   useActivity: () => ({
-    data: { pages: [activitiesRef.current] },
-    isLoading: false,
+    data: loadingRef.current ? undefined : { pages: [activitiesRef.current] },
+    isLoading: loadingRef.current,
     hasNextPage: false,
     fetchNextPage: vi.fn(),
     isFetchingNextPage: false,
@@ -78,7 +80,24 @@ function renderTimeline() {
 
 beforeEach(async () => {
   activitiesRef.current = [];
+  loadingRef.current = false;
   await i18n.changeLanguage("en");
+});
+
+describe("ActivityTimeline — while it loads", () => {
+  it("shows row-shaped placeholders and names what is loading after two seconds", () => {
+    loadingRef.current = true;
+    vi.useFakeTimers();
+    try {
+      const { container } = renderTimeline();
+
+      expect(container.querySelector("[aria-busy='true']")).not.toBeNull();
+      act(() => vi.advanceTimersByTime(2000));
+      expect(screen.getByRole("status")).toHaveTextContent("Loading the history…");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("ActivityTimeline — entity linking", () => {
@@ -175,12 +194,49 @@ describe("ActivityTimeline — entity linking", () => {
         },
       }),
     ];
+    const { container } = renderTimeline();
+
+    // Comp 01: the object in weight, no quotes; only the card's own name is the link,
+    // so a history row is never underlined end to end.
+    const row = container.querySelector<HTMLElement>("[data-activity-row]")!;
+    expect(row).toHaveTextContent("Ada movió Launch de Backlog a Review");
+    expect(row.textContent).not.toMatch(/['‘’]/);
+    expect(screen.getByRole("link", { name: "Launch" })).toHaveAttribute("href", "/acme/boards/board-1/kanban?card=card-1");
+    expect(screen.getByText("Backlog").tagName).not.toBe("A");
+    expect(screen.getByText("Backlog").className).toContain("font-medium");
+    expect(screen.queryByText("legacy moved summary")).not.toBeInTheDocument();
+  });
+
+  it("shows the backend's own text as is, marked as English, when the record has no localized form", async () => {
+    await i18n.changeLanguage("es");
+    activitiesRef.current = [
+      makeActivity({
+        id: "a-skill",
+        // The backend records skill events, which the shared type does not list yet.
+        entity_type: "skill" as Activity["entity_type"],
+        entity_id: "skill-1",
+        action: "created",
+        summary: "skill commit-message-conventions activated from catalog",
+        message_key: null,
+        message_params: null,
+      }),
+    ];
     renderTimeline();
 
-    expect(
-      screen.getByText("movió 'Launch' de 'Backlog' a 'Review'"),
-    ).toBeInTheDocument();
-    expect(screen.queryByText("legacy moved summary")).not.toBeInTheDocument();
+    expect(screen.getByText("skill commit-message-conventions activated from catalog")).toHaveAttribute("lang", "en");
+  });
+
+  it("says when in the shared short form, with the exact moment on hover and for screen readers", async () => {
+    await i18n.changeLanguage("es");
+    const twelveMinutesAgo = new Date(Date.now() - 12 * 60_000).toISOString();
+    activitiesRef.current = [makeActivity({ id: "a-when", created_at: twelveMinutesAgo })];
+    const { container } = renderTimeline();
+
+    const time = container.querySelector<HTMLElement>("[data-activity-row] time")!;
+    expect(time).toHaveAttribute("datetime", twelveMinutesAgo);
+    expect(time.querySelector("[aria-hidden='true']")).toHaveTextContent("hace 12 min");
+    expect(time.querySelector(".sr-only")!.textContent).toMatch(/\d{1,2}:\d{2}/);
+    expect(time.getAttribute("title")).toBe(time.querySelector(".sr-only")!.textContent);
   });
 
   it("falls back exactly to summary for an unknown structured key", () => {

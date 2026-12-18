@@ -12,7 +12,6 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -59,13 +58,13 @@ function SearchInput({
   }, [debounced]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="relative">
-      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="relative w-full sm:w-auto">
+      <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-2" />
       <Input
         value={local}
         onChange={(e) => setLocal(e.target.value)}
         placeholder={t("resources.searchPlaceholder")}
-        className="h-9 w-56 pl-9 text-xs"
+        className="h-[36px] w-full pl-9 text-[13px] sm:w-56 max-sm:h-[44px]"
       />
     </div>
   );
@@ -85,7 +84,7 @@ function TypeFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] border border-border/75 bg-card/85 px-3.5 text-xs font-semibold text-foreground shadow-soft transition-[background-color,border-color,color,box-shadow] duration-200 hover:border-primary/30 hover:bg-accent hover:text-accent-foreground",
+        "inline-flex h-[36px] items-center gap-1.5 rounded-[var(--radius-cap)] border border-control bg-transparent px-3 text-[13px] font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground max-sm:h-[44px]",
       )}>
         {t("resources.filterType")}:{" "}
         <span className="text-muted-foreground">{t(activeLabel)}</span>
@@ -121,7 +120,7 @@ function TagFilter({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn(
-        "inline-flex h-9 items-center gap-1.5 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] border border-border/75 bg-card/85 px-3.5 text-xs font-semibold text-foreground shadow-soft transition-[background-color,border-color,color,box-shadow] duration-200 hover:border-primary/30 hover:bg-accent hover:text-accent-foreground",
+        "inline-flex h-[36px] items-center gap-1.5 rounded-[var(--radius-cap)] border border-control bg-transparent px-3 text-[13px] font-semibold text-foreground transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground max-sm:h-[44px]",
       )}>
         {t("resources.tags")}
         {value ? (
@@ -193,16 +192,17 @@ function ActiveFilters({
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       {chips.map((chip) => (
-        <Badge key={chip.label} variant="secondary" className="gap-1 pr-1">
+        <span key={chip.label} className="inline-flex items-center gap-1 rounded-[var(--radius-cap)] border border-control py-0.5 pr-0.5 pl-2 text-[13px] font-semibold text-foreground">
           {chip.label}
           <button
             type="button"
             onClick={chip.onRemove}
-            className="ml-0.5 rounded-full p-0.5 transition-colors hover:bg-accent hover:text-accent-foreground"
+            aria-label={t("resources.removeFilter", { name: chip.label })}
+            className="inline-flex size-6 items-center justify-center rounded-[var(--radius-cap)] text-ink-2 transition-colors duration-150 ease-out hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring max-sm:size-[44px]"
           >
-            <X className="h-3 w-3" />
+            <X aria-hidden="true" className="h-3 w-3" />
           </button>
-        </Badge>
+        </span>
       ))}
     </div>
   );
@@ -218,24 +218,26 @@ function ViewToggle({
   const { t } = useTranslation();
 
   return (
-    <div className="flex rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] border border-border/75 shadow-soft">
+    <div role="group" aria-label={t("resources.viewMode")} className="flex gap-0.5">
       <Button
-        variant={mode === "list" ? "default" : "ghost"}
+        variant="ghost"
         size="sm"
         onClick={() => onChange("list")}
         aria-label={t("resources.list")}
-        className="rounded-r-none border-0 shadow-none"
+        aria-pressed={mode === "list"}
+        className={cn("border border-transparent max-sm:size-[44px]", mode === "list" && "border-control bg-surface-1 text-foreground")}
       >
-        <List className="h-4 w-4" />
+        <List aria-hidden="true" className="h-4 w-4" />
       </Button>
       <Button
-        variant={mode === "grid" ? "default" : "ghost"}
+        variant="ghost"
         size="sm"
         onClick={() => onChange("grid")}
         aria-label={t("resources.grid")}
-        className="rounded-l-none border-0 shadow-none"
+        aria-pressed={mode === "grid"}
+        className={cn("border border-transparent max-sm:size-[44px]", mode === "grid" && "border-control bg-surface-1 text-foreground")}
       >
-        <LayoutGrid className="h-4 w-4" />
+        <LayoutGrid aria-hidden="true" className="h-4 w-4" />
       </Button>
     </div>
   );

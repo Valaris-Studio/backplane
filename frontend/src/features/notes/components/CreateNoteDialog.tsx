@@ -66,7 +66,7 @@ export function CreateNoteDialog({
               {t("notes.newNote")}
               <RichTooltip i18nKey="workspace.notes.scope" side="right">
                 <HelpCircle
-                  aria-label={t("notes.newNote")}
+                  aria-label={t("notes.scopeHelp")}
                   className="h-3.5 w-3.5 text-muted-foreground"
                 />
               </RichTooltip>
@@ -76,7 +76,7 @@ export function CreateNoteDialog({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("cards.titleLabel")}</label>
+              <label className="text-body font-medium">{t("cards.titleLabel")}</label>
               <Input
                 disabled={createNote.isPending}
                 value={title}
@@ -86,7 +86,7 @@ export function CreateNoteDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("cards.descriptionLabel")}</label>
+              <label className="text-body font-medium">{t("cards.descriptionLabel")}</label>
               <RichTextEditor
                 editable={!createNote.isPending}
                 content={content}
@@ -97,7 +97,7 @@ export function CreateNoteDialog({
             </div>
           </div>
 
-          {createNote.isError && <p role="alert" className="text-sm text-destructive">{t("notes.saveFailed")}</p>}
+          {createNote.isError && <p role="alert" className="text-body text-destructive">{t("notes.saveFailed")}</p>}
           <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border/70 pt-5">
             {onContinue && (
               <Button type="button" variant="ghost" size="sm" className="px-2 max-sm:min-h-[44px]" disabled={!title.trim() || createNote.isPending} onClick={() => create(false)}>

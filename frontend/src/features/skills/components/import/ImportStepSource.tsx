@@ -122,14 +122,14 @@ export function ImportStepSource({
 
   return (
     <ImportStepLayout>
-      <p className="text-sm leading-6 text-muted-foreground">
+      <p className="text-body leading-6 text-muted-foreground">
         {t("skills.import.intro")}
       </p>
 
       <div className="space-y-1.5">
         <label
           htmlFor={sourceInputId}
-          className="text-sm font-medium text-foreground"
+          className="text-body font-medium text-foreground"
         >
           {t("skills.import.source.label")}
         </label>
@@ -204,7 +204,7 @@ export function ImportStepSource({
           <section className="space-y-2">
             <h3
               id={suggestedHeadingId}
-              className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground"
+              className="font-display text-section font-semibold text-foreground"
             >
               {t("skills.import.source.suggested")}
             </h3>
@@ -250,7 +250,7 @@ function ReadingRepository({
     <section className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="status" className="min-w-0 space-y-0.5">
-          <p className="break-words text-sm font-medium text-foreground">
+          <p className="break-words text-body font-medium text-foreground">
             {t("skills.import.source.reading", { source: repository })}
           </p>
           {readIsSlow && (
@@ -299,7 +299,7 @@ function SuggestedSourceCard({
         <div className="min-w-0 space-y-0.5">
           <p
             id={nameId}
-            className="break-words text-sm font-semibold text-foreground"
+            className="break-words text-body font-semibold text-foreground"
           >
             {source.name}
           </p>
@@ -316,7 +316,7 @@ function SuggestedSourceCard({
         )}
       </div>
 
-      <p className="line-clamp-2 text-sm text-muted-foreground">
+      <p className="line-clamp-2 text-body text-muted-foreground">
         {source.description}
       </p>
       {includedSkillNames.length > 0 && (

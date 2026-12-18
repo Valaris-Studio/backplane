@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import {
@@ -11,6 +12,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { EXECUTION_STATUSES } from "../../../lib/contextSourceCatalog";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { status?: <ExecutionStatus>, limit?: number } }`.
 // Backend treats omitted fields as "no constraint on this dimension".
@@ -44,24 +46,29 @@ function patch(
 
 export function ExecutionHistoryFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const rootId = useId();
+  const fieldId = (name: string) => `${rootId}-${name}`;
   const statusValue =
     value.status === undefined || value.status === ""
       ? ANY_SENTINEL
       : value.status;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid={id}>
+    <div className="grid gap-[10px] sm:grid-cols-2" data-testid={id}>
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel id={fieldId("status-label")}>
           {t("pipelineBuilder.llm.contextSources.filter.executionHistory.status")}
-        </label>
+        </FieldLabel>
         <Select
           value={statusValue}
           onValueChange={(v) =>
             onChange(patch(value, "status", v === ANY_SENTINEL ? undefined : v))
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger
+            id={fieldId("status")}
+            aria-labelledby={`${fieldId("status-label")} ${fieldId("status")}`}
+          >
             <SelectValue>
               {value.status ||
                 t(
@@ -85,10 +92,11 @@ export function ExecutionHistoryFilter({ value, onChange, id }: Props) {
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={fieldId("limit")}>
           {t("pipelineBuilder.llm.contextSources.filter.executionHistory.limit")}
-        </label>
+        </FieldLabel>
         <Input
+          id={fieldId("limit")}
           type="number"
           min={1}
           max={50}
@@ -103,7 +111,7 @@ export function ExecutionHistoryFilter({ value, onChange, id }: Props) {
             onChange(patch(value, "limit", Number.isFinite(n) ? n : undefined));
           }}
           placeholder="10"
-          className="h-8 text-xs"
+          className="font-data"
         />
       </div>
     </div>

@@ -43,9 +43,12 @@ describe("DocumentationPage landing", () => {
   it("renders every top-level group heading on the landing page", () => {
     renderAt(`/${SLUG}/documentation`);
 
+    // The contents repeat each group name as an h2 too; look inside the
+    // landing's own group, a region named by its heading.
     for (const group of DOC_GROUPS) {
+      const landingGroup = screen.getByRole("region", { name: group.title });
       expect(
-        screen.getByRole("heading", { level: 2, name: group.title }),
+        within(landingGroup).getByRole("heading", { level: 2, name: group.title }),
       ).toBeInTheDocument();
     }
   });
@@ -63,6 +66,49 @@ describe("DocumentationPage landing", () => {
     expect(groupTitles.indexOf("Installing Backplane")).toBeLessThan(
       groupTitles.indexOf("Getting Started"),
     );
+  });
+
+  it("marks Start here as the current page on the landing", () => {
+    renderAt(`/${SLUG}/documentation`);
+
+    const toc = screen.getByRole("navigation", {
+      name: /documentation sections/i,
+    });
+    expect(
+      within(toc).getByRole("link", { name: "Start here" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it.each([
+    ["the landing", `/${SLUG}/documentation`],
+    ["a section", `/${SLUG}/documentation/what-backplane-is`],
+  ])("keeps one h1 and never skips a heading level on %s", (_label, path) => {
+    renderAt(path);
+
+    const levels = screen
+      .getAllByRole("heading")
+      .map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    levels.forEach((level, index) => {
+      if (index > 0) expect(level - levels[index - 1]!).toBeLessThanOrEqual(1);
+    });
+  });
+
+  it("says where to start inside the link itself, not in a label above it", () => {
+    renderAt(`/${SLUG}/documentation`);
+
+    const start = screen.getByRole("link", {
+      name: /^Start here: What Backplane Is/,
+    });
+    expect(start).toHaveAttribute(
+      "href",
+      `/${SLUG}/documentation/what-backplane-is`,
+    );
+  });
+
+  it("leaves the main landmark to the workspace shell", () => {
+    renderAt(`/${SLUG}/documentation/what-backplane-is`);
+    expect(screen.queryByRole("main")).not.toBeInTheDocument();
   });
 
   it("renders the main page header with title 'Documentation'", () => {

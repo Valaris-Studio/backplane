@@ -38,9 +38,7 @@ export function WakeRoleEditor({
         placeholder={t(
           "pipelineBuilder.lifecycle.kinds.wake_role.params.roles.placeholder",
         )}
-        onChange={(e) => onChange({ ...params, roles: parseRoles(e.target.value) })}
-        className="h-9 text-xs"
-      />
+        onChange={(e) => onChange({ ...params, roles: parseRoles(e.target.value) })}      />
     </div>
   );
 }

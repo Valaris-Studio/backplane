@@ -3,10 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { formatDateTime, formatNumber } from "@/lib/format";
-import { AlertTriangle, Clapperboard } from "lucide-react";
+import { formatExactDateTime, formatNumber } from "@/lib/format";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
@@ -381,7 +380,7 @@ function TimelineReplay({ slug, boardId, history }: Props & { history: ReturnTyp
           onSelect={selectWindow} onRefresh={refresh} onObserve={() => { pause(); setContinuePlayback(false); setSelectedCardId(null); setObserving((value) => !value); }}
         />}
         {history.status === "ready" && <p className="text-xs text-muted-foreground">{t("timeline.history.reloadState")}</p>}
-        {observationReady && observedQuery.data && <p role="status" className="text-xs text-muted-foreground">{t("timeline.history.observation", { time: formatDateTime(observedQuery.data.observed_at) })}</p>}
+        {observationReady && observedQuery.data && <p role="status" className="text-xs text-muted-foreground">{t("timeline.history.observation", { time: formatExactDateTime(observedQuery.data.observed_at, { seconds: true }) })}</p>}
         {!observing && readyWindow && (frame.partial || readyWindow.coverage.quality === "partial") && <p data-testid="timeline-partial-note" className="rounded-md bg-warning/10 px-3 py-2 text-xs text-warning-foreground">{t("timeline.history.partial")}</p>}
         {continuePlayback && !readyWindow && <Button variant="outline" onClick={() => setContinuePlayback(false)}>{t("timeline.transport.pause")}</Button>}
         <div hidden={observing || !readyWindow || !positioned || missingSelection} className="space-y-2">
@@ -443,11 +442,13 @@ function TimelineReplay({ slug, boardId, history }: Props & { history: ReturnTyp
 
       <div className="relative min-h-[24rem] flex-1">
         {isLoading ? (
-          <div data-testid="timeline-loading" className="space-y-4">
-            <Skeleton className="h-[28rem] rounded-[calc(var(--radius-xl))]" />
-          </div>
+          <SkeletonRegion label={t("timeline.loading")}>
+            <div data-testid="timeline-loading">
+              <Skeleton className="h-[392px]" />
+            </div>
+          </SkeletonRegion>
         ) : history.status === "error" || expired || missing || invalid || denied || observedQuery.isError && observing ? (
-          <div data-testid="timeline-error" role="alert"><EmptyState icon={AlertTriangle}
+          <div data-testid="timeline-error"><EmptyState variant={denied ? "empty" : "error"}
             title={t(expired ? "timeline.history.expiredTitle" : invalid ? "timeline.history.invalidMomentTitle" : missing ? "timeline.history.missingMomentTitle" : denied ? "timeline.history.accessLostTitle" : "timeline.error.title")}
             description={t(expired ? "timeline.history.expired" : invalid ? "timeline.history.invalidMoment" : missing ? "timeline.history.missingMoment" : denied ? "timeline.history.accessLost" : "timeline.error.body")}
             action={<Button variant="outline" onClick={() => {
@@ -459,12 +460,12 @@ function TimelineReplay({ slug, boardId, history }: Props & { history: ReturnTyp
           /></div>
         ) : !observing && history.window && history.window.status !== "ready" ? (
           <div role="status" className="space-y-3 py-8 text-center">
-            <p className="text-sm font-medium">{t(history.window.status === "failed" ? "timeline.history.preparationFailed" : "timeline.history.preparing")}</p>
+            <p className="text-body font-medium">{t(history.window.status === "failed" ? "timeline.history.preparationFailed" : "timeline.history.preparing")}</p>
             <p className="text-xs tabular-nums text-muted-foreground">{t("timeline.history.progress", { total: formatNumber(BigInt(history.window.progress.processed_events)) })}</p>
             {(history.window.status === "preparing" || history.window.retryable) && <Button variant="outline" disabled={history.busy} onClick={history.retry}>{t(history.window.status === "preparing" ? "timeline.history.checkProgress" : "timeline.error.retry")}</Button>}
           </div>
         ) : !observing && !events.length && !anchorState.cards.length ? (
-          <div data-testid="timeline-empty"><EmptyState icon={Clapperboard} title={t("timeline.empty.title")} description={t("timeline.empty.body")} /></div>
+          <div data-testid="timeline-empty"><EmptyState title={t("timeline.empty.title")} description={t("timeline.empty.body")} /></div>
         ) : (
           <>
             {currentEvent && descriptor ? (

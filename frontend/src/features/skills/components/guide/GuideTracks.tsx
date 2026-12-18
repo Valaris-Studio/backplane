@@ -27,8 +27,8 @@ import type { GuidePromptValues } from "./prompt-values";
 
 // Named *_CLASSES, not *_TEXT or *_TITLE: the hardcoded-copy guard reads
 // those suffixes as product copy.
-const BODY_CLASSES = "text-sm leading-6 text-muted-foreground";
-const HEADING_CLASSES = "text-sm font-semibold text-foreground";
+const BODY_CLASSES = "text-body leading-6 text-muted-foreground";
+const HEADING_CLASSES = "text-body font-semibold text-foreground";
 
 function GuideSteps({ children }: { children: ReactNode }) {
   return (
@@ -53,7 +53,7 @@ function GuideStep({
     <li className="mb-5 flex break-inside-avoid gap-3">
       <span
         aria-hidden
-        className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-primary/30 bg-primary/10 text-xs font-semibold tabular-nums text-primary"
+        className="mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-control font-data text-xs text-ink-2"
       >
         {number}
       </span>

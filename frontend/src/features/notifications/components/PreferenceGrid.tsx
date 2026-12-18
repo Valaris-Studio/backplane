@@ -17,7 +17,7 @@ import {
 } from "../utils/prefs-taxonomy";
 
 interface PreferenceGridProps {
-  /** Backend-resolved on/off per (category, channel) — already folds muted. */
+  /** Backend-resolved on/off per (category, channel); already folds muted. */
   effective: CategoryChannelMap;
   /** Channel keys from the capability endpoint (one column each). */
   channels: string[];
@@ -27,7 +27,7 @@ interface PreferenceGridProps {
     channel: string,
     value: boolean,
   ) => void;
-  /** Muted/saving — the whole grid dims and stops accepting input. */
+  /** Muted or saving: the whole grid dims and stops accepting input. */
   disabled?: boolean;
 }
 
@@ -42,17 +42,17 @@ export function PreferenceGrid({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-[var(--radius-md)] border border-border/60",
+        "overflow-x-auto",
         disabled && "pointer-events-none opacity-50",
       )}
       aria-disabled={disabled || undefined}
     >
-      <table className="w-full border-collapse text-sm">
+      <table className="w-full border-collapse text-body">
         <thead>
-          <tr className="border-b border-border/60 bg-[color:var(--color-surface-1)]">
+          <tr className="border-b border-rule-strong">
             <th
               scope="col"
-              className="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground"
+              className="py-2 pr-4 text-left text-fine font-semibold text-ink-2"
             >
               {t("notifications.prefs.grid.categoryHeader")}
             </th>
@@ -60,7 +60,7 @@ export function PreferenceGrid({
               <th
                 key={channel}
                 scope="col"
-                className="w-24 px-3 py-2.5 text-center text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground"
+                className="w-24 px-3 py-2 text-center text-fine font-semibold text-ink-2"
               >
                 {channelLabel(channel, t)}
               </th>
@@ -74,20 +74,20 @@ export function PreferenceGrid({
             return (
               <tr
                 key={category}
-                className="border-b border-border/40 last:border-b-0 hover:bg-muted/30"
+                className="border-b border-border transition-colors duration-150 ease-out hover:bg-surface-1"
               >
                 <th
                   scope="row"
-                  className="px-4 py-2.5 text-left align-middle font-normal text-foreground"
+                  className="py-1 pr-4 text-left align-middle font-normal text-foreground"
                 >
-                  <span className="flex items-center gap-2">
+                  <span className="flex flex-wrap items-center gap-x-2">
                     {t(`notifications.prefs.category.${category}`)}
                     {reserved ? (
                       <RichTooltip
                         summary={t("notifications.prefs.comingSoon.help")}
                         side="right"
                       >
-                        <span className="rounded-full border border-border/60 px-1.5 py-0.5 text-[0.6rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">
+                        <span className="text-fine font-medium text-ink-2">
                           {t("notifications.prefs.comingSoon.label")}
                         </span>
                       </RichTooltip>
@@ -97,7 +97,9 @@ export function PreferenceGrid({
                 {channels.map((channel) => {
                   const on = row[channel] ?? false;
                   return (
-                    <td key={channel} className="px-3 py-2 text-center align-middle">
+                    <td key={channel} className="px-3 py-1 text-center align-middle">
+                      {/* On reads by an ink fill and the check, off by the boundary and the dash:
+                          never by hue, and no state colour for an ordinary choice. */}
                       <Toggle
                         size="sm"
                         variant="outline"
@@ -106,13 +108,16 @@ export function PreferenceGrid({
                         onPressedChange={(next) =>
                           onToggle(category, channel, next)
                         }
-                        aria-label={`${t(`notifications.prefs.category.${category}`)} — ${channelLabel(channel, t)}`}
-                        className="mx-auto h-8 w-10 px-0 text-muted-foreground data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
+                        aria-label={t("notifications.prefs.grid.toggleLabel", {
+                          category: t(`notifications.prefs.category.${category}`),
+                          channel: channelLabel(channel, t),
+                        })}
+                        className="mx-auto size-[44px] border-control px-0 text-ink-2 sm:h-[32px] sm:w-[40px] data-[state=on]:border-foreground data-[state=on]:bg-foreground data-[state=on]:text-background"
                       >
                         {on ? (
-                          <Check className="h-4 w-4" />
+                          <Check aria-hidden className="h-4 w-4" />
                         ) : (
-                          <Minus className="h-4 w-4 opacity-50" />
+                          <Minus aria-hidden className="h-4 w-4" />
                         )}
                       </Toggle>
                     </td>

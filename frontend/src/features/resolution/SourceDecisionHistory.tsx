@@ -5,11 +5,14 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { Row, RowList } from "@/components/signal";
 import { Button } from "@/components/ui/button";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { isApiError } from "@/lib/api-error";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import { resolutionKeys } from "@/lib/query-keys";
 import {
   agentAttribution,
@@ -79,6 +82,8 @@ export function useSourceDecisionHistory(
 
 type HistoryProps = { source: DecisionSource; owner: string };
 
+const LOADING_ROWS = 2;
+
 export function SourceDecisionList({ owner, source }: HistoryProps) {
   const { t } = useTranslation();
   const client = useQueryClient();
@@ -102,32 +107,54 @@ export function SourceDecisionList({ owner, source }: HistoryProps) {
   return (
     <>
       {!history.query.isError && !history.query.isFetchedAfterMount && (
-        <p role="status">{t("common.loading")}</p>
+        // Rows already held stay in view; placeholders only stand in for rows not yet read.
+        <SkeletonRegion label={t("decision.loadingHistory")} className="grid gap-[8px]">
+          {history.items.length
+            ? null
+            : Array.from({ length: LOADING_ROWS }, (_, row) => (
+                <div key={row} className="grid gap-[6px] py-[10px]">
+                  <Skeleton className="h-[18px] w-3/4" />
+                  <Skeleton className="h-[12px] w-1/3" />
+                </div>
+              ))}
+        </SkeletonRegion>
       )}
       {history.query.isError &&
         (history.inaccessible ? (
-          <p role="status">{t("resolution.unavailable")}</p>
+          <EmptyState
+            headingLevel={3}
+            title={t("resolution.accessUnavailableTitle")}
+            description={t("resolution.unavailable")}
+          />
         ) : (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void history.query.refetch()}
-          >
-            {t("decision.retryHistory")}
-          </Button>
+          <EmptyState
+            variant="error"
+            headingLevel={3}
+            title={t("resolution.readFailedTitle")}
+            description={t("resolution.readFailed")}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={history.query.isFetching}
+                onClick={() => void history.query.refetch()}
+              >
+                {t("decision.retryHistory")}
+              </Button>
+            }
+          />
         ))}
-      <ul className="divide-y divide-border">
+      <RowList role="list">
         {history.items.map((row) => (
-          <li key={row.id}>
+          <Row key={row.id}>
             <Link
-              className="grid gap-1 rounded-md px-2 py-2 text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [overflow-wrap:anywhere]"
+              className="grid gap-1 py-2.5 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               to={decisionLink(source.slug, source.board, row.id)}
             >
-              <span className="font-medium text-foreground">
+              <span className="font-prose text-[16.5px] leading-[25px] text-foreground">
                 {row.question}
               </span>
-              <span className="flex flex-wrap gap-x-2 text-xs text-muted-foreground">
+              <span className="flex flex-wrap gap-x-[8px] text-small text-ink-2">
                 <span>
                   {agentAttribution(row, owner, t) ??
                     (row.sender_id === owner
@@ -136,18 +163,16 @@ export function SourceDecisionList({ owner, source }: HistoryProps) {
                 </span>
                 {row.outcome && <span>{outcomeAttribution(row, t)}</span>}
                 {row.sent_at && (
-                  <time dateTime={row.sent_at}>
-                    {formatDateTime(row.sent_at, {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}
+                  <time dateTime={row.sent_at} title={formatExactDateTime(row.sent_at)}>
+                    <span aria-hidden="true">{formatWhen(row.sent_at)}</span>
+                    <span className="sr-only">{formatExactDateTime(row.sent_at)}</span>
                   </time>
                 )}
               </span>
             </Link>
-          </li>
+          </Row>
         ))}
-      </ul>
+      </RowList>
       {(cursor || history.next) && (
         <div className="flex flex-wrap gap-2">
           {cursor && (

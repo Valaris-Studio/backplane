@@ -260,9 +260,10 @@ describe("McpConnectionList: what each connection is and may do", () => {
     );
     renderWithProviders(<McpConnectionList />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/could not load/i);
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("heading", { level: 3 })).toHaveTextContent(/couldn.t load your connected agents/i);
     failing = false;
-    await userEvent.click(screen.getByRole("button", { name: /try again/i }));
+    await userEvent.click(within(alert).getByRole("button", { name: "Try again" }));
     expect(await connectionCard("Codex")).toBeInTheDocument();
   });
 });

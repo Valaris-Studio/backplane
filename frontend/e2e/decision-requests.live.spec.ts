@@ -109,9 +109,11 @@ test("request one decision from a saved card or note", async ({
     const sourceUrl = sender.url();
     await sender.goto("/-/resolution-center");
     await sender.reload();
-    await expect(
-      sender.getByRole("combobox", { name: copy.resolution.workspace }),
-    ).toHaveValue("");
+    // The scope is the product Select: a button named by its label and the scope it shows.
+    const scope = sender.getByRole("button", {
+      name: new RegExp(`^${copy.resolution.workspace}\\b`),
+    });
+    await expect(scope).toContainText(copy.resolution.allWorkspaces);
     const question = `Ship the ${kind}?`;
     const sent = sender.getByRole("region", {
       name: copy.resolution.sentQuestions,
@@ -126,13 +128,22 @@ test("request one decision from a saved card or note", async ({
       sender.getByText(copy.decision.empty, { exact: true }),
     ).toBeVisible();
     if (kind === "card") {
-      const scope = sender.getByRole("combobox", {
-        name: copy.resolution.workspace,
+      // Playwright's API client does not pass through the page's identity route.
+      const workspace = await sender.request.get(`/api/workspaces/${data.slug}`, {
+        headers: { "X-User-Email": data.sender },
       });
-      await scope.selectOption(data.slug);
+      expect(workspace.ok()).toBe(true);
+      const workspaceName: string = (await workspace.json()).name;
+      expect(workspaceName).toBeTruthy();
+      await scope.click();
+      await sender
+        .getByRole("listbox")
+        .getByRole("option", { name: workspaceName, exact: true })
+        .click();
+      await expect(sender).toHaveURL(new RegExp(`[?&]scope=${data.slug}\\b`));
       await sent.getByRole("link").filter({ hasText: question }).click();
       await goBack(sender);
-      await expect(scope).toHaveValue(data.slug);
+      await expect(scope).toContainText(workspaceName);
       await expect(
         sent.getByRole("link").filter({ hasText: question }),
       ).toBeVisible();

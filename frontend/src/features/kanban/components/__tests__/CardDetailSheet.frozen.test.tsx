@@ -119,7 +119,7 @@ describe("CardDetailSheet — frozen board gates card mutations", () => {
   // so it surfaces as a button, not a combobox.
   it("disables the column-move select when frozen", async () => {
     renderSheet({ isFrozen: true });
-    await userEvent.click(await screen.findByRole("button", { name: "Properties and participants" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Edit properties" }));
     const trigger = await screen.findByLabelText("Column");
     expect(trigger).toBeDisabled();
   });

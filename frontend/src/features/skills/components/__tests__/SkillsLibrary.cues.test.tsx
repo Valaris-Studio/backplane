@@ -175,7 +175,10 @@ describe("SkillsLibrary header: skills waiting for review", () => {
     });
   }
 
-  it("counts the skills with a proposal waiting and links to where they are decided", async () => {
+  // The approvals list shows every category and cannot be filtered by link,
+  // so the figure stays plain text and only the way there is a link: a figure
+  // never promises a list that holds a different count.
+  it("counts the skills with a proposal waiting and links to where they are decided, without putting the figure on the link", async () => {
     stubLibrary({
       skills: [
         pending("deploy-runbook", "Deploy Runbook"),
@@ -186,11 +189,12 @@ describe("SkillsLibrary header: skills waiting for review", () => {
     });
     renderLibrary();
 
-    const cue = await screen.findByRole("link", {
-      name: "2 waiting for review",
-    });
-
-    expect(cue).toHaveAttribute("href", "/" + SLUG + "/approvals");
+    expect(await screen.findByTestId("skills-review-cue")).toHaveTextContent("2 waiting for review");
+    expect(screen.getByRole("link", { name: "Open approvals" })).toHaveAttribute(
+      "href",
+      "/" + SLUG + "/approvals",
+    );
+    expect(screen.queryByRole("link", { name: /waiting for review/ })).not.toBeInTheDocument();
   });
 
   it("counts a proposal on an older version too: has_pending_proposal decides, not the newest status", async () => {
@@ -209,9 +213,9 @@ describe("SkillsLibrary header: skills waiting for review", () => {
     });
     renderLibrary();
 
-    expect(
-      await screen.findByRole("link", { name: "1 waiting for review" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByTestId("skills-review-cue")).toHaveTextContent(
+      "1 waiting for review",
+    );
   });
 
   it("sits in the page header, above the search", async () => {
@@ -221,9 +225,7 @@ describe("SkillsLibrary header: skills waiting for review", () => {
     });
     renderLibrary();
 
-    const cue = await screen.findByRole("link", {
-      name: "1 waiting for review",
-    });
+    const cue = await screen.findByTestId("skills-review-cue");
     const title = screen.getByRole("heading", { name: "Skills", level: 1 });
 
     expect(

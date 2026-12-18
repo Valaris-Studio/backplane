@@ -37,32 +37,32 @@ export function SessionHeader({ slug, session }: SessionHeaderProps) {
   return (
     <section
       aria-label={t("sessions.detail.label")}
-      className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-4 shadow-panel md:grid-cols-[auto_minmax(0,1fr)_auto]"
+      className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 md:grid-cols-[auto_minmax(0,1fr)_auto]"
     >
       <AgentMark harness={session.harness} displayName={session.harness_display_name} size="lg" />
       <div className="min-w-0">
         {session.parent_session_id ? <ParentLink slug={slug} parentId={session.parent_session_id} /> : null}
         <h1
           className={cn(
-            "flex max-w-[52rem] items-center gap-2 text-balance text-[1.55rem] font-bold leading-tight tracking-[-0.03em] max-sm:text-xl",
-            title.kind !== "title" && "text-muted-foreground",
+            "flex max-w-[52rem] items-center gap-2 font-display text-[28px] leading-[34px] font-semibold tracking-[-0.015em] text-balance text-foreground max-sm:text-[22px] max-sm:leading-7",
+            title.kind !== "title" && "text-ink-2",
           )}
         >
           {title.kind === "withheld" ? <WithheldTitleGlyph /> : null}
           {title.kind === "title" ? <PromptText text={title.text} /> : title.text}
         </h1>
-        <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[0.88rem] text-muted-foreground">
+        <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13.5px] text-ink-2">
           <li>
             <SessionStateBadge session={session} />
           </li>
           <li>{agent}</li>
-          {session.model ? <li>{session.model}</li> : null}
+          {session.model ? <li className="font-data text-xs">{session.model}</li> : null}
           {location.length ? (
             <li className="inline-flex min-w-0 items-center gap-1.5">
               <GitBranch aria-hidden className="size-3.5 shrink-0" />
               <span className="sr-only">{t("sessions.facts.repository")}</span>
               {location.map((part, index) => (
-                <span key={part} className={cn("truncate", index > 0 && "before:mr-1.5 before:opacity-50 before:content-['·']")}>
+                <span key={part} className={cn("truncate font-data text-xs", index > 0 && "before:mr-1.5 before:font-sans before:text-muted-foreground before:content-['·']")}>
                   {part}
                 </span>
               ))}
@@ -72,7 +72,7 @@ export function SessionHeader({ slug, session }: SessionHeaderProps) {
             <li className="inline-flex items-center gap-1.5">
               <Kanban aria-hidden className="size-3.5" />
               <span className="sr-only">{t("sessions.facts.board")}</span>
-              <Link to={`/${slug}/boards/${board.id}`} className="rounded-[var(--radius-cap)] hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <Link to={`/${slug}/boards/${board.id}`} className="rounded-[var(--radius-cap)] underline decoration-control decoration-1 underline-offset-4 hover:text-foreground hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 {board.name}
               </Link>
             </li>
@@ -104,7 +104,7 @@ function ParentLink({ slug, parentId }: { slug: string; parentId: string }) {
   const enabled = useCompanionEnabled() === true;
   const parent = useSession(slug, parentId, enabled);
   return (
-    <p className="mb-1 flex min-w-0 items-center gap-1.5 text-[0.82rem] text-muted-foreground">
+    <p className="mb-1 flex min-w-0 items-center gap-1.5 text-[13px] text-ink-2">
       {t("sessions.detail.subagentOf")}
       <Link
         to={`/${slug}/sessions/${parentId}`}
@@ -150,7 +150,7 @@ function SessionActions({ slug, session }: SessionHeaderProps) {
                 setConfirming(true);
               }
             }}
-            className="text-[color:var(--color-error-ink)]"
+            className="text-failure"
           >
             <Trash2 aria-hidden className="size-4" />
             {t("sessions.detail.delete")}

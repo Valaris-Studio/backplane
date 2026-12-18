@@ -41,7 +41,7 @@ export function StakeholdersSection({ items, onChange, members, channels }: Prop
   return (
     <div className="space-y-3">
       {items.map((item, index) => (
-        <div key={index} className="space-y-2 rounded-lg border border-border/50 p-3">
+        <div key={index} className="space-y-2 border-b border-border pb-3 last:border-b-0">
           <div className="flex items-start gap-2">
             <Input
               value={item.name}
@@ -60,9 +60,10 @@ export function StakeholdersSection({ items, onChange, members, channels }: Prop
               variant="ghost"
               size="sm"
               onClick={() => removeItem(index)}
-              className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+              aria-label={item.name ? t("definitions.removeItem", { name: item.name }) : t("definitions.removeEmptyItem")}
+              className="size-[36px] shrink-0 p-0 text-ink-2 hover:text-failure max-sm:size-[44px]"
             >
-              <X className="h-4 w-4" />
+              <X aria-hidden="true" className="h-4 w-4" />
             </Button>
           </div>
           <div className="flex gap-2">

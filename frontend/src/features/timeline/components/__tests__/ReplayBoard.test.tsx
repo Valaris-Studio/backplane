@@ -106,7 +106,7 @@ describe("ReplayBoard — off-screen spotlight indicator", () => {
     const chip = screen.getByTestId("offscreen-spotlight-chip");
     expect(chip.getAttribute("data-edge")).toBe("right");
     expect(chip).toHaveAccessibleName(
-      "Active card is off-screen — click to scroll to it",
+      "Active card is off-screen. Click to scroll to it",
     );
   });
 

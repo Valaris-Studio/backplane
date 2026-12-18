@@ -27,12 +27,7 @@ interface ReferenceNavProps {
 }
 
 function GroupHeading({ label }: { label: string }) {
-  return (
-    <p className="flex items-center gap-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-      <span aria-hidden className="h-3 w-[3px] shrink-0 bg-primary" />
-      {label}
-    </p>
-  );
+  return <p className="border-b border-border pb-1 text-fine font-semibold text-muted-foreground">{label}</p>;
 }
 
 function NavItemButton({
@@ -54,11 +49,12 @@ function NavItemButton({
       onClick={onClick}
       data-selection={selectionId}
       aria-current={selected ? "true" : undefined}
+      // The selection shows by fill, control boundary and weight, not by hue.
       className={cn(
-        "w-full truncate rounded-[var(--radius-md)] px-2 py-1 text-left font-mono text-[0.78rem] transition-colors",
+        "flex min-h-[44px] w-full items-center truncate rounded-sm px-2 text-left font-mono text-figure transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[28px]",
         selected
-          ? "bg-[color:var(--color-accent)] font-medium text-accent-foreground"
-          : "text-foreground/80 hover:bg-[color:var(--color-muted)] hover:text-foreground",
+          ? "bg-surface-2 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+          : "text-ink-2 hover:bg-surface-1 hover:text-foreground",
       )}
     >
       {label}
@@ -92,11 +88,11 @@ export function ReferenceNav({
         placeholder={copy.mcpReference.searchPlaceholder}
         value={search}
         onChange={(event) => onSearchChange(event.target.value)}
-        className="w-full rounded-[var(--radius-md)] border border-border bg-[color:var(--color-surface-1)] px-3 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary/60"
+        className="h-[40px] w-full rounded-sm border border-control bg-background px-3 text-body text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
 
       <div
-        className="flex flex-wrap gap-1.5"
+        className="flex flex-wrap gap-1"
         role="group"
         aria-label={copy.mcpReference.filterAriaLabel}
       >
@@ -107,10 +103,10 @@ export function ReferenceNav({
             aria-pressed={kindFilter === filter}
             onClick={() => onKindFilterChange(filter)}
             className={cn(
-              "rounded-[var(--radius-md)] border px-2 py-0.5 text-[0.7rem] font-semibold uppercase tracking-[0.1em] transition-colors",
+              "min-h-[44px] rounded-sm px-2.5 text-small transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-[30px]",
               kindFilter === filter
-                ? "border-primary/60 bg-[color:var(--color-accent)] text-accent-foreground"
-                : "border-border/70 text-muted-foreground hover:text-foreground",
+                ? "bg-surface-2 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+                : "font-medium text-ink-2 hover:bg-surface-1 hover:text-foreground",
             )}
           >
             {copy.mcpReference.filterLabels[filter]}
@@ -119,7 +115,7 @@ export function ReferenceNav({
       </div>
 
       {tools.length === 0 && prompts.length === 0 && resources.length === 0 ? (
-        <div className="space-y-2 rounded-[var(--radius-md)] border border-dashed border-border/70 p-4 text-sm text-muted-foreground">
+        <div className="space-y-2 border-y border-border py-3 text-body text-ink-2">
           <p>
             {search.trim()
               ? copy.mcpReference.noMatchesFor.replace(
@@ -134,7 +130,7 @@ export function ReferenceNav({
               onSearchChange("");
               onKindFilterChange("all");
             }}
-            className="text-sm font-medium text-primary hover:underline"
+            className="rounded-sm text-body font-medium text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {copy.mcpReference.clearSearchAndFilters}
           </button>
@@ -159,10 +155,10 @@ export function ReferenceNav({
                 className="space-y-1"
               >
                 <div className="flex items-baseline justify-between gap-2 px-2">
-                  <span className="text-xs font-medium text-foreground/90">
+                  <span className="text-small font-semibold text-foreground">
                     {translate(category.title)}
                   </span>
-                  <span className="font-mono text-[0.65rem] text-muted-foreground">
+                  <span className="font-data text-figure text-muted-foreground">
                     {category.tools.length}
                   </span>
                 </div>

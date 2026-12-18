@@ -48,6 +48,24 @@ describe("SchedulingEditor", () => {
     });
   });
 
+  it("names each priority row's reorder handle and remove control after its role", async () => {
+    const onChange = vi.fn();
+    renderWithProviders(
+      <SchedulingEditor
+        value={SCHEDULING}
+        onChange={onChange}
+        knownRoles={["implementer", "reviewer"]}
+        errorsByPath={new Map()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Drag implementer to reorder" })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Remove implementer from the priority order" }),
+    );
+    expect(onChange).toHaveBeenCalledWith({ priority_order: [], mode: "priority" });
+  });
+
   it("does not render a max-consecutive input (deprecated field)", () => {
     renderWithProviders(
       <SchedulingEditor

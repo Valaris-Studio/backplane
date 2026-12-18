@@ -13,7 +13,7 @@ import { WebSocketProvider } from "@/providers/WebSocketProvider";
 import type { WebSocketEvent } from "@/lib/websocket";
 import type { Note } from "@/types/note";
 import i18n from "@/i18n/config";
-import { NoteEditorMeta } from "../NoteEditorMeta";
+import { NoteLinks } from "../NoteEditorMeta";
 
 const SLUG = "presence-access-workspace";
 const OWNER = { id: "publishing-owner", name: "Synthetic owner", email: "owner@example.test", avatar_url: null };
@@ -120,7 +120,7 @@ async function setup(presenceStatus = 200) {
     state.unexpected.push(`${request.method} ${path}`);
     return HttpResponse.json({ detail: "Unexpected presence fixture request" }, { status: 400 });
   }));
-  renderWithProviders(<WebSocketProvider><NoteEditorMeta note={NOTE} slug={SLUG} /></WebSocketProvider>, {
+  renderWithProviders(<WebSocketProvider><NoteLinks note={NOTE} slug={SLUG} /></WebSocketProvider>, {
     queryClient: client,
     routerProps: { initialEntries: [`/${SLUG}/boards/${NOTE.board_id}/notes?note=${NOTE.id}`] },
   });

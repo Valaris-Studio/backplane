@@ -102,12 +102,12 @@ export function GuideFlowDiagram({
           )}
           className={cn(PLACED, "flex items-stretch @2xl:flex-col")}
         >
-          <span className="rotate-180 self-center whitespace-nowrap text-[0.68rem] font-medium leading-none text-primary [writing-mode:vertical-rl] @2xl:rotate-0 @2xl:pb-1 @2xl:[writing-mode:horizontal-tb]">
+          <span className="rotate-180 self-center whitespace-nowrap text-xs font-medium leading-none text-ink-2 [writing-mode:vertical-rl] @2xl:rotate-0 @2xl:pb-1 @2xl:[writing-mode:horizontal-tb]">
             {returnLabel}
           </span>
           {/* my-5 is half a stacked node's minimum height, so the bracket
               meets the first and last looping node at their centres. */}
-          <span className="relative my-5 ml-1 flex-1 rounded-l-[var(--radius-md)] border-b border-l border-t border-dashed border-primary/60 @2xl:my-0 @2xl:ml-0 @2xl:h-3.5 @2xl:flex-none @2xl:rounded-l-none @2xl:rounded-t-[var(--radius-md)] @2xl:border-b-0 @2xl:border-r">
+          <span className="relative my-5 ml-1 flex-1 rounded-l-[var(--radius-md)] border-b border-l border-t border-dashed border-control @2xl:my-0 @2xl:ml-0 @2xl:h-3.5 @2xl:flex-none @2xl:rounded-l-none @2xl:rounded-t-[var(--radius-md)] @2xl:border-b-0 @2xl:border-r">
             <ReturnArrowHead className="-right-0.5 -top-[5.5px] -rotate-90 @2xl:-bottom-0.5 @2xl:-left-[5.5px] @2xl:right-auto @2xl:top-auto @2xl:rotate-0" />
           </span>
         </div>
@@ -125,21 +125,21 @@ export function GuideFlowDiagram({
                 PLACED,
                 "flex min-h-10 items-center gap-2.5 rounded-[var(--radius-md)] border px-3 py-1.5 text-left @2xl:flex-col @2xl:justify-start @2xl:gap-2 @2xl:px-2 @2xl:py-3 @2xl:text-center",
                 node.needsPerson
-                  ? "border-amber-500/70 bg-amber-50 dark:border-amber-600/70 dark:bg-amber-950/25"
-                  : "border-border/70 bg-card",
+                  ? "border-waiting bg-surface-1"
+                  : "border-border bg-card",
               )}
             >
               <span
                 className={cn(
                   "flex h-7 w-7 shrink-0 items-center justify-center rounded-full",
                   node.needsPerson
-                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-200"
-                    : "bg-primary/10 text-primary",
+                    ? "bg-waiting-fill text-waiting-fill-foreground"
+                    : "bg-surface-2 text-ink-2",
                 )}
               >
                 <Icon className="h-3.5 w-3.5" />
               </span>
-              <span className="text-[0.8rem] font-medium leading-snug text-foreground">
+              <span className="text-small font-medium text-foreground">
                 {node.label}
               </span>
             </div>
@@ -167,7 +167,7 @@ export function GuideFlowDiagram({
             )}
             className={cn(
               PLACED,
-              "px-3 text-[0.7rem] leading-snug text-muted-foreground @2xl:px-0 @2xl:text-center",
+              "px-3 text-xs leading-snug text-muted-foreground @2xl:px-0 @2xl:text-center",
             )}
           >
             {lastNodeNote}

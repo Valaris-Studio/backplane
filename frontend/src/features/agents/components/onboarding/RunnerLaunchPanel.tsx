@@ -1,17 +1,18 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Lamp } from "@/components/signal";
 import { runnerConfigShellPath } from "../../utils/runnerConfigPath";
-import { Terminal } from "lucide-react";
 import { useBoards } from "@/features/kanban/api/use-boards";
 import { useRunnerConfig } from "@/features/git/api/use-runner-config";
 import { downloadAgentConfigBundle } from "../../utils/exportConfig";
 import { RunnerConfigFiles } from "./RunnerConfigFiles";
 import { GetRunnerBlock } from "./GetRunnerBlock";
-import { CopyableField } from "./CopyableField";
+import { CommandBlock } from "./CommandBlock";
+import { BOARD_PICKER } from "./board-picker";
 
 interface RunnerLaunchPanelProps {
   slug: string;
@@ -26,6 +27,7 @@ interface RunnerLaunchPanelProps {
 // the operator at key rotation if they lost it.
 export function RunnerLaunchPanel({ slug, agentId, agentName }: RunnerLaunchPanelProps) {
   const { t } = useTranslation();
+  const boardPickerId = useId();
   const { data: boards, isPending: boardsPending, isError: boardsError, refetch: retryBoards } = useBoards(slug);
   const [boardId, setBoardId] = useState<string>("");
   const effectiveBoard = boardId || boards?.[0]?.id || "";
@@ -45,14 +47,15 @@ export function RunnerLaunchPanel({ slug, agentId, agentName }: RunnerLaunchPane
   const interactiveCommand = "./backplane-runner";
 
   return (
-    <div className="space-y-4">
+    <div className="grid gap-[16px]">
       {boards && boards.length > 1 ? (
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        <div className="grid gap-[6px]">
+          <label htmlFor={boardPickerId} className="text-small font-semibold text-foreground">
             {t("runner.launchPanel.boardPicker")}
           </label>
           <select
-            className="w-full rounded-md border border-border/70 bg-card px-2 py-1.5 text-sm"
+            id={boardPickerId}
+            className={BOARD_PICKER}
             value={effectiveBoard}
             onChange={(e) => setBoardId(e.target.value)}
             data-testid="launch-board-picker"
@@ -69,14 +72,17 @@ export function RunnerLaunchPanel({ slug, agentId, agentName }: RunnerLaunchPane
       <GetRunnerBlock />
 
       {boardsPending ? (
-        <p role="status" data-testid="launch-boards-pending">{t("common.loading")}</p>
+        <p role="status" className="text-body text-ink-2" data-testid="launch-boards-pending">{t("common.loading")}</p>
       ) : boardsError ? (
-        <div role="alert" className="space-y-2" data-testid="launch-boards-error">
-          <p className="text-sm text-destructive">{t("runner.launchWizard.boardsError")}</p>
+        <div role="alert" className="grid justify-items-start gap-[8px]" data-testid="launch-boards-error">
+          <p className="flex items-start gap-[8px] text-body text-failure">
+            <Lamp kind="failure" className="mt-[5px]" />
+            {t("runner.launchWizard.boardsError")}
+          </p>
           <Button variant="outline" onClick={() => void retryBoards()}>{t("runners.retry")}</Button>
         </div>
       ) : !boards?.length ? (
-        <p className="text-sm text-muted-foreground" data-testid="launch-boards-empty">
+        <p className="text-body text-ink-2" data-testid="launch-boards-empty">
           {t("runner.launchWizard.boardsEmpty")}
         </p>
       ) : (
@@ -89,32 +95,24 @@ export function RunnerLaunchPanel({ slug, agentId, agentName }: RunnerLaunchPane
         />
       )}
 
-      <div
-        className="rounded-lg border border-border/60 bg-muted/20 p-4"
-        data-testid="launch-interactive-block"
-      >
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.launchInteractive")}
-        </p>
-        <CopyableField value={interactiveCommand} testid="launch-command-interactive" mono />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.launchInteractiveHint")}
-        </p>
-      </div>
+      <CommandBlock
+        testid="launch-interactive-block"
+        title={t("runner.launchWizard.launchInteractive")}
+        command={interactiveCommand}
+        commandTestId="launch-command-interactive"
+        hint={t("runner.launchWizard.launchInteractiveHint")}
+      />
 
-      <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.launchCommand")}
-        </p>
-        <CopyableField value={command} testid="launch-command" mono />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.launchCommandHint")}
-        </p>
-      </div>
+      <CommandBlock
+        title={t("runner.launchWizard.launchCommand")}
+        command={command}
+        commandTestId="launch-command"
+        hint={t("runner.launchWizard.launchCommandHint")}
+      />
 
-      <p className="text-xs text-muted-foreground">{t("runner.launchPanel.apiKeyNote")}</p>
+      <p className="border-t border-border pt-[12px] text-small text-ink-2">
+        {t("runner.launchPanel.apiKeyNote")}
+      </p>
     </div>
   );
 }

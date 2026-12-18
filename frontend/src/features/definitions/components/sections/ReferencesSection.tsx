@@ -48,9 +48,10 @@ export function ReferencesSection({ items, onChange }: Props) {
             variant="ghost"
             size="sm"
             onClick={() => removeItem(index)}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+            aria-label={item.label ? t("definitions.removeItem", { name: item.label }) : t("definitions.removeEmptyItem")}
+            className="size-[36px] shrink-0 p-0 text-ink-2 hover:text-failure max-sm:size-[44px]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       ))}

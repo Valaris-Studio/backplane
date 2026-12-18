@@ -36,7 +36,7 @@ export function EnableAutoMergeEditor({
           onChange({ ...params, strategy: (v || undefined) as Strategy | undefined })
         }
       >
-        <SelectTrigger id={id} className="h-9 text-xs" disabled={disabled}>
+        <SelectTrigger id={id} disabled={disabled}>
           <SelectValue>
             {params.strategy
               ? t(

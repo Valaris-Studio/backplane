@@ -4,7 +4,7 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { AlertTriangle, KeyRound } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import {
   Dialog,
   DialogContent,
@@ -152,7 +152,7 @@ export function AddTokenConnectionDialog({
           </DialogHeader>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">
+            <label className="text-body font-medium">
               {t("integrations.pat.providerLabel")}
             </label>
             <Select
@@ -177,7 +177,7 @@ export function AddTokenConnectionDialog({
           ) : null}
 
           <div className="space-y-2">
-            <label htmlFor={tokenFieldId} className="text-sm font-medium">
+            <label htmlFor={tokenFieldId} className="text-body font-medium">
               {t("integrations.pat.tokenLabel")}
             </label>
             <Input
@@ -200,7 +200,7 @@ export function AddTokenConnectionDialog({
           {(baseUrlRequired || provider === "github" || provider === "gitlab") &&
           !unsupported ? (
             <div className="space-y-2">
-              <label htmlFor={baseUrlFieldId} className="text-sm font-medium">
+              <label htmlFor={baseUrlFieldId} className="text-body font-medium">
                 {baseUrlRequired
                   ? t("integrations.pat.baseUrlLabelRequired")
                   : t("integrations.pat.baseUrlLabelOptional")}
@@ -222,13 +222,12 @@ export function AddTokenConnectionDialog({
           {!unsupported && provider !== "github" ? (
             <div
               data-testid="pat-scope-guidance"
-              className="space-y-2 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-4 py-3"
+              className="space-y-1.5 border-l border-control pl-4"
             >
-              <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <KeyRound className="h-4 w-4 text-primary" />
+              <p className="text-body font-semibold text-foreground">
                 {t("integrations.pat.scopesTitle")}
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-small text-ink-2">
                 {t(`integrations.pat.scopeGuidance.${provider}`)}
               </p>
             </div>
@@ -237,19 +236,19 @@ export function AddTokenConnectionDialog({
           {alertMessage ? (
             <div
               role="alert"
-              className="flex items-start gap-3 rounded-[var(--radius-md)] border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm"
+              className="flex items-start gap-3 rounded-sm bg-surface-1 px-3.5 py-3 text-body shadow-[inset_0_0_0_1px_var(--color-control)]"
             >
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+              <Lamp kind="failure" className="mt-[0.3em]" />
               <div className="flex-1 space-y-1">
-                <p className="font-semibold text-destructive">
+                <p className="font-semibold text-failure">
                   {t("integrations.pat.errorTitle")}
                 </p>
-                <p className="text-destructive/90">{alertMessage}</p>
+                <p className="text-ink-2">{alertMessage}</p>
               </div>
             </div>
           ) : null}
 
-          <div className="flex justify-end gap-2 border-t border-border/70 pt-5">
+          <div className="flex justify-end gap-2 border-t border-border pt-5">
             <Button
               type="button"
               variant="ghost"

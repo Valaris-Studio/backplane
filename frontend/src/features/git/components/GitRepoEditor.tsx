@@ -117,7 +117,7 @@ export function GitRepoEditor({
             variant="outline"
             size="sm"
             onClick={() => setConfirmDelete(true)}
-            className="text-destructive hover:text-destructive"
+            className="text-failure hover:text-failure"
           >
             <Trash2 className="h-4 w-4" />
             {t("common.delete")}
@@ -129,7 +129,7 @@ export function GitRepoEditor({
       }
     >
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("gitRepos.namePlaceholder")}</label>
+        <label className="text-body font-medium">{t("gitRepos.namePlaceholder")}</label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -137,7 +137,7 @@ export function GitRepoEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("gitRepos.urlPlaceholder")}</label>
+        <label className="text-body font-medium">{t("gitRepos.urlPlaceholder")}</label>
         <Input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -145,11 +145,11 @@ export function GitRepoEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="flex items-center gap-1.5 text-sm font-medium">
+        <label className="flex items-center gap-1.5 text-body font-medium">
           {t("gitRepos.providerPlaceholder")}
           <RichTooltip i18nKey="workspace.git.provider" side="right">
             <HelpCircle
-              aria-label={t("gitRepos.providerPlaceholder")}
+              aria-label={t("gitRepos.providerHelp")}
               className="h-3.5 w-3.5 text-muted-foreground"
             />
           </RichTooltip>
@@ -168,7 +168,7 @@ export function GitRepoEditor({
         </Select>
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">
+        <label className="text-body font-medium">
           {t("gitRepos.connectionLabel")}
         </label>
         <Select value={connectionId} onValueChange={setConnectionId}>
@@ -189,7 +189,7 @@ export function GitRepoEditor({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {!isAdmin
             ? t("gitRepos.connectionAdminOnly")
             : matchingConnections.length === 0
@@ -200,11 +200,11 @@ export function GitRepoEditor({
         </p>
       </div>
       <div className="space-y-2">
-        <label className="flex items-center gap-1.5 text-sm font-medium">
+        <label className="flex items-center gap-1.5 text-body font-medium">
           {t("gitRepos.branchEditPlaceholder")}
           <RichTooltip i18nKey="workspace.git.branchProtection" side="right">
             <HelpCircle
-              aria-label={t("gitRepos.branchEditPlaceholder")}
+              aria-label={t("gitRepos.branchProtectionHelp")}
               className="h-3.5 w-3.5 text-muted-foreground"
             />
           </RichTooltip>
@@ -216,7 +216,7 @@ export function GitRepoEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">
+        <label className="text-body font-medium">
           {t("gitRepos.integrationBranchLabel")}
         </label>
         <Input
@@ -226,7 +226,7 @@ export function GitRepoEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("common.descriptionOptional")}</label>
+        <label className="text-body font-medium">{t("common.descriptionOptional")}</label>
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}

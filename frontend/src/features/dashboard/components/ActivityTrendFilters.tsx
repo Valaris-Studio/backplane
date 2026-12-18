@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { formatNumber } from "@/lib/format";
+import { Figure } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import {
   isOptionChosen,
@@ -25,14 +25,22 @@ import {
   type TrendFilterOption,
 } from "../utils/activity-trend-model";
 import type { TrendText } from "../utils/activity-trend-text";
+import { TrendSegmentButton } from "./ActivityTrendSection";
 
+// A quiet button: the control boundary at 3:1, no fill.
 const CONTROL =
-  "h-8 rounded-[var(--radius-cap)] border border-border/80 text-xs text-foreground";
+  "h-[30px] rounded-[var(--radius-cap)] border border-control bg-transparent text-small font-semibold text-foreground max-md:h-[44px] pointer-coarse:min-h-[44px]";
 const ALL_BOARDS = "";
 
-interface BoardOption {
+export interface TrendBoardOption {
   id: string;
   name: string;
+}
+
+interface TrendBoardFilter {
+  boards: TrendBoardOption[];
+  boardId: string | null;
+  onBoardChange: (boardId: string | null) => void;
 }
 
 interface ActivityTrendFiltersProps {
@@ -44,9 +52,8 @@ interface ActivityTrendFiltersProps {
   familyOptions: TrendFilterOption[];
   selectedFamilies: string[];
   onFamilyChoice: (option: TrendFilterOption) => void;
-  boards: BoardOption[];
-  boardId: string | null;
-  onBoardChange: (boardId: string | null) => void;
+  /** Left out where activity spans workspaces: boards belong to one. */
+  boardFilter?: TrendBoardFilter;
   /** Present only while something is filtered. */
   onReset?: () => void;
   text: TrendText;
@@ -61,9 +68,7 @@ export function ActivityTrendFilters({
   familyOptions,
   selectedFamilies,
   onFamilyChoice,
-  boards,
-  boardId,
-  onBoardChange,
+  boardFilter,
   onReset,
   text,
 }: ActivityTrendFiltersProps) {
@@ -80,39 +85,29 @@ export function ActivityTrendFilters({
     isOptionChosen(option, selectedFamilies),
   );
   const onlyFamily = chosenFamilies.length === 1 ? chosenFamilies[0] : undefined;
-  const boardName =
-    boards.find((board) => board.id === boardId)?.name ??
-    t("dashboard.activityTrend.filterBoardAll");
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span id={colorByLabelId} className="text-xs text-muted-foreground">
+    <div className="mt-[14px] flex flex-wrap items-center gap-[8px]">
+      <span id={colorByLabelId} className="text-small text-ink-2">
         {t("dashboard.activityTrend.colorBy")}
       </span>
       <div
         role="group"
         aria-labelledby={colorByLabelId}
-        className={cn(CONTROL, "inline-flex overflow-hidden")}
+        className="inline-flex gap-[2px]"
       >
         {(["type", "person"] as const).map((option) => (
-          <button
+          <TrendSegmentButton
             key={option}
-            type="button"
-            aria-pressed={colorBy === option}
+            pressed={colorBy === option}
             onClick={() => onColorByChange(option)}
-            className={cn(
-              "px-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70",
-              colorBy === option
-                ? "bg-muted font-semibold text-foreground"
-                : "text-muted-foreground hover:bg-muted/50",
-            )}
           >
             {t(
               option === "type"
                 ? "dashboard.activityTrend.colorByType"
                 : "dashboard.activityTrend.colorByPerson",
             )}
-          </button>
+          </TrendSegmentButton>
         ))}
       </div>
 
@@ -143,45 +138,51 @@ export function ActivityTrendFilters({
         text={text}
       />
 
-      <Select
-        value={boardId ?? ALL_BOARDS}
-        onValueChange={(value) =>
-          onBoardChange(value === ALL_BOARDS ? null : value)
-        }
-      >
-        <SelectTrigger
-          aria-label={`${t("dashboard.activityTrend.filterBoard")}: ${boardName}`}
-          className={cn(
-            CONTROL,
-            "w-auto max-w-[14rem] gap-1.5 px-2.5 py-0 shadow-none",
-          )}
-        >
-          <SelectValue placeholder={t("dashboard.activityTrend.filterBoardAll")}>
-            {boardName}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_BOARDS}>
-            {t("dashboard.activityTrend.filterBoardAll")}
-          </SelectItem>
-          {boards.map((board) => (
-            <SelectItem key={board.id} value={board.id}>
-              {board.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      {boardFilter && <BoardSelect {...boardFilter} />}
 
       {onReset && (
         <button
           type="button"
           onClick={onReset}
-          className="h-8 rounded-[var(--radius-cap)] px-2 text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70"
+          className="h-[30px] rounded-[var(--radius-cap)] px-[8px] text-small font-semibold text-foreground underline max-md:h-[44px] pointer-coarse:min-h-[44px] decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("dashboard.activityTrend.reset")}
         </button>
       )}
     </div>
+  );
+}
+
+function BoardSelect({ boards, boardId, onBoardChange }: TrendBoardFilter) {
+  const { t } = useTranslation();
+  const boardName =
+    boards.find((board) => board.id === boardId)?.name ??
+    t("dashboard.activityTrend.filterBoardAll");
+
+  return (
+    <Select
+      value={boardId ?? ALL_BOARDS}
+      onValueChange={(value) => onBoardChange(value === ALL_BOARDS ? null : value)}
+    >
+      <SelectTrigger
+        aria-label={`${t("dashboard.activityTrend.filterBoard")}: ${boardName}`}
+        className={cn(CONTROL, "w-auto max-w-[196px] gap-[6px] px-[10px] py-0 shadow-none")}
+      >
+        <SelectValue placeholder={t("dashboard.activityTrend.filterBoardAll")}>
+          {boardName}
+        </SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={ALL_BOARDS}>
+          {t("dashboard.activityTrend.filterBoardAll")}
+        </SelectItem>
+        {boards.map((board) => (
+          <SelectItem key={board.id} value={board.id}>
+            {board.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -210,19 +211,19 @@ function MultiSelectMenu({
       <DropdownMenuTrigger
         className={cn(
           CONTROL,
-          "inline-flex max-w-[14rem] items-center gap-1.5 bg-[color:var(--color-surface-1)] px-2.5 focus-visible:ring-offset-0",
+          "inline-flex max-w-[196px] items-center gap-[6px] px-[10px] transition-colors duration-150 hover:bg-surface-1 focus-visible:ring-offset-0",
         )}
       >
         <span className="sr-only">{label} </span>
         <span className="truncate">{value}</span>
         <ChevronDown
           aria-hidden="true"
-          className="size-3.5 shrink-0 text-muted-foreground"
+          className="size-[14px] shrink-0 text-muted-foreground"
         />
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="start"
-        className="max-h-72 max-w-[18rem] overflow-y-auto"
+        className="max-h-[288px] max-w-[252px] overflow-y-auto"
       >
         {options.map((option) => {
           const checked = isOptionChosen(option, selected);
@@ -241,24 +242,24 @@ function MultiSelectMenu({
                 event.preventDefault();
                 onChoice(option);
               }}
-              className="items-start py-1.5 text-xs focus-visible:bg-accent"
+              className="min-h-[36px] items-start py-[8px] text-small focus-visible:bg-accent"
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  "mt-px grid size-3.5 shrink-0 place-items-center rounded-[3px] border",
+                  "mt-[2px] grid size-[14px] shrink-0 place-items-center rounded-[3px] border",
                   checked
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border",
+                    : "border-control",
                 )}
               >
-                {checked && <Check className="size-3" />}
+                {checked && <Check className="size-[12px]" />}
               </span>
               {option.kind === "agent" && (
                 <>
                   <Bot
                     aria-hidden="true"
-                    className="mt-px size-3.5 shrink-0 text-muted-foreground"
+                    className="mt-[2px] size-[14px] shrink-0 text-muted-foreground"
                   />
                   <span className="sr-only">
                     {t("dashboard.activityTrend.agentBadge")}
@@ -269,9 +270,7 @@ function MultiSelectMenu({
               <span className="line-clamp-2 min-w-0 flex-1 break-words">
                 {text.entryName(option)}
               </span>{" "}
-              <span className="tabular-nums text-muted-foreground">
-                {formatNumber(option.total)}
-              </span>
+              <Figure className="text-figure text-muted-foreground">{option.total}</Figure>
             </DropdownMenuItem>
           );
         })}

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime } from "@/lib/format";
 
 interface Props {
   playing: boolean;
@@ -37,7 +37,7 @@ export function TransportControls({
   // Read the preference here — the simulator doesn't thread it down.
   const reducedMotion = useReducedMotion();
 
-  const formattedTime = currentTimestamp ? formatDateTime(currentTimestamp) : "";
+  const formattedTime = currentTimestamp ? formatExactDateTime(currentTimestamp, { seconds: true }) : "";
 
   // Stopped at the end = pressing play replays from the start (the playback
   // reducer already resets frameIndex); surface that with the video-player idiom.
@@ -136,7 +136,7 @@ export function TransportControls({
       {caption || formattedTime ? (
         <div className="flex min-w-0 flex-col items-end text-right">
           {caption ? (
-            <p className="truncate text-sm text-foreground" title={caption}>
+            <p className="truncate text-small text-foreground" title={caption}>
               {caption}
             </p>
           ) : null}

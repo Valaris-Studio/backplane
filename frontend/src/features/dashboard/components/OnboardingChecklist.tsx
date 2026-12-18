@@ -3,30 +3,25 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  ArrowRight,
   Check,
   CheckCircle2,
   ChevronDown,
-  CircleCheckBig,
   CircleDashed,
   FileText,
   GitBranch,
   Kanban,
   MessageSquare,
   Minus,
-  Rocket,
-  Sparkles,
   StickyNote,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Figure, Lamp } from "@/components/signal";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,
@@ -35,7 +30,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { formatList } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { dashboardKeys } from "@/lib/query-keys";
 import { useBoards, useCreateBoard } from "@/features/kanban/api/use-boards";
@@ -57,8 +52,9 @@ import type { DefinitionContent } from "@/types/definition";
 import type { WorkspaceRole } from "@/types/member";
 import type { GitProvider } from "@/types/git";
 import { useDashboardSummary } from "../api/use-dashboard";
+import { DISMISS_TOUCH_TARGET, INLINE_LINK, INLINE_TOUCH_TARGET, TOUCH_TARGET } from "../utils/link-styles";
 import { OnboardingStepIllustration } from "./OnboardingStepIllustration";
-import { OnboardingRail } from "./OnboardingRail";
+import { OnboardingStepList } from "./OnboardingStepList";
 import {
   CHECKLIST_COLLAPSE_EVENT,
   checklistCollapsedKey,
@@ -69,15 +65,11 @@ import {
   writeSkippedSteps,
 } from "../utils/onboarding-storage";
 
-// Long enough for the final step's icon pop (0.4s) + ring pulse (0.7s) to
-// finish before the all-done view replaces the checklist.
-const FINAL_STEP_CELEBRATION_MS = 1100;
-
 type StepId = "board" | "context" | "notes" | "members" | "channels" | "repos";
 type StepState = "empty" | "done" | "skipped";
 
-// `introKey` + `bulletKeys` are the modal's didactic layer: the rail pill's
-// short label says WHICH area this is, the hint says WHAT the step is, and
+// `introKey` + `bulletKeys` are the modal's didactic layer: the row's short
+// label says WHICH area this is, the hint says WHAT the step is, and
 // these say why it's worth doing and what it unlocks. Bullet count varies by
 // step — foundational areas earn a third.
 const STEP_ORDER: {
@@ -185,11 +177,18 @@ function hasDefinitionContent(content: DefinitionContent): boolean {
 
 interface OnboardingChecklistProps {
   slug: string;
+  // A workspace already in use gets the guide as one line until asked for every step.
+  compact?: boolean;
+  onConnectAgent?: () => void;
 }
 
-export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
+export function OnboardingChecklist({
+  slug,
+  compact = false,
+  onConnectAgent,
+}: OnboardingChecklistProps) {
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
+  const [showAllSteps, setShowAllSteps] = useState(false);
 
   const [dismissed, setDismissed] = useState(() =>
     readFlag(checklistDismissedKey(slug)),
@@ -277,8 +276,8 @@ export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
   const resolvedCount = STEP_ORDER.filter(
     ({ id }) => stepState(id) !== "empty",
   ).length;
-  // The rail points at the first unresolved step so a returning user sees
-  // where to continue without reading every pill.
+  // The list points at the first unresolved step so a returning user sees
+  // where to continue without reading every row.
   const activeStepId =
     STEP_ORDER.find(({ id }) => stepState(id) === "empty")?.id ?? null;
 
@@ -288,19 +287,15 @@ export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
   // checklist without one never claims "ready".
   const showAllDoneEligible = allDone && doneByStep.board;
 
-  // Rows must MOUNT with their true done-state (a step mounting already-done
-  // gets no celebration), so hold rendering until the first load settles. The
-  // ref LATCHES: later refetches or newly-enabled board-scoped queries must
-  // not unmount the rows mid-session — that would swallow in-flight
-  // celebrations. isPending (not isLoading) for the board-scoped pair so a
-  // workspace that already has a board waits for their first resolution too.
+  // Rows must mount with their true state (never a flash of "pending" for a
+  // step that is done), so hold rendering until the first load settles. The
+  // ref latches: later refetches or newly-enabled board-scoped queries must
+  // not unmount the rows mid-session. isPending (not isLoading) for the
+  // board-scoped pair so a workspace that already has a board waits for their
+  // first resolution too.
   const boardScopedPending =
     !!firstBoardId && (definitionQuery.isPending || reposQuery.isPending);
   const settledRef = useRef(false);
-  // Read BEFORE latching: the hold below must distinguish "flipped done
-  // during the session" (steps were already on screen) from "settled
-  // already-done" (first data render of a finished workspace).
-  const wasSettledBeforeThisRender = settledRef.current;
   if (
     !summaryQuery.isLoading &&
     !boardsQuery.isLoading &&
@@ -311,32 +306,41 @@ export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
     settledRef.current = true;
   }
 
-  // When the LAST step completes during the session, keep the checklist on
-  // screen long enough for that step's celebration before swapping to the
-  // all-done view. Already-all-done mounts (and reduced motion) swap
-  // instantly. The transition MUST be detected during render
-  // (setState-in-render pattern), not in an effect — an effect runs after the
-  // all-done view has already committed, which unmounts the steps and
-  // swallows the final celebration.
-  const [holdChecklist, setHoldChecklist] = useState(false);
-  const [prevAllDone, setPrevAllDone] = useState(showAllDoneEligible);
-  if (showAllDoneEligible !== prevAllDone) {
-    setPrevAllDone(showAllDoneEligible);
-    if (showAllDoneEligible && !reducedMotion && wasSettledBeforeThisRender)
-      setHoldChecklist(true);
-  }
+  // A step that lands done during the session is news: say the new count politely.
+  // The state found at the first settled render is not announced.
+  const doneStepIds = STEP_ORDER.filter(({ id }) => doneByStep[id])
+    .map(({ id }) => id)
+    .join(",");
+  const knownDoneRef = useRef<string | null>(null);
+  const [progressAnnouncement, setProgressAnnouncement] = useState("");
+  // Another workspace starts from what it has, not from this one's count.
   useEffect(() => {
-    if (!holdChecklist) return;
-    const timer = window.setTimeout(
-      () => setHoldChecklist(false),
-      FINAL_STEP_CELEBRATION_MS,
-    );
-    return () => window.clearTimeout(timer);
-  }, [holdChecklist]);
+    knownDoneRef.current = null;
+    setProgressAnnouncement("");
+  }, [slug]);
+  const settled = settledRef.current;
+  useEffect(() => {
+    if (!settled) return;
+    const previous = knownDoneRef.current;
+    knownDoneRef.current = doneStepIds;
+    if (previous === null) return;
+    const before = new Set(previous.split(","));
+    if (doneStepIds.split(",").some((id) => id && !before.has(id))) {
+      setProgressAnnouncement(
+        t("onboarding.checklist.progressAnnouncement", { resolved: resolvedCount, total: STEP_ORDER.length }),
+      );
+    }
+  }, [settled, doneStepIds, resolvedCount, t]);
 
   if (dismissed || !settledRef.current) return null;
 
-  const showAllDone = showAllDoneEligible && !holdChecklist;
+  const progressRegion = (
+    <p data-onboarding-progress-announcement aria-live="polite" className="sr-only">
+      {progressAnnouncement}
+    </p>
+  );
+
+  const showAllDone = showAllDoneEligible;
 
   function handleDismiss() {
     writeFlag(checklistDismissedKey(slug), true);
@@ -348,8 +352,8 @@ export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
     setCollapsed(false);
   }
 
-  // Clicking the open step's own pill toggles it shut, matching the card
-  // grid's affordance; any other pill switches the modal to that step.
+  // Pressing the open step's own action toggles it shut; any other row's
+  // action switches the modal to that step.
   function openStep(id: StepId) {
     if (dialogOpen && selectedStepId === id) {
       setDialogOpen(false);
@@ -379,189 +383,177 @@ export function OnboardingChecklist({ slug }: OnboardingChecklistProps) {
     });
   }
 
-  if (collapsed) {
+  const stepDialog = selectedStep && (
+    <StepDialog
+      id={selectedStep.id}
+      icon={selectedStep.icon}
+      title={t(selectedStep.titleKey)}
+      intro={t(selectedStep.introKey)}
+      bullets={selectedStep.bulletKeys.map((key) => t(key))}
+      optionalLabel={
+        selectedStep.optional
+          ? t("onboarding.checklist.stepReposOptional")
+          : undefined
+      }
+      state={stepState(selectedStep.id)}
+      open={dialogOpen}
+      onClose={closeStep}
+      skipLabel={
+        selectedStep.id === "members"
+          ? t("onboarding.checklist.stepMembersSoloSkip")
+          : t("onboarding.checklist.skip")
+      }
+      onSkip={() => {
+        skipStep(selectedStep.id);
+        closeStep();
+      }}
+      onRevisit={() => revisitStep(selectedStep.id)}
+    >
+      {selectedStep.id === "board" ? (
+        sessionBoard ? (
+          <BoardCardInputs slug={slug} board={sessionBoard} />
+        ) : (
+          <BoardMiniForm slug={slug} onCreated={setSessionBoard} />
+        )
+      ) : selectedStep.id === "context" ? (
+        firstBoardId ? (
+          <ContextMiniForm slug={slug} boardId={firstBoardId} />
+        ) : (
+          <NeedsBoardHint messageKey="onboarding.checklist.stepContextNeedsBoard" />
+        )
+      ) : selectedStep.id === "notes" ? (
+        <NoteMiniForm slug={slug} />
+      ) : selectedStep.id === "members" ? (
+        <MembersMiniForm slug={slug} />
+      ) : selectedStep.id === "channels" ? (
+        <ChannelMiniForm slug={slug} />
+      ) : firstBoardId ? (
+        <RepoMiniForm slug={slug} boardId={firstBoardId} />
+      ) : (
+        <NeedsBoardHint messageKey="onboarding.checklist.stepReposNeedsBoard" />
+      )}
+    </StepDialog>
+  );
+
+  if (compact && !showAllSteps) {
     return (
-      <Card
-        data-onboarding-checklist
-        className="border-primary/25 bg-[color:var(--color-surface-1)]"
-      >
-        <CardContent className="flex items-center justify-between gap-3 p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/15 text-primary">
-              <Rocket className="h-4 w-4" />
-            </div>
-            <p className="text-sm font-semibold text-foreground">
-              {t("onboarding.checklist.title")}
-            </p>
-          </div>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={handleExpandPanel}
-            aria-label={t("onboarding.checklist.expandAria")}
-            className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-          >
-            <ChevronDown className="h-4 w-4" />
-          </Button>
-        </CardContent>
-      </Card>
+      <>
+        <SetupLine
+          steps={STEP_ORDER.map(({ id }) => ({ id, state: stepState(id) }))}
+          resolvedCount={resolvedCount}
+          onOpenStep={openStep}
+          onConnectAgent={onConnectAgent}
+          onShowAllSteps={() => setShowAllSteps(true)}
+          onDismiss={handleDismiss}
+        />
+        {progressRegion}
+        {stepDialog}
+      </>
     );
   }
 
+  if (collapsed && !compact) {
+    return (
+      <div
+        data-onboarding-checklist
+        className="flex items-center justify-between gap-3 border-y border-border py-2"
+      >
+        <p className="font-display text-[15px] font-semibold text-foreground">
+          {t("onboarding.checklist.title")}
+        </p>
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={handleExpandPanel}
+          aria-label={t("onboarding.checklist.expandAria")}
+          className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+        >
+          <ChevronDown className="h-4 w-4" />
+        </Button>
+      </div>
+    );
+  }
+
+  // Comp 01's section: a heading with its count in words, then the steps as ruled
+  // rows. No tiles, fills, connectors, boxed counter or tag.
   return (
     <>
-    <Card
-      data-onboarding-checklist
-      className={cn(
-        // Same two-mode wash as the old FirstRunPanel: warm brand tint on
-        // light, primary-tinted darkening on dark (a bright pastel band
-        // bleaches white text on the dark canvas).
-        "border-primary/25 bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-brand-100)_48%,transparent),transparent)]",
-        "dark:border-primary/20 dark:bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_10%,transparent),transparent)] dark:shadow-none",
-      )}
-    >
-      <CardContent className="p-[var(--card-padding)]">
-        {/* Header is its own row so the rail below can span the card's FULL
-            width — the old layout indented the steps beside this tile. */}
-        <div className="space-y-4">
-          <div className="flex items-start gap-4">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/15 text-primary">
-              {showAllDone ? (
-                <Sparkles className="h-5 w-5" />
-              ) : (
-                <Rocket className="h-5 w-5" />
-              )}
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <h2 className="text-lg font-semibold tracking-[-0.01em] text-foreground">
-                {showAllDone
-                  ? t("onboarding.checklist.allDoneTitle")
-                  : t("onboarding.checklist.title")}
-              </h2>
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {showAllDone
-                  ? t("onboarding.checklist.allDoneHint")
-                  : t("onboarding.checklist.subtitle")}
-              </p>
-            </div>
-            {!showAllDone && (
-              <Badge
-                variant="outline"
-                data-onboarding-counter
-                className="shrink-0 whitespace-nowrap"
+      <section data-onboarding-checklist className="grid gap-y-[8px]">
+        <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-[4px] border-b border-border pb-[8px]">
+          <h2 className="font-display text-section font-semibold tracking-[-0.005em] text-foreground">
+            {showAllDone ? t("onboarding.checklist.allDoneTitle") : t("onboarding.checklist.title")}
+          </h2>
+          {!showAllDone && (
+            <span data-onboarding-counter className="text-body text-ink-2">
+              <Trans
+                i18nKey="workspacePanel.setup.counter"
+                values={{ resolved: resolvedCount, total: STEP_ORDER.length }}
+                // Trans fills each figure with its number.
+                components={{ figure: <Figure className="text-figure text-foreground">{null}</Figure> }}
+              />
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-x-[12px]">
+            {compact && (
+              <button
+                type="button"
+                onClick={() => setShowAllSteps(false)}
+                className={cn(INLINE_LINK, TOUCH_TARGET, "text-body text-ink-2")}
               >
-                <CircleCheckBig className="h-3 w-3" aria-hidden="true" />
-                {t("onboarding.checklist.counter", {
-                  resolved: resolvedCount,
-                  total: STEP_ORDER.length,
-                })}
-              </Badge>
+                {t("workspacePanel.setup.showOneLine")}
+              </button>
             )}
-            <Button
-              size="icon"
-              variant="ghost"
+            <button
+              type="button"
               onClick={handleDismiss}
               aria-label={t("onboarding.checklist.dismissAria")}
-              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+              className={cn(
+                "inline-grid size-[28px] place-items-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                DISMISS_TOUCH_TARGET,
+              )}
             >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-
-          {showAllDone ? (
-            <Link
-              to={`/${slug}/boards/${firstBoard?.slug ?? firstBoardId}`}
-              className={buttonVariants()}
-            >
-              {t("onboarding.checklist.allDoneAction")}
-              <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
-            </Link>
-          ) : (
-            <OnboardingRail
-              steps={STEP_ORDER.map(({ id, icon, labelKey }) => ({
-                id,
-                icon,
-                label: t(labelKey),
-                state: stepState(id),
-              }))}
-              progress={(resolvedCount / STEP_ORDER.length) * 100}
-              activeStepId={activeStepId}
-              onOpen={openStep}
-            />
-          )}
-
-          <div
-            data-onboarding-footer
-            className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3 text-xs text-muted-foreground"
-          >
-            <span className="font-medium text-foreground">
-              {t("onboarding.checklist.footerRunners")}
-            </span>
-            <Badge variant="outline">{t("onboarding.experimentalBadge")}</Badge>
-            <span>{t("onboarding.checklist.footerText")}</span>
-            <Link
-              to={`/${slug}/documentation/registering-a-runner`}
-              aria-label={t("onboarding.checklist.footerLinkLabel")}
-              className="inline-flex items-center transition-colors hover:text-foreground"
-            >
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+              <X className="size-3.5" aria-hidden="true" />
+            </button>
           </div>
         </div>
-      </CardContent>
-    </Card>
+        <p className="text-body text-ink-2">
+          {showAllDone ? t("onboarding.checklist.allDoneHint") : t("onboarding.checklist.subtitle")}
+        </p>
+        {progressRegion}
 
-    {selectedStep && (
-      <StepDialog
-        id={selectedStep.id}
-        icon={selectedStep.icon}
-        title={t(selectedStep.titleKey)}
-        intro={t(selectedStep.introKey)}
-        bullets={selectedStep.bulletKeys.map((key) => t(key))}
-        optionalLabel={
-          selectedStep.optional
-            ? t("onboarding.checklist.stepReposOptional")
-            : undefined
-        }
-        state={stepState(selectedStep.id)}
-        open={dialogOpen}
-        onClose={closeStep}
-        skipLabel={
-          selectedStep.id === "members"
-            ? t("onboarding.checklist.stepMembersSoloSkip")
-            : t("onboarding.checklist.skip")
-        }
-        onSkip={() => {
-          skipStep(selectedStep.id);
-          closeStep();
-        }}
-        onRevisit={() => revisitStep(selectedStep.id)}
-      >
-        {selectedStep.id === "board" ? (
-          sessionBoard ? (
-            <BoardCardInputs slug={slug} board={sessionBoard} />
-          ) : (
-            <BoardMiniForm slug={slug} onCreated={setSessionBoard} />
-          )
-        ) : selectedStep.id === "context" ? (
-          firstBoardId ? (
-            <ContextMiniForm slug={slug} boardId={firstBoardId} />
-          ) : (
-            <NeedsBoardHint messageKey="onboarding.checklist.stepContextNeedsBoard" />
-          )
-        ) : selectedStep.id === "notes" ? (
-          <NoteMiniForm slug={slug} />
-        ) : selectedStep.id === "members" ? (
-          <MembersMiniForm slug={slug} />
-        ) : selectedStep.id === "channels" ? (
-          <ChannelMiniForm slug={slug} />
-        ) : firstBoardId ? (
-          <RepoMiniForm slug={slug} boardId={firstBoardId} />
+        {showAllDone ? (
+          <Link
+            to={`/${slug}/boards/${firstBoard?.slug ?? firstBoardId}`}
+            className={cn(INLINE_LINK, "justify-self-start text-body font-semibold text-foreground")}
+          >
+            {t("onboarding.checklist.allDoneAction")}
+          </Link>
         ) : (
-          <NeedsBoardHint messageKey="onboarding.checklist.stepReposNeedsBoard" />
+          <OnboardingStepList
+            steps={STEP_ORDER.map(({ id, labelKey, hintKey, optional }) => ({
+              id,
+              label: t(labelKey),
+              hint: t(hintKey),
+              optionalLabel: optional ? t("onboarding.checklist.stepReposOptional") : undefined,
+              state: stepState(id),
+            }))}
+            activeStepId={activeStepId}
+            onOpen={openStep}
+          />
         )}
-      </StepDialog>
-    )}
+
+        <p data-onboarding-footer className="text-small text-ink-2">
+          {t("workspacePanel.setup.runnersLead")} {t("onboarding.checklist.footerText")}{" "}
+          <Link
+            to={`/${slug}/documentation/registering-a-runner`}
+            className={cn(INLINE_LINK, INLINE_TOUCH_TARGET, "text-foreground")}
+          >
+            {t("onboarding.checklist.footerLinkLabel")}
+          </Link>
+        </p>
+      </section>
+
+      {stepDialog}
     </>
   );
 }
@@ -583,8 +575,8 @@ interface StepDialogProps {
 }
 
 // Teach, then ask: the modal explains why the step matters and draws what it
-// produces before offering the mini-form. Skip/revisit live here now that the
-// rail's pills carry no controls of their own. The shared DialogContent omits
+// produces before offering the mini-form. Skip/revisit live here, so each row
+// keeps a single control. The shared DialogContent omits
 // role="dialog" (see WelcomeModal) — set it here.
 function StepDialog({
   id,
@@ -610,8 +602,8 @@ function StepDialog({
         role="dialog"
         aria-modal="true"
         data-onboarding-modal=""
-        // Deliberately NOT data-onboarding-step/data-step-state: the rail's
-        // pill is the single element carrying a step's identity and state, so
+        // Deliberately NOT data-onboarding-step/data-step-state: the list's
+        // row is the single element carrying a step's identity and state, so
         // those selectors never match two nodes at once.
         data-onboarding-modal-step={id}
         className="max-w-lg"
@@ -627,13 +619,12 @@ function StepDialog({
             <div className="min-w-0 flex-1">
               <DialogTitle>{title}</DialogTitle>
               {optionalLabel && (
-                <span className="mt-0.5 block text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                <span className="mt-[2px] block text-fine font-medium text-muted-foreground">
                   {optionalLabel}
                 </span>
               )}
             </div>
-            {/* The status marker moved off the pill's cramped row into the
-                modal header, where "Done" can be a word and not just a glyph. */}
+            {/* The modal opens over the row, so it names the state as well. */}
             <span
               className={cn(
                 "flex shrink-0 items-center gap-1 text-xs font-medium",
@@ -652,7 +643,7 @@ function StepDialog({
 
         <p
           data-step-intro
-          className="text-sm leading-relaxed text-muted-foreground"
+          className="text-body text-ink-2"
         >
           {intro}
         </p>
@@ -662,7 +653,7 @@ function StepDialog({
             <li
               key={bullet}
               data-step-bullet
-              className="flex items-start gap-2 text-sm leading-relaxed text-foreground"
+              className="flex items-start gap-[8px] text-body text-foreground"
             >
               <Check className="mt-1 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
               <span>{bullet}</span>
@@ -675,7 +666,7 @@ function StepDialog({
         <div className="border-t border-border/60 pt-4">
           <p
             data-step-form-heading
-            className="text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground"
+            className="text-fine font-semibold text-ink-2"
           >
             {t("onboarding.checklist.stepModalFormHeading")}
           </p>
@@ -699,6 +690,157 @@ function StepDialog({
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface SetupLineProps {
+  steps: { id: StepId; state: StepState }[];
+  resolvedCount: number;
+  onOpenStep: (id: StepId) => void;
+  onConnectAgent?: () => void;
+  onShowAllSteps: () => void;
+  onDismiss: () => void;
+}
+
+// The steps as a sentence ("a, b y c"), each one a control that opens its dialog.
+function StepControls({
+  ids,
+  labelKeyPrefix,
+  onOpenStep,
+}: {
+  ids: StepId[];
+  labelKeyPrefix: string;
+  onOpenStep: (id: StepId) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const parts = new Intl.ListFormat(i18n.resolvedLanguage ?? i18n.language, {
+    type: "conjunction",
+  }).formatToParts(ids.map((id) => t(`${labelKeyPrefix}.${id}`)));
+  let elementIndex = 0;
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (part.type !== "element") return <span key={index}>{part.value}</span>;
+        const id = ids[elementIndex++]!;
+        return (
+          <button
+            key={index}
+            type="button"
+            onClick={() => onOpenStep(id)}
+            className={cn(INLINE_LINK, INLINE_TOUCH_TARGET, "text-foreground")}
+          >
+            {part.value}
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function SetupLine({
+  steps,
+  resolvedCount,
+  onOpenStep,
+  onConnectAgent,
+  onShowAllSteps,
+  onDismiss,
+}: SetupLineProps) {
+  const { t } = useTranslation();
+  const missing = steps.filter(({ state }) => state === "empty").map(({ id }) => id);
+  // Skipped steps stay one click away, as their rows are: the same dialog offers to revisit.
+  const skipped = steps.filter(({ state }) => state === "skipped").map(({ id }) => id);
+
+  const summary = { resolved: resolvedCount, total: steps.length };
+  const strong = { strong: <strong className="font-bold text-foreground" /> };
+
+  // From 768px the whole sentence shows, each missing step a control. On a phone the line
+  // is one line (the count, "See the steps" and its ×): what is missing stays in the
+  // line's accessible text as words, and its controls are one tap away in the steps.
+  // Each width's part is displayed at that width only, so the other is out of the Tab
+  // order and the accessibility tree.
+  return (
+    <div
+      data-onboarding-checklist
+      data-testid="workspace-setup-line"
+      className="flex flex-wrap items-center gap-x-[6px] gap-y-[4px] text-[13.5px] leading-6 text-ink-2"
+    >
+      <span data-width="phone" className="md:hidden">
+        <Trans i18nKey="workspacePanel.setup.summaryShort" values={summary} components={strong} />
+      </span>
+      {missing.length > 0 && (
+        <span data-width="phone" className="sr-only md:hidden">
+          {t("workspacePanel.setup.missing")}{" "}
+          {formatList(missing.map((id) => t(`workspacePanel.setup.steps.${id}`)))}
+        </span>
+      )}
+      <span data-width="wide" className="hidden md:inline">
+        <Trans i18nKey="workspacePanel.setup.summary" values={summary} components={strong} />
+      </span>{" "}
+      {missing.length > 0 && (
+        <>
+          <span data-width="wide" className="hidden md:inline">
+            {t("workspacePanel.setup.missing")}{" "}
+            <StepControls ids={missing} labelKeyPrefix="workspacePanel.setup.steps" onOpenStep={onOpenStep} />
+          </span>{" "}
+        </>
+      )}
+      {skipped.length > 0 && (
+        <span data-width="wide" className="hidden md:contents">
+          {missing.length > 0 && (
+            <span aria-hidden="true" className="text-muted-foreground">
+              ·
+            </span>
+          )}{" "}
+          <span>
+            <StepControls ids={skipped} labelKeyPrefix="workspacePanel.setup.revisit" onOpenStep={onOpenStep} />
+          </span>{" "}
+        </span>
+      )}
+      {onConnectAgent && (
+        <span data-width="wide" className="hidden md:contents">
+          <span aria-hidden="true" className="text-muted-foreground">
+            ·
+          </span>{" "}
+          <button
+            type="button"
+            onClick={onConnectAgent}
+            className={cn(INLINE_LINK, INLINE_TOUCH_TARGET, "text-foreground")}
+          >
+            {t("mcpOnboarding.launchTileTitle")}
+          </button>{" "}
+        </span>
+      )}
+      <span aria-hidden="true" className="text-muted-foreground">
+        ·
+      </span>{" "}
+      <button
+        type="button"
+        data-width="phone"
+        onClick={onShowAllSteps}
+        className={cn(INLINE_LINK, TOUCH_TARGET, "md:hidden")}
+      >
+        {t("workspacePanel.setup.showSteps")}
+      </button>
+      <button
+        type="button"
+        data-width="wide"
+        onClick={onShowAllSteps}
+        className={cn(INLINE_LINK, INLINE_TOUCH_TARGET, "hidden md:inline")}
+      >
+        {t("workspacePanel.setup.showAll")}
+      </button>
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label={t("onboarding.checklist.dismissAria")}
+        className={cn(
+          "ml-[4px] inline-grid size-[28px] place-items-center rounded-sm text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+          DISMISS_TOUCH_TARGET,
+        )}
+      >
+        <X className="size-3.5" aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
@@ -902,30 +1044,29 @@ function NeedsBoardHint({ messageKey }: { messageKey: string }) {
   );
 }
 
-// Shared inline error idiom for the wizard's mini-forms — matches
-// LoginPage/SetupPage/ChangePasswordDialog's destructive-tinted alert exactly.
+// Inline error for the step mini-forms: the failure lamp and its word, on the soft failure fill.
 function MiniFormError({ message }: { message: string }) {
   return (
     <p
       role="alert"
-      className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+      className="flex items-center gap-[8px] rounded-sm bg-failure-soft px-[10px] py-[8px] text-body text-failure-soft-foreground"
     >
+      <Lamp kind="failure" />
       {message}
     </p>
   );
 }
 
 // The success mirror of MiniFormError. role="status" (not "alert") so screen
-// readers announce it politely; --color-success is the standalone-glyph green
-// that holds in both themes, never the on-tinted-bg pairing token.
+// readers announce it politely.
 function MiniFormSuccess({ message }: { message: string }) {
   return (
     <p
       role="status"
       data-mini-form-success
-      className="flex items-center gap-2 rounded-lg border border-[color:color-mix(in_oklab,var(--color-success)_40%,transparent)] bg-[color:color-mix(in_oklab,var(--color-success)_10%,transparent)] px-3 py-2 text-sm text-[color:var(--color-success)]"
+      className="flex items-center gap-[8px] rounded-sm bg-live-soft px-[10px] py-[8px] text-body text-live-soft-foreground"
     >
-      <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden />
+      <CheckCircle2 className="size-[14px] shrink-0" aria-hidden />
       {message}
     </p>
   );
@@ -1114,7 +1255,7 @@ function MembersMiniForm({ slug }: { slug: string }) {
               updateRow(index, { role: event.target.value as WorkspaceRole })
             }
             aria-label={t("onboarding.checklist.stepMembersRoleLabel")}
-            className="h-9 rounded-[var(--radius-cap)] border border-input/85 bg-[color:var(--color-surface-1)] px-2.5 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+            className="h-[36px] rounded-sm border border-control bg-background px-[10px] text-body text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {INVITABLE_ROLES.map((role) => (
               <option key={role} value={role}>

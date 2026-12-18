@@ -17,8 +17,10 @@ export function FilterToggle({ label, active, onChange, icon }: FilterToggleProp
       onClick={() => onChange(!active)}
       aria-pressed={active}
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-medium text-foreground transition-colors hover:bg-accent",
-        active && "border-primary/40 bg-primary/10 text-primary hover:bg-primary/15",
+        "inline-flex h-[28px] items-center gap-1.5 rounded-[var(--radius-cap)] border px-2.5 text-[12.5px] pointer-coarse:h-[44px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        active
+          ? "border-control bg-surface-1 font-bold text-foreground"
+          : "border-transparent font-medium text-ink-2 hover:bg-accent hover:text-accent-foreground",
       )}
     >
       {icon}

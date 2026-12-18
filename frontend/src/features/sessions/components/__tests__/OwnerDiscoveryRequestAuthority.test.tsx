@@ -10,6 +10,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, type TestContext } from "vitest";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -72,6 +73,9 @@ function mount(context: TestContext, surface: Surface) {
   const gate = new Promise<void>((resolve) => { release = resolve; });
   const path = surface === "Home" ? "/api/me/sessions/overview" : "/api/me/sessions";
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      requests.push({ path: url.pathname, search: url.search, phase, startedAt: Date.now(), returnedAt: Date.now() });
+    }),
     http.get("/api/auth/modes", () => HttpResponse.json({ oidc_enabled: false, password_enabled: false, dev_mode: true,
       login_path: "/api/auth/oidc/login", logout_path: "/api/auth/oidc/logout", companion_enabled: true, rich_capture_enabled: true })),
     http.get("/api/me", () => HttpResponse.json(owner)),
@@ -102,6 +106,8 @@ function mount(context: TestContext, surface: Surface) {
       if (held) heldReturned = true;
       return HttpResponse.json(payload);
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected request-authority fixture request" }, { status: 500 });

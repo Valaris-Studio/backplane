@@ -61,7 +61,7 @@ export function CreateFolderDialog({
           </DialogHeader>
 
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t("resources.folderNamePlaceholder")}</label>
+            <label className="text-body font-medium">{t("resources.folderNamePlaceholder")}</label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}

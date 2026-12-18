@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import type { Page, Request } from "@playwright/test";
 import type { Activity } from "../../src/types/activity";
+import type { ActivityTrendRead } from "../../src/types/dashboard";
 import type { Card, BoardDetail } from "../../src/types/kanban";
 import type { LinkedSessionList, SessionWorkLink } from "../../src/types/agent-session";
 import type { ResourceDetail } from "../../src/types/resource";
@@ -179,6 +180,7 @@ export async function installA04Fixture(page: Page, locale: string): Promise<A04
     `${cardApi}/dependencies`, `${boardApi}/notes`, `${boardApi}/health`, `${boardApi}/loop/status`, `${boardApi}/completion/policy`,
     `${workspaceApi}/config`, `${workspaceApi}/metrics/agents`, `${workspaceApi}/executions`, `${workspaceApi}/executions/skipped-card-ids`,
     `${workspaceApi}/summary`, `${workspaceApi}/history`, `${workspaceApi}/resources`, `${boardApi}/git-repos`,
+    `${workspaceApi}/git-connections`, `${workspaceApi}/activity-trend`,
     "/api/me/api-keys", "/api/me/sessions", `${notePath}/sessions`, sessionPath, `${sessionPath}/links`, `${sessionPath}/calls`,
     resourceApi, `${resourceApi}/tags`, ...[rootFolderId, folderId, resourceId].map((id) => `${resourceApi}/${id}`),
     `${resourceApi}/${resourceId}/download-url`]);
@@ -235,7 +237,14 @@ export async function installA04Fixture(page: Page, locale: string): Promise<A04
       else if (path === `${boardApi}/notes`) { assert.equal(url.searchParams.get("card_id"), cardId, "Do not read unrelated board-note bodies"); value = []; }
       else if (path === `${workspaceApi}/summary`) value = { board_count: 1, card_count: 1, note_count: 1, channel_count: 1,
         recent_activity: activities, board_stats: [], activity_trend: [] };
-      else if (path === `${workspaceApi}/history`) {
+      else if (path === `${workspaceApi}/activity-trend`) {
+        assert.equal(url.searchParams.get("days"), "30");
+        const timezone = url.searchParams.get("tz");
+        assert(timezone);
+        const day = (offset: number) => new Date(Date.parse(stamp) + offset * 86_400_000).toISOString().slice(0, 10);
+        value = { timezone, days: Array.from({ length: 30 }, (_, index) => day(index - 29)), workspace_created_on: day(-29),
+          families: [], actors: [], cells: [], previous: { start: day(-59), end: day(-30), cells: [] }, total: 0 } satisfies ActivityTrendRead;
+      } else if (path === `${workspaceApi}/history`) {
         assert.equal(url.searchParams.get("summary"), "true", "Activity labels use authorized summaries, not snapshots");
         const search = url.searchParams.get("search")?.toLowerCase();
         value = activities.filter((item) => (!search || item.summary.toLowerCase().includes(search))

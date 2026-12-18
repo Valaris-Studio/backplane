@@ -3,18 +3,11 @@
 
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Bell, BellOff, BellRing } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Bell, BellOff } from "lucide-react";
 import { Toggle } from "@/components/ui/toggle";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "@/lib/utils";
+import { SettingsSection } from "@/features/settings/components/SettingsSection";
 import {
   useNotificationChannels,
   useNotificationPreferences,
@@ -81,21 +74,12 @@ export function NotificationPreferences({ slug }: NotificationPreferencesProps) 
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-primary/10">
-            <BellRing className="h-5 w-5 text-primary" />
-          </div>
-          <div>
-            <CardTitle>{t("notifications.prefs.section.title")}</CardTitle>
-            <CardDescription>
-              {t("notifications.prefs.section.description")}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="notifications"
+      title={t("notifications.prefs.section.title")}
+      description={t("notifications.prefs.section.description")}
+    >
+      <div className="space-y-6">
         {isLoading || !prefs || !channels ? (
           <PreferencesSkeleton />
         ) : (
@@ -111,29 +95,30 @@ export function NotificationPreferences({ slug }: NotificationPreferencesProps) 
 
             <Separator />
 
-            <div className="flex items-start justify-between gap-4">
-              <div className="space-y-1">
-                <span className="text-sm font-medium text-foreground">
+            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-[1_1_16rem] space-y-1">
+                <span className="text-body font-semibold text-foreground">
                   {t("notifications.prefs.mute.label")}
                 </span>
-                <p className="text-xs leading-relaxed text-muted-foreground">
+                <p className="text-small text-ink-2">
                   {prefs.muted
                     ? t("notifications.prefs.mute.active")
                     : t("notifications.prefs.mute.help")}
                 </p>
               </div>
+              {/* Muting is a choice, not a failure: pressed reads by boundary, fill and weight. */}
               <Toggle
                 variant="outline"
                 size="sm"
                 pressed={prefs.muted}
                 onPressedChange={handleMuteChange}
                 aria-label={t("notifications.prefs.mute.label")}
-                className="shrink-0 gap-1.5 data-[state=on]:bg-destructive data-[state=on]:text-destructive-foreground"
+                className="min-h-[44px] shrink-0 gap-1.5 sm:min-h-[36px] data-[state=on]:border-control data-[state=on]:bg-surface-2 data-[state=on]:font-bold data-[state=on]:text-foreground"
               >
                 {prefs.muted ? (
-                  <BellOff className="h-4 w-4" />
+                  <BellOff aria-hidden className="h-4 w-4" />
                 ) : (
-                  <Bell className="h-4 w-4" />
+                  <Bell aria-hidden className="h-4 w-4" />
                 )}
                 {t("notifications.prefs.mute.label")}
               </Toggle>
@@ -143,10 +128,10 @@ export function NotificationPreferences({ slug }: NotificationPreferencesProps) 
 
             <div className="space-y-3">
               <div className="space-y-1">
-                <h3 className="text-sm font-medium text-foreground">
+                <h3 className="text-body font-semibold text-foreground">
                   {t("notifications.prefs.grid.title")}
                 </h3>
-                <p className="text-xs leading-relaxed text-muted-foreground">
+                <p className="text-small text-ink-2">
                   {t("notifications.prefs.grid.description")}
                 </p>
               </div>
@@ -159,8 +144,8 @@ export function NotificationPreferences({ slug }: NotificationPreferencesProps) 
             </div>
           </>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -169,19 +154,19 @@ function PreferencesSkeleton() {
     <div className="space-y-6" aria-busy="true">
       <div className="space-y-2">
         <Skeleton className="h-4 w-40" />
-        <Skeleton className="h-11 w-full" />
+        <Skeleton className="h-[40px] w-full" />
       </div>
       <Separator />
       <div className="space-y-3">
         <Skeleton className="h-4 w-32" />
-        <div className="space-y-2 rounded-[var(--radius-md)] border border-border/60 p-3">
+        <div className="border-t border-border">
           {Array.from({ length: 6 }).map((_, i) => (
             <div
               key={i}
-              className={cn("flex items-center justify-between gap-4 py-1.5")}
+              className="flex min-h-[40px] items-center justify-between gap-4 border-b border-border"
             >
               <Skeleton className="h-4 w-44" />
-              <Skeleton className="h-8 w-10" />
+              <Skeleton className="h-[24px] w-[24px]" />
             </div>
           ))}
         </div>

@@ -88,10 +88,10 @@ export function JsonField({
         placeholder={placeholder}
         onChange={(e) => setText(e.target.value)}
         onBlur={handleBlur}
-        className="min-h-[72px] font-mono text-xs"
+        className="min-h-[72px] font-mono text-small"
       />
       {help && (
-        <p className="mt-1 text-[0.7rem] text-muted-foreground">{help}</p>
+        <p className="mt-[4px] text-small text-muted-foreground">{help}</p>
       )}
       {parseError && (
         <FieldError

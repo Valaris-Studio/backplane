@@ -3,7 +3,7 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Info } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
@@ -15,6 +15,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FieldCheckbox } from "../FieldCheckbox";
+import { HelpIcon, plainText } from "../HelpIcon";
 import { ToolPicker } from "../ToolPicker";
 import type { KindEditorProps } from "./types";
 
@@ -80,8 +81,8 @@ export function LlmEditor({
   const modelIsUnknown = modelRaw !== "" && !KNOWN_MODEL_TIER_VALUES.has(modelRaw);
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-[12px]">
+      <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
           <LabelWithTooltip
             htmlFor={id("stage")}
@@ -95,9 +96,9 @@ export function LlmEditor({
             disabled={disabled}
             placeholder={t("pipelineBuilder.lifecycle.kinds.llm.params.stage.placeholder")}
             onChange={(e) => patch({ stage: e.target.value })}
-            className="h-9 text-xs"
+            className="font-mono"
           />
-          <p className="mt-1 text-[0.7rem] text-muted-foreground">
+          <p className="mt-[4px] text-small text-muted-foreground">
             {t("pipelineBuilder.lifecycle.kinds.llm.params.stage.help")}
           </p>
         </div>
@@ -112,9 +113,9 @@ export function LlmEditor({
           {persistedIsUnknown && (
             <div
               data-testid="llm-provider-unknown-warning"
-              className="mb-2 flex items-start gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-2 text-[0.7rem] text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+              className="mb-[8px] flex items-start gap-[8px] text-small text-foreground"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Lamp kind="waiting" className="mt-[4px]" />
               <div className="flex-1">
                 <p>
                   {t(
@@ -137,7 +138,7 @@ export function LlmEditor({
                   // the button is to make "I meant that" a deliberate
                   // gesture for the operator.
                   onClick={() => patch({ provider: providerRaw })}
-                  className="mt-1.5 h-7 text-[0.7rem]"
+                  className="mt-[6px]"
                 >
                   {t(
                     "pipelineBuilder.lifecycle.kinds.llm.params.provider.unknownPersisted.keepButton",
@@ -152,7 +153,6 @@ export function LlmEditor({
           >
             <SelectTrigger
               id={id("provider")}
-              className="h-9 text-xs"
               disabled={disabled}
               data-testid="llm-provider-trigger"
             >
@@ -210,9 +210,9 @@ export function LlmEditor({
           {modelIsUnknown && (
             <div
               data-testid="llm-model-unknown-warning"
-              className="mb-2 flex items-start gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-2 text-[0.7rem] text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+              className="mb-[8px] flex items-start gap-[8px] text-small text-foreground"
             >
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              <Lamp kind="waiting" className="mt-[4px]" />
               <p className="flex-1">
                 {t(
                   "pipelineBuilder.lifecycle.kinds.llm.params.model.unknownPersisted.warning",
@@ -227,7 +227,6 @@ export function LlmEditor({
           >
             <SelectTrigger
               id={id("model")}
-              className="h-9 text-xs"
               disabled={disabled}
               data-testid="llm-model-trigger"
             >
@@ -293,7 +292,7 @@ export function LlmEditor({
               })
             }
           >
-            <SelectTrigger id={id("postProcessKind")} className="h-9 text-xs" disabled={disabled}>
+            <SelectTrigger id={id("postProcessKind")} disabled={disabled}>
               <SelectValue>
                 {postProcessValue === UNSET
                   ? t("pipelineBuilder.lifecycle.kinds.llm.params.post_process_kind.options.unset")
@@ -331,7 +330,7 @@ export function LlmEditor({
         />
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-[8px] sm:grid-cols-2">
         <FieldCheckbox
           id={id("injectDirectives")}
           label={t("pipelineBuilder.lifecycle.kinds.llm.params.inject_directives.label")}
@@ -377,25 +376,29 @@ function LabelWithTooltip({
   as?: "label" | "span";
 }) {
   const className =
-    "mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground";
-  const inner = (
-    <>
-      <span>{children}</span>
-      <RichTooltip i18nKey={tooltipKey} side="top">
-        <Info
-          data-testid={`llm-tooltip-${tooltipKey}`}
-          className="h-3 w-3 text-muted-foreground/70"
-          aria-hidden
-        />
-      </RichTooltip>
-    </>
+    "mb-[6px] flex items-center gap-[6px] text-fine font-semibold text-ink-2";
+  // The help sits beside the label element, never inside it: its words would
+  // otherwise join the field's accessible name.
+  const help = (
+    <RichTooltip i18nKey={tooltipKey} side="top">
+      <HelpIcon
+        topic={plainText(children).trim() || undefined}
+        testId={`llm-tooltip-${tooltipKey}`}
+      />
+    </RichTooltip>
   );
   if (as === "span") {
-    return <span className={className}>{inner}</span>;
+    return (
+      <span className={className}>
+        <span>{children}</span>
+        {help}
+      </span>
+    );
   }
   return (
-    <label htmlFor={htmlFor} className={className}>
-      {inner}
-    </label>
+    <span className={className}>
+      <label htmlFor={htmlFor}>{children}</label>
+      {help}
+    </span>
   );
 }

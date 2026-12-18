@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
+import { Lamp, Prose, Row, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,10 @@ import { linkToRoute } from "@/features/notifications/utils/link-to-route";
 import { isApiError } from "@/lib/api-error";
 import { useResolutionDrafts, type EditDraft } from "./drafts";
 import { useChangeWatch, type Watch, type WatchPatch } from "./api";
+
+const FIELD_CLASSES = "grid gap-[6px] text-small font-semibold text-ink-2";
+const SOURCE_LINK =
+  "rounded-sm pointer-coarse:inline-flex pointer-coarse:min-h-[44px] pointer-coarse:items-center underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function WatchRow({ owner, watch }: { owner: string; watch: Watch }) {
   const { t } = useTranslation();
@@ -61,168 +66,196 @@ export function WatchRow({ owner, watch }: { owner: string; watch: Watch }) {
     card_id: watch.source.entity_id,
     note_id: watch.source.entity_id,
   });
+  const named = (action: string) =>
+    t("resolution.actionFor", { action, name: watch.label });
   return (
-    <li className="space-y-2 py-4">
-      <p className="break-words text-xs text-muted-foreground">
-        {watch.workspace} ·{" "}
-        {destination ? (
-          <Link
-            className="text-primary underline-offset-4 hover:underline"
-            to={destination}
-          >
-            {watch.current_title}
-          </Link>
-        ) : (
-          watch.current_title
+    <Row>
+      <div className="grid min-w-0 gap-2 py-3.5">
+        <div className="grid gap-[2px]">
+          <h3 className="text-row font-semibold text-foreground [overflow-wrap:anywhere]">
+            {watch.label}
+          </h3>
+          <p className="min-w-0 text-[12.5px] leading-[18px] text-ink-2 [overflow-wrap:anywhere]">
+            <span>{watch.workspace}</span>
+            <span aria-hidden="true"> · </span>
+            {destination ? (
+              <Link className={SOURCE_LINK} to={destination}>
+                {watch.current_title}
+              </Link>
+            ) : (
+              watch.current_title
+            )}
+          </p>
+        </div>
+        <Prose>
+          <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+            {watch.selection}
+          </blockquote>
+        </Prose>
+        {watch.needs_review && (
+          <p role="status" className="text-[13px] leading-5">
+            <StatusLabel kind="waiting">{t("resolution.stale")}</StatusLabel>
+          </p>
         )}
-      </p>
-      <h3 className="break-words font-semibold">{watch.label}</h3>
-      <blockquote className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
-        {watch.selection}
-      </blockquote>
-      {watch.needs_review && (
-        <p role="status" className="text-sm font-medium">
-          {t("resolution.stale")}
-        </p>
-      )}
-      {edit ? (
-        <form
-          className="max-w-xl space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (
-              !conflict &&
-              edit.label.trim() &&
-              Object.keys(patch).length &&
-              !change.isPending
-            )
-              change.mutate(
-                { method: "patch", id: watch.id, data: patch },
-                { onSuccess: () => setEditor() },
-              );
-          }}
-        >
-          <label className="block text-sm">
-            {t("resolution.label")}
-            <Input
-              required
-              maxLength={200}
-              value={edit.label}
-              onChange={(e) => setEditor({ ...edit, label: e.target.value })}
-            />
-          </label>
-          <label className="block text-sm">
-            {t("resolution.annotation")}
-            <Textarea
-              maxLength={2000}
-              value={edit.annotation}
-              onChange={(e) =>
-                setEditor({ ...edit, annotation: e.target.value })
-              }
-            />
-          </label>
-          {conflict && (
-            <div role="alert" className="space-y-1 text-sm">
-              <p>{t("resolution.editConflict")}</p>
+        {edit ? (
+          <form
+            className="grid max-w-xl gap-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (
+                !conflict &&
+                edit.label.trim() &&
+                Object.keys(patch).length &&
+                !change.isPending
+              )
+                change.mutate(
+                  { method: "patch", id: watch.id, data: patch },
+                  { onSuccess: () => setEditor() },
+                );
+            }}
+          >
+            <label className={FIELD_CLASSES}>
+              {t("resolution.label")}
+              <Input
+                required
+                maxLength={200}
+                value={edit.label}
+                onChange={(e) => setEditor({ ...edit, label: e.target.value })}
+              />
+            </label>
+            <label className={FIELD_CLASSES}>
+              {t("resolution.annotation")}
+              <Textarea
+                className="font-prose text-[17px] leading-[26px]"
+                maxLength={2000}
+                value={edit.annotation}
+                onChange={(e) =>
+                  setEditor({ ...edit, annotation: e.target.value })
+                }
+              />
+            </label>
+            {conflict && (
+              <div role="alert" className="grid justify-items-start gap-[8px] text-body">
+                <p className="flex items-center gap-2 text-failure">
+                  <Lamp kind="failure" />
+                  {t("resolution.editConflict")}
+                </p>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={beginEdit}
+                >
+                  {t("resolution.reloadLatest")}
+                </Button>
+              </div>
+            )}
+            <div className="flex gap-2">
               <Button
                 size="sm"
-                type="button"
-                variant="outline"
-                onClick={beginEdit}
+                disabled={
+                  conflict ||
+                  !edit.label.trim() ||
+                  !Object.keys(patch).length ||
+                  change.isPending
+                }
               >
-                {t("resolution.reloadLatest")}
+                {t("common.save")}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  change.reset();
+                  setEditor();
+                }}
+              >
+                {t("common.cancel")}
               </Button>
             </div>
-          )}
-          <div className="flex gap-2">
-            <Button
-              size="sm"
-              disabled={
-                conflict ||
-                !edit.label.trim() ||
-                !Object.keys(patch).length ||
-                change.isPending
-              }
-            >
-              {t("common.save")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => {
-                change.reset();
-                setEditor();
-              }}
-            >
-              {t("common.cancel")}
-            </Button>
-          </div>
-        </form>
-      ) : (
-        <>
-          {watch.annotation && (
-            <p className="whitespace-pre-wrap break-words text-sm">
-              {watch.annotation}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={change.isPending}
-              onClick={beginEdit}
-            >
-              {t("common.edit")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={change.isPending}
-              onClick={() =>
-                change.mutate({
-                  method: "patch",
-                  id: watch.id,
-                  data: {
-                    status: watch.status === "active" ? "closed" : "active",
-                  },
-                })
-              }
-            >
-              {t(
-                watch.status === "active"
-                  ? "resolution.close"
-                  : "resolution.reopen",
-              )}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={change.isPending}
-              onClick={() => setDeleting(true)}
-            >
-              {t("common.delete")}
-            </Button>
-          </div>
-        </>
-      )}
-      <ConfirmDialog
-        open={deleting}
-        onOpenChange={setDeleting}
-        title={t("resolution.deleteTitle")}
-        description={watch.label}
-        pending={change.isPending}
-        confirmLabel={t("common.delete")}
-        onConfirm={() =>
-          change.mutate(
-            { method: "delete", id: watch.id },
-            { onSettled: () => setDeleting(false) },
-          )
-        }
-      />
-      {change.isError && !conflict && (
-        <p role="alert">{t("resolution.saveFailed")}</p>
-      )}
-    </li>
+          </form>
+        ) : (
+          <>
+            {watch.annotation && (
+              <Prose className="text-ink-2">
+                <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {watch.annotation}
+                </p>
+              </Prose>
+            )}
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+              <div className="flex flex-wrap gap-1">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label={named(t("common.edit"))}
+                  disabled={change.isPending}
+                  onClick={beginEdit}
+                >
+                  {t("common.edit")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={named(
+                    t(
+                      watch.status === "active"
+                        ? "resolution.close"
+                        : "resolution.reopen",
+                    ),
+                  )}
+                  disabled={change.isPending}
+                  onClick={() =>
+                    change.mutate({
+                      method: "patch",
+                      id: watch.id,
+                      data: {
+                        status: watch.status === "active" ? "closed" : "active",
+                      },
+                    })
+                  }
+                >
+                  {t(
+                    watch.status === "active"
+                      ? "resolution.close"
+                      : "resolution.reopen",
+                  )}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-label={named(t("common.delete"))}
+                  disabled={change.isPending}
+                  onClick={() => setDeleting(true)}
+                >
+                  {t("common.delete")}
+                </Button>
+              </div>
+            </div>
+          </>
+        )}
+        <ConfirmDialog
+          open={deleting}
+          onOpenChange={setDeleting}
+          title={t("resolution.deleteTitle")}
+          description={watch.label}
+          pending={change.isPending}
+          confirmLabel={t("common.delete")}
+          onConfirm={() =>
+            change.mutate(
+              { method: "delete", id: watch.id },
+              { onSettled: () => setDeleting(false) },
+            )
+          }
+        />
+        {change.isError && !conflict && (
+          <p role="alert" className="flex items-center gap-[8px] text-body text-failure">
+            <Lamp kind="failure" />
+            {t("resolution.saveFailed")}
+          </p>
+        )}
+      </div>
+    </Row>
   );
 }

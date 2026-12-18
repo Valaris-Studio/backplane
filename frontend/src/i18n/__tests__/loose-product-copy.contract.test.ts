@@ -40,7 +40,8 @@ describe("loose Backplane-owned product copy", () => {
       't("editor.a11yTitle")',
       'a11yTitle ?? "Editor"',
     ],
-    ["src/components/layout/Sidebar.tsx", 't("nav.home")', 'slug || "home"'],
+    // The rail's head moved into the workspace switcher; with no resolved name it reads "Workspace".
+    ["src/features/goto/WorkspaceSwitcher.tsx", 't("common.workspace")', 'slug || "home"'],
     [
       "src/features/agents/components/AgentDetail.tsx",
       't("agents.runnerDescription"',

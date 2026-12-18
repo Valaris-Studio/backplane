@@ -3,7 +3,6 @@
 
 import { useTranslation } from "react-i18next";
 import { ChevronDown, Globe } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import {
   LOCALE_METADATA,
   type SupportedLanguage,
@@ -28,7 +27,7 @@ export function LanguageSwitcher() {
       title={t("ui.tooltips.chrome.languageSwitcher.summary")}
     >
       <Globe
-        className="pointer-events-none absolute left-3 h-4 w-4"
+        className="pointer-events-none absolute left-2 size-[16px] text-ink-2"
         aria-hidden="true"
       />
       <select
@@ -37,9 +36,11 @@ export function LanguageSwitcher() {
           selectLanguage(event.target.value as SupportedLanguage)
         }
         aria-label={t("a11y.languageSwitcher")}
+        // field-sizing fits the select to the chosen code, so the globe, the
+        // code and the chevron read as one control.
         className={cn(
-          buttonVariants({ variant: "ghost", size: "sm" }),
-          "min-w-[5.75rem] appearance-none pl-9 pr-7",
+          "h-[34px] cursor-pointer appearance-none rounded-[var(--radius-cap)] bg-transparent pl-[31px] pr-[28px] text-small font-medium text-ink-2 transition-colors duration-150 [field-sizing:content]",
+          "hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-[44px]",
         )}
       >
         {LOCALE_METADATA.map((language) => (
@@ -49,7 +50,7 @@ export function LanguageSwitcher() {
         ))}
       </select>
       <ChevronDown
-        className="pointer-events-none absolute right-2.5 h-3.5 w-3.5 text-muted-foreground"
+        className="pointer-events-none absolute right-2 size-[14px] text-muted-foreground"
         aria-hidden="true"
       />
     </div>

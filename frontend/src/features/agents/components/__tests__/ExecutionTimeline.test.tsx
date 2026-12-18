@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect } from "vitest";
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
+import { act, renderWithProviders, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { ExecutionTimeline } from "../ExecutionTimeline";
 import type { AgentMetric, Execution } from "../../api/agents";
@@ -98,17 +98,25 @@ describe("ExecutionTimeline — tooltip enrichment (Phase 2 Wave 2)", () => {
     // The raw UUID should no longer be the only affordance (no native title).
     expect(parentChip.closest("[title]")).toBeNull();
 
-    await userEvent.click(parentChip.parentElement!);
+    // The link is the tip's trigger and keeps its own click, so the explanation
+    // reads inside the tip on hover and on focus (ENCARGO 29.2). It is the chip's
+    // one tab stop: no focusable wrapper sits around it.
+    const parentLink = parentChip.closest("a");
+    expect(parentLink).not.toBeNull();
+    expect(parentLink!.parentElement!.closest("[tabindex='0']")).toBeNull();
+    await userEvent.hover(parentLink!);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("rt-backdrop")).toBeInTheDocument();
-    });
+    const tip = await screen.findByRole("tooltip");
     // Panel renders the parent-execution explanation.
-    expect(
-      screen.getByText(/forked from an earlier one/i),
-    ).toBeInTheDocument();
+    expect(within(tip).getByText(/forked from an earlier one/i)).toBeInTheDocument();
     // Panel rows mention the pipeline-chain concept.
-    expect(screen.getAllByText(/Pipeline chain/i).length).toBeGreaterThan(0);
+    expect(within(tip).getAllByText(/Pipeline chain/i).length).toBeGreaterThan(0);
+    await userEvent.unhover(parentLink!);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).toBeNull());
+
+    act(() => parentLink!.focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/forked from an earlier one/i);
+    expect(parentLink).toHaveAttribute("aria-describedby", screen.getByRole("tooltip").id);
   });
 
   it("exposes the skipped-status explanation in the status tooltip", async () => {
@@ -185,11 +193,38 @@ describe("ExecutionTimeline — ship warnings (B16)", () => {
       expect(screen.getByText(/Ship warnings \(2\)/i)).toBeInTheDocument();
     });
 
-    await userEvent.click(screen.getByText(/Ship warnings \(2\)/i));
+    await userEvent.click(screen.getByRole("button", { name: /show details/i }));
 
     expect(
       screen.getByText(/Protected branch rules not configured/i),
     ).toBeInTheDocument();
     expect(screen.getByText(/label not applied: ship \(403\)/i)).toBeInTheDocument();
+  });
+
+  // ENCARGO 29.2 (corrected): plain words whose help opens a panel are one button, named by
+  // those words, that says it opens a dialog and holds no label and no control.
+  it("makes each row help a named button that opens its panel, with nothing interactive inside", async () => {
+    stubExecutions([
+      buildExecution({
+        status: "completed",
+        role: "reviewer",
+        ship_warnings: ["Protected branch rules not configured"],
+        cards_affected: ["card-1"],
+      }),
+    ]);
+
+    renderWithProviders(<ExecutionTimeline slug={SLUG} agents={AGENTS} />);
+
+    const triggers = [
+      await screen.findByRole("button", { name: "Completed" }),
+      screen.getByRole("button", { name: "Reviewer" }),
+      screen.getByRole("button", { name: "Ship warnings (1)" }),
+      screen.getByRole("button", { name: "1 card affected" }),
+    ];
+    for (const trigger of triggers) {
+      expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger.querySelector("a[href], button, input, select, textarea, label, [tabindex]")).toBeNull();
+    }
   });
 });

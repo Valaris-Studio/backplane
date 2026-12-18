@@ -133,7 +133,7 @@ describe("BoardLayout — active agent count on a slug route", () => {
     ];
     renderLayout();
 
-    expect(screen.getByText(/1\s+runner/i)).toBeInTheDocument();
+    expect(screen.getByTestId("agent-bar-working")).toHaveTextContent(/^1\s+runner working$/);
   });
 
   it("does not count an in-flight execution belonging to a DIFFERENT board", () => {

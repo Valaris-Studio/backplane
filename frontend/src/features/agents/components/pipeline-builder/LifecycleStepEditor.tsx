@@ -97,12 +97,9 @@ export function LifecycleStepEditor({
   return (
     <div
       data-testid={`lifecycle-step-${step.name}`}
-      className={cn(
-        "rounded-lg border border-border/70 bg-card p-3 shadow-sm space-y-3",
-        className,
-      )}
+      className={cn("space-y-[12px] border-t border-border py-[12px]", className)}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-[8px]">
         {dragHandle}
 
         <Input
@@ -117,7 +114,7 @@ export function LifecycleStepEditor({
             }
           }}
           placeholder={t("pipeline.lifecycle.step.namePlaceholder")}
-          className="h-8 text-sm font-semibold"
+          className="min-w-[9rem] flex-1 font-semibold"
           data-testid={`lifecycle-step-name-${step.name}`}
         />
 
@@ -126,7 +123,7 @@ export function LifecycleStepEditor({
           onValueChange={(v) => changeKind(v as LifecycleKindName)}
         >
           <SelectTrigger
-            className="h-8 w-[10rem] text-xs"
+            className="w-[12rem]"
             aria-label={t("pipeline.lifecycle.step.kindLabel")}
           >
             <SelectValue>{step.kind}</SelectValue>
@@ -143,29 +140,28 @@ export function LifecycleStepEditor({
         <Button
           type="button"
           variant="ghost"
-          size="sm"
+          size="icon"
           onClick={onDelete}
-          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+          className="text-muted-foreground hover:text-failure"
           aria-label={t("pipeline.lifecycle.step.delete")}
           data-testid="lifecycle-step-delete"
         >
-          <Trash2 className="h-4 w-4" />
+          <Trash2 />
         </Button>
       </div>
 
       <KindKnowledge kind={step.kind} />
 
       {step.on_failure && (
-        <div
+        <p
           data-testid={`lifecycle-step-on-failure-${step.name}`}
-          className="flex items-center gap-1.5 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1 text-[0.7rem] text-destructive/90"
+          className="flex flex-wrap items-baseline gap-x-[8px] text-small text-foreground"
         >
-          <AlertTriangle className="h-3 w-3 shrink-0" aria-hidden />
-          <span>{t("pipeline.lifecycle.onFailure.badge")}</span>
-          <code className="rounded bg-destructive/10 px-1 py-0.5 font-mono">
-            {step.on_failure}
-          </code>
-        </div>
+          <span className="text-fine font-semibold text-ink-2">
+            {t("pipeline.lifecycle.onFailure.badge")}
+          </span>
+          <code className="font-mono text-small [overflow-wrap:anywhere]">{step.on_failure}</code>
+        </p>
       )}
 
       <KindEditor step={step} onChange={onChange} />
@@ -205,47 +201,42 @@ function KindKnowledge({ kind }: { kind: LifecycleKindName }) {
   const terminal = schema?.terminal ?? false;
 
   return (
-    <div
-      data-testid="kind-doc"
-      className="space-y-2 rounded-md border border-[color:var(--color-info)]/30 bg-[color:var(--color-info)]/5 px-3 py-2.5"
-    >
-      <div className="flex items-start gap-2">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[color:var(--color-info)]" aria-hidden />
-        <div className="space-y-1">
-          <p className="text-sm text-foreground">{localizedDoc.summary}</p>
-          <p className="text-xs text-muted-foreground">
-            {localizedDoc.when_to_use}
-          </p>
+    <div data-testid="kind-doc" className="max-w-[68ch] space-y-[6px]">
+      <div className="flex items-start gap-[8px]">
+        <Info className="mt-[3px] size-[14px] shrink-0 text-ink-2" aria-hidden />
+        <div className="space-y-[2px]">
+          <p className="text-body text-foreground">{localizedDoc.summary}</p>
+          <p className="text-small text-ink-2">{localizedDoc.when_to_use}</p>
         </div>
       </div>
 
       {localizedDoc.gotcha ? (
-        <div
+        <p
           data-testid="kind-doc-gotcha"
-          className="flex items-start gap-2 rounded border border-[color:var(--color-warning)]/30 bg-[color:var(--color-warning)]/10 px-2 py-1.5 text-[0.7rem] text-[color:var(--color-warning-foreground)]"
+          className="flex items-start gap-[8px] text-small text-ink-2"
         >
-          <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+          <AlertTriangle className="mt-[2px] size-[14px] shrink-0 text-foreground" aria-hidden />
           <span>{localizedDoc.gotcha}</span>
-        </div>
+        </p>
       ) : null}
 
       <div
         data-testid="kind-doc-flags"
-        className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.65rem] text-muted-foreground"
+        className="flex flex-wrap items-center gap-x-[14px] gap-y-[4px] pl-[22px] text-fine text-ink-2"
       >
         {producesDecision ? (
-          <span className="flex items-center gap-1">
-            <GitBranch className="h-3 w-3 text-[color:var(--color-info)]" aria-hidden />
+          <span className="flex items-center gap-[6px]">
+            <GitBranch className="size-[13px]" aria-hidden />
             {t("pipeline.lifecycle.step.kindKnowledge.branches")}
           </span>
         ) : null}
         {terminal ? (
-          <span className="flex items-center gap-1">
-            <OctagonMinus className="h-3 w-3" aria-hidden />
+          <span className="flex items-center gap-[6px]">
+            <OctagonMinus className="size-[13px]" aria-hidden />
             {t("pipeline.lifecycle.step.kindKnowledge.ends")}
           </span>
         ) : (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-[6px]">
             {t("pipeline.lifecycle.step.kindKnowledge.continues")}
           </span>
         )}

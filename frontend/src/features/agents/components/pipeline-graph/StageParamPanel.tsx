@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { Diamond, OctagonMinus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import type { LifecycleStep } from "@/features/agents/api/pipelineConfig";
 import {
   effectiveProducesDecision,
@@ -16,11 +17,9 @@ interface StageParamPanelProps {
 
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[0.6rem] font-semibold uppercase tracking-wide text-muted-foreground">
-        {label}
-      </span>
-      <span className="break-words text-sm text-foreground">{value}</span>
+    <div className="flex flex-col gap-[2px]">
+      <span className="font-mono text-fine font-semibold text-ink-2">{label}</span>
+      <span className="break-words text-body text-foreground">{value}</span>
     </div>
   );
 }
@@ -40,40 +39,41 @@ export function StageParamPanel({ step, onClose }: StageParamPanelProps) {
   );
 
   return (
-    <aside className="flex w-72 shrink-0 flex-col gap-3 overflow-y-auto rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/70 bg-card p-4 shadow-soft">
-      <div className="flex items-start justify-between gap-2">
+    <aside className="flex w-72 shrink-0 flex-col gap-[12px] overflow-y-auto border-l border-border pl-[16px]">
+      <div className="flex items-start justify-between gap-[8px]">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">{step.name}</h3>
-          <span className="text-[0.65rem] uppercase tracking-wide text-muted-foreground">
-            {step.kind}
-          </span>
+          <h3 className="font-mono text-row font-semibold text-foreground">{step.name}</h3>
+          <span className="font-mono text-fine text-muted-foreground">{step.kind}</span>
         </div>
-        <button
+        <Button
           type="button"
+          size="icon"
+          variant="ghost"
           onClick={onClose}
           aria-label={t("common.close")}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
-          <X className="h-4 w-4" />
-        </button>
+          <X aria-hidden />
+        </Button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-x-[12px] gap-y-[4px] text-small text-ink-2">
         {effectiveProducesDecision(step) ? (
-          <span className="rounded-full bg-[color:var(--color-info)]/15 px-2 py-0.5 text-[0.6rem] font-medium text-[color:var(--color-info)]">
+          <span className="inline-flex items-center gap-[6px]">
+            <Diamond className="size-[12px]" aria-hidden />
             {t("pipelineGraph.decision")}
           </span>
         ) : null}
         {sem?.terminal ? (
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[0.6rem] font-medium text-muted-foreground">
+          <span className="inline-flex items-center gap-[6px]">
+            <OctagonMinus className="size-[12px]" aria-hidden />
             {t("pipelineGraph.terminal")}
           </span>
         ) : null}
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-[10px]">
         {paramEntries.length === 0 ? (
-          <p className="text-xs text-muted-foreground">{t("pipelineGraph.noParams")}</p>
+          <p className="text-small text-ink-2">{t("pipelineGraph.noParams")}</p>
         ) : (
           paramEntries.map(([key, value]) => (
             <Row
@@ -81,7 +81,7 @@ export function StageParamPanel({ step, onClose }: StageParamPanelProps) {
               label={key}
               value={
                 typeof value === "object" ? (
-                  <code className="text-xs">{JSON.stringify(value)}</code>
+                  <code className="font-mono text-small">{JSON.stringify(value)}</code>
                 ) : (
                   String(value)
                 )
@@ -91,16 +91,16 @@ export function StageParamPanel({ step, onClose }: StageParamPanelProps) {
         )}
       </div>
 
-      <div className="mt-auto flex flex-col gap-2 border-t border-border/60 pt-3">
+      <div className="mt-auto flex flex-col gap-[8px] border-t border-border pt-[12px]">
         {step.next ? <Row label={t("pipelineGraph.onSuccess")} value={step.next} /> : null}
         {step.branches && Object.keys(step.branches).length > 0 ? (
           <Row
             label={t("pipelineGraph.branches")}
             value={
-              <span className="flex flex-col gap-0.5">
+              <span className="flex flex-col gap-[2px]">
                 {Object.entries(step.branches).map(([d, target]) => (
-                  <span key={d} className="text-xs">
-                    <span className="font-medium">{d}</span> → {target}
+                  <span key={d} className="font-mono text-small">
+                    <span className="font-semibold">{d}</span> → {target}
                   </span>
                 ))}
               </span>
@@ -110,7 +110,7 @@ export function StageParamPanel({ step, onClose }: StageParamPanelProps) {
         {step.on_failure ? (
           <Row
             label={t("pipelineGraph.onFailure")}
-            value={<span className="text-[color:var(--color-warning)]">{step.on_failure}</span>}
+            value={<span className="font-mono">{step.on_failure}</span>}
           />
         ) : null}
       </div>

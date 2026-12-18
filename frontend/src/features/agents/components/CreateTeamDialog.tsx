@@ -1,9 +1,10 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import { Lamp } from "@/components/signal";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,8 @@ export function CreateTeamDialog({
   slug,
 }: CreateTeamDialogProps) {
   const { t, i18n } = useTranslation();
+  const nameId = useId();
+  const descriptionId = useId();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<unknown>(null);
@@ -64,21 +67,25 @@ export function CreateTeamDialog({
           <DialogTitle>{t("teams.create")}</DialogTitle>
           <DialogDescription>{t("teams.createDescription")}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="space-y-2">
-            <label className="text-sm font-medium">{t("teams.teamName")}</label>
+        <form onSubmit={handleSubmit} className="grid gap-[14px]">
+          <div className="grid gap-[6px]">
+            <label htmlFor={nameId} className="text-small font-semibold text-foreground">
+              {t("teams.teamName")}
+            </label>
             <Input
+              id={nameId}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("teams.teamNamePlaceholder")}
               autoFocus
             />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-medium">
+          <div className="grid gap-[6px]">
+            <label htmlFor={descriptionId} className="text-small font-semibold text-foreground">
               {t("agents.description")}
             </label>
             <Textarea
+              id={descriptionId}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder={t("teams.descriptionPlaceholder")}
@@ -86,7 +93,10 @@ export function CreateTeamDialog({
             />
           </div>
           {errorMessage && (
-            <p className="text-sm text-destructive">{errorMessage}</p>
+            <p role="alert" className="flex items-start gap-[8px] text-body text-failure">
+              <Lamp kind="failure" className="mt-[5px]" />
+              {errorMessage}
+            </p>
           )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={handleClose}>

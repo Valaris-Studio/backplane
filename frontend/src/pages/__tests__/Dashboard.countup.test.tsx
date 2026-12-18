@@ -3,7 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { Route, Routes } from "react-router-dom";
-import { renderWithProviders } from "@/test/test-utils";
+import { renderWithProviders, screen, stubReducedMotion, within } from "@/test/test-utils";
 import type { DashboardSummary } from "@/types/dashboard";
 import type { AgentMetric } from "@/features/agents/api/agents";
 
@@ -40,24 +40,6 @@ vi.mock("@/features/agents/hooks/useAgentMetrics", async (importOriginal) => ({
 
 import { Dashboard } from "../Dashboard";
 
-// Reduced motion → CountUp renders final values with no tween, which keeps
-// this test deterministic AND asserts the static fallback contract.
-function stubMatchMedia(matches: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-}
-
-beforeEach(() => stubMatchMedia(true));
-afterEach(() => stubMatchMedia(false));
-
 function renderDashboard() {
   return renderWithProviders(
     <Routes>
@@ -67,39 +49,34 @@ function renderDashboard() {
   );
 }
 
-describe("Dashboard — stat count-up wiring", () => {
-  it("renders the four stat counts through CountUp", () => {
-    const { container } = renderDashboard();
-    const countUpTexts = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    ).map((el) => el.textContent);
+// Nothing counts up any more: every figure is drawn at its final value on the
+// first render, with motion allowed, so no number ever passes through a wrong one.
+describe("Dashboard — figures show their final value at once", () => {
+  beforeEach(() => stubReducedMotion(false));
+  afterEach(() => stubReducedMotion(false));
 
-    expect(countUpTexts).toEqual(
-      expect.arrayContaining(["3", "12", "5", "2"]),
+  it("draws the four workspace totals at their final values", () => {
+    renderDashboard();
+
+    expect(screen.getByRole("link", { name: "3 boards" }).closest("p")).toHaveTextContent(
+      "3 boards · 12 cards · 5 workspace notes · 2 channels",
     );
   });
 
-  it("renders the AgentSummary totals (executions, success %, failed) through CountUp", () => {
-    const { container } = renderDashboard();
-    const countUpTexts = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    ).map((el) => el.textContent);
+  it("draws the runner totals (executions, success share, failures) at their final values", () => {
+    renderDashboard();
 
-    // 40 executions, 30/40 → 75 (% suffix stays outside the tweened span), 10 failed
-    expect(countUpTexts).toEqual(
-      expect.arrayContaining(["40", "75", "10"]),
-    );
+    const facts = screen.getByTestId("runner-facts");
+    expect(facts).toHaveTextContent("40 executions to date");
+    expect(facts).toHaveTextContent("75% succeeded to date");
+    expect(facts).toHaveTextContent("10 failed to date");
   });
 
-  it("keeps tabular-nums on the stat numbers so digits do not jitter", () => {
-    const { container } = renderDashboard();
-    const countUps = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    );
+  it("keeps figures in tabular numerals so digits do not jitter", () => {
+    renderDashboard();
 
-    expect(countUps.length).toBeGreaterThan(0);
-    for (const el of countUps) {
-      expect(el.closest(".tabular-nums")).not.toBeNull();
-    }
+    const figures = [screen.getByText("12"), within(screen.getByTestId("runner-facts")).getByText("40")];
+    for (const figure of figures) expect(figure.className).toContain("tabular-nums");
+    expect(document.querySelector('[data-slot="count-up"]')).toBeNull();
   });
 });

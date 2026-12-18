@@ -4,9 +4,9 @@
 import { describe, it, expect, vi } from "vitest";
 import { screen, waitFor, userEvent } from "@/test/test-utils";
 
-// The search box drives the list from the keyboard, combobox style: focus
-// stays in the input, and the active row is the one the input names through
-// aria-activedescendant. Rows are role="option" with stable ids.
+// The search box drives the list from the keyboard: focus stays in the input,
+// and the active row is the one the input names through aria-activedescendant.
+// Rows are buttons with stable ids (a list of buttons, not a listbox).
 vi.mock("@/hooks/useWorkspaceAdmin", () => ({
   useWorkspaceAdmin: () => ({
     role: "admin",
@@ -91,7 +91,7 @@ describe("SkillsLibrary keyboard: moving the active row", () => {
     await user.keyboard("{ArrowDown}");
     expect(activeOption()).toHaveAccessibleName(/Release Checklist/);
 
-    expect(activeOption()).toHaveRole("option");
+    expect(activeOption()).toHaveRole("button");
     expect(searchBox()).toHaveFocus();
   });
 

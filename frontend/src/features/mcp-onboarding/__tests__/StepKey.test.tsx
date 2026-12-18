@@ -52,7 +52,7 @@ describe("StepKey — provisioning the key in place", () => {
 
     await waitFor(() =>
       expect(screen.getByTestId("wizard-key-name")).toHaveValue(
-        "claude-code — Ada",
+        "claude-code (Ada)",
       ),
     );
   });
@@ -64,7 +64,7 @@ describe("StepKey — provisioning the key in place", () => {
 
     await waitFor(() =>
       expect(screen.getByTestId("wizard-key-name")).toHaveValue(
-        "claude-code — grace",
+        "claude-code (grace)",
       ),
     );
   });

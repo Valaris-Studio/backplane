@@ -1,32 +1,24 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useDroppable } from "@dnd-kit/core";
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { Plus } from "lucide-react";
+import { RichTooltip, useTooltipContent } from "@/components/ui/rich-tooltip";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { cn } from "@/lib/utils";
+import type { Card, Column, ColumnType } from "@/types/kanban";
+import { useUpdateColumn } from "../api/use-columns";
+import { sortCards, useColumnSort } from "../hooks/use-column-sort";
+import { CREATE_CARD_HOTKEY } from "../hooks/use-create-card-hotkey";
+import { columnSortableId } from "../utils/column-sortable";
 import { ColumnHeader } from "./ColumnHeader";
 import { CreateCardDialog } from "./CreateCardDialog";
 import { KanbanCard, type CardDensity } from "./KanbanCard";
-import { Button } from "@/components/ui/button";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { gsap } from "gsap";
-import { scaleIn, staggerChildren } from "@/lib/animations";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
-import { cn } from "@/lib/utils";
-import { newIdsSince } from "../utils/new-ids";
-import { useUpdateColumn } from "../api/use-columns";
-import { sortCards, useColumnSort } from "../hooks/use-column-sort";
-import { columnSortableId } from "../utils/column-sortable";
-import type { Card, Column, ColumnType } from "@/types/kanban";
 
 interface Props {
   column: Column;
@@ -39,35 +31,40 @@ interface Props {
   // True when the board-level DnD hook has resolved this column as the drop
   // target. The column's own `isOver` only fires when the pointer is over the
   // column's droppable zone (not a card inside it), so we take the broader
-  // signal from the hook so hovering a card still highlights its parent column.
+  // signal from the hook so hovering a card still marks its parent column.
   isDropTarget?: boolean;
-  // True while any card on the board is being dragged. Drives the "available
-  // drop zones" treatment — columns that aren't the current target get a
-  // subtler highlight to emphasise where the user IS aiming.
+  // True while any card on the board is being dragged.
   isDragActive?: boolean;
   // When the board-level filter bar has selected a non-manual sort, the column
   // hands off ordering to the board: it renders cards in the (already-sorted)
-  // order received and disables its own per-column sort dropdown so users
-  // aren't fighting two sources of truth.
+  // order received and disables its own per-column sort so users aren't
+  // fighting two sources of truth.
   boardSortActive?: boolean;
-  // Counts surfaced in the column header so users see filters are active.
   // `visibleCount` is the post-filter card count for THIS column; `totalCount`
-  // is the unfiltered count. When equal, the header shows just a single
-  // number (current behavior).
+  // is the unfiltered count. When they differ the header reads "visible/total".
   visibleCount?: number;
   totalCount?: number;
-  // Frozen board: the add-card affordance is REMOVED (not disabled — the
-  // frozen banner explains why); column reorder AND card drags are disabled at
-  // their draggables, which is what prevents drag activation now that the
-  // sensor list is length-stable (see use-kanban-dnd).
+  // Frozen board: the add-card affordance is REMOVED (the frozen notice says
+  // why); column reorder AND card drags are disabled at their draggables,
+  // which is what prevents drag activation now that the sensor list is
+  // length-stable (see use-kanban-dnd).
   isFrozen?: boolean;
-  // Card density for this column's cards. Compact keeps the column tree, the
-  // dnd wiring and the WS updates identical — only the card body shrinks.
   density?: CardDensity;
-  // Passed straight to ColumnHeader's done-gate badge — the board's
-  // enforce_done_merge_gate override, sourced from the board detail BoardView
-  // already holds.
+  // Passed straight to ColumnHeader's done-gate mark.
   doneGateOverride?: boolean | null;
+  // The column the `n` shortcut opens "Add card" on; it carries the key hint.
+  isHotkeyTarget?: boolean;
+  // The card whose sheet is open, marked on its card.
+  openCardId?: string | null;
+  // Narrow screens show one column at a time at full width, its head folded
+  // into the column picker's row (`headFoldedInto`).
+  fullWidth?: boolean;
+  headFoldedInto?: HTMLElement | null;
+  // Moves this column one place left (-1) or right (1) without dragging.
+  // Absent on a frozen board.
+  onMoveColumn?: (columnId: string, offset: -1 | 1) => void;
+  canMoveLeft?: boolean;
+  canMoveRight?: boolean;
 }
 
 export function KanbanColumn({
@@ -86,22 +83,28 @@ export function KanbanColumn({
   isFrozen = false,
   density = "comfortable",
   doneGateOverride,
+  isHotkeyTarget = false,
+  openCardId = null,
+  fullWidth = false,
+  headFoldedInto = null,
+  onMoveColumn,
+  canMoveLeft = false,
+  canMoveRight = false,
 }: Props) {
   const updateColumn = useUpdateColumn(slug, boardId);
   const { t } = useTranslation();
   const [createOpen, setCreateOpen] = useState(false);
   const [sortMode, setSortMode] = useColumnSort(boardId, column.id);
-  const reducedMotion = useReducedMotion();
-  const cardsRef = useRef<HTMLDivElement>(null);
   const { setNodeRef, isOver } = useDroppable({
     id: column.id,
     data: { type: "column" },
   });
   // Column reorder: the WRAPPER is the sortable node (it translates while
   // siblings reorder), but activation listeners live on the header only so
-  // card drags inside the body never start a column drag.
+  // card drags inside the body never start a column drag. The sortable
+  // attributes are deliberately NOT spread: they would turn the header into a
+  // focusable button wrapping the sort and menu buttons.
   const {
-    attributes: sortableAttributes,
     listeners: sortableListeners,
     setNodeRef: setSortableNodeRef,
     setActivatorNodeRef,
@@ -116,11 +119,9 @@ export function KanbanColumn({
   // Dedupe by id as a seatbelt: optimistic updates + WS refetches can briefly
   // deliver a cache where the same card appears twice (e.g. a 429 partial
   // refetch arriving mid-mutation). A dup here would crash dnd-kit's
-  // SortableContext and trigger React's "duplicate key" warning. Keep the
-  // first occurrence — later entries are almost always the same row.
+  // SortableContext and trigger React's "duplicate key" warning.
   // Memoized so the card array keeps its identity across the parent re-renders
-  // dnd-kit fires on every pointer move — a fresh array here would defeat
-  // KanbanCard's memo boundary by rebuilding SortableContext's items too.
+  // dnd-kit fires on every pointer move.
   const sortedCards = useMemo(() => {
     const seen = new Set<string>();
     const deduped = column.cards.filter((c) => {
@@ -128,17 +129,14 @@ export function KanbanColumn({
       seen.add(c.id);
       return true;
     });
-    // When the board filter bar imposes a non-manual sort, the cards arrive
-    // pre-sorted in board order; re-applying the per-column sort would override
-    // and confuse the user. The header's sort dropdown is also disabled.
     return boardSortActive ? deduped : sortCards(deduped, sortMode);
   }, [column.cards, boardSortActive, sortMode]);
 
   // SortableContext rebuilds its context value whenever `items` changes
-  // IDENTITY (not contents), and every useSortable consumer reads that value —
+  // IDENTITY (not contents), and every useSortable consumer reads that value,
   // so a fresh array here re-renders every card in the column even when the
-  // order is untouched (e.g. a WS patch to one card). Reuse the previous array
-  // whenever the id sequence is unchanged.
+  // order is untouched. Reuse the previous array whenever the id sequence is
+  // unchanged.
   const cardIdsRef = useRef<string[]>([]);
   const nextCardIds = sortedCards.map((card) => card.id);
   const cardIds =
@@ -146,67 +144,15 @@ export function KanbanColumn({
     && nextCardIds.every((id, i) => id === cardIdsRef.current[i])
       ? cardIdsRef.current
       : (cardIdsRef.current = nextCardIds);
-  // Stable change signal for the entrance effect: re-run when the SET of cards
-  // changes, not on every render. Extracted so eslint can check it statically.
-  const cardIdsKey = cardIds.join(":");
-
-  // Remembers which card ids have already animated in, so a re-render caused by
-  // a WS event or optimistic update animates ONLY the genuinely-new cards
-  // instead of re-flashing the whole column. null = not yet mounted.
-  const seenIdsRef = useRef<Set<string> | null>(null);
-
-  useEffect(() => {
-    if (reducedMotion) {
-      seenIdsRef.current = new Set(cardIds);
-      return;
-    }
-    const container = cardsRef.current;
-    if (!container) return;
-
-    const firstMount = seenIdsRef.current === null;
-    const newIds = newIdsSince(cardIds, seenIdsRef.current);
-    seenIdsRef.current = new Set(cardIds);
-
-    if (firstMount) {
-      // Initial entrance: capped staggered reveal so a tall column doesn't
-      // trickle cards in for seconds. Only the first ~12 animate (tight 0.025s
-      // step), the rest snap in. Worst-case ≈ 0.16 + 0.025*11 ≈ 0.44s, flat
-      // regardless of card count.
-      const tween = staggerChildren(container, "[data-stagger-item]", scaleIn, {
-        stagger: 0.025,
-        duration: 0.16,
-        maxStaggered: 12,
-      });
-      // progress(1) BEFORE kill: the entrance starts cards at autoAlpha 0, so a
-      // bare mid-flight kill (card set changing right behind a mount, e.g. a
-      // sort flip when returning from the list view) strands them invisible.
-      return () => { tween?.progress(1).kill(); };
-    }
-
-    if (newIds.length === 0) return; // reorder / update / removal — no entrance
-
-    // A card (or a few) just arrived — e.g. a runner moved one in, or a create.
-    // Animate just those, leaving the rest untouched (no whole-column flash).
-    const selector = newIds.map((id) => `[data-card-id="${id}"]`).join(",");
-    const targets = gsap.utils.toArray<HTMLElement>(selector, container);
-    if (!targets.length) return;
-    const tween = scaleIn(targets, { stagger: 0.025, duration: 0.16 });
-    return () => { tween?.progress(1).kill(); };
-    // cardIdsKey is the content-change signal; `cardIds` is read fresh inside
-    // (intentionally not a dep — we re-run on content change, not identity).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cardIdsKey, reducedMotion]);
 
   // Read through a ref so a caller passing a fresh `onCardClick` each render
   // doesn't invalidate the handler map (and with it every card's memo).
   const onCardClickRef = useRef(onCardClick);
   onCardClickRef.current = onCardClick;
 
-  // One stable callback per card id. `onCardClick(card)` needs the card object,
-  // so it can't collapse to a single shared handler — but each card's handler
-  // must keep its identity, which is what KanbanCard's React.memo depends on.
-  // The card is read from a ref rather than captured, so a WS patch to ONE card
-  // doesn't hand its untouched siblings new callbacks (and re-render them).
+  // One stable callback per card id: KanbanCard's React.memo depends on it.
+  // The card is read from a ref rather than captured, so a WS patch to ONE
+  // card doesn't hand its untouched siblings new callbacks.
   const cardsByIdRef = useRef(new Map<string, Card>());
   cardsByIdRef.current = new Map(sortedCards.map((card) => [card.id, card]));
 
@@ -223,47 +169,70 @@ export function KanbanColumn({
   }
   const cardClickHandlers = clickHandlersRef.current;
 
-  // The column's own `useDroppable.isOver` fires only when the pointer lands
-  // directly on the column droppable (not a card child). We OR it with the
-  // board-level `isDropTarget` so hovering a card still highlights its column.
   const highlightActive = isOver || isDropTarget;
+  const columnType: ColumnType | null = column.column_type;
+  // `column.cards` is the filtered list: whether the column itself is empty
+  // is told by its unfiltered total.
+  const isEmptyColumn = (totalCount ?? column.cards.length) === 0;
+
+  // What adding a card does, said by the Add card button itself (it is the
+  // tip's trigger: no help stop of its own). The scheduler's note only where
+  // it applies: blocked and done columns, which the scheduler passes over.
+  const addCardTip = useTooltipContent("kanban.addCardButton");
+  const schedulerNote =
+    columnType === "blocked" || columnType === "done"
+      ? addCardTip.callouts?.find((callout) => callout.variant === "note")?.text
+      : undefined;
+  const addCardSummary = [addCardTip.summary, schedulerNote].filter(Boolean).join(" ");
+  const withAddCardTip = (button: ReactNode, className?: string) => (
+    <RichTooltip summary={addCardSummary} side="top" className={className}>
+      {button}
+    </RichTooltip>
+  );
+
+  const addCardContent = (
+    <>
+      <Plus aria-hidden className="size-[14px]" />
+      {t("columns.addCard")}
+      {isHotkeyTarget ? (
+        <kbd
+          aria-hidden="true"
+          className="ml-auto rounded-[2px] border border-control px-[5px] font-data text-xs leading-[18px] text-ink-2 pointer-coarse:hidden"
+        >
+          {CREATE_CARD_HOTKEY}
+        </kbd>
+      ) : null}
+    </>
+  );
 
   return (
-    <div
+    <section
       ref={setSortableNodeRef}
       style={{
         transform: CSS.Translate.toString(transform) ?? undefined,
         transition,
       }}
+      aria-label={column.name}
       aria-dropeffect={isDragActive ? "move" : undefined}
+      data-kanban-column
+      data-column-id={column.id}
       data-drop-target={highlightActive ? "true" : undefined}
       className={cn(
-        // Columns fill the board canvas, so any surface tone above the base
-        // read as a lighter "board background" than the rest of the console.
-        // Consolidate to the app background itself — the border (not a fill)
-        // carries the column boundary, matching the pipeline role cards and the
-        // overview/graph views, all of which sit on --color-background.
-        "flex h-full w-80 flex-shrink-0 flex-col overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.15rem))] border border-border/75 bg-background shadow-soft transition-[border-color,box-shadow,transform,background-color] duration-150",
-        // Passive "drop zone available" treatment while any drag is in flight.
-        // Subtler than the active target so the eye can quickly find where
-        // the drop WILL land. No scaling/shadow changes here — we reserve
-        // those for the active target.
-        isDragActive && !highlightActive && "border-dashed border-border/80",
-        // Active drop target: strong ring, bold primary border, tinted
-        // background, lifted shadow. No scale transform — it would shift card
-        // positions mid-drag and confuse the user about where their drop lands.
-        highlightActive && [
-          "border-primary",
-          "ring-2 ring-primary/40 ring-offset-2 ring-offset-background",
-          "shadow-glow",
-          "bg-[linear-gradient(180deg,color-mix(in_oklab,var(--color-primary)_10%,var(--color-surface-1)_90%),color-mix(in_oklab,var(--color-primary)_4%,var(--color-surface-2)_78%))]",
-        ],
+        // `relative` keeps visually hidden text (an sr-only count) inside the
+        // horizontal scroller; without it a column scrolled out of view
+        // positions that text against the page and widens the document.
+        "relative flex h-full min-h-0 shrink-0 flex-col",
+        fullWidth ? "w-full" : "w-[262px]",
+        // The drop target is a drawn boundary around the lane (shape, not a
+        // hue); outline keeps the cards from shifting under the pointer.
+        "outline-offset-4 transition-[outline-color] duration-150 ease-out",
+        highlightActive && "outline-2 outline-control",
       )}
     >
       <div
         ref={setActivatorNodeRef}
-        {...sortableAttributes}
         {...sortableListeners}
+        data-column-drag-handle
         className={cn(!isFrozen && "cursor-grab active:cursor-grabbing")}
       >
         <ColumnHeader
@@ -282,49 +251,79 @@ export function KanbanColumn({
           onSortChange={setSortMode}
           sortDisabled={boardSortActive}
           doneGateOverride={doneGateOverride}
+          onMoveLeft={onMoveColumn && canMoveLeft ? () => onMoveColumn(column.id, -1) : undefined}
+          onMoveRight={onMoveColumn && canMoveRight ? () => onMoveColumn(column.id, 1) : undefined}
+          folded={fullWidth}
+          foldedInto={headFoldedInto}
         />
       </div>
-      <ScrollArea ref={setNodeRef} className="min-h-0 flex-1 px-3 pb-3 pt-3">
+      <ScrollArea ref={setNodeRef} className="min-h-0 flex-1">
         <SortableContext items={cardIds} strategy={verticalListSortingStrategy}>
-          <div
-            ref={cardsRef}
-            className={cn("flex flex-col", density === "compact" ? "gap-1.5" : "gap-3")}
-          >
+          <div className={cn("grid content-start pb-[8px] pt-[2px]", density === "compact" ? "gap-[4px]" : "gap-[6px]")}>
             {sortedCards.map((card) => (
-              <div key={card.id} data-stagger-item data-card-id={card.id}>
-                <KanbanCard
-                  card={card}
-                  boardId={boardId}
-                  isFrozen={isFrozen}
-                  density={density}
-                  onClick={cardClickHandlers.get(card.id)!}
-                />
-              </div>
+              <KanbanCard
+                key={card.id}
+                card={card}
+                boardId={boardId}
+                isFrozen={isFrozen}
+                density={density}
+                columnType={columnType}
+                isOpen={card.id === openCardId}
+                onClick={cardClickHandlers.get(card.id)!}
+              />
             ))}
-            {sortedCards.length === 0 && column.cards.length > 0 ? (
-              // Column has cards but filters hid them all — render a placeholder
-              // so the column doesn't visually collapse and the user can see
-              // their filters are doing something here.
-              <div className="rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-dashed border-border/60 px-3 py-4 text-center text-xs text-muted-foreground">
-                {t("kanban.filterBar.noMatchesInColumn")}
+            {sortedCards.length === 0 ? (
+              <p className="px-[2px] py-[8px] text-small text-muted-foreground">
+                {isEmptyColumn
+                  ? t("kanban.board.column.empty", { name: column.name })
+                  : t("kanban.filterBar.noMatchesInColumn")}
+              </p>
+            ) : null}
+            {/* An empty column offers its next step right under the sentence
+                that says so, not at the far end of an empty lane. */}
+            {isEmptyColumn && !isFrozen ? (
+              <div className="flex items-center justify-self-start">
+                {withAddCardTip(
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(true)}
+                    aria-keyshortcuts={isHotkeyTarget ? CREATE_CARD_HOTKEY : undefined}
+                    data-add-card
+                    className={cn(
+                      "inline-flex h-[36px] items-center gap-[8px] rounded-[2px] px-[14px] text-[13.5px] font-bold text-foreground ring-1 ring-inset ring-control",
+                      "pointer-coarse:h-[48px]",
+                      "transition-colors duration-150 ease-out hover:bg-card",
+                      "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                    )}
+                  >
+                    {addCardContent}
+                  </button>,
+                )}
               </div>
             ) : null}
           </div>
         </SortableContext>
       </ScrollArea>
-      {!isFrozen ? (
-        <div className="p-3 pt-0">
-          <RichTooltip i18nKey="kanban.addCardButton" side="top" className="w-full">
-            <Button
-              variant="surface"
-              size="sm"
-              className="w-full justify-start"
+      {!isFrozen && !isEmptyColumn ? (
+        <div data-column-foot className="flex shrink-0 items-center border-t border-border">
+          {withAddCardTip(
+            <button
+              type="button"
               onClick={() => setCreateOpen(true)}
+              aria-keyshortcuts={isHotkeyTarget ? CREATE_CARD_HOTKEY : undefined}
+              data-add-card
+              className={cn(
+                "flex min-w-0 flex-1 items-center gap-[7px] px-[6px] text-left text-small font-semibold text-ink-2",
+                "h-[34px] pointer-coarse:h-[48px]",
+                "transition-colors duration-150 ease-out hover:text-foreground",
+                "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+              )}
             >
-              <Plus className="h-4 w-4" />
-              {t("columns.addCard")}
-            </Button>
-          </RichTooltip>
+              {addCardContent}
+            </button>,
+            // The button spans the foot row through the tip's wrappers.
+            "min-w-0 flex-1 [&>span]:min-w-0 [&>span]:flex-1",
+          )}
         </div>
       ) : null}
       {createPortal(
@@ -339,6 +338,6 @@ export function KanbanColumn({
         />,
         document.body,
       )}
-    </div>
+    </section>
   );
 }

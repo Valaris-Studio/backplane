@@ -259,6 +259,20 @@ describe("LandingPolicyEditor", () => {
     expect(onApply).not.toHaveBeenCalled();
   });
 
+  it("states each incompatibility with the failure lamp beside its words", async () => {
+    server.use(
+      http.post(PREVIEW_URL, () =>
+        HttpResponse.json({
+          ...resolution(CUSTOM_POLICY),
+          incompatibilities: [{ code: "unsupported_forge_capability", field: "postmerge_validation", message: "Choose a supported forge connection." }],
+        }),
+      ),
+    );
+    await renderEditor();
+    const alert = await screen.findByRole("alert");
+    expect(alert.querySelector('[data-lamp="failure"]')).not.toBeNull();
+  });
+
   it("keeps Apply disabled if the compatibility service is unavailable", async () => {
     server.use(http.post(PREVIEW_URL, () => new HttpResponse(null, { status: 503 })));
     const { onApply } = await renderEditor();

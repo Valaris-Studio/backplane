@@ -71,12 +71,20 @@ for (const width of [1440, 390]) {
       const relatedNote = page.getByRole("link", { name: originalNoteTitle, exact: true });
       await expect(relatedNote).toHaveAttribute("href", noteHref);
       await activate(relatedNote);
+      // A note opens for reading; its "Edit" turns the same sheet into the editor in place.
+      const readingSheet = (name: string) => page.getByRole("dialog", { name: `${en.notes.reading.sheetLabel} ${name}`, exact: true });
+      let reader = readingSheet(originalNoteTitle);
+      const startEditing = () => activate(reader.getByRole("button", { name: en.notes.reading.edit, exact: true }));
       const editor = page.getByRole("dialog", { name: en.notes.editTitle, exact: true });
       const title = editor.getByRole("textbox", { name: en.cards.titleLabel, exact: true });
       const body = editor.locator('[contenteditable="true"]');
-      await expect(title).toHaveValue(originalNoteTitle);
+      await expect(reader.getByRole("heading", { name: originalNoteTitle, exact: true })).toBeVisible();
       const noteURL = page.url();
       const noteEntry = await entry(page);
+      await startEditing();
+      await expect(title).toHaveValue(originalNoteTitle);
+      await expect(page).toHaveURL(noteURL);
+      expect(await entry(page)).toEqual(noteEntry);
       expect(noteEntry.idx).toBe(originEntry.idx + 1);
       expect(noteEntry.key).not.toBe(originEntry.key);
       const editedTitle = `SYNTHETIC DIRTY POP TITLE ${width}`;
@@ -123,11 +131,16 @@ for (const width of [1440, 390]) {
       expect(state.noteWrites).toHaveLength(2);
       expect(state.noteWrites[1]).toEqual(failedPayload);
 
+      // Forward reopens the note for reading, with the saved title and body.
       await page.evaluate(() => history.forward());
-      await expect(title).toHaveValue(editedTitle);
-      await expect(body).toHaveText(editedBody);
+      reader = readingSheet(editedTitle);
+      await expect(reader.getByRole("heading", { name: editedTitle, exact: true })).toBeVisible();
+      await expect(reader).toContainText(editedBody);
       await expect(page).toHaveURL(noteURL);
       expect(await entry(page)).toEqual(noteEntry);
+      await startEditing();
+      await expect(title).toHaveValue(editedTitle);
+      await expect(body).toHaveText(editedBody);
       await title.fill(`SYNTHETIC DISCARD AFTER POP ${width}`);
       await body.fill(`SYNTHETIC DISCARD BODY ${width}`);
       await page.evaluate(() => history.back());
@@ -136,8 +149,8 @@ for (const width of [1440, 390]) {
       await expect(page).toHaveURL(originURL);
       expect(await entry(page)).toEqual(originEntry);
       await page.evaluate(() => history.forward());
-      await expect(title).toHaveValue(editedTitle);
-      await expect(body).toHaveText(editedBody);
+      await expect(reader.getByRole("heading", { name: editedTitle, exact: true })).toBeVisible();
+      await expect(reader).toContainText(editedBody);
       await expect(page).toHaveURL(noteURL);
       expect(await entry(page)).toEqual(noteEntry);
       await settle(state);

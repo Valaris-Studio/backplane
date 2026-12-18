@@ -87,7 +87,7 @@ describe("ExecutionInsights — reported vs itemized tool calls", () => {
       routerProps: { initialEntries: [`/${SLUG}`] },
     });
 
-    expect(screen.getByText("Itemized Calls")).toBeInTheDocument();
+    expect(screen.getByText("Itemized calls")).toBeInTheDocument();
     expect(screen.queryByText("Tool Calls")).not.toBeInTheDocument();
   });
 

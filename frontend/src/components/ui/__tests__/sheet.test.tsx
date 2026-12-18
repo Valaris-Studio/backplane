@@ -111,3 +111,31 @@ describe("SheetContent — focus management", () => {
     expect(sheet.contains(document.activeElement)).toBe(true);
   });
 });
+
+describe("SheetContent — initial focus", () => {
+  it("focuses its first control by default", () => {
+    render(
+      <Sheet open onOpenChange={() => {}}>
+        <SheetContent>
+          <SheetTitle>Edit card</SheetTitle>
+          <button>Copy link</button>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole("button", { name: "Copy link" })).toHaveFocus();
+  });
+
+  it("focuses the sheet itself when initialFocus is container", () => {
+    render(
+      <Sheet open onOpenChange={() => {}}>
+        <SheetContent initialFocus="container">
+          <SheetTitle>Edit card</SheetTitle>
+          <button>Copy link</button>
+        </SheetContent>
+      </Sheet>,
+    );
+
+    expect(screen.getByRole("dialog", { name: "Edit card" })).toHaveFocus();
+  });
+});

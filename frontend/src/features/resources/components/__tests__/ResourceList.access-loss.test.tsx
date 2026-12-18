@@ -17,7 +17,8 @@ const boardId = "board-access-loss";
 const fileId = "file-private";
 const folderId = "folder-private";
 const fileName = "Restricted evidence.txt";
-const fileLinkName = `${fileName} file`;
+// The row link is named by the resource and its kind, now written as a word ("File"), not the raw type.
+const fileLinkName = `${fileName} File`;
 const folderName = "Restricted folder";
 const bodyText = "Previously authorized synthetic evidence";
 const path = `/acme/boards/${boardId}/resources`;
@@ -205,7 +206,10 @@ function expectPhaseOutcomes(fixture: Fixture, kind: Kind, expected: Array<[stri
 
 async function unavailable() {
   const dialog = await screen.findByRole("dialog", { name: "Resource unavailable" });
-  expect(within(dialog).getByRole("alert")).toHaveTextContent("This resource is unavailable.");
+  // Lost access is the quiet no-access shape (ENCARGO 28): a heading and why, no alert.
+  const state = within(dialog).getByRole("heading", { level: 3, name: "You can't open this resource" }).closest("section")!;
+  expect(state).toHaveTextContent("This resource is unavailable.");
+  expect(state).not.toHaveAttribute("role", "alert");
   expect(within(dialog).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
   expect(screen.queryByText(bodyText)).not.toBeInTheDocument();
   return dialog;
@@ -231,7 +235,7 @@ it("does not revive an exact preview's cached label, body or Download after 403 
   const dialog = await unavailable();
   expect(fixture.privateQueries()).toHaveLength(0);
   fixture.phase("retry-is-transient-not-reauthorization"); fixture.status.file = 503;
-  await userEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(fixture.counts("file").some((request) =>
     request.phase === "retry-is-transient-not-reauthorization" && request.completed && request.status === 503,
   )).toBe(true));
@@ -260,7 +264,7 @@ it("does not reuse a selected row after its first exact detail returns 404 and R
   expect(fixture.view.queryByRole("link", { name: fileLinkName })).not.toBeInTheDocument();
   expect(fixture.counts("file").map((request) => request.status)).toEqual([404]);
   fixture.phase("selected-row-transient-retry"); fixture.status.file = 503;
-  await userEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
+  await userEvent.click(within(dialog).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(fixture.counts("file").map((request) => request.status)).toEqual([404, 503]));
   await settled(fixture, context);
   remainsPrivate(fixture);
@@ -351,7 +355,7 @@ it("does not restart a body query from a URL-renewal continuation after definiti
   await settled(fixture, context);
   expect(fixture.counts("body").map((request) => request.status)).toEqual([503]);
   fixture.phase("authorized-renewal-held");
-  await userEvent.click(within(previewAlert).getByRole("button", { name: "Retry" }));
+  await userEvent.click(within(previewAlert).getByRole("button", { name: "Try again" }));
   await waitFor(() => expect(fixture.counts("sign")).toHaveLength(2));
   expect(fixture.counts("sign")[1]?.completed).toBe(false);
   fixture.phase("denied-during-renewal"); fixture.deny(403);

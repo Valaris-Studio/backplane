@@ -44,10 +44,11 @@ const CONFIG_URL = `/api/workspaces/${SLUG}/config`;
 const CALLER_EMAIL = "casey@valaris.dev";
 
 // English copy through the real en.json (spec 7.6, section 11).
-const DECIDE = "Decide";
-const VIEW = "View";
+// Row actions carry the request in their accessible name ("Decide: <description>").
+const DECIDE = /^Decide: /;
+const VIEW = /^View: /;
 const NEEDS_RIGHTS = "Needs someone who can manage skills";
-const OPEN_SKILL = "Open skill";
+const OPEN_SKILL = "Open skill deploy-runbook";
 const NO_LONGER_ALLOWED =
   "You can no longer decide skill publications in this workspace.";
 const CATEGORY_LABEL = "Skill publication";
@@ -173,9 +174,9 @@ function renderInbox() {
 
 function rowFor(description: string, options?: { hidden?: boolean }) {
   const row = screen
-    .getAllByRole("row", options)
+    .getAllByRole("listitem", options)
     .find((candidate) => within(candidate).queryByText(description));
-  expect(row, `no table row shows "${description}"`).toBeDefined();
+  expect(row, `no row shows "${description}"`).toBeDefined();
   return row!;
 }
 
@@ -275,7 +276,7 @@ describe("ApprovalList: a pending skill publication, seen without skill rights",
     await within(row).findByText(NEEDS_RIGHTS);
 
     expect(
-      screen.queryByRole("button", { name: /^(approve|reject|decide)$/i }),
+      screen.queryByRole("button", { name: /^(approve|reject|decide)\b/i }),
     ).not.toBeInTheDocument();
   });
 });

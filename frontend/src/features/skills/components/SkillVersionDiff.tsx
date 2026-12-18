@@ -18,12 +18,12 @@ const CHANGE_PRESENTATION: Record<
   added: {
     labelKey: "skills.history.diff.added",
     badge: "success",
-    textClass: "bg-success/15 text-[color:var(--color-success-foreground)]",
+    textClass: "bg-live-soft text-live-soft-foreground",
   },
   deleted: {
     labelKey: "skills.history.diff.removed",
     badge: "destructive",
-    textClass: "bg-destructive/15 text-destructive",
+    textClass: "bg-failure-soft text-failure-soft-foreground",
   },
   modified: {
     labelKey: "skills.history.diff.modified",
@@ -135,10 +135,10 @@ export function SkillVersionDiff({
     <section
       id={id}
       data-testid="skill-version-diff"
-      className="space-y-3 rounded-[var(--radius-md)] border border-border/70 p-3"
+      className="space-y-3 border-l border-control pl-4"
     >
       <header>
-        <h4 className="text-sm font-medium text-foreground">
+        <h4 className="text-body font-medium text-foreground">
           {t("skills.history.diff.title", { version })}
         </h4>
         {!isFirstVersion && (
@@ -150,13 +150,13 @@ export function SkillVersionDiff({
         )}
       </header>
       {isFirstVersion ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("skills.history.diff.firstVersion")}
         </p>
       ) : diffQuery.isLoading ? (
         <Skeleton className="h-16 w-full" />
       ) : diffQuery.isError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {t("skills.history.diff.loadError")}
         </p>
       ) : diffQuery.data?.files.length ? (
@@ -166,7 +166,7 @@ export function SkillVersionDiff({
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {t("skills.history.diff.noChanges")}
         </p>
       )}

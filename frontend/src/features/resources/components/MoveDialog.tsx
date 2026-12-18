@@ -61,10 +61,10 @@ export function MoveDialog({
             type="button"
             onClick={() => setSelectedFolderId(null)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+              "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-cap)] border border-transparent px-3 text-left text-body transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
               selectedFolderId === null
-                ? "bg-primary/10 text-primary"
-                : "hover:bg-accent",
+                ? "border-control bg-surface-1 font-semibold text-foreground"
+                : "hover:bg-surface-1",
             )}
           >
             <FolderClosed className="h-4 w-4" />
@@ -76,10 +76,10 @@ export function MoveDialog({
               type="button"
               onClick={() => setSelectedFolderId(folder.id)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors",
+                "flex min-h-[44px] w-full items-center gap-3 rounded-[var(--radius-cap)] border border-transparent px-3 text-left text-body transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                 selectedFolderId === folder.id
-                  ? "bg-primary/10 text-primary"
-                  : "hover:bg-accent",
+                  ? "border-control bg-surface-1 font-semibold text-foreground"
+                  : "hover:bg-surface-1",
               )}
             >
               <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />

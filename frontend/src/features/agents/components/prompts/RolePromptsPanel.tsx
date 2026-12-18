@@ -5,15 +5,15 @@ import { CompletionContextWarning } from "@/features/kanban/components/Completio
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Code, RotateCcw, ChevronDown, ChevronRight } from "lucide-react";
+import { RotateCcw, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { ExportButton } from "@/components/export/export-button";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { Figure, Lamp, RowList, StatusLabel } from "@/components/signal";
+import { cn } from "@/lib/utils";
 import {
   usePromptDefaults,
   usePromptConfigs,
@@ -30,6 +30,8 @@ import {
 } from "../../utils/contextSourceWiring";
 import { lookupPromptDescriptionKey } from "../../lib/promptDescriptionCatalog";
 import type { PromptStageDefault, PromptConfig } from "../../api/prompts";
+import { PromptText } from "./PromptText";
+import { RoleName } from "./RoleName";
 
 interface RolePromptsPanelProps {
   slug: string;
@@ -38,7 +40,15 @@ interface RolePromptsPanelProps {
   role: string;
 }
 
-// Per-stage prompt card list + inline editor for ONE pipeline role. The single
+const FIELD_LABEL_TYPE = "text-fine font-semibold text-ink-2";
+const TOKEN_CHIP =
+  "inline-flex min-h-[24px] items-center gap-[6px] rounded-[var(--radius-cap)] border border-border px-[6px] font-mono text-fine text-foreground";
+const INSERT_CHIP = cn(
+  TOKEN_CHIP,
+  "border-control transition-colors duration-150 hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]",
+);
+
+// Per-stage prompt list + inline editor for ONE pipeline role. The single
 // source of truth for the prompt-editor behavior (expand / edit / save / reset,
 // wiring + context-source badges, live lint). PromptConfigPage composes this;
 // the page keeps the header, role tabs, and create-new-stage dialog.
@@ -135,12 +145,9 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
 
   if (isLoading) {
     return (
-      <div className="space-y-3" data-testid="role-prompts-loading">
+      <div className="flex flex-col gap-[6px]" aria-busy="true" data-testid="role-prompts-loading">
         {Array.from({ length: 3 }).map((_, i) => (
-          <Skeleton
-            key={i}
-            className="h-24 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]"
-          />
+          <Skeleton key={i} className="h-[52px] rounded-[var(--radius-cap)]" />
         ))}
       </div>
     );
@@ -148,17 +155,14 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
 
   if (!defaults || defaults.length === 0) {
     return (
-      <p
-        data-testid="role-prompts-empty"
-        className="text-sm text-muted-foreground"
-      >
+      <p data-testid="role-prompts-empty" className="py-[12px] text-body text-ink-2">
         {t("prompts.noStagesForRole")}
       </p>
     );
   }
 
   return (
-    <div className="space-y-3">
+    <RowList>
       {defaults.map((stage) => {
         const descriptionKey = lookupPromptDescriptionKey(stage.slug);
         const description = descriptionKey
@@ -167,6 +171,7 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
         const override = getOverride(stage.slug);
         const isExpanded = expandedSlug === stage.slug;
         const isEditing = editingSlug === stage.slug;
+        const detailId = `prompt-stage-${stage.slug}`;
         const wiring = getPromptWiringStatus(
           { team_role: stage.role, stage: stage.stage },
           pipelineConfig,
@@ -185,32 +190,46 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
             : [];
 
         return (
-          <Card key={stage.slug}>
-            <CardContent className="p-0">
-              {/* Header row — always visible, clickable to expand */}
+          <li key={stage.slug} className="border-b border-border">
+            {/* The toggle is the row's main target; the facts beside it carry
+                their own tooltip triggers, so they must never sit inside it. */}
+            <div className="grid grid-cols-1 items-center gap-x-[20px] gap-y-[2px] sm:grid-cols-[minmax(0,1fr)_auto]">
               <button
-                className="flex w-full items-center gap-3 p-4 text-left hover:bg-muted/30 transition-colors"
+                type="button"
+                className="flex min-h-[52px] min-w-0 items-start gap-[10px] rounded-[var(--radius-cap)] py-[10px] text-left transition-colors duration-150 hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-expanded={isExpanded}
+                aria-controls={isExpanded ? detailId : undefined}
                 onClick={() => handleToggle(stage)}
               >
-                {isExpanded ? (
-                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
-                ) : (
-                  <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
-                )}
-                <Code className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <span className="text-sm font-medium">{stage.stage}</span>
-                <Badge variant="outline" className="text-[0.6rem]">
-                  {t(`teams.roles.${stage.role}`, { defaultValue: stage.role })}
-                </Badge>
+                <ChevronRight
+                  aria-hidden
+                  className={cn(
+                    "mt-[2px] size-[16px] shrink-0 text-ink-2 motion-safe:transition-transform motion-safe:duration-150",
+                    isExpanded && "rotate-90",
+                  )}
+                />
+                <span className="flex min-w-0 flex-col gap-[2px]">
+                  <span className="text-row font-semibold text-foreground">{stage.stage}</span>
+                  {description ? (
+                    <span className="text-small text-ink-2">{description}</span>
+                  ) : null}
+                </span>
+              </button>
+
+              <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[4px] pb-[10px] pl-[26px] text-small sm:justify-end sm:pb-0 sm:pl-0">
+                <span className="text-ink-2">
+                  <RoleName role={stage.role} />
+                </span>
                 <RichTooltip i18nKey="prompts.stageList" side="top">
                   {override ? (
-                    <Badge variant="default" className="text-[0.6rem]">
-                      {t("prompts.custom")} v{override.version}
-                    </Badge>
+                    <span className="font-semibold text-foreground">
+                      {t("prompts.custom")}{" "}
+                      <Figure className="text-figure">
+                        {t("prompts.versionNumber", { version: override.version })}
+                      </Figure>
+                    </span>
                   ) : (
-                    <Badge variant="secondary" className="text-[0.6rem]">
-                      {t("prompts.default")}
-                    </Badge>
+                    <span className="text-ink-2">{t("prompts.default")}</span>
                   )}
                 </RichTooltip>
                 {wiring.wired ? (
@@ -223,9 +242,7 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
                       })}
                       data-testid={`prompt-wired-${stage.slug}`}
                     >
-                      <Badge variant="success" className="text-[0.6rem]">
-                        {t("prompts.wiredInto.badge")}
-                      </Badge>
+                      <StatusLabel kind="done">{t("prompts.wiredInto.badge")}</StatusLabel>
                     </span>
                   </RichTooltip>
                 ) : (
@@ -234,193 +251,203 @@ export function RolePromptsPanel({ slug, role }: RolePromptsPanelProps) {
                       title={t("prompts.orphan.tooltip")}
                       data-testid={`prompt-orphan-${stage.slug}`}
                     >
-                      <Badge variant="destructive" className="text-[0.6rem]">
-                        {t("prompts.orphan.badge")}
-                      </Badge>
+                      <StatusLabel kind="idle">{t("prompts.orphan.badge")}</StatusLabel>
                     </span>
                   </RichTooltip>
                 )}
-                <span className="ml-auto text-xs text-muted-foreground hidden sm:block">
-                  {description}
-                </span>
-              </button>
+              </div>
+            </div>
 
-              {/* Expanded content */}
-              {isExpanded && (
-                <div className="border-t px-4 pb-4 pt-3 space-y-3">
-                  {/* Description on mobile */}
-                  <p className="text-xs text-muted-foreground sm:hidden">
-                    {description}
-                  </p>
-
-                  {/* Template variables */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <RichTooltip i18nKey="prompts.templateVariables" side="top">
-                      <span className="text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
-                        {t("prompts.variables")}:
-                      </span>
-                    </RichTooltip>
-                    {stage.template_variables.map((v) => (
-                      <code
+            {isExpanded && (
+              <div id={detailId} className="flex flex-col gap-[14px] pb-[18px] pl-[26px]">
+                <div className="flex flex-wrap items-center gap-[6px]">
+                  <RichTooltip i18nKey="prompts.templateVariables" side="top">
+                    <span className={FIELD_LABEL_TYPE}>{t("prompts.variables")}</span>
+                  </RichTooltip>
+                  {stage.template_variables.map((v) =>
+                    isEditing ? (
+                      <button
                         key={v}
-                        className="rounded bg-muted px-1.5 py-0.5 text-[0.6rem] font-mono cursor-pointer hover:bg-primary/10"
-                        onClick={() => {
-                          if (isEditing) {
-                            setEditContent((prev) => prev + `{{.${v}}}`);
-                          }
-                        }}
+                        type="button"
+                        className={INSERT_CHIP}
+                        onClick={() => setEditContent((prev) => prev + `{{.${v}}}`)}
                       >
+                        <span className="sr-only">{t("prompts.insert")} </span>
+                        <code>
+                          {"{{."}
+                          {v}
+                          {"}}"}
+                        </code>
+                      </button>
+                    ) : (
+                      <code key={v} className={TOKEN_CHIP}>
                         {"{{."}
                         {v}
                         {"}}"}
                       </code>
-                    ))}
-                  </div>
+                    ),
+                  )}
+                </div>
 
-                  {/* Context sources — declared on this stage's pipeline
-                      config; insert the index form, not {{.Var}}. */}
-                  {declaredAliases.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <RichTooltip i18nKey="prompts.contextSources" side="top">
-                        <span className="text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
-                          {t("prompts.contextSourcesLabel")}:
+                {/* Context sources — declared on this stage's pipeline config;
+                    insert the index form, not {{.Var}}. Used or not reads by
+                    the lamp's shape and in words, not by hue alone. */}
+                {declaredAliases.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-[6px]">
+                    <RichTooltip i18nKey="prompts.contextSources" side="top">
+                      <span className={FIELD_LABEL_TYPE}>{t("prompts.contextSourcesLabel")}</span>
+                    </RichTooltip>
+                    {declaredAliases.map((alias) => {
+                      const referenced = lintContent.includes(`"${alias}"`);
+                      const content = (
+                        <>
+                          <Lamp kind={referenced ? "done" : "waiting"} />
+                          <code>{alias}</code>
+                          <span className="sr-only">
+                            {", "}
+                            {referenced ? t("prompts.contextSourceUsed") : t("prompts.contextSourceUnused")}
+                          </span>
+                        </>
+                      );
+                      return isEditing ? (
+                        <button
+                          key={alias}
+                          type="button"
+                          title={CONTEXT_SOURCE_SNIPPET(alias)}
+                          data-testid={`context-source-chip-${alias}`}
+                          className={INSERT_CHIP}
+                          onClick={() =>
+                            setEditContent((prev) => prev + CONTEXT_SOURCE_SNIPPET(alias))
+                          }
+                        >
+                          <span className="sr-only">{t("prompts.insert")} </span>
+                          {content}
+                        </button>
+                      ) : (
+                        <span
+                          key={alias}
+                          title={CONTEXT_SOURCE_SNIPPET(alias)}
+                          data-testid={`context-source-chip-${alias}`}
+                          className={TOKEN_CHIP}
+                        >
+                          {content}
                         </span>
-                      </RichTooltip>
-                      {declaredAliases.map((alias) => {
-                        const referenced = lintContent.includes(`"${alias}"`);
-                        return (
-                          <code
-                            key={alias}
-                            title={CONTEXT_SOURCE_SNIPPET(alias)}
-                            data-testid={`context-source-chip-${alias}`}
-                            className={`rounded px-1.5 py-0.5 text-[0.6rem] font-mono cursor-pointer ${
-                              referenced
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400"
-                                : "bg-amber-500/15 text-amber-700 dark:text-amber-400 hover:bg-amber-500/25"
-                            }`}
-                            onClick={() => {
-                              if (isEditing) {
-                                setEditContent(
-                                  (prev) => prev + CONTEXT_SOURCE_SNIPPET(alias),
-                                );
-                              }
-                            }}
-                          >
-                            {alias}
-                          </code>
-                        );
-                      })}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </div>
+                )}
 
-                  {/* Live wiring warnings (amber, non-blocking) */}
-                  {wiringWarnings.length > 0 && (
-                    <div
-                      role="status"
-                      data-testid={`context-source-warnings-${stage.slug}`}
-                      className="rounded-md border border-amber-500/40 bg-amber-500/10 p-2 text-[0.7rem] text-amber-700 dark:text-amber-400"
-                    >
-                      <ul className="space-y-1">
-                        {wiringWarnings.map((w, i) => (
-                          <li key={`${w.code}-${i}`}>{w.message}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+                {/* Live wiring warnings (waiting on the person, non-blocking) */}
+                {wiringWarnings.length > 0 && (
+                  <div role="status" data-testid={`context-source-warnings-${stage.slug}`}>
+                    <ul role="list" className="flex flex-col gap-[4px] text-small text-ink-2">
+                      {wiringWarnings.map((w, i) => (
+                        <li key={`${w.code}-${i}`} className="flex items-start gap-[8px]">
+                          <Lamp kind="waiting" className="mt-[4px]" />
+                          <span>{w.message}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-                  {/* Content area */}
-                  {override && !isEditing ? (
-                    /* Show existing override content read-only */
-                    <div className="space-y-2">
-                      <pre className="rounded-lg bg-muted/50 border p-3 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto">
-                        {override.content}
-                      </pre>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleStartEdit(stage)}
-                        >
-                          {t("common.edit")}
-                        </Button>
-                        <ExportButton
-                          endpoint={`/workspaces/${slug}/prompt-configs/${override.id}/export`}
-                          defaultFilename={`${override.slug}.valaris.prompt_config.json`}
-                          entityLabel={t("export.entity.promptConfig")}
-                        />
-                        <RichTooltip i18nKey="prompts.resetButton" side="top">
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            onClick={() => handleReset(stage.slug)}
-                            disabled={deleteConfig.isPending}
-                            className="text-muted-foreground"
-                          >
-                            <RotateCcw className="mr-1.5 h-3 w-3" />
-                            {t("prompts.resetToDefault")}
-                          </Button>
-                        </RichTooltip>
-                      </div>
-                    </div>
-                  ) : !override && !isEditing ? (
-                    /* No override — show default content + create button */
-                    <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground">
-                        {t("prompts.noOverrideHint")}
-                      </p>
-                      <pre className="rounded-lg bg-muted/50 border p-3 text-xs font-mono whitespace-pre-wrap overflow-x-auto max-h-64 overflow-y-auto">
-                        {stage.default_content}
-                      </pre>
-                      <RichTooltip i18nKey="prompts.createOverride" side="top">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleStartEdit(stage)}
-                        >
-                          {t("prompts.createOverride")}
-                        </Button>
-                      </RichTooltip>
-                    </div>
-                  ) : (
-                    /* Editing mode — textarea */
-                    <div className="space-y-2">
-                      <RichTooltip i18nKey="prompts.editor" side="top">
-                        <Textarea
-                          value={editContent}
-                          onChange={(e) => setEditContent(e.target.value)}
-                          rows={12}
-                          className="min-h-[200px] font-mono text-sm"
-                          placeholder={t("prompts.contentPlaceholder")}
-                          autoFocus
-                        />
-                      </RichTooltip>
-                      <CompletionContextWarning slug={slug} sourceKind={override ? "prompt" : "configuration"} sourceId={override?.id} />
-                      <div className="flex gap-2">
-                        <RichTooltip i18nKey="prompts.saveButton" side="top">
-                          <Button
-                            size="sm"
-                            onClick={() => handleSave(stage)}
-                            disabled={saving || !editContent.trim()}
-                          >
-                            {saving ? t("agents.saving") : t("common.save")}
-                          </Button>
-                        </RichTooltip>
+                {override && !isEditing ? (
+                  <div className="flex flex-col gap-[10px]">
+                    <PromptReading stage={stage.stage} content={override.content} />
+                    <div className="flex flex-wrap gap-[8px]">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStartEdit(stage)}
+                      >
+                        {t("common.edit")}
+                      </Button>
+                      <ExportButton
+                        endpoint={`/workspaces/${slug}/prompt-configs/${override.id}/export`}
+                        defaultFilename={`${override.slug}.valaris.prompt_config.json`}
+                        entityLabel={t("export.entity.promptConfig")}
+                      />
+                      <RichTooltip i18nKey="prompts.resetButton" side="top">
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => setEditingSlug(null)}
+                          onClick={() => handleReset(stage.slug)}
+                          disabled={deleteConfig.isPending}
                         >
-                          {t("common.cancel")}
+                          <RotateCcw aria-hidden />
+                          {t("prompts.resetToDefault")}
                         </Button>
-                      </div>
+                      </RichTooltip>
                     </div>
-                  )}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                  </div>
+                ) : !override && !isEditing ? (
+                  <div className="flex flex-col gap-[10px]">
+                    <p className="text-small text-ink-2">{t("prompts.noOverrideHint")}</p>
+                    <PromptReading stage={stage.stage} content={stage.default_content} />
+                    <RichTooltip i18nKey="prompts.createOverride" side="top">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleStartEdit(stage)}
+                      >
+                        {t("prompts.createOverride")}
+                      </Button>
+                    </RichTooltip>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-[10px]">
+                    <RichTooltip i18nKey="prompts.editor" side="top">
+                      <Textarea
+                        value={editContent}
+                        onChange={(e) => setEditContent(e.target.value)}
+                        rows={12}
+                        className="min-h-[200px] font-mono text-[13px] leading-[20px]"
+                        placeholder={t("prompts.contentPlaceholder")}
+                        autoFocus
+                      />
+                    </RichTooltip>
+                    <CompletionContextWarning slug={slug} sourceKind={override ? "prompt" : "configuration"} sourceId={override?.id} />
+                    <div className="flex flex-wrap gap-[8px]">
+                      <RichTooltip i18nKey="prompts.saveButton" side="top">
+                        <Button
+                          size="sm"
+                          onClick={() => handleSave(stage)}
+                          disabled={saving || !editContent.trim()}
+                        >
+                          {saving ? t("agents.saving") : t("common.save")}
+                        </Button>
+                      </RichTooltip>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingSlug(null)}
+                      >
+                        {t("common.cancel")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </li>
         );
       })}
+    </RowList>
+  );
+}
+
+// The prompt as written, on the reading page. Long prompts scroll inside it, so
+// the region takes focus and a name, which keeps it scrollable from the keyboard.
+function PromptReading({ stage, content }: { stage: string; content: string }) {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label={t("prompts.promptTextLabel", { stage })}
+      className="max-h-[28rem] overflow-y-auto rounded-[var(--radius-cap)] border border-paper-rule bg-paper px-[20px] py-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <PromptText content={content} />
     </div>
   );
 }

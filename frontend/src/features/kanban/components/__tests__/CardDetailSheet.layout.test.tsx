@@ -102,15 +102,17 @@ describe("CardDetailSheet — single pinned footer action bar", () => {
   it("keeps a single Save action alongside its saved state", async () => {
     renderSheet();
     expect(saveButtons()).toHaveLength(1);
-    expect(await screen.findByText("Saved")).toBeVisible();
+    // Untouched in this sheet, the foot states the card's last update (long ago here), never "Saved".
+    expect(await screen.findByText(/^Updated /)).toBeVisible();
+    expect(screen.queryByText(/^Saved/)).toBeNull();
   });
 
-  it("hides the self-explanatory 'Edit card' heading (kept sr-only as the name)", () => {
+  it("names the dialog after the card in a heading kept for screen readers only", () => {
     renderSheet();
-    // The heading survives only for screen readers — never as a visible band.
+    // The visible title is the editable field; the heading survives only as the dialog's name.
     // Match by text + selector: the GSAP enter animation leaves the sheet
     // visibility:hidden, which zeroes getByRole's computed accessible name.
-    const heading = screen.getByText(/edit card/i, { selector: "h2" });
+    const heading = screen.getByText("Build the thing", { selector: "h2" });
     expect(heading.className).toContain("sr-only");
   });
 
@@ -132,18 +134,19 @@ describe("CardDetailSheet — single pinned footer action bar", () => {
     expect(title).toHaveValue("Build the thing now");
   });
 
-  it("opens properties and focuses participants from the unassigned owner", async () => {
+  it("focuses the people from the unassigned owner, one click from adding someone", async () => {
     const user = userEvent.setup();
     renderSheet();
     await user.click(await screen.findByRole("button", { name: /no primary owner/i }));
-    expect(screen.getByRole("group", { name: "Participants" })).toHaveFocus();
-    expect(screen.getByLabelText("Priority")).toBeVisible();
+    const people = screen.getByRole("group", { name: "Participants" });
+    expect(people).toHaveFocus();
+    expect(within(people).getByRole("button", { name: "Add a participant" })).toBeVisible();
   });
 
   it("puts a blocker jump on the upstream dependencies heading", async () => {
     const user = userEvent.setup();
     renderSheet(undefined, { ...makeCard(), dependency_status: "blocked" });
-    await user.click(await screen.findByRole("button", { name: "View blocking dependencies" }));
+    await user.click(await screen.findByRole("button", { name: "View blockers" }));
     expect(screen.getByRole("tab", { name: "Related" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("heading", { name: /depends on/i })).toHaveFocus();
   });
@@ -234,7 +237,7 @@ describe("CardDetailSheet — column change persistence", () => {
 
     // Open the column Select (its trigger carries the id ending in "-column")
     // and pick the other column.
-    await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+    await user.click(await screen.findByRole("button", { name: "Edit properties" }));
     const triggers = document.querySelectorAll<HTMLButtonElement>(
       'button[id$="-column"]',
     );

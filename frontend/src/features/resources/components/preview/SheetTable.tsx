@@ -20,13 +20,13 @@ export function SheetTable({ rows }: SheetTableProps) {
 
   return (
     <div className="max-h-[70vh] overflow-auto rounded border border-border/50">
-      <table className="w-full border-collapse text-sm">
-        <thead className="sticky top-0 bg-muted/80 backdrop-blur">
+      <table className="w-full border-collapse text-body">
+        <thead className="sticky top-0 bg-surface-1">
           <tr>
             {header?.map((cell, i) => (
               <th
                 key={i}
-                className="border-b border-border/60 px-3 py-2 text-left font-semibold"
+                className="border-b border-control px-3 py-2 text-left text-[12.5px] font-bold text-ink-2"
               >
                 {cell}
               </th>
@@ -35,11 +35,11 @@ export function SheetTable({ rows }: SheetTableProps) {
         </thead>
         <tbody>
           {visible.map((r, ri) => (
-            <tr key={ri} className="odd:bg-muted/20">
+            <tr key={ri}>
               {r.map((cell, ci) => (
                 <td
                   key={ci}
-                  className="border-b border-border/40 px-3 py-1.5 align-top"
+                  className="border-b border-border px-3 py-1.5 align-top"
                 >
                   {cell}
                 </td>
