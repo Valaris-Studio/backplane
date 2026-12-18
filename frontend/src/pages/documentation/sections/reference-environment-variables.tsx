@@ -378,6 +378,20 @@ export function ReferenceEnvironmentVariables() {
               </td>
             </tr>
             <tr className="border-b border-border align-top">
+              <td className="py-3 pr-4"><code>MCP_RECOMMENDED_VERSION</code></td>
+              <td className="py-3 pr-4">(empty)</td>
+              <td className="py-3 pr-4">
+                The backplane-mcp version this instance recommends to people&apos;s
+                own MCP servers and writes in the connection wizard. Empty
+                recommends the version this platform release was qualified
+                with. A release such as{" "}<code>0.10.5</code>{" "}recommends
+                that version instead, and{" "}<code>off</code>{" "}recommends none:
+                no update notices, and the connection wizard writes the package
+                without a version. A value that is not a release also turns
+                recommendations off, and the backend logs a warning.
+              </td>
+            </tr>
+            <tr className="border-b border-border align-top">
               <td className="py-3 pr-4">
                 <code>API_URL</code>
               </td>

@@ -116,6 +116,28 @@ export function GettingStartedInstallingTheMcpServer() {
         the key if it is copied into logs or shared material.
       </ImportantNote>
 
+      <h2 id="definition-precedence">When two definitions share a server name</h2>
+      <p>
+        An MCP client launches one server per name. When two definitions share
+        a name, for example a project .mcp.json and an entry added with claude
+        mcp add, only one of them runs. In Claude Code, a local-scope entry
+        added with claude mcp add wins over the project&apos;s .mcp.json.
+      </p>
+      <CodeExample language="bash" title="Show the definition in use">
+        {`claude mcp get valaris
+codex mcp get valaris`}
+      </CodeExample>
+      <p>
+        Each command shows the definition and environment that client actually
+        uses: the first for Claude Code, the second for Codex. A server process
+        also keeps the environment it started with until it is restarted. So
+        when a configuration file asks for more toolsets than get_server_info
+        reports under toolsets.startup, the server was launched from another
+        definition or before the edit, not from that file. Change the
+        definition in use, then restart the server and start a new agent
+        session.
+      </p>
+
       <h2 id="verify">Verify the connection</h2>
       <p>
         Restart the MCP server/connection after changing startup configuration,
@@ -185,6 +207,54 @@ list_executions(workspace_slug="your-workspace", limit=1)`}
         </li>
       </ul>
       <p><a href="../documentation/mcp-toolsets#discovery">Catalog recovery and remote operator setup</a></p>
+
+      <h2 id="updates">Keep backplane-mcp up to date</h2>
+      <p>
+        Backplane recommends one backplane-mcp version: the newest published
+        release this Backplane was qualified with. uvx keeps running the
+        version it cached first, so pin the version in the definition that
+        launches the server. The connection wizard writes the recommended
+        version this way.
+      </p>
+      <CodeExample language="json" title="Pin a version">
+        {`"args": ["backplane-mcp==<version>"]`}
+      </CodeExample>
+      <p>
+        From 0.10.5, backplane-mcp sends its version with every request, so
+        Backplane knows which version runs behind each API key. Nothing updates
+        on its own: Backplane tells you and your agent, and you choose when to
+        update. When the server behind one of your personal keys is older than
+        the recommended version:
+      </p>
+      <ul>
+        <li>
+          API Keys, in the account menu, shows the version next to the key,
+          marked Update available, with a Copy message for your agent button.
+          Paste that message into your agent. It sets the recommended version
+          in the definition that launches the server and leaves environment
+          variables, toolsets and allowlists as they are. The update state
+          shows only when the key&apos;s server reported in the last 30 days.
+        </li>
+        <li>
+          You get one notification per key and recommended version. It opens
+          your API Keys.
+        </li>
+        <li>
+          whoami returns an mcp_update block. Once per session, one tool result
+          carries an extra line that starts with [Backplane MCP update].
+        </li>
+        <li>
+          get_server_info reports update with the status available, current or
+          unknown.
+        </li>
+      </ul>
+      <p>
+        After the change, restart or reconnect the MCP server and start a new
+        session. get_server_info then shows the new version. A server older
+        than 0.10.5 cannot report its version, so API Keys says the server is
+        older than 0.10.5. Runner keys and keys created by Companion get no
+        notice: the runner and Companion choose the version they launch.
+      </p>
 
       <h2 id="pickup">Pick up an existing card</h2>
       <p>

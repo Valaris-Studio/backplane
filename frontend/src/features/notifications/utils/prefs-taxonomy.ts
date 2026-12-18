@@ -17,6 +17,7 @@ export const CATEGORY_ORDER: NotificationCategory[] = [
   "approval_requested",
   "approval_decided",
   "workspace_member",
+  "mcp_update_available",
   "board_run_finished",
   "card_created",
   "resource_note_shared",

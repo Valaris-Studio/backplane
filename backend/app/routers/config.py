@@ -12,7 +12,9 @@ from fastapi import APIRouter, Depends
 
 from app.core.auth import get_current_user
 from app.models.user import User
+from app.schemas.mcp_release import McpServerRecommendation
 from app.services.agents.lifecycle_kinds import KIND_DOCS, LIFECYCLE_KINDS
+from app.services.mcp_release import recommended_version
 
 router = APIRouter(prefix="/api/config", tags=["config"])
 
@@ -29,3 +31,12 @@ async def list_lifecycle_kinds(
     authoritative on both.
     """
     return {"kinds": LIFECYCLE_KINDS, "docs": KIND_DOCS}
+
+
+@router.get("/mcp-server", response_model=McpServerRecommendation)
+async def get_mcp_server_recommendation(
+    _current_user: User = Depends(get_current_user),
+):
+    """The backplane-mcp version the connection wizard pins; null when this
+    instance recommends none (the wizard then keeps the unpinned command)."""
+    return McpServerRecommendation(recommended_version=recommended_version())

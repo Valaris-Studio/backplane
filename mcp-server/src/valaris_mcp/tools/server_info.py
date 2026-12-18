@@ -19,20 +19,27 @@ from valaris_mcp.catalog import (
 )
 from valaris_mcp.errors import handle_api_errors
 from valaris_mcp.hand import HandState, listed_layer
-from valaris_mcp.server import AppContext, mcp, server_version
+from valaris_mcp.server import PROCESS_STARTED_AT, AppContext, mcp, server_version
 from valaris_mcp.toolsets import ALL, DEFAULT, DEFAULT_TOOLSET_IDS, TOOLSETS_ENV, toolset_catalog
 
 logger = logging.getLogger(__name__)
 
 # Rough tokenizer-agnostic heuristic for the listing census.
 _BYTES_PER_TOKEN = 4
+# The first call of a session starts the update check; this one may wait that long for it.
+UPDATE_REPORT_WAIT_SECONDS = 2.0
 
 _TOOLSETS_HINT = (
     "Call enable_toolsets(toolset_ids=[...]) to widen this session's hand at runtime "
     f"(`{ALL}`, `{DEFAULT}`, or any id under toolsets.available); {TOOLSETS_ENV} in the "
     "server env only picks the initial hand. Notification delivery does not confirm "
     "client discovery; if tools remain missing, use enable_toolsets.restart_env "
-    "in the MCP server startup configuration, restart it and start a new agent session."
+    "in the MCP server startup configuration, restart it and start a new agent session. "
+    "If a configuration file asks for more toolsets than toolsets.startup.value shows, "
+    "this process was not launched from that file (another definition with the same "
+    "server name takes precedence, for example a Claude Code local-scope entry: "
+    "`claude mcp get <name>` shows the one in use) or it started before the edit; "
+    "fix the definition in use and restart."
 )
 _ALLOWLIST_IS_THE_HAND_HINT = (
     f"{ALLOWLIST_ENV} is set and {TOOLSETS_ENV} is not, so every toolset is loaded "
@@ -55,7 +62,10 @@ _NOTHING_ADDED_HINT = (
 _CLIENT_CATALOG_HINT = (
     "Notification delivery does not confirm client catalog refresh. If the added tools "
     "are still absent, apply restart_env to the MCP SERVER startup configuration, "
-    "restart the MCP server/connection, then start a new agent session. For remote HTTP, "
+    "restart the MCP server/connection, then start a new agent session. Put restart_env in "
+    "the definition that launches this server: when two definitions have the same server name, "
+    "one takes precedence (for example a Claude Code local-scope entry; "
+    "`claude mcp get <name>` shows the one in use). For remote HTTP, "
     "the server operator must apply that environment; client env cannot change it. "
     "Keep VALARIS_MCP_ALLOWLIST unchanged. Restarting without updating startup toolsets "
     "loses this session's widening."
@@ -100,6 +110,7 @@ async def get_server_info(ctx: Context = None) -> str:
 
     info: dict = {
         "version": server_version(),
+        "process_started_at": PROCESS_STARTED_AT.isoformat(timespec="seconds"),
         "invocation_tracking": app.recorder.health(),
         "tools": tools,
         "tool_count": len(tools),
@@ -116,6 +127,7 @@ async def get_server_info(ctx: Context = None) -> str:
                 for entry in toolset_catalog()
             ],
             "hint": widen_hint,
+            "startup": app.startup_toolsets.report(),
         },
         "listing_bytes": listing_bytes,
         "listing_tokens_estimate": round(listing_bytes / _BYTES_PER_TOKEN),
@@ -153,6 +165,9 @@ async def get_server_info(ctx: Context = None) -> str:
         info["backend"] = {"reachable": True, "status": health}
     except httpx.HTTPError as e:
         info["backend"] = {"reachable": False, "error": str(e)}
+
+    # Last, so a check this call started has had the /health round trip to finish.
+    info["update"] = await app.update_check.report(wait=UPDATE_REPORT_WAIT_SECONDS)
 
     return json.dumps(info, indent=2, default=str)
 

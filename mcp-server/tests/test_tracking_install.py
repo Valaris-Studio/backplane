@@ -30,7 +30,8 @@ pytestmark = pytest.mark.anyio
 
 TRACKING_SENTINEL = "_valaris_tracking_installed"
 HAND_SENTINEL = "_valaris_hand_installed"
-MANAGER_PATCHED_NAMES = ("call_tool", "list_tools", TRACKING_SENTINEL, HAND_SENTINEL)
+UPDATE_NOTICE_SENTINEL = "_valaris_update_notice_installed"
+MANAGER_PATCHED_NAMES = ("call_tool", "list_tools", TRACKING_SENTINEL, HAND_SENTINEL, UPDATE_NOTICE_SENTINEL)
 
 
 class _FakeToolManager:

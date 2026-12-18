@@ -322,6 +322,15 @@
     "noKeys": "Sin claves API",
     "revokeKey": "Revocar",
     "revokeConfirm": "Revocar esta clave?",
+    "apiKeyMcp": {
+      "serverVersion": "Servidor MCP {{version}}",
+      "serverVersionUnreported": "Servidor MCP anterior a la 0.10.5",
+      "serverVersionUnknown": "Servidor MCP, versión desconocida",
+      "updateAvailable": "Actualización disponible",
+      "recommends": "Backplane recomienda la {{version}}.",
+      "copyMessage": "Copiar mensaje para tu agente",
+      "messageCopied": "Mensaje copiado."
+    },
     "mcpConnections": {
       "title": "Agentes conectados",
       "description": "Agentes que conectaste a Backplane mediante el MCP remoto. Cada uno accede solo a los tableros que elegiste. Cambia a qué puede acceder un agente o revócalo.",
@@ -8524,6 +8533,7 @@
     "settings": {
       "deleteApiKey": "Eliminar clave de API",
       "copyApiKey": "Copiar clave de API",
+      "copyMcpUpdateMessage": "Copiar mensaje para tu agente: {{key}}",
       "mcpConnections": {
         "list": "Agentes conectados",
         "edit": "Editar acceso de {{agent}}",
@@ -9055,6 +9065,11 @@
       "resource_note_shared": {
         "title": "Nuevo {{entity}} compartido",
         "body": "{{actor}} compartió {{entity}} en {{workspace}}."
+      },
+      "mcp_update_available": {
+        "title": "Actualiza el MCP",
+        "body": "Backplane recomienda la {{recommended_version}}. La clave '{{key_name}}' usa la {{running_version}}.",
+        "bodyUnreported": "Backplane recomienda la {{recommended_version}}. La clave '{{key_name}}' usa un servidor anterior a la 0.10.5."
       }
     },
     "decision": {
@@ -9101,7 +9116,8 @@
         "board_run_finished": "Termina una ejecución",
         "card_created": "Nuevas tarjetas creadas",
         "workspace_member": "Cambia mi membresía",
-        "resource_note_shared": "Notas y recursos compartidos"
+        "resource_note_shared": "Notas y recursos compartidos",
+        "mcp_update_available": "Actualizaciones del servidor MCP"
       },
       "saving": "Guardando…",
       "saved": "Guardado",

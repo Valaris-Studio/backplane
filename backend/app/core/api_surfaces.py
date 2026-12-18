@@ -51,6 +51,7 @@ _RULES: tuple[tuple[str | None, str, str], ...] = (
     (None, "/api/oauth/github", "internal"),
     (None, "/api/workspaces/{slug}/oauth/github", "internal"),
     (None, "/api/config/lifecycle-kinds", "internal"),
+    (None, "/api/config/mcp-server", "internal"),
     (None, "/api/workspaces/{slug}/role-labels", "internal"),
     (None, "/api/workspaces/{slug}/alerts", "internal"),
     (None, "/api/workspaces/{slug}/cost-breaker", "internal"),

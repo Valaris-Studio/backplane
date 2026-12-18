@@ -575,37 +575,44 @@ def test_prompt_decompose_card_chains_children_and_ui_marker():
 
 
 def test_server_version_prefers_backplane_dist(monkeypatch):
-    import valaris_mcp.server as server_mod
+    import valaris_mcp.version as version_mod
 
     def fake_pkg_version(dist):
         if dist == "backplane-mcp":
             return "9.9.9"
-        raise server_mod.PackageNotFoundError(dist)
+        raise version_mod.PackageNotFoundError(dist)
 
-    monkeypatch.setattr(server_mod, "_pkg_version", fake_pkg_version)
-    assert server_mod.server_version() == "9.9.9"
+    monkeypatch.setattr(version_mod, "_pkg_version", fake_pkg_version)
+    assert version_mod.server_version() == "9.9.9"
 
 
 def test_server_version_falls_back_to_legacy_dist(monkeypatch):
-    import valaris_mcp.server as server_mod
+    import valaris_mcp.version as version_mod
 
     def fake_pkg_version(dist):
         if dist == "valaris-mcp":
             return "1.2.3"
-        raise server_mod.PackageNotFoundError(dist)
+        raise version_mod.PackageNotFoundError(dist)
 
-    monkeypatch.setattr(server_mod, "_pkg_version", fake_pkg_version)
-    assert server_mod.server_version() == "1.2.3"
+    monkeypatch.setattr(version_mod, "_pkg_version", fake_pkg_version)
+    assert version_mod.server_version() == "1.2.3"
 
 
 def test_server_version_unknown_without_any_dist(monkeypatch):
-    import valaris_mcp.server as server_mod
+    import valaris_mcp.version as version_mod
 
     def fake_pkg_version(dist):
-        raise server_mod.PackageNotFoundError(dist)
+        raise version_mod.PackageNotFoundError(dist)
 
-    monkeypatch.setattr(server_mod, "_pkg_version", fake_pkg_version)
-    assert server_mod.server_version() == "unknown"
+    monkeypatch.setattr(version_mod, "_pkg_version", fake_pkg_version)
+    assert version_mod.server_version() == "unknown"
+
+
+def test_server_version_stays_importable_from_the_server_module():
+    import valaris_mcp.server as server_mod
+    import valaris_mcp.version as version_mod
+
+    assert server_mod.server_version is version_mod.server_version
 
 
 def test_initialize_handshake_advertises_backplane_version_not_sdk():

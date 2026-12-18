@@ -37,6 +37,9 @@ CATEGORY_DEFAULTS: dict[str, dict[str, bool]] = {
     "card_created": {WATCHING: False, EVERYTHING: False},
     "workspace_member": {WATCHING: True, EVERYTHING: False},
     "resource_note_shared": {WATCHING: False, EVERYTHING: False},
+    # Addressed to the key's owner alone, at most once per key per recommended
+    # version, so it is on whatever the relevance scope.
+    "mcp_update_available": {WATCHING: True, EVERYTHING: True},
 }
 
 

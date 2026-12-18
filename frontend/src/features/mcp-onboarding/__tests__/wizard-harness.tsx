@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { QueryClient } from "@tanstack/react-query";
 import { renderWithProviders } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import type { ApiKey } from "@/types/api-key";
@@ -48,6 +49,14 @@ export function mockApiKeys(keys: ApiKey[]) {
   server.use(http.get("/api/me/api-keys", () => HttpResponse.json(keys)));
 }
 
+export function mockRecommendedMcpVersion(recommendedVersion: string | null) {
+  server.use(
+    http.get("/api/config/mcp-server", () =>
+      HttpResponse.json({ recommended_version: recommendedVersion }),
+    ),
+  );
+}
+
 export function mockCreateApiKey(rawKey = "vlr_secret_minted_key") {
   server.use(
     http.post("/api/me/api-keys", async ({ request }) => {
@@ -60,8 +69,19 @@ export function mockCreateApiKey(rawKey = "vlr_secret_minted_key") {
   );
 }
 
-export function renderWizard(onOpenChange: (open: boolean) => void = () => {}) {
+// For tests that must wait on a query's state, not on what it renders.
+export function wizardQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 }, mutations: { retry: false } },
+  });
+}
+
+export function renderWizard(
+  onOpenChange: (open: boolean) => void = () => {},
+  queryClient?: QueryClient,
+) {
   return renderWithProviders(
     <McpConnectionWizard open onOpenChange={onOpenChange} />,
+    { queryClient },
   );
 }

@@ -22,6 +22,7 @@ import { StepPositioning } from "./components/StepPositioning";
 import { StepKey, type SelectedKey } from "./components/StepKey";
 import { DEFAULT_HANDOFF_INTENT, type ConnectionPreset } from "./agent-handoff";
 import { StepConnect } from "./components/StepConnect";
+import { useRecommendedMcpVersion } from "./api/use-recommended-mcp-version";
 import { StepVerify } from "./components/StepVerify";
 import { RemoteConnectionWizard } from "./RemoteConnectionWizard";
 
@@ -61,6 +62,9 @@ function LocalConnectionWizard({
 }: McpConnectionWizardProps & { pathDecided: boolean }) {
   const { t } = useTranslation();
   const { data: keys, isLoading } = useApiKeys();
+  // Asked for on open, so it has usually landed before the connect step; the
+  // Dashboard mounts this wizard closed and must not pay for the request.
+  const recommendedMcpVersion = useRecommendedMcpVersion({ enabled: open });
   const [step, setStep] = useState<Step | null>(null);
   const [intent, setIntent] = useState<ConnectionPreset>(DEFAULT_HANDOFF_INTENT);
   const [selected, setSelected] = useState<SelectedKey | null>(null);
@@ -158,6 +162,7 @@ function LocalConnectionWizard({
                 <StepConnect
                   origin={window.location.origin}
                   apiKey={selected?.rawKey ?? null}
+                  recommendedVersion={recommendedMcpVersion}
                   intent={intent}
                   onIntentChange={setIntent}
                   onNext={() => go(1)}

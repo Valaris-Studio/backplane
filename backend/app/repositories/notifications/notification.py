@@ -72,6 +72,41 @@ class NotificationRepository(BaseRepository[Notification]):
         assert row is not None  # the row exists post-insert (inserted or conflicted)
         return row
 
+    async def insert_if_absent(self, **kwargs) -> Notification | None:
+        """Like `create`, but returns the row only when THIS call inserted it,
+        so a producer can skip the live push for a duplicate."""
+        stmt = self.build_upsert_stmt(
+            dialect_name=self.db.bind.dialect.name, **kwargs
+        ).returning(Notification.id)
+        inserted_id = await self.db.scalar(stmt)
+        if inserted_id is None:
+            return None
+        return await self.db.get(Notification, inserted_id)
+
+    async def mark_superseded_read(
+        self,
+        recipient_user_id: uuid.UUID,
+        category: str,
+        entity_id: uuid.UUID,
+        newest_id: uuid.UUID,
+    ) -> None:
+        await self.db.execute(
+            update(Notification)
+            .where(
+                Notification.recipient_user_id == recipient_user_id,
+                Notification.category == category,
+                Notification.entity_id == entity_id,
+                Notification.id != newest_id,
+                Notification.read_at.is_(None),
+            )
+            .values(read_at=utcnow())
+        )
+
+    async def find_by_dedupe(
+        self, recipient_user_id: uuid.UUID, dedupe_key: str
+    ) -> Notification | None:
+        return await self._get_by_dedupe(recipient_user_id, dedupe_key)
+
     async def _get_by_dedupe(
         self, recipient_user_id: uuid.UUID, dedupe_key: str
     ) -> Notification | None:

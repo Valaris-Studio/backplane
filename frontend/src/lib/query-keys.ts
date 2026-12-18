@@ -393,6 +393,7 @@ export const mergeQueueKeys = {
 
 export const platformConfigKeys = {
   lifecycleKinds: () => ["config", "lifecycle-kinds"] as const,
+  mcpServer: () => ["config", "mcp-server"] as const,
 };
 
 export const apiKeyKeys = {

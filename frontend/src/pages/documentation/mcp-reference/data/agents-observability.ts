@@ -723,6 +723,7 @@ export const AGENTS_OBSERVABILITY_TOOL_DOCS: ToolDoc[] = [
     params: [],
     gotchas: [
       "This is the USER behind the session — get_agent_config answers the different question of which runner is configured.",
+      "When the MCP server behind your personal key is older than the version this Backplane recommends, the result carries mcp_update: running_version, recommended_version and a message that says how to update.",
     ],
     examplePrompt:
       "Using the Backplane MCP, call whoami and tell me which account this session is acting as.",
@@ -740,6 +741,8 @@ export const AGENTS_OBSERVABILITY_TOOL_DOCS: ToolDoc[] = [
       "allowlist_unknown lists allowlisted names the server doesn't register — a sign of version drift between runner config and deployed server.",
       "Backend health is best-effort: an unreachable API sets backend.reachable=false instead of failing the call.",
       "Returns version; tools and tool_count (the full live surface, even when this session is filtered); deprecated_aliases (retired names still callable until deprecated_removed_in) and allowlist_deprecated (the granted ones); toolsets (loaded ids, resolved_tool_count = the toolset hand before the allowlist intersection, the default, available ids and a hint to widen); allowlist_outside_toolsets (allowlist entries the loaded toolsets clip); listing_bytes and listing_tokens_estimate (bytes/4) for this session's compact tools/list; and annotated_tools.",
+      "update says whether this server is behind the version this Backplane recommends: status available (with running_version, recommended_version and message), current, or unknown (with a reason). Once per session, one later successful tool result carries an extra line that starts with [Backplane MCP update]; whoami and get_server_info carry the notice in their own result instead, and a server started by a runner never adds the line.",
+      "process_started_at is when this server process started (ISO, UTC). toolsets.startup shows what it started with: env_var (VALARIS_MCP_TOOLSETS), value (the raw value, null when unset) and allowlist_set. If a configuration file asks for more toolsets than value shows, the process was launched from another definition with the same server name or before the edit: claude mcp get <name> or codex mcp get <name> shows the definition in use.",
     ],
     examplePrompt:
       "Start by calling get_server_info — confirm the server version, list which tools are enabled in this session, and check the backend is reachable before we do anything else.",
@@ -764,6 +767,7 @@ export const AGENTS_OBSERVABILITY_TOOL_DOCS: ToolDoc[] = [
       "The runner allowlist (VALARIS_MCP_ALLOWLIST) is a ceiling this tool never lifts, so under a runner launch it is a no-op.",
       "client_catalog_status is unverified: list_changed_sent and get_server_info confirm server state only. If tools remain missing, apply restart_env to the MCP server startup configuration, restart the server/connection and start a new agent session. Remote HTTP requires the server operator; preserve VALARIS_MCP_ALLOWLIST.",
       "Returns loaded (the ids, or [\"all\"] — `all` lifts the toolset layer), added_tools/added_count, enabled_tool_count and listing_bytes of this session's tools/list, list_changed_sent, client_catalog_status (always unverified) and restart_env (the startup environment that preserves the current hand). Names the runner allowlist clips are reported under allowlist_clipped.",
+      "Put restart_env in the definition that actually launches this server. When two definitions share the server name, the client runs only one of them; claude mcp get <name> or codex mcp get <name> shows which.",
     ],
     examplePrompt:
       "Call enable_toolsets with [\"autonomous-operations\"] so this session can manage runners, confirm the requested native tools are available to this client; if absent, follow restart_env recovery.",

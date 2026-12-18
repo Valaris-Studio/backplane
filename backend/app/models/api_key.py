@@ -45,3 +45,10 @@ class ApiKey(Base, UUIDMixin):
     last_used_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # The backplane-mcp version that last recorded an invocation through this
+    # key; NULL with a seen_at means a server before 0.10.5, which cannot say.
+    # Stamped by ApiKeyService.stamp_mcp_server, throttled like last_used_at.
+    mcp_server_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    mcp_server_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

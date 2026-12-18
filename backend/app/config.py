@@ -161,6 +161,11 @@ class Settings(BaseSettings):
     # connection alive; a refresh token unused for this long ends the connection.
     REMOTE_MCP_ACCESS_TOKEN_TTL_SECONDS: int = Field(default=900, gt=0)
     REMOTE_MCP_REFRESH_TOKEN_TTL_SECONDS: int = Field(default=2_592_000, gt=0)
+    # The backplane-mcp version this instance recommends to people's own MCP
+    # servers (update notices) and in the connection wizard. Empty uses the
+    # version this release was qualified with (app/data/mcp_release.json);
+    # `off` recommends nothing; any other value must be a release like 0.10.5.
+    MCP_RECOMMENDED_VERSION: str = ""
     # EventBus backend selection (memory | postgres). The bus factory reads the
     # raw env var at module import (the singleton exists before Settings is
     # guaranteed constructed) — this field mirrors it so the knob is documented

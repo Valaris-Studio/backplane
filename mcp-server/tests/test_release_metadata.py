@@ -49,9 +49,9 @@ FIRST_POSTPONED_REMOVAL = "0.10.0"
 # Skill authoring through MCP: save_skill, restore_skill, history and diff.
 SKILL_AUTHORING_RELEASE = "0.10.0"
 SKILL_AUTHORING_RELEASE_DATE = "2026-11-30"
-CURRENT_RELEASE = "0.10.4"
-RELEASE_BEFORE_CURRENT = "0.10.3"
-CURRENT_RELEASE_DATE = "2026-12-11"
+CURRENT_RELEASE = "0.10.5"
+RELEASE_BEFORE_CURRENT = "0.10.4"
+CURRENT_RELEASE_DATE = "TODO(publish-date)"
 # One line that restores the pre-0.6.0 full surface for an unchanged config.
 FULL_SURFACE_ONE_LINER = '"VALARIS_MCP_TOOLSETS": "all"'
 
@@ -71,7 +71,7 @@ def test_pyproject_version_is_the_current_release():
     assert project["version"] == CURRENT_RELEASE
 
 
-def test_changelog_newest_heading_is_the_dated_current_release_above_the_consolidation_one():
+def test_changelog_newest_heading_records_the_current_release_and_publication_status():
     text = _changelog_text()
     heading = _release_heading_re(CURRENT_RELEASE).search(text)
     assert heading, f"CHANGELOG.md has no `## [{CURRENT_RELEASE}]` heading"
@@ -79,7 +79,7 @@ def test_changelog_newest_heading_is_the_dated_current_release_above_the_consoli
     assert first_heading.start() == heading.start(), "a newer release heading sits above it"
     assert heading.start() < _release_heading_re(CONSOLIDATION_RELEASE).search(text).start()
     heading_line = text[heading.start() : text.index("\n", heading.start())]
-    assert CURRENT_RELEASE_DATE in heading_line, heading_line
+    assert heading_line == f"## [{CURRENT_RELEASE}] - {CURRENT_RELEASE_DATE}"
 
 
 def test_changelog_http_transport_entry_remains_a_fixed_only_patch():
@@ -481,3 +481,33 @@ def test_skill_authoring_release_keeps_its_date_and_its_postponed_removal():
     entry = text.split(f"## [{SKILL_AUTHORING_RELEASE}]", 1)[1].split("\n## [", 1)[0]
     assert "postponed to 0.11.0" in entry
     assert "postponed to 0.11.0" in _readme_section("### Upgrading from 0.9.5")
+
+
+# The server reports its version to Backplane and passes on the instance's
+# recommendation once per session; get_server_info says what the process started with.
+UPDATE_NOTICE_RELEASE = "0.10.5"
+
+
+def test_update_notice_release_names_the_header_the_notice_and_the_new_server_info_fields():
+    entry = _changelog_text().split(f"## [{UPDATE_NOTICE_RELEASE}]", 1)[1].split("\n## [", 1)[0]
+    for term in (
+        "X-Backplane-MCP-Version",
+        "[Backplane MCP update]",
+        "get_server_info",
+        "process_started_at",
+        "toolsets.startup",
+        "VALARIS_MCP_ALLOWLIST",
+        "streamable-http",
+        "whoami",
+    ):
+        assert term in entry, term
+    upgrade = _readme_section(f"### Upgrading from {RELEASE_BEFORE_CURRENT}")
+    for term in (f"backplane-mcp=={UPDATE_NOTICE_RELEASE}", "get_server_info", "restart"):
+        assert term in upgrade, term
+
+
+def test_update_notice_release_text_has_no_em_or_en_dash():
+    entry = _changelog_text().split(f"## [{UPDATE_NOTICE_RELEASE}]", 1)[1].split("\n## [", 1)[0]
+    upgrade = _readme_section(f"### Upgrading from {RELEASE_BEFORE_CURRENT}")
+    for text in (entry, upgrade):
+        assert "\u2014" not in text and "\u2013" not in text

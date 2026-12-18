@@ -10,9 +10,13 @@ import httpx
 
 from valaris_mcp.config import AGENT_EMAIL, API_BASE_URL, API_KEY, IAP_AUDIENCE
 from valaris_mcp.tracking import _without_url_signatures as without_url_signatures
+from valaris_mcp.version import server_version
 
 
 current_invocation_id: ContextVar[str | None] = ContextVar("current_invocation_id", default=None)
+
+# Lets the Backplane instance tell this install's version apart and recommend an update.
+MCP_VERSION_HEADER = "X-Backplane-MCP-Version"
 
 # A 25 MiB upload over a slow uplink outlasts the 30 s API timeout.
 _STORAGE_PUT_TIMEOUT = httpx.Timeout(30.0, write=300.0)
@@ -53,7 +57,9 @@ class ValarisClient:
     _storage_transport: httpx.AsyncBaseTransport | None = None
 
     def __init__(self) -> None:
-        headers = {}
+        # A default header of the API client only: signed storage URLs go
+        # through their own client in put_bytes and never see it.
+        headers = {MCP_VERSION_HEADER: server_version()}
         if API_KEY:
             headers["Authorization"] = f"Bearer {API_KEY}"
         elif not IAP_AUDIENCE:

@@ -318,6 +318,15 @@
     "noKeys": "No API keys yet",
     "revokeKey": "Revoke",
     "revokeConfirm": "Revoke this key?",
+    "apiKeyMcp": {
+      "serverVersion": "MCP server {{version}}",
+      "serverVersionUnreported": "MCP server older than 0.10.5",
+      "serverVersionUnknown": "MCP server, version unknown",
+      "updateAvailable": "Update available",
+      "recommends": "Backplane recommends {{version}}.",
+      "copyMessage": "Copy message for your agent",
+      "messageCopied": "Message copied."
+    },
     "mcpConnections": {
       "title": "Connected agents",
       "description": "Agents you connected to Backplane through the remote MCP. Each one reaches only the boards you chose. Change what an agent may reach, or revoke it.",
@@ -8478,6 +8487,7 @@
     "settings": {
       "deleteApiKey": "Delete API key",
       "copyApiKey": "Copy API key",
+      "copyMcpUpdateMessage": "Copy message for your agent: {{key}}",
       "mcpConnections": {
         "list": "Connected agents",
         "edit": "Edit access for {{agent}}",
@@ -8996,6 +9006,11 @@
       "resource_note_shared": {
         "title": "New {{entity}} shared",
         "body": "{{actor}} shared {{entity}} in {{workspace}}."
+      },
+      "mcp_update_available": {
+        "title": "MCP server update",
+        "body": "Backplane recommends {{recommended_version}}. The key '{{key_name}}' uses {{running_version}}.",
+        "bodyUnreported": "Backplane recommends {{recommended_version}}. The key '{{key_name}}' uses a server older than 0.10.5."
       }
     },
     "decision": {
@@ -9042,7 +9057,8 @@
         "board_run_finished": "Runs finish",
         "card_created": "New cards created",
         "workspace_member": "My membership changes",
-        "resource_note_shared": "Notes & resources shared"
+        "resource_note_shared": "Notes & resources shared",
+        "mcp_update_available": "MCP server updates"
       },
       "saving": "Saving…",
       "saved": "Saved",
