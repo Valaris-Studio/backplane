@@ -52,6 +52,21 @@ def test_mcp_entries_share_the_package_changelog_dates(changelog):
             assert package.get(entry.version) == entry.date, tag
 
 
+def test_mcp_downloads_only_point_to_published_versions(release, changelog, text):
+    status = next(line for line in text.splitlines() if line.startswith("| **MCP server**"))
+    latest = None
+    for tag, entry in changelog.entries.items():
+        if entry.component != "mcp":
+            continue
+        if entry.date == release.UNPUBLISHED_DATE:
+            assert f"https://pypi.org/project/backplane-mcp/{entry.version}/" not in text
+            with pytest.raises(release.ReleaseError, match="publish date"):
+                release.check_changelog(ROOT, tag)
+        elif latest is None:
+            latest = f"[{entry.version}](#{tag})"
+    assert latest and latest in status
+
+
 def test_current_runner_release_has_a_dated_entry(release):
     # Runners publish to downloads before their public tag lands, so the entry
     # (not the tag) is what "current" requires.

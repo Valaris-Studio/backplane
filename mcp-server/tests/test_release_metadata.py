@@ -51,7 +51,7 @@ SKILL_AUTHORING_RELEASE = "0.10.0"
 SKILL_AUTHORING_RELEASE_DATE = "2026-11-30"
 CURRENT_RELEASE = "0.10.5"
 RELEASE_BEFORE_CURRENT = "0.10.4"
-CURRENT_RELEASE_DATE = "2026-12-12"
+CURRENT_RELEASE_DATE = "TODO(publish-date)"
 # One line that restores the pre-0.6.0 full surface for an unchanged config.
 FULL_SURFACE_ONE_LINER = '"VALARIS_MCP_TOOLSETS": "all"'
 
@@ -71,7 +71,7 @@ def test_pyproject_version_is_the_current_release():
     assert project["version"] == CURRENT_RELEASE
 
 
-def test_changelog_newest_heading_is_the_dated_current_release_above_the_consolidation_one():
+def test_changelog_newest_heading_records_the_current_release_and_publication_status():
     text = _changelog_text()
     heading = _release_heading_re(CURRENT_RELEASE).search(text)
     assert heading, f"CHANGELOG.md has no `## [{CURRENT_RELEASE}]` heading"
@@ -79,7 +79,7 @@ def test_changelog_newest_heading_is_the_dated_current_release_above_the_consoli
     assert first_heading.start() == heading.start(), "a newer release heading sits above it"
     assert heading.start() < _release_heading_re(CONSOLIDATION_RELEASE).search(text).start()
     heading_line = text[heading.start() : text.index("\n", heading.start())]
-    assert CURRENT_RELEASE_DATE in heading_line, heading_line
+    assert heading_line == f"## [{CURRENT_RELEASE}] - {CURRENT_RELEASE_DATE}"
 
 
 def test_changelog_http_transport_entry_remains_a_fixed_only_patch():

@@ -234,7 +234,8 @@ another definition with the same server name (for example a Claude Code
 local-scope entry; `claude mcp get <name>` shows the one in use) or started
 before the edit.
 
-Install `backplane-mcp==0.10.5` and restart the personal connection.
+Once 0.10.5 is on PyPI, install `backplane-mcp==0.10.5` and restart the
+personal connection.
 Deprecated alias removal remains postponed to 0.11.0.
 
 ### Upgrading from 0.10.3

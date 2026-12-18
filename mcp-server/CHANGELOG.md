@@ -4,7 +4,7 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.10.5] - 2026-12-12
+## [0.10.5] - TODO(publish-date)
 
 ### Added
 
@@ -44,11 +44,11 @@ All notable changes to `backplane-mcp` are recorded here. The format follows
 
 ### Upgrade notes
 
-- Install `backplane-mcp==0.10.5` and restart the MCP server/connection. The
-  notice needs a Backplane that reports `mcp_update` on `GET /api/me`; against
-  an older backend the server works as before and `update.status` reads
-  `current`. Hosted OAuth connections are unchanged. Deprecated alias removal
-  remains postponed to 0.11.0.
+- Once 0.10.5 is on PyPI, install `backplane-mcp==0.10.5` and restart the
+  MCP server/connection. The notice needs a Backplane that reports `mcp_update`
+  on `GET /api/me`. Against an older backend the server works as before and
+  `update.status` reads `current`. Hosted OAuth connections are unchanged.
+  Deprecated alias removal remains postponed to 0.11.0.
 
 ## [0.10.4] - 2026-12-11
 
