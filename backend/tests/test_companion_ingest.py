@@ -201,6 +201,28 @@ async def test_events_without_beacon_id_deduplicate_by_content(
     assert len(stored.event_id) == 64
 
 
+async def test_nul_in_tool_call_id_cannot_link_to_a_different_call(
+    device_client, enrolled, db_session
+):
+    mapping_id = enrolled["mapping"]["id"]
+    invalid = copy.deepcopy(FIXTURE_EVENTS[3])
+    invalid["gen_ai"] = {"tool": {"call": {"id": "call\x00id"}}}
+    bad = record([invalid], mapping_id)
+    valid = copy.deepcopy(invalid)
+    valid["gen_ai"]["tool"]["call"]["id"] = "call\ufffdid"
+    valid["tool"] = {"name": "a\x00b", "output": "private\x00output"}
+    good = record([valid], mapping_id)
+    result = (await ingest(device_client, enrolled, [bad, good])).json()
+    assert result["acknowledged"] == [good["capture_id"]]
+    assert result["rejected"] == [
+        {"capture_id": bad["capture_id"], "reason": "invalid"}
+    ]
+    row = await db_session.scalar(select(AgentSessionEvent))
+    assert row.native_tool_call_id == "call\ufffdid"
+    assert row.tool_name == "a\ufffdb"
+    assert "private" not in json.dumps(row.event)
+
+
 async def test_usage_and_model_are_summed_and_unknown_cost_stays_null(
     device_client, enrolled, db_session
 ):
