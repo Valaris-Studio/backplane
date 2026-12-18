@@ -66,7 +66,9 @@ describe("SpreadsheetPreview", () => {
     renderWithProviders(<SpreadsheetPreview data={new ArrayBuffer(8)} />);
 
     await waitFor(() => {
-      expect(screen.getByText(/empty|vacía|vacia/i)).toBeInTheDocument();
+      expect(screen.getByText(/spreadsheet is empty|vacía|vacia/i)).toBeInTheDocument();
     });
+    // The shared empty shape, under the sheet's title.
+    expect(screen.getByRole("heading", { level: 3, name: "No rows to show" })).toBeInTheDocument();
   });
 });

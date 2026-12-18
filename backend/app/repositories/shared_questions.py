@@ -176,6 +176,21 @@ class SharedQuestionRepository:
             select(func.count()).select_from(self.pending(sources).subquery())
         )
 
+    async def pending_counts(self, sources: PersonalSources) -> dict[str, int]:
+        pending = (
+            self.pending(sources)
+            .with_only_columns(Q.workspace_id, func.count().label("pending"))
+            .group_by(Q.workspace_id)
+            .subquery()
+        )
+        # Membership and the pending set share a snapshot, including zeroes.
+        query = (
+            select(Workspace.slug, func.coalesce(pending.c.pending, 0))
+            .outerjoin(pending, pending.c.workspace_id == Workspace.id)
+            .where(Workspace.id.in_(sources.workspace_ids()))
+        )
+        return dict((await self.db.execute(query)).all())
+
     async def question_page(self, sources, section: QuestionSection, position, limit):
         if section == "questions":
             query = self.pending(sources)

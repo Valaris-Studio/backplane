@@ -214,6 +214,11 @@ describe("AgentDetail — rotate API key", () => {
     await waitFor(() => {
       expect(screen.getByText(/last rotated/i)).toBeInTheDocument();
     });
+    // The base showed the full time with seconds; the exact moment keeps them.
+    expect(screen.getByText(/last rotated/i).closest("time")).toHaveAttribute(
+      "title",
+      expect.stringMatching(/\d{1,2}:\d{2}:\d{2}/),
+    );
   });
 
   it("last_rotated_at_shows_never_when_null", async () => {

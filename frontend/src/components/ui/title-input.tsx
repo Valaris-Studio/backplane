@@ -8,7 +8,8 @@ import { cn } from "@/lib/utils";
 // box, no edit-mode switch. Swapping an <h2> for an input on click would drop
 // the caret where the user clicked and complicate focus/accessibility; a
 // borderless input gets the heading look with none of that. Typography
-// mirrors SheetTitle so the title reads as the sheet's h2.
+// mirrors SheetTitle so the title reads as the sheet's h2. Keyboard focus is a
+// 2px rule under the heading: a ring box would read as a different control.
 const TitleInput = React.forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
@@ -17,7 +18,7 @@ const TitleInput = React.forwardRef<
     ref={ref}
     type="text"
     className={cn(
-      "w-full bg-transparent text-2xl font-bold tracking-[-0.04em] text-foreground placeholder:text-muted-foreground/50 focus-visible:outline-none",
+      "w-full bg-transparent font-display text-[24px]/[30px] font-semibold tracking-[-0.012em] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:shadow-[0_2px_0_0_var(--color-ring)]",
       className,
     )}
     {...props}

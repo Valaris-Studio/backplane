@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, ChevronRight } from "lucide-react";
 
 interface AdvancedSectionProps {
   title: string;
@@ -14,31 +14,30 @@ interface AdvancedSectionProps {
 
 // A progressive-disclosure wrapper: collapses rarely-touched power-user config
 // (rate limits, budget, key rotation, raw DSL) behind one click so the default
-// view stays focused on the 20% that matters. Everything stays reachable — this
+// view stays focused on the 20% that matters. Everything stays reachable: this
 // hides, never removes.
 export function AdvancedSection({ title, hint, defaultOpen = false, children }: AdvancedSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const contentId = useId();
   return (
-    <section className="rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))] border border-border/70 bg-card/40">
+    <section className="border-b border-border">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-foreground transition-colors hover:bg-muted/30"
+        aria-controls={contentId}
+        className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2.5 gap-y-0.5 border-t border-border py-2 text-left transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {open ? (
-          <ChevronDown className="h-4 w-4 text-muted-foreground" />
+          <ChevronDown className="h-4 w-4 text-ink-2" aria-hidden />
         ) : (
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          <ChevronRight className="h-4 w-4 text-ink-2" aria-hidden />
         )}
-        <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
-        {title}
-        {hint ? (
-          <span className="text-xs font-normal text-muted-foreground">{hint}</span>
-        ) : null}
+        <span className="font-display text-section font-semibold text-foreground">{title}</span>
+        {hint ? <span className="text-small font-normal text-ink-2">{hint}</span> : null}
       </button>
       {open ? (
-        <div className="space-y-[var(--page-section-gap)] border-t border-border/60 p-4">
+        <div id={contentId} className="space-y-10 pb-8 pt-4">
           {children}
         </div>
       ) : null}

@@ -956,7 +956,7 @@ describe("read-only by role (card 2c18790f)", () => {
       await settleAutosave();
 
       expect(toast.error).toHaveBeenCalledWith(
-        "Could not save your changes. Your edits are still here — try again.",
+        "Could not save your changes. Your edits are still here. Try again.",
         expect.objectContaining({ id: expect.any(String) }),
       );
       expect(result.current.conflict).toBe(false);
@@ -973,7 +973,7 @@ describe("read-only by role (card 2c18790f)", () => {
       await settleAutosave();
 
       expect(toast.error).toHaveBeenCalledWith(
-        "Could not save your changes. Your edits are still here — try again.",
+        "Could not save your changes. Your edits are still here. Try again.",
         expect.objectContaining({ id: expect.any(String) }),
       );
     });

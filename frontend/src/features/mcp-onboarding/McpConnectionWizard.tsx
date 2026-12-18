@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Loader2, Plug } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -13,10 +13,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { WizardSteps } from "@/components/ui/wizard-steps";
-import { fadeInUp } from "@/lib/animations";
 import { remoteMcpUrlOf, useAuthModes } from "@/features/auth/api/use-auth-modes";
 import { useApiKeys } from "@/features/settings/api/use-api-keys";
 import type { ApiKey } from "@/types/api-key";
+import { Notice } from "@/features/auth/components/Notice";
 import { StepIntro } from "./components/StepIntro";
 import { StepPositioning } from "./components/StepPositioning";
 import { StepKey, type SelectedKey } from "./components/StepKey";
@@ -69,7 +69,6 @@ function LocalConnectionWizard({
   const [intent, setIntent] = useState<ConnectionPreset>(DEFAULT_HANDOFF_INTENT);
   const [selected, setSelected] = useState<SelectedKey | null>(null);
   const [closeGuardOpen, setCloseGuardOpen] = useState(false);
-  const paneRef = useRef<HTMLDivElement>(null);
 
   // A secret minted this session exists ONLY here. Closing without copying it
   // strands a key that is live server-side but unusable.
@@ -97,15 +96,6 @@ function LocalConnectionWizard({
     return () => clearTimeout(timer);
   }, [open]);
 
-  // fadeInUp hardcodes `autoAlpha: 0` in its FROM vars, so it cannot be opted
-  // out of from the caller — passing autoAlpha in the options only touches the
-  // TO vars and leaves the pane at visibility:hidden. Let the preset run whole:
-  // it ends on autoAlpha:1, which restores visibility along with opacity.
-  useEffect(() => {
-    if (!step || !paneRef.current) return;
-    fadeInUp(paneRef.current, { offset: 8, duration: 0.22 });
-  }, [step]);
-
   const close = () => onOpenChange(false);
   const requestClose = () => {
     if (holdsUnsavedSecret) {
@@ -127,17 +117,14 @@ function LocalConnectionWizard({
           here so assistive tech (and getByRole) sees a dialog. */}
       <DialogContent role="dialog" aria-modal="true" className="max-w-2xl grid-cols-1">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Plug className="h-4 w-4 text-primary" />
-            {t("mcpOnboarding.title")}
-          </DialogTitle>
+          <DialogTitle>{t("mcpOnboarding.title")}</DialogTitle>
           <DialogDescription>{t("mcpOnboarding.subtitle")}</DialogDescription>
         </DialogHeader>
 
         {step === null || !pathDecided ? (
           <div
             data-testid="wizard-loading"
-            className="flex items-center gap-2 py-8 text-sm text-muted-foreground"
+            className="flex items-center gap-2 py-8 text-body text-muted-foreground"
           >
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
             {isLoading ? t("mcpOnboarding.loading") : null}
@@ -145,7 +132,7 @@ function LocalConnectionWizard({
         ) : (
           <>
             <StepIndicator step={step} />
-            <div ref={paneRef} data-testid="wizard-pane">
+            <div data-testid="wizard-pane">
               {step === "intro" ? (
                 <StepIntro onNext={() => go(1)} />
               ) : step === "positioning" ? (
@@ -211,30 +198,17 @@ function CloseGuard({
   onConfirm: () => void;
 }) {
   const { t } = useTranslation();
-  const guardRef = useRef<HTMLDivElement>(null);
-
-  // A warning that pops into an otherwise-settled dialog is exactly the
-  // jarring appearance the entrance presets exist for.
-  useEffect(() => {
-    if (!guardRef.current) return;
-    fadeInUp(guardRef.current, { offset: 6, duration: 0.2 });
-  }, []);
 
   return (
     <div
-      ref={guardRef}
       data-testid="wizard-close-guard"
       role="alertdialog"
       aria-label={t("mcpOnboarding.closeGuardTitle")}
-      className="rounded-[var(--radius-md)] border border-[color:var(--color-warning)]/40 bg-[color:color-mix(in_oklab,var(--color-warning)_8%,var(--color-card))] p-3.5"
+      className="border-t border-control pt-3.5"
     >
-      <p className="flex items-start gap-2 text-sm font-medium leading-relaxed text-foreground">
-        <AlertTriangle
-          className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--color-warning)]"
-          aria-hidden
-        />
+      <Notice kind="waiting" className="font-medium">
         {t("mcpOnboarding.closeGuardBody")}
-      </p>
+      </Notice>
       <div className="mt-3 flex justify-end gap-2">
         <Button
           variant="outline"

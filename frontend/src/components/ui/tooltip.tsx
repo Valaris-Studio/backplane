@@ -3,6 +3,7 @@
 
 import * as React from "react";
 import { createPortal } from "react-dom";
+import { isFocusMovedByOverlay } from "@/hooks/use-focus-trap";
 import { cn } from "@/lib/utils";
 
 type Side = "top" | "bottom" | "left" | "right";
@@ -46,10 +47,51 @@ function TooltipProvider({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+// One tip on screen at a time: opening one closes whichever was open, so a
+// focused item's tip and a hovered item's tip never stack.
+let closeOpenTooltip: (() => void) | null = null;
+
 function Tooltip({ children }: { children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
+  const [open, setOpenState] = React.useState(false);
   const triggerRef = React.useRef<HTMLElement | null>(null);
   const hasTrigger = React.useRef(false);
+
+  const close = React.useCallback(() => setOpenState(false), []);
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      if (next) {
+        if (closeOpenTooltip && closeOpenTooltip !== close) closeOpenTooltip();
+        closeOpenTooltip = close;
+      } else if (closeOpenTooltip === close) {
+        closeOpenTooltip = null;
+      }
+      setOpenState(next);
+    },
+    [close],
+  );
+
+  React.useEffect(() => () => {
+    if (closeOpenTooltip === close) closeOpenTooltip = null;
+  }, [close]);
+
+  // Escape dismisses an open tip (WCAG 1.4.13) and is spent on the tip alone.
+  React.useEffect(() => {
+    if (!open) return;
+    function dismissOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing || event.keyCode === 229) return;
+      event.stopPropagation();
+      setOpen(false);
+    }
+    document.addEventListener("keydown", dismissOnEscape, true);
+    return () => document.removeEventListener("keydown", dismissOnEscape, true);
+  }, [open, setOpen]);
+
+  // A stable ref: an inline callback is detached and re-attached on every
+  // render, and the render that opens the tip is exactly when the content
+  // reads the anchor, which then measured as an empty rect at the corner.
+  const anchorRef = React.useCallback((node: HTMLSpanElement | null) => {
+    if (!hasTrigger.current) triggerRef.current = node;
+  }, []);
 
   return (
     <TooltipContext.Provider value={{ open, triggerRef, hasTrigger }}>
@@ -58,14 +100,15 @@ function Tooltip({ children }: { children: React.ReactNode }) {
           is portaled to <body> (see TooltipContent) so it escapes any
           overflow-hidden / clipping ancestor — z-index alone cannot. */}
       <span
-        ref={(node) => {
-          if (!hasTrigger.current) triggerRef.current = node;
-        }}
+        ref={anchorRef}
         data-tooltip-root=""
         className="relative inline-flex"
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
+        onFocus={() => {
+          // Focus an overlay moved here by itself is not a request for help.
+          if (!isFocusMovedByOverlay()) setOpen(true);
+        }}
         onBlur={() => setOpen(false)}
       >
         {children}
@@ -82,12 +125,19 @@ function TooltipTrigger({
   asChild?: boolean;
 }) {
   const ctx = React.useContext(TooltipContext);
-  const setRef = (node: HTMLElement | null) => {
-    if (!ctx) return;
-    // An explicit TooltipTrigger takes precedence over the wrapper-span fallback.
-    if (node) ctx.hasTrigger.current = true;
-    ctx.triggerRef.current = node;
-  };
+  // Stable for the same reason as the wrapper's anchor ref above: it depends
+  // only on the context's refs, never on the open flag that changes with them.
+  const triggerRef = ctx?.triggerRef;
+  const hasTrigger = ctx?.hasTrigger;
+  const setRef = React.useCallback(
+    (node: HTMLElement | null) => {
+      if (!triggerRef || !hasTrigger) return;
+      // An explicit TooltipTrigger takes precedence over the wrapper-span fallback.
+      if (node) hasTrigger.current = true;
+      triggerRef.current = node;
+    },
+    [triggerRef, hasTrigger],
+  );
 
   // When asChild, clone the single child and attach the ref so we can measure
   // its rect. Otherwise wrap in a span we can ref.
@@ -182,10 +232,9 @@ function TooltipContent({
         } : {}),
       }}
       className={cn(
-        "z-[60] overflow-hidden border border-border/70 bg-popover/96 px-3 py-1.5 text-xs font-medium text-popover-foreground shadow-soft backdrop-blur-xl",
-        variant === "default" && "rounded-full",
+        "z-[60] overflow-hidden rounded-[var(--radius-cap)] border border-border bg-popover px-2.5 py-1.5 text-small font-medium text-popover-foreground shadow-float",
         variant === "info" &&
-          "w-64 rounded-[var(--radius-md)] font-normal leading-relaxed",
+          "w-[256px] font-normal",
         SIDE_TRANSFORMS[side],
         className,
       )}

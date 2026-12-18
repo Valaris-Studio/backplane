@@ -17,7 +17,7 @@ export function DangerZone({ title, children, className }: DangerZoneProps) {
       variant="danger"
       icon={Shield}
       title={title}
-      colorClass="border-red-500/65 text-red-900 dark:border-red-500/60 dark:text-red-100"
+      tone="failure"
       className={className}
     >
       {children}

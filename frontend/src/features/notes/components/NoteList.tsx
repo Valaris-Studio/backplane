@@ -4,10 +4,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Loader2, Pin, Plus, StickyNote } from "lucide-react";
+import { Loader2, Pin, Plus } from "lucide-react";
 import { CreateNoteDialog } from "./CreateNoteDialog";
 import { NoteCard } from "./NoteCard";
-import { NoteEditor } from "./NoteEditor";
+import { NoteEditor, type NoteBodyFailure } from "./NoteEditor";
 import { NoteRow } from "./NoteRow";
 import {
   useNotesList,
@@ -16,6 +16,7 @@ import {
 } from "../api/use-notes-list";
 import { useNote } from "../api/use-note-detail";
 import { kindsForOrigins, type NoteOrigin } from "../lib/noteKinds";
+import { DEFAULT_NOTE_VIEW_MODE } from "../lib/note-view-mode";
 import { useMembers } from "@/features/members/api/use-members";
 import {
   CollectionLayout,
@@ -31,13 +32,9 @@ import { EmptyState } from "@/components/layout/EmptyState";
 import { ExportButton } from "@/components/export/export-button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { gsap } from "gsap";
-import { scaleIn, staggerChildren } from "@/lib/animations";
-import { newIdsSince } from "@/features/kanban/utils/new-ids";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { NOTE_SEARCH_PARAM, REVISION_SEARCH_PARAM, readRevisionNoteId, readRevisionParam } from "../utils/note-link";
+import { NOTE_SEARCH_PARAM, REVISION_SEARCH_PARAM, buildNoteLink, readRevisionNoteId, readRevisionParam } from "../utils/note-link";
 import { LinkedNoteRevision } from "./NoteHistory";
 import { isApiError } from "@/lib/api-error";
 import type { Note, NoteSummary } from "@/types/note";
@@ -52,6 +49,8 @@ interface NoteListProps {
 // Matches the toolbar's own input debounce: `q` is a full-collection query, so
 // one request per keystroke would stampede the API.
 const SEARCH_DEBOUNCE_MS = 250;
+// The pause after which a search's count is spoken: the directory's and the boards list's value.
+const RESULT_ANNOUNCE_DELAY_MS = 1400;
 
 const ORDER_BY_IDS: NotesOrderBy[] = [
   "updated_at",
@@ -111,8 +110,8 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
   const [selectedSummary, setSelectedSummary] = useState<NoteSummary | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-  const reducedMotion = useReducedMotion();
-  const gridRef = useRef<HTMLDivElement>(null);
+  // A note just created with "Create" (keep writing) opens in the editor; every other note opens for reading.
+  const [continueWritingNoteId, setContinueWritingNoteId] = useState<string | null>(null);
   const compact = Boolean(boardId);
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -180,7 +179,7 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
     filters,
     defaultSortId: "updated_at",
     defaultSortDirection: "desc",
-    defaultViewMode: "grid",
+    defaultViewMode: "list",
     persistenceKey: boardId ? `notes:${boardId}` : `notes:workspace:${slug}`,
   });
 
@@ -221,10 +220,31 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
     items: notes,
     totalCount,
     isLoading,
+    isError: listFailed,
+    isFetching: listFetching,
+    isPlaceholderData: showingPreviousResult,
+    refetch: refetchList,
     hasNextPage,
     isFetchingNextPage,
     fetchNextPage,
   } = useNotesList(slug, boardId, listParams);
+
+  // One persistent status region: cleared the moment the search or a filter changes, then
+  // given the count once typing pauses and the new result has landed, so a screen reader
+  // hears one number per search.
+  const querySignature = JSON.stringify([controls.search.trim(), pinnedActive, authorIds, originValues]);
+  const settledSignature = useDebouncedValue(querySignature, RESULT_ANNOUNCE_DELAY_MS);
+  const announcedSignature = useRef(querySignature);
+  const [resultAnnouncement, setResultAnnouncement] = useState("");
+  useEffect(() => {
+    setResultAnnouncement("");
+  }, [querySignature]);
+  useEffect(() => {
+    if (settledSignature !== querySignature || settledSignature === announcedSignature.current) return;
+    if (listFetching || showingPreviousResult) return;
+    announcedSignature.current = settledSignature;
+    setResultAnnouncement(t("notes.resultCount", { count: totalCount }));
+  }, [settledSignature, querySignature, listFetching, showingPreviousResult, totalCount, t]);
 
   // A filter/search is active whenever the request carries anything beyond the
   // sort. Distinguishes "this workspace has no notes" (onboarding empty state)
@@ -288,6 +308,7 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
   const handleEditorOpenChange = useCallback(
     (open: boolean) => {
       setEditorOpen(open);
+      if (!open) setContinueWritingNoteId(null);
       if (!open && noteParam) clearNoteParam();
     },
     [noteParam, clearNoteParam],
@@ -308,6 +329,16 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
   const isSelectedBodyLoaded =
     !!fullSelectedNote && fullSelectedNote.id === selectedNoteId;
 
+  // A note opened from the list whose body request failed. (A failed ?note= link is
+  // reported by the page banner instead; its sheet never opens.) 403/404 cannot tell
+  // "deleted" from "no access", so both read as no longer available.
+  const openedBodyFailure: NoteBodyFailure | null =
+    !editorOpen || isSelectedBodyLoaded || !detailError || (noteParam !== null && noteParam !== selectedNoteId)
+      ? null
+      : isApiError(detailError) && (detailError.status === 403 || detailError.status === 404)
+        ? "missing"
+        : "failed";
+
   // The sheet opens on click, before the body has landed, so the metadata strip
   // and title are there immediately. Until the detail query answers, `content`
   // is an empty placeholder and `isBodyAuthoritative` is false, which keeps the
@@ -327,71 +358,19 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
     [members],
   );
 
-  const visibleIds = useMemo(() => notes.map((n) => n.id), [notes]);
-  // Stable change signal: re-run on a change to the SET of visible notes, not
-  // on every render.
-  const visibleIdsKey = visibleIds.join(":");
-
-  // Which note ids have already animated in. A refetch, a filter change or a
-  // sort flip must not re-hide and re-reveal notes the user is already looking
-  // at — and neither must appending a page. null = not yet mounted.
-  const seenIdsRef = useRef<Set<string> | null>(null);
-
-  // Grid mode only. List mode skips GSAP — divider rows look better with no
-  // entry animation than a brief flash.
-  useEffect(() => {
-    if (isLoading || viewMode !== "grid") return;
-    if (reducedMotion) {
-      seenIdsRef.current = new Set(visibleIds);
-      return;
-    }
-    const container = gridRef.current;
-    if (!container) return;
-
-    const firstMount = seenIdsRef.current === null;
-    const newIds = newIdsSince(visibleIds, seenIdsRef.current);
-    seenIdsRef.current = new Set(visibleIds);
-
-    if (firstMount) {
-      // maxStaggered caps total entrance time: uncapped, a page of 60 notes
-      // reveals the last card ~3s after load (0.05s each).
-      const tween = staggerChildren(container, "[data-stagger-item]", scaleIn, {
-        stagger: 0.05,
-        duration: 0.2,
-        maxStaggered: 12,
-      });
-      // progress(1) BEFORE kill: the entrance starts notes at autoAlpha 0, so a
-      // bare mid-flight kill strands them invisible.
-      return () => { tween?.progress(1).kill(); };
-    }
-
-    if (newIds.length === 0) return; // filter / sort / update — no entrance
-
-    // A note just arrived (create, an agent wrote one, or the next page landed)
-    // — animate only those, leaving the rest of the grid untouched.
-    const selector = newIds.map((id) => `[data-stagger-id="${id}"]`).join(",");
-    const targets = gsap.utils.toArray<HTMLElement>(selector, container);
-    if (!targets.length) return;
-    const tween = scaleIn(targets, { stagger: 0.05, duration: 0.2 });
-    return () => { tween?.progress(1).kill(); };
-    // visibleIdsKey is the content-change signal; `visibleIds` is read fresh
-    // inside (intentionally not a dep — re-run on content change, not identity).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, visibleIdsKey, reducedMotion, viewMode]);
-
   if (isLoading) {
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton
-              key={index}
-              className="h-48 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]"
-            />
+      <SkeletonRegion label={t("notes.loadingList")} className="space-y-[var(--page-section-gap)]">
+        <Skeleton className="h-[44px]" />
+        <div className="border-y border-border">
+          {Array.from({ length: 6 }).map((_, index) => (
+            <div key={index} className="flex min-h-[52px] items-center gap-6 border-b border-border px-2 last:border-b-0">
+              <Skeleton className="h-4 w-[min(22rem,60%)]" />
+              <Skeleton className="ml-auto h-3.5 w-24" />
+            </div>
           ))}
         </div>
-      </div>
+      </SkeletonRegion>
     );
   }
 
@@ -407,7 +386,6 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
       <PageHeader
         slim={compact}
         title={t(boardId ? "notes.boardTitle" : "notes.workspaceTitle")}
-        description={t("notes.subtitle")}
         actions={
           <div className="flex items-center gap-2">
             {boardId ? (
@@ -427,34 +405,48 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
         }
       />
 
-      {deepLinkFailure ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/60 bg-[color:var(--color-surface-2)] px-4 py-3">
-          <p className="text-sm text-foreground">
-            {deepLinkFailure === "unavailable"
-              ? t("notes.deepLink.unavailable")
-              : t("notes.deepLink.loadFailed")}
-          </p>
-          {deepLinkFailure === "unavailable" ? (
-            <Button type="button" variant="outline" size="sm" onClick={clearNoteParam}>
+      {deepLinkFailure === "unavailable" ? (
+        <EmptyState
+          className="py-2"
+          title={t("notes.reading.bodyMissingTitle")}
+          description={t("notes.deepLink.unavailable")}
+          action={
+            <Button type="button" variant="outline" onClick={clearNoteParam}>
               {t("notes.deepLink.back")}
             </Button>
-          ) : (
-            <Button type="button" variant="outline" size="sm" onClick={() => void refetchDetail()}>
-              {t("notes.deepLink.retry")}
-            </Button>
-          )}
-        </div>
+          }
+        />
+      ) : deepLinkFailure ? (
+        <EmptyState
+          variant="error"
+          className="py-2"
+          title={t("notes.reading.bodyLoadFailedTitle")}
+          description={t("notes.deepLink.loadFailed")}
+          onRetry={() => void refetchDetail()}
+        />
       ) : null}
 
-      {totalCount === 0 && !hasActiveQuery ? (
+      <p role="status" data-testid="note-list-result-status" className="sr-only">
+        {resultAnnouncement}
+      </p>
+
+      {listFailed && notes.length === 0 ? (
         <EmptyState
-          icon={StickyNote}
-          title={t("notes.title")}
-          description={t("notes.empty")}
+          variant="error"
+          title={t("notes.listLoadFailedTitle")}
+          description={t("notes.listLoadFailed")}
+          onRetry={() => void refetchList()}
+          retrying={listFetching}
+        />
+      ) : totalCount === 0 && !hasActiveQuery ? (
+        <EmptyState
+          title={t("notes.empty")}
+          description={t("notes.emptyDescription")}
+          // The header's New note is the page's one primary; this is the same action, quieter.
           action={
             <FrozenActionTooltip frozen={isFrozen}>
               <Button
-                size="lg"
+                variant="outline"
                 onClick={() => setCreateOpen(true)}
                 disabled={isFrozen}
               >
@@ -499,28 +491,40 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
             }
           />
 
-          <div ref={gridRef}>
+          <div>
             <CollectionLayout
               items={notes}
               viewMode={viewMode}
               getKey={(n) => n.id}
+              gridClassName="gap-x-8 gap-y-0"
+              listClassName="overflow-visible rounded-none border-0 border-y border-border bg-transparent divide-border"
               renderGrid={(note) => (
                 <NoteCard
                   note={note}
+                  href={buildNoteLink({ slug, boardId, noteId: note.id })}
                   authorName={authorName(note.created_by)}
-                  onClick={() => openNote(note)}
+                  onOpen={() => openNote(note)}
                 />
               )}
               renderList={(note) => (
                 <NoteRow
                   note={note}
+                  href={buildNoteLink({ slug, boardId, noteId: note.id })}
                   authorName={authorName(note.created_by)}
-                  onClick={() => openNote(note)}
+                  onOpen={() => openNote(note)}
                 />
               )}
               emptyState={
-                <div className="rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-dashed border-border/60 bg-card/30 px-6 py-10 text-center text-sm text-muted-foreground">
-                  {t("collection.noResults")}
+                <div className="grid justify-items-start gap-3 border-y border-border px-2 py-8">
+                  <p className="text-body text-ink-2">{t("collection.noResults")}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={controls.resetFilters}
+                  >
+                    {t("collection.clear")}
+                  </Button>
                 </div>
               }
             />
@@ -550,6 +554,7 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
         open={createOpen}
         onOpenChange={setCreateOpen}
         onContinue={(saved) => {
+          setContinueWritingNoteId(saved.id);
           setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             next.delete(REVISION_SEARCH_PARAM);
@@ -568,6 +573,9 @@ function NotesCollection({ slug, boardId, isFrozen = false }: NoteListProps) {
           boardId={boardId}
           open={editorOpen}
           onOpenChange={handleEditorOpenChange}
+          initialMode={editorNote.id === continueWritingNoteId ? "edit" : DEFAULT_NOTE_VIEW_MODE}
+          bodyFailure={openedBodyFailure}
+          onRetryBody={() => void refetchDetail()}
         />
       ) : null}
     </div>

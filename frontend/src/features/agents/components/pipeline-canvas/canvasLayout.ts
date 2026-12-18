@@ -127,12 +127,41 @@ export interface LayoutOptions {
   workingRoleIds?: Set<string>;
   /** node id → validation error count (destructive ring). */
   errorCountByNodeId?: Map<string, number>;
+  /** Touch screens: lane actions are 44px, so lane headers need more room. */
+  coarsePointer?: boolean;
+}
+
+// The lane header (RunnerLaneNode) must hold the runner's name whole, so a lane
+// is at least as wide as its header. Estimated from the text rather than
+// measured, since layout runs before render. Calibrated on the running build:
+// a 216px lane shows "runner-taller-02" (16 characters) and "Desconectado"
+// whole. 7.5px per character covers the 13.5px semibold name with margin; the
+// state word ("Desconectado", "Em andamento") needs about 100px; the padding,
+// gaps, role figure and two 30px actions take 106px; the "any role" chip, when
+// shown, about 90px more.
+const LANE_HEADER_CHROME_PX = 106;
+const LANE_NAME_CHAR_PX = 7.5;
+const LANE_STATE_WORD_PX = 100;
+const LANE_ANY_ROLE_CHIP_PX = 90;
+// On a coarse pointer the two lane actions grow from 30 to 44px each.
+const LANE_COARSE_ACTIONS_EXTRA_PX = 28;
+
+function runnerLaneHeaderWidth(agentName: string, claimsAllRoles: boolean, coarsePointer: boolean): number {
+  const textColumn = Math.max(agentName.length * LANE_NAME_CHAR_PX, LANE_STATE_WORD_PX);
+  return (
+    LANE_HEADER_CHROME_PX +
+    textColumn +
+    (claimsAllRoles ? LANE_ANY_ROLE_CHIP_PX : 0) +
+    (coarsePointer ? LANE_COARSE_ACTIONS_EXTRA_PX : 0)
+  );
 }
 
 interface LaneShape {
   laneId: string;
   type: "runnerLane" | "unboundLane";
   data: Record<string, unknown>;
+  /** The narrowest the lane may be and still show its header whole. */
+  headerMinWidth: number;
   roles: Array<
     Pick<
       CanvasRole,
@@ -161,7 +190,7 @@ export function layoutCanvas(
   model: CanvasModel,
   opts: LayoutOptions,
 ): { nodes: CanvasNode[]; edges: CanvasEdge[] } {
-  const { expandedRoles, workingRoleIds, errorCountByNodeId } = opts;
+  const { expandedRoles, workingRoleIds, errorCountByNodeId, coarsePointer } = opts;
   const nodes: CanvasNode[] = [];
   const edges: CanvasEdge[] = [];
 
@@ -176,6 +205,7 @@ export function layoutCanvas(
       claimsAllRoles: lane.claimsAllRoles,
       roleCount: lane.roles.length,
     },
+    headerMinWidth: runnerLaneHeaderWidth(lane.agentName, lane.claimsAllRoles, coarsePointer ?? false),
     roles: lane.roles.map((r) => ({
       role: r.role,
       nodeId: r.nodeId,
@@ -196,6 +226,8 @@ export function layoutCanvas(
       laneId: "lane-unbound",
       type: "unboundLane",
       data: { roleCount: model.unboundRoles.length },
+      // Its header is a fixed title and hint, which always fit one role card.
+      headerMinWidth: 0,
       roles: model.unboundRoles.map((r) => ({
         role: r.role,
         nodeId: r.nodeId,
@@ -320,7 +352,7 @@ export function layoutCanvas(
       LANE_HEADER_H + LANE_PADDING_Y,
       innerBottom + LANE_PADDING_Y,
     );
-    const laneWidth = laneMaxRight + LANE_PADDING_X;
+    const laneWidth = Math.max(laneMaxRight + LANE_PADDING_X, lane.headerMinWidth);
 
     // Group node first, then its children (React Flow requires parent before child).
     nodes.push({

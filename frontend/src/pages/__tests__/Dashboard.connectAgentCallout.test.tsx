@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
   userEvent,
+  within,
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import { apiKey, stubMatchMedia } from "@/features/mcp-onboarding/__tests__/wizard-harness";
@@ -57,6 +58,12 @@ beforeEach(() => {
 
 afterEach(() => stubMatchMedia(false));
 
+// The permanent entry: a quiet action among the page head's actions once the callout
+// is not the way in.
+async function headConnectControl() {
+  return within(await screen.findByTestId("panel-actions")).findByRole("button", { name: "Connect your agent" });
+}
+
 function renderDashboard() {
   return renderWithProviders(
     <Routes>
@@ -75,8 +82,8 @@ describe("Dashboard — connect-agent callout gating", () => {
     expect(
       await screen.findByTestId("connect-agent-callout"),
     ).toBeInTheDocument();
-    // Confirms we really are in the empty branch.
-    expect(screen.queryByText("Quick Actions")).toBeNull();
+    // Confirms we really are in the empty branch: no runner section yet.
+    expect(screen.queryByRole("heading", { name: "Runners" })).toBeNull();
   });
 
   it("renders the callout on a POPULATED workspace while no key has been used", async () => {
@@ -97,14 +104,12 @@ describe("Dashboard — connect-agent callout gating", () => {
     ]);
     renderDashboard();
 
-    // The quick-action tile stays as the stable re-entry point.
-    expect(
-      await screen.findByText("Give Claude Code, Codex or your own agent access over MCP."),
-    ).toBeInTheDocument();
+    // The page head keeps the wizard one click away for good.
+    expect(await headConnectControl()).toBeInTheDocument();
     expect(screen.queryByTestId("connect-agent-callout")).toBeNull();
   });
 
-  it("renders nothing prominent while the key list is unknown (loading or errored)", async () => {
+  it("renders nothing prominent while the key list is unknown (loading or errored), and keeps the head's entry", async () => {
     installWorkspaceHandlers({ boardCount: 3 });
     server.use(
       http.get("/api/me/api-keys", () =>
@@ -113,10 +118,60 @@ describe("Dashboard — connect-agent callout gating", () => {
     );
     renderDashboard();
 
-    await screen.findByText("Quick Actions");
+    await screen.findByRole("heading", { name: "Runners" });
     await waitFor(() =>
       expect(screen.queryByTestId("connect-agent-callout")).toBeNull(),
     );
+    expect(await headConnectControl()).toBeInTheDocument();
+  });
+});
+
+// Design review finding 2: one entry at a time. While the callout shows it is the
+// entry; after it is dismissed (or an agent is connected) the head's quiet action is;
+// the setup line names the agent only while it is a missing step.
+describe("Dashboard — one connect-agent entry at a time", () => {
+  // The head's actions are rendered twice and one copy is displayed per width; jsdom keeps
+  // both, so the phone's copy is set aside here (it mirrors the wide one).
+  function connectControls() {
+    return screen
+      .queryAllByRole("button", { name: "Connect your agent" })
+      .filter((control) => !control.closest("[data-testid='panel-actions-narrow']"));
+  }
+
+  it("while the callout shows, it is the only connect control on the page", async () => {
+    installWorkspaceHandlers({ boardCount: 3 });
+    mockKeys([]);
+    renderDashboard();
+
+    const callout = await screen.findByTestId("connect-agent-callout");
+    await screen.findByTestId("workspace-setup-line");
+    expect(within(screen.getByTestId("panel-actions")).queryByRole("button", { name: "Connect your agent" })).toBeNull();
+    expect(within(screen.getByTestId("panel-actions-narrow")).queryByRole("button", { name: "Connect your agent" })).toBeNull();
+    expect(connectControls()).toEqual([within(callout).getByTestId("connect-agent-callout-cta")]);
+  });
+
+  it("once the callout is dismissed, the head's action takes over and the setup line lists the missing agent", async () => {
+    installWorkspaceHandlers({ boardCount: 3 });
+    mockKeys([]);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(await screen.findByTestId("connect-agent-callout-dismiss"));
+
+    expect(await headConnectControl()).toBeInTheDocument();
+    expect(within(screen.getByTestId("workspace-setup-line")).getByRole("button", { name: "Connect your agent" })).toBeInTheDocument();
+    expect(screen.queryByTestId("connect-agent-callout")).toBeNull();
+  });
+
+  it("once an agent is connected, the setup line no longer lists it and the head keeps the way back", async () => {
+    installWorkspaceHandlers({ boardCount: 3 });
+    mockKeys([apiKey({ last_used_at: "2026-08-04T09:00:00Z" })]);
+    renderDashboard();
+
+    expect(await headConnectControl()).toBeInTheDocument();
+    const setupLine = await screen.findByTestId("workspace-setup-line");
+    expect(within(setupLine).queryByRole("button", { name: "Connect your agent" })).toBeNull();
+    expect(connectControls()).toHaveLength(1);
   });
 });
 
@@ -145,6 +200,17 @@ describe("Dashboard — connect-agent callout opens the wizard", () => {
 
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });
+
+  it("opens the wizard from the page head after the callout is gone", async () => {
+    installWorkspaceHandlers({ boardCount: 3 });
+    mockKeys([apiKey({ last_used_at: "2026-08-04T09:00:00Z" })]);
+    const user = userEvent.setup();
+    renderDashboard();
+
+    await user.click(await headConnectControl());
+
+    expect(await screen.findByText("Connect your coding agent")).toBeInTheDocument();
+  });
 });
 
 describe("Dashboard — connect-agent callout with the remote MCP on", () => {
@@ -164,9 +230,7 @@ describe("Dashboard — connect-agent callout with the remote MCP on", () => {
     );
     renderDashboard();
 
-    expect(
-      await screen.findByText("Give Claude Code, Codex or your own agent access over MCP."),
-    ).toBeInTheDocument();
+    expect(await headConnectControl()).toBeInTheDocument();
     // Empty is the starting state, so it only counts once the answer is in.
     await waitFor(() => expect(connectionsAnswered).toBe(true));
     await new Promise((resolve) => setTimeout(resolve, 50));
@@ -180,7 +244,7 @@ describe("Dashboard — connect-agent callout with the remote MCP on", () => {
     renderDashboard();
 
     const callout = await screen.findByTestId("connect-agent-callout");
-    expect(callout).toHaveTextContent(/read the boards you choose/i);
+    expect(callout).toHaveTextContent(/read your boards/i);
     await user.click(screen.getByTestId("connect-agent-callout-cta"));
 
     expect(await screen.findByTestId("wizard-step-remote-verify")).toBeInTheDocument();

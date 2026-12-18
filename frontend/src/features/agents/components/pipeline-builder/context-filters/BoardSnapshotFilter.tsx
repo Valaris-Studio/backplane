@@ -1,8 +1,10 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { include_done?: boolean, max_cards_per_column?: int } }`.
 // Backend defaults: include_done=false, max_cards_per_column=20 (cap 100).
@@ -19,9 +21,10 @@ interface Props {
 
 export function BoardSnapshotFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const maxCardsId = useId();
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid={id}>
-      <label className="flex items-center gap-2 text-xs">
+    <div className="grid gap-[10px] sm:grid-cols-2" data-testid={id}>
+      <label className="flex min-h-[36px] cursor-pointer items-center gap-[8px] text-body text-foreground">
         <input
           type="checkbox"
           checked={Boolean(value.include_done)}
@@ -34,16 +37,17 @@ export function BoardSnapshotFilter({ value, onChange, id }: Props) {
             }
             onChange(next);
           }}
-          className="h-3.5 w-3.5 rounded border-border"
+          className="size-[16px] shrink-0 accent-primary"
         />
         {t("pipelineBuilder.llm.contextSources.filter.boardSnapshot.includeDone")}
       </label>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={maxCardsId}>
           {t("pipelineBuilder.llm.contextSources.filter.boardSnapshot.maxCards")}
-        </label>
+        </FieldLabel>
         <Input
+          id={maxCardsId}
           type="number"
           min={1}
           max={100}
@@ -64,7 +68,7 @@ export function BoardSnapshotFilter({ value, onChange, id }: Props) {
             onChange(next);
           }}
           placeholder="20"
-          className="h-8 text-xs"
+          className="font-data"
         />
       </div>
     </div>

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { Rocket } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -34,8 +33,7 @@ export function RunnerLaunchDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Rocket className="h-4 w-4 text-primary" />
+          <DialogTitle>
             {t("runner.launchPanel.dialogTitle", { name: agentName })}
           </DialogTitle>
         </DialogHeader>

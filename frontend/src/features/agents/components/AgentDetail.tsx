@@ -1,31 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { Link, useMatch } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  Bot,
-  CheckCircle,
-  Clock,
-  Coins,
-  Download,
-  Heart,
-  RefreshCw,
-  Rocket,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ArrowLeft, Download, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { SectionHeading, StatusLabel, TotalsLine, type LampKind } from "@/components/signal";
 import { AgentConfigPanel } from "./AgentConfigPanel";
 import { BudgetPanel } from "./BudgetPanel";
 import { DangerZoneCard } from "./DangerZoneCard";
@@ -41,14 +25,8 @@ import {
   usePollAgent,
   useUpdateAgent,
 } from "../hooks/useAgentMetrics";
-import { useRunnerBasePath } from "../hooks/useRunnerBasePath";
 import { downloadAgentConfigBundle } from "../utils/exportConfig";
-import {
-  formatDateTime,
-  formatDuration,
-  formatNumber,
-  formatPercentage,
-} from "@/lib/format";
+import { formatDuration, formatExactDateTime, formatPercentage, formatWhen } from "@/lib/format";
 import { resolvePipelineValidationMessage } from "@/lib/localized-errors";
 import type { AgentMetric } from "../api/agents";
 
@@ -57,16 +35,31 @@ interface AgentDetailProps {
   agentId: string;
 }
 
+const BACK_LINK =
+  "inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-body font-semibold text-ink-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+function BackToRunners({ slug }: { slug: string }) {
+  const { t } = useTranslation();
+  return (
+    <Link to={`/${slug}/runner/runners`} className={BACK_LINK}>
+      <ArrowLeft className="h-4 w-4" aria-hidden />
+      {t("runnerTabs.runners")}
+    </Link>
+  );
+}
+
 export function AgentDetail({ slug, agentId }: AgentDetailProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { runnersList: runnersHome } = useRunnerBasePath();
   const { data: agents, isLoading, isError } = useAgentMetrics(slug);
   // Pause state lives on AgentRead (full agent row), not on the metrics
-  // projection — fetch the detail to read is_paused. The hook is already
+  // projection: fetch the detail to read is_paused. The hook is already
   // wired to invalidate on `agent.*` WS events.
   const { data: agentDetail } = useAgentDetail(agentId);
   const isPaused = agentDetail?.is_paused ?? false;
+  // Inside the runner console the page's one h1 is the console's title: the runner is a level-2
+  // section and its parts sit at level 3. Reached on its own the runner keeps its own page title.
+  const inConsole = useMatch("/:slug/runner/*") !== null;
+  const sectionLevel = inConsole ? "h3" : "h2";
 
   const agent = agents?.find((a) => a.agent_id === agentId);
 
@@ -77,11 +70,8 @@ export function AgentDetail({ slug, agentId }: AgentDetailProps) {
   if (isError) {
     return (
       <div className="space-y-4">
-        <Button variant="ghost" onClick={() => navigate(runnersHome)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t("agents.title")}
-        </Button>
-        <p className="text-sm text-destructive">{t("common.loadError")}</p>
+        <BackToRunners slug={slug} />
+        <p role="alert" className="text-body text-failure">{t("common.loadError")}</p>
       </div>
     );
   }
@@ -89,11 +79,8 @@ export function AgentDetail({ slug, agentId }: AgentDetailProps) {
   if (!agent) {
     return (
       <div className="space-y-4">
-        <Button variant="ghost" onClick={() => navigate(runnersHome)}>
-          <ArrowLeft className="mr-2 h-4 w-4" />
-          {t("agents.title")}
-        </Button>
-        <p className="text-sm text-muted-foreground">{t("agents.notFound")}</p>
+        <BackToRunners slug={slug} />
+        <p className="text-body text-ink-2">{t("agents.notFound")}</p>
       </div>
     );
   }
@@ -114,85 +101,87 @@ export function AgentDetail({ slug, agentId }: AgentDetailProps) {
     }
   };
 
-  return (
-    <div className="space-y-[var(--page-section-gap)]">
-      <PageHeader
-        title={
-          <span className="inline-flex items-center gap-2">
-            {agent.name}
-            {isPaused && <PausedBadge />}
-          </span>
-        }
-        description={t("agents.runnerDescription", {
-          type: t(`agents.types.${agent.agent_type}`),
-        })}
-        actions={
-          <div className="flex items-center gap-2">
-            <PauseToggle slug={slug} agentId={agentId} isPaused={isPaused} />
-            <Button variant="outline" size="sm" onClick={handleExportConfig}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              {t("agents.exportConfig")}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => navigate(runnersHome)}
-            >
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              {t("agents.title")}
-            </Button>
-          </div>
-        }
-      />
+  const runnerTitle = (
+    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+      {agent.name}
+      {isPaused && <PausedBadge />}
+    </span>
+  );
+  const runnerDescription = t("agents.runnerDescription", { type: t(`agents.types.${agent.agent_type}`) });
+  const runnerActions = (
+    <div className="flex flex-wrap items-center gap-2">
+      <PauseToggle slug={slug} agentId={agentId} isPaused={isPaused} />
+      <Button variant="outline" size="sm" onClick={handleExportConfig}>
+        <Download className="mr-1.5 h-3.5 w-3.5" />
+        {t("agents.exportConfig")}
+      </Button>
+    </div>
+  );
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label={t("agents.executions")}
-          value={agent.total_executions}
-          icon={Bot}
-        />
-        <StatCard
-          label={t("agents.successRate")}
-          value={successRate}
-          icon={CheckCircle}
-        />
-        <StatCard
-          label={t("agents.avgDuration")}
-          value={formatDuration(agent.avg_duration_seconds ?? 0)}
-          icon={Clock}
-        />
-        <StatCard
-          label={t("agents.totalTokens")}
-          value={formatNumber(agent.total_tokens_used)}
-          icon={Coins}
+  return (
+    <div className="space-y-8">
+      <div className="space-y-3">
+        <BackToRunners slug={slug} />
+        {inConsole ? (
+          <div className="space-y-1">
+            <SectionHeading as="h2" title={runnerTitle} actions={runnerActions} className="border-b-0 pb-0" />
+            <p className="text-small text-ink-2">{runnerDescription}</p>
+          </div>
+        ) : (
+          <PageHeader title={runnerTitle} description={runnerDescription} actions={runnerActions} />
+        )}
+        <TotalsLine
+          items={[
+            {
+              key: "executions",
+              value: agent.total_executions,
+              label: t("runnerOverview.totals.executions", { count: agent.total_executions }),
+            },
+            { key: "success", value: successRate, label: t("runnerOverview.totals.succeeded") },
+            {
+              key: "completed",
+              value: agent.completed_executions,
+              label: t("runnerOverview.totals.completed", { count: agent.completed_executions }),
+            },
+            {
+              key: "failed",
+              value: agent.failed_executions,
+              label: t("runnerOverview.totals.failed", { count: agent.failed_executions }),
+            },
+            {
+              key: "duration",
+              value: formatDuration(agent.avg_duration_seconds ?? 0),
+              label: t("runnerOverview.totals.averageDuration"),
+            },
+            {
+              key: "tokens",
+              value: agent.total_tokens_used,
+              label: t("runnerOverview.totals.tokens", { count: agent.total_tokens_used }),
+            },
+          ]}
         />
       </div>
 
       <ScopeMismatchBanner agentId={agentId} slug={slug} />
 
-      <HealthCard agent={agent} agentId={agentId} slug={slug} />
+      <HealthSection agent={agent} agentId={agentId} slug={slug} headingLevel={sectionLevel} />
 
-      <RunnerRoleBindingCard slug={slug} agentId={agentId} agentName={agent.name} />
+      <RunnerRoleBindingCard slug={slug} agentId={agentId} agentName={agent.name} headingLevel={sectionLevel} />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Rocket className="h-4 w-4" />
-            {t("runner.launchPanel.title")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <RunnerLaunchPanel slug={slug} agentId={agentId} agentName={agent.name} />
-        </CardContent>
-      </Card>
+      <section aria-labelledby="runner-launch-panel" className="space-y-3">
+        <SectionHeading as={sectionLevel} id="runner-launch-panel" title={t("runner.launchPanel.title")} />
+        <RunnerLaunchPanel slug={slug} agentId={agentId} agentName={agent.name} />
+      </section>
 
       <ExecutionTimeline
         slug={slug}
         agents={agents ?? []}
         defaultAgentId={agentId}
+        headingLevel={sectionLevel}
       />
 
       {/* Progressive disclosure: rate limits, budget, scope, and key rotation
-          are power-user knobs touched rarely — collapsed by default so the
+          are power-user knobs touched rarely, collapsed by default so the
           operational view (health, roles, activity) stays focused. */}
       <AdvancedSection
         title={t("agents.advancedSettings")}
@@ -208,28 +197,6 @@ export function AgentDetail({ slug, agentId }: AgentDetailProps) {
         />
       </AdvancedSection>
     </div>
-  );
-}
-
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ComponentType<{ className?: string }>;
-}) {
-  return (
-    <Card>
-      <CardContent className="flex items-center gap-3 p-4">
-        <Icon className="h-5 w-5 text-muted-foreground" />
-        <div>
-          <p className="text-2xl font-bold tabular-nums">{value}</p>
-          <p className="text-xs text-muted-foreground">{label}</p>
-        </div>
-      </CardContent>
-    </Card>
   );
 }
 
@@ -257,17 +224,14 @@ function ScopeMismatchBanner({
   };
 
   return (
-    <div className="flex items-start justify-between gap-4 rounded-md border border-amber-500/40 bg-amber-500/10 p-4">
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-amber-600 dark:text-amber-400" />
-        <div>
-          <p className="text-sm font-medium text-amber-700 dark:text-amber-300">
-            {t("agents.scopeMismatchTitle")}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {t("agents.scopeMismatchDescription", { workspace: slug })}
-          </p>
-        </div>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-border py-3">
+      <div className="min-w-0 space-y-1">
+        <StatusLabel kind="waiting" className="text-body">
+          {t("agents.scopeMismatchTitle")}
+        </StatusLabel>
+        <p className="text-small text-ink-2">
+          {t("agents.scopeMismatchDescription", { workspace: slug })}
+        </p>
       </div>
       <Button
         size="sm"
@@ -281,29 +245,38 @@ function ScopeMismatchBanner({
   );
 }
 
-function HealthCard({
+function HealthSection({
   agent,
   agentId,
   slug,
+  headingLevel,
 }: {
   agent: AgentMetric;
   agentId: string;
   slug: string;
+  headingLevel: "h2" | "h3";
 }) {
   const { t, i18n } = useTranslation();
   const pollMutation = usePollAgent(slug);
 
-  // Card 7a91173e — server `liveness` is the single source of truth for
+  // Card 7a91173e: server `liveness` is the single source of truth for
   // online/offline (it owns the heartbeat thresholds and promotes a runner
   // with an in-flight execution to alive). The old client-side 5-minute TTL
   // over last_seen_at could disagree with the runners table about the same
   // runner, in both directions.
   const online = agent.liveness !== "offline";
   // Stale (silent 90s–600s) keeps the page usable (poll still allowed) but
-  // must not wear the green health badge — same degraded treatment as the
-  // runners table and the board status bar.
+  // reads as a late heartbeat: the same degraded treatment as the runners
+  // table and the board status bar.
   const stale = agent.liveness === "stale";
   const waitingToConnect = agent.last_seen_at === null;
+
+  let connection: { kind: LampKind; word: string };
+  if (stale) connection = { kind: "overdue", word: t("agents.liveness.stale") };
+  else if (online && agent.health_status === "working") connection = { kind: "live", word: t("agents.working") };
+  else if (online) connection = { kind: "idle", word: t(`agents.${agent.health_status ?? "idle"}`) };
+  else if (waitingToConnect) connection = { kind: "idle", word: t("agents.waitingToConnect") };
+  else connection = { kind: "idle", word: t("agents.offline") };
 
   const handlePollNow = () => {
     pollMutation.mutate(agentId, {
@@ -313,111 +286,116 @@ function HealthCard({
   };
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <Heart className="h-4 w-4" />
-          {t("agents.health")}
-          <Badge
-            variant={
-              stale
-                ? "warning"
-                : online
-                  ? "success"
-                  : waitingToConnect
-                    ? "outline"
-                    : "secondary"
-            }
-          >
-            {stale
-              ? t("agents.liveness.stale")
-              : online
-                ? t(`agents.${agent.health_status ?? "idle"}`)
-                : waitingToConnect
-                  ? t("agents.waitingToConnect")
-                  : t("agents.offline")}
-          </Badge>
-        </CardTitle>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handlePollNow}
-          disabled={!online || pollMutation.isPending}
-        >
-          <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${pollMutation.isPending ? "animate-spin" : ""}`} />
-          {t("agents.pollNow")}
-        </Button>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <HealthField label={t("agents.version")} value={agent.health_version} />
-          <HealthField
-            label={t("agents.uptime")}
-            value={
-              agent.health_uptime_seconds != null
-                ? formatUptime(agent.health_uptime_seconds)
-                : null
-            }
-          />
-          <HealthField
-            label={t("agents.cardsProcessed")}
-            value={agent.health_cards_processed?.toString()}
-          />
-          <HealthField
-            label={t("agents.cardsFailed")}
-            value={agent.health_cards_failed?.toString()}
-          />
-          <HealthField label={t("agents.lastError")} value={agent.health_last_error} />
-          <HealthField
-            label={t("agents.lastErrorAt")}
-            value={
-              agent.health_last_error_at
-                ? formatDateTime(agent.health_last_error_at)
-                : null
-            }
-          />
+    <section aria-labelledby="runner-health" className="space-y-3">
+      <SectionHeading
+        as={headingLevel}
+        id="runner-health"
+        title={t("agents.health")}
+        actions={
+          <>
+            <StatusLabel kind={connection.kind}>{connection.word}</StatusLabel>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handlePollNow}
+              disabled={!online || pollMutation.isPending}
+            >
+              <RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${pollMutation.isPending ? "animate-spin" : ""}`} />
+              {t("agents.pollNow")}
+            </Button>
+          </>
+        }
+      />
+      <dl className="grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        <HealthField label={t("agents.version")} value={agent.health_version} machineValue />
+        <HealthField
+          label={t("agents.uptime")}
+          value={
+            agent.health_uptime_seconds != null
+              ? formatUptime(agent.health_uptime_seconds)
+              : null
+          }
+          machineValue
+        />
+        <HealthField
+          label={t("agents.cardsProcessed")}
+          value={agent.health_cards_processed?.toString()}
+          machineValue
+        />
+        <HealthField
+          label={t("agents.cardsFailed")}
+          value={agent.health_cards_failed?.toString()}
+          machineValue
+        />
+        <HealthField label={t("agents.lastError")} value={agent.health_last_error} />
+        <HealthField
+          label={t("agents.lastErrorAt")}
+          value={
+            agent.health_last_error_at ? (
+              <time
+                dateTime={agent.health_last_error_at}
+                title={formatExactDateTime(agent.health_last_error_at, { seconds: true })}
+              >
+                <span>{formatWhen(agent.health_last_error_at)}</span>
+                <span className="sr-only"> {formatExactDateTime(agent.health_last_error_at, { seconds: true })}</span>
+              </time>
+            ) : null
+          }
+        />
+      </dl>
+      {agent.health_config_errors && agent.health_config_errors.length > 0 && (
+        <div className="space-y-2 border-t border-border pt-3">
+          <StatusLabel kind="failure" className="text-body">
+            {t("agents.configErrors")}
+          </StatusLabel>
+          <ul role="list" className="space-y-1.5">
+            {agent.health_config_errors.map((err, i) => (
+              <li key={i} className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 text-small text-ink-2">
+                <span className="font-data text-xs text-foreground">{err.code}</span>
+                <span>
+                  {resolvePipelineValidationMessage(
+                    {
+                      code: err.code,
+                      field: err.stage ?? "",
+                      params: err.params,
+                    },
+                    t,
+                    i18n,
+                  )}
+                  {err.stage && (
+                    <code className="ml-1.5 font-mono text-xs text-foreground">{err.stage}</code>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
-        {agent.health_config_errors && agent.health_config_errors.length > 0 && (
-          <div className="mt-4 rounded-md border border-amber-500/30 bg-amber-500/10 p-3">
-            <div className="mb-2 flex items-center gap-1.5 text-sm font-medium text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="h-4 w-4" />
-              {t("agents.configErrors")}
-            </div>
-            <ul className="space-y-1">
-              {agent.health_config_errors.map((err, i) => (
-                <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
-                  <Badge variant="outline" className="shrink-0 text-[10px] px-1.5 py-0">
-                    {err.code}
-                  </Badge>
-                  <span>
-                    {resolvePipelineValidationMessage(
-                      {
-                        code: err.code,
-                        field: err.stage ?? "",
-                        params: err.params,
-                      },
-                      t,
-                      i18n,
-                    )}
-                    {err.stage && (
-                      <code className="ml-1 rounded bg-muted px-1 py-0.5 text-[10px]">{err.stage}</code>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      )}
+    </section>
   );
 }
 
-function HealthField({ label, value }: { label: string; value: string | null | undefined }) {
+function HealthField({
+  label,
+  value,
+  machineValue = false,
+}: {
+  label: string;
+  value: ReactNode;
+  machineValue?: boolean;
+}) {
   return (
-    <div>
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="text-sm font-medium truncate">{value ?? "\u2014"}</p>
+    <div className="min-w-0">
+      <dt className="text-xs font-semibold text-ink-2">{label}</dt>
+      <dd
+        className={
+          machineValue
+            ? "truncate font-data text-figure text-foreground"
+            : "break-words text-body text-foreground"
+        }
+      >
+        {value ?? "—"}
+      </dd>
     </div>
   );
 }
@@ -430,15 +408,14 @@ function formatUptime(seconds: number): string {
 
 function AgentDetailSkeleton() {
   return (
-    <div className="space-y-[var(--page-section-gap)]">
-      <Skeleton className="h-24 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-20 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-        ))}
+    <div aria-busy="true" className="space-y-8">
+      <div className="space-y-3">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-8 w-64" />
+        <Skeleton className="h-5 w-3/4" />
       </div>
-      <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-      <Skeleton className="h-64 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
+      <Skeleton className="h-32 w-full" />
+      <Skeleton className="h-64 w-full" />
     </div>
   );
 }

@@ -127,7 +127,7 @@ describe("BoardLoopDialog — shared var-palette binding", () => {
       Workspace: "Expands to the workspace identifier.",
       BoardID: "Expands to this board's id.",
       Iteration:
-        "Expands to the current iteration number — restarts on every runner launch.",
+        "Expands to the current iteration number. Restarts on every runner launch.",
     };
     for (const field of ["system", "loop"]) {
       for (const [name, help] of Object.entries(expected)) {

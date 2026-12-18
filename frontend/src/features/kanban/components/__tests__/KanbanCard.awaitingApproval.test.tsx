@@ -32,17 +32,17 @@ describe("KanbanCard — awaiting-approval chip (B15)", () => {
       pending_approval_id: "approval-42",
     });
     renderWithProviders(<KanbanCard card={card} boardId="b1" onClick={vi.fn()} />);
-    expect(screen.getByText("Awaiting approval")).toBeInTheDocument();
+    expect(screen.getByText("approval pending").closest("[data-status]")).toHaveAttribute("data-status", "waiting");
   });
 
   it("does NOT render the chip when has_pending_approval is false", () => {
     const card = makeCard({ has_pending_approval: false });
     renderWithProviders(<KanbanCard card={card} boardId="b1" onClick={vi.fn()} />);
-    expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
+    expect(screen.queryByText("approval pending")).not.toBeInTheDocument();
   });
 
   it("does NOT render the chip when flag is absent", () => {
     renderWithProviders(<KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />);
-    expect(screen.queryByText("Awaiting approval")).not.toBeInTheDocument();
+    expect(screen.queryByText("approval pending")).not.toBeInTheDocument();
   });
 });

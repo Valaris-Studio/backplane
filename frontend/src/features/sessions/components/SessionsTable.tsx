@@ -8,6 +8,7 @@ import { GitBranch, GitFork, Info } from "lucide-react";
 import { formatDate } from "@/lib/format";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
+import { Figure } from "@/components/signal";
 import type { AgentSession } from "@/types/agent-session";
 import { formatTokens, formatWallTime, sessionTotalTokens, sessionWallSeconds } from "../utils/format";
 import type { SessionGroup } from "../utils/group-sessions";
@@ -39,17 +40,21 @@ function groupLabel(group: SessionGroup, t: (key: string) => string): string {
   if (group.kind === "live") return t("sessions.groups.live");
   if (group.kind === "today") return t("sessions.groups.today");
   if (group.kind === "yesterday") return t("sessions.groups.yesterday");
-  return formatDate(group.day ?? new Date(), { weekday: "long", month: "short", day: "numeric" });
+  // A day heading names the day itself (a datum, not a "when"): weekday and date, and the year
+  // only when it is not this one.
+  const day = group.day ?? new Date();
+  const otherYear = day.getFullYear() !== new Date().getFullYear();
+  return formatDate(day, { weekday: "long", month: "short", day: "numeric", ...(otherYear ? { year: "numeric" } : {}) });
 }
 
 function GroupHeading({ group }: { group: SessionGroup }) {
   const { t } = useTranslation();
   return (
-    <span className="flex items-baseline gap-2">
+    <span className="flex items-baseline gap-2.5">
       {groupLabel(group, t)}
-      <span className="font-semibold tabular-nums text-muted-foreground">{group.sessions.length}</span>
+      <Figure className="text-[12.5px] font-normal text-muted-foreground">{group.sessions.length}</Figure>
       {group.kind === "live" ? (
-        <span className="ml-auto text-[0.78rem] font-medium text-muted-foreground">{t("sessions.groups.liveHint")}</span>
+        <span className="ml-auto text-xs font-medium text-ink-2">{t("sessions.groups.liveHint")}</span>
       ) : null}
     </span>
   );
@@ -61,7 +66,7 @@ function SessionsGrid({ slug, groups, now }: SessionsTableProps) {
     <table className="w-full table-fixed border-collapse text-left">
       <caption className="sr-only">{t("sessions.list.caption")}</caption>
       <colgroup>
-        <col className="w-[calc(1.9rem+var(--card-padding))]" />
+        <col className="w-[1.9rem]" />
         <col />
         <col className="w-[30%] max-lg:w-[24%]" />
         <col className="w-[5.5rem]" />
@@ -70,8 +75,8 @@ function SessionsGrid({ slug, groups, now }: SessionsTableProps) {
         <col className="w-[9.75rem]" />
       </colgroup>
       <thead>
-        <tr className="border-b border-border bg-[color:var(--color-surface-2)] text-[0.7rem] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-          <th scope="col" className="py-2.5 pl-[var(--card-padding)]">
+        <tr className="border-b border-rule-strong text-xs font-semibold text-ink-2">
+          <th scope="col" className="py-2.5 pl-0">
             <span className="sr-only">{t("sessions.columns.agent")}</span>
           </th>
           <th scope="col" className="py-2.5 pl-4">{t("sessions.columns.session")}</th>
@@ -79,14 +84,14 @@ function SessionsGrid({ slug, groups, now }: SessionsTableProps) {
           <th scope="col" className="py-2.5 pl-4 text-right">{t("sessions.columns.time")}</th>
           <th scope="col" className="py-2.5 pl-4 text-right">{t("sessions.columns.tokens")}</th>
           <th scope="col" className="py-2.5 pl-4 text-right">{t("sessions.columns.cost")}</th>
-          <th scope="col" className="py-2.5 pl-4 pr-[var(--card-padding)] text-right">{t("sessions.columns.state")}</th>
+          <th scope="col" className="py-2.5 pl-4 pr-0 text-right">{t("sessions.columns.state")}</th>
         </tr>
       </thead>
       {groups.map((group) => (
         <tbody key={group.key} className="[content-visibility:auto] [contain-intrinsic-size:auto_20rem]">
           {group.kind === "all" ? null : (
             <tr>
-              <th scope="rowgroup" colSpan={7} className="px-[var(--card-padding)] pb-1.5 pt-4 text-[0.8rem] font-bold text-foreground">
+              <th scope="rowgroup" colSpan={7} className="border-b border-border px-0 pt-5 pb-2 font-display text-[15px] leading-5 font-semibold text-foreground">
                 <GroupHeading group={group} />
               </th>
             </tr>
@@ -120,7 +125,7 @@ function TitleLink({ session, href, clamp = false }: { session: AgentSession; hr
       <Link
         to={href}
         className={cn(
-          "min-w-0 rounded-[var(--radius-cap)] text-[0.95rem] font-semibold text-foreground underline-offset-[0.18em] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "min-w-0 rounded-[var(--radius-cap)] text-[14.5px] leading-5 font-semibold text-foreground underline-offset-4 decoration-control hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           clamp ? "line-clamp-2" : "truncate",
           title.kind !== "title" && "font-medium text-muted-foreground",
         )}
@@ -128,9 +133,9 @@ function TitleLink({ session, href, clamp = false }: { session: AgentSession; hr
         {title.kind === "title" ? <PromptText text={title.text} /> : title.text}
       </Link>
       {session.child_count ? (
-        <span className="inline-flex shrink-0 items-center gap-0.5 text-[0.75rem] font-semibold text-muted-foreground" title={t("sessions.row.subagents", { count: session.child_count })}>
+        <span className="inline-flex shrink-0 items-center gap-1 text-xs text-ink-2" title={t("sessions.row.subagents", { count: session.child_count })}>
           <GitFork aria-hidden className="size-3" />
-          <span aria-hidden className="tabular-nums">{session.child_count}</span>
+          <span aria-hidden><Figure className="text-xs">{session.child_count}</Figure></span>
           <span className="sr-only">{t("sessions.row.subagents", { count: session.child_count })}</span>
         </span>
       ) : null}
@@ -149,7 +154,7 @@ function SessionMeta({ session }: { session: AgentSession }) {
   ].filter((part): part is { text: string; personal: boolean } => part !== null);
   if (title.kind === "usageOnly") {
     return (
-      <p className="mt-0.5 flex items-center gap-1.5 truncate text-[0.82rem] text-muted-foreground">
+      <p className="mt-0.5 flex items-center gap-1.5 truncate text-[13px] text-ink-2">
         <Info aria-hidden className="size-3.5 shrink-0" />
         {t("sessions.row.usageOnlyMeta")}
       </p>
@@ -157,10 +162,17 @@ function SessionMeta({ session }: { session: AgentSession }) {
   }
   if (!meta.length) return null;
   return (
-    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[0.82rem] text-muted-foreground">
+    <p className="mt-0.5 flex min-w-0 items-center gap-1.5 truncate text-[13px] text-ink-2">
       <GitBranch aria-hidden className="size-3.5 shrink-0" />
       {meta.map((part, index) => (
-        <span key={part.text + index} className={cn("truncate", index > 0 && "before:mr-1.5 before:opacity-50 before:content-['·']")}>
+        <span
+          key={part.text + index}
+          className={cn(
+            "truncate",
+            !part.personal && "font-data text-xs",
+            index > 0 && "before:mr-1.5 before:font-sans before:text-muted-foreground before:content-['·']",
+          )}
+        >
           {part.personal ? <CallContentText text={part.text} /> : part.text}
         </span>
       ))}
@@ -179,8 +191,8 @@ function SessionRow({ slug, session, now }: SessionRowProps) {
   const followRow = useFollowLink(href);
 
   return (
-    <tr onClick={followRow} className="cursor-pointer border-t border-border/65 transition-colors duration-150 hover:bg-accent/70">
-      <td className="py-2.5 pl-[var(--card-padding)] align-middle">
+    <tr onClick={followRow} className="cursor-pointer border-b border-border transition-colors duration-150 ease-out hover:bg-surface-1 has-[:focus-visible]:bg-surface-1">
+      <td className="py-2.5 pl-0 align-middle">
         <AgentMark harness={session.harness} displayName={session.harness_display_name} />
       </td>
       <td className="min-w-0 py-2.5 pl-4 align-middle">
@@ -190,16 +202,16 @@ function SessionRow({ slug, session, now }: SessionRowProps) {
       <td className="min-w-0 py-2.5 pl-4 align-middle">
         <RowLinks slug={slug} session={session} />
       </td>
-      <td className="py-2.5 pl-4 text-right align-middle text-[0.92rem] font-semibold tabular-nums">
+      <td className="py-2.5 pl-4 text-right align-middle font-data text-[12.5px] tabular-nums">
         {formatWallTime(sessionWallSeconds(session, now))}
       </td>
-      <td className="py-2.5 pl-4 text-right align-middle text-[0.92rem] font-semibold tabular-nums">
+      <td className="py-2.5 pl-4 text-right align-middle font-data text-[12.5px] tabular-nums">
         {formatTokens(sessionTotalTokens(session))}
       </td>
       <td className="py-2.5 pl-4 text-right align-middle">
         <CostAmount amount={session.cost_usd} basis={session.cost_basis} source={session.cost_source} complete={session.cost_complete} />
       </td>
-      <td className="py-2.5 pl-4 pr-[var(--card-padding)] text-right align-middle">
+      <td className="py-2.5 pl-4 pr-0 text-right align-middle">
         <SessionStateBadge session={session} />
       </td>
     </tr>
@@ -213,7 +225,7 @@ function SessionCards({ slug, groups, now }: SessionsTableProps) {
       {groups.map((group) => (
         <section key={group.key} aria-label={group.kind === "all" ? undefined : groupLabel(group, t)} className="[content-visibility:auto] [contain-intrinsic-size:auto_24rem]">
           {group.kind === "all" ? null : (
-            <h2 className="border-b border-border/65 px-[var(--card-padding)] pb-2 pt-3.5 font-sans text-[0.8rem] font-bold tracking-normal text-foreground">
+            <h2 className="border-b border-border px-0 pt-4 pb-2 font-display text-[15px] leading-5 font-semibold text-foreground">
               <GroupHeading group={group} />
             </h2>
           )}
@@ -234,16 +246,16 @@ function SessionCard({ slug, session, now }: SessionRowProps) {
   return (
     <li
       onClick={followCard}
-      className="grid cursor-pointer grid-cols-[1.9rem_minmax(0,1fr)_auto] gap-x-3 border-b border-border/65 px-[var(--card-padding)] py-3 last:border-b-0 active:bg-accent/70"
+      className="grid cursor-pointer grid-cols-[1.9rem_minmax(0,1fr)_auto] gap-x-3 border-b border-border px-0 py-3 active:bg-surface-1"
     >
       <AgentMark harness={session.harness} displayName={session.harness_display_name} />
       <div className="min-w-0">
         <TitleLink session={session} href={href} clamp />
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.82rem] tabular-nums text-muted-foreground">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-2">
           <SessionStateBadge session={session} />
-          <span>{formatWallTime(sessionWallSeconds(session, now))}</span>
-          <span aria-hidden className="opacity-50">·</span>
-          <span>{formatTokens(sessionTotalTokens(session))}</span>
+          <span className="font-data text-xs">{formatWallTime(sessionWallSeconds(session, now))}</span>
+          <span aria-hidden className="text-muted-foreground">·</span>
+          <span className="font-data text-xs">{formatTokens(sessionTotalTokens(session))}</span>
         </div>
         <div className="mt-2 empty:hidden">
           <RowLinks slug={slug} session={session} hideEmpty />
@@ -268,7 +280,7 @@ function RowLinks({ slug, session, hideEmpty = false }: RowLinksProps) {
   const total = session.link_count ?? chips.length;
 
   if (total === 0) {
-    return hideEmpty ? null : <span className="text-[0.82rem] text-muted-foreground">{t("sessions.row.noLinkedWork")}</span>;
+    return hideEmpty ? null : <span className="text-[13px] text-muted-foreground">{t("sessions.row.noLinkedWork")}</span>;
   }
 
   // A long first title gets the cell to itself; two truncated chips read as neither.
@@ -281,7 +293,7 @@ function RowLinks({ slug, session, hideEmpty = false }: RowLinksProps) {
         <WorkChip key={`${chip.entity_type}-${chip.entity_id}`} slug={slug} work={chip} className="shrink" />
       ))}
       {hidden > 0 ? (
-        <span className="shrink-0 text-[0.8rem] font-semibold text-muted-foreground">
+        <span className="shrink-0 text-[13px] font-semibold text-ink-2">
           <span aria-hidden>{t("sessions.row.moreLinks", { count: hidden })}</span>
           <span className="sr-only">{t("sessions.row.moreLinksLabel", { count: hidden })}</span>
         </span>

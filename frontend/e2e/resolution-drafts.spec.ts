@@ -138,7 +138,7 @@ test("editing a label preserves another client's annotation and protects overlap
   await page
     .getByRole("link", { name: en.resolution.tracking, exact: true })
     .click();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Edit: Test release", exact: true }).click();
   const label = page.getByLabel("Private label");
   await label.fill("Browser label");
   state.watch.annotation = "New MCP note";
@@ -151,7 +151,7 @@ test("editing a label preserves another client's annotation and protects overlap
     expected_label: "Test release",
   });
   await expect(page.getByText("New MCP note", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Edit: Browser label", exact: true }).click();
   await label.fill("Competing label");
   await page.context().setOffline(true);
   await expect(label).toHaveCount(0);

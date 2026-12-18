@@ -1,74 +1,76 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
+import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Bot, Pin, StickyNote } from "lucide-react";
-import { formatAbsolute, formatRelativeShort } from "@/lib/date-format";
-import { cn } from "@/lib/utils";
+import { Pin } from "lucide-react";
+import { NoteStamp } from "./NoteStamp";
 import type { NoteSummary } from "@/types/note";
-import { isAgentNote } from "../lib/noteKinds";
-import { NoteKindBadge } from "./NoteKindBadge";
+import { NoteKindBadge, NoteKindExplanation, useNoteKindExplanation } from "./NoteKindBadge";
+import { isPlainActivation } from "../utils/plain-activation";
 
 interface NoteRowProps {
   note: NoteSummary;
+  /** The note's own address (?note=<id>): for a new tab, a middle click or a copied link. */
+  href: string;
   authorName: string;
-  onClick: () => void;
+  onOpen: () => void;
 }
 
-export function NoteRow({ note, authorName, onClick }: NoteRowProps) {
+// The title is the row's one control: a link to the note's address, stretched over the row,
+// named by the title alone. A plain click opens the note in place, as the list always did.
+// The marker and the times sit above the stretch so their explanations show on hover.
+export function NoteRow({ note, href, authorName, onOpen }: NoteRowProps) {
   const { t } = useTranslation();
-  const agentic = isAgentNote(note.kind);
-  const Icon = agentic ? Bot : StickyNote;
+  const explanation = useNoteKindExplanation(note.kind, note.failure_class);
+  const explanationId = useId();
+  const pinnedId = useId();
+  const describedBy = [note.pinned ? pinnedId : null, explanation ? explanationId : null].filter(Boolean).join(" ");
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "group flex w-full items-center gap-4 px-4 py-3 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none",
-        agentic && "border-l-2 border-l-primary/50 bg-primary/[0.03]",
-      )}
+    <div
+      data-note-entry
+      className="group relative grid min-h-[44px] w-full grid-cols-[minmax(0,1fr)] items-center gap-x-5 gap-y-0.5 px-2 py-2.5 transition-colors duration-150 ease-out hover:bg-surface-1 has-[:focus-visible]:bg-surface-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_auto] md:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_11rem_12rem]"
     >
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-cap)] bg-primary/10 text-primary">
-        <Icon className="h-4 w-4" />
-      </div>
-
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex items-center gap-2">
+      <span className="grid min-w-0 gap-0.5">
+        <span className="flex min-w-0 items-center gap-2">
           {note.pinned ? (
-            <Pin className="h-3.5 w-3.5 shrink-0 text-primary" />
+            <>
+              <Pin aria-hidden="true" className="size-3.5 shrink-0 text-foreground" />
+              <span id={pinnedId} className="sr-only">{t("notes.reading.pinned")}</span>
+            </>
           ) : null}
-          <span className="truncate text-sm font-medium text-foreground">
+          <Link
+            to={href}
+            aria-describedby={describedBy || undefined}
+            onClick={(event) => {
+              if (!isPlainActivation(event)) return;
+              event.preventDefault();
+              onOpen();
+            }}
+            className="truncate text-row font-semibold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+          >
             {note.title}
-          </span>
-          <NoteKindBadge
-            kind={note.kind}
-            failureClass={note.failure_class}
-            className="shrink-0"
-          />
-        </div>
-        {note.preview ? (
-          <span className="truncate text-xs text-muted-foreground">
-            {note.preview}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="hidden shrink-0 text-xs text-muted-foreground sm:block">
-        {authorName}
-      </div>
-      <div
-        className="hidden w-20 shrink-0 text-right text-xs text-muted-foreground md:block"
-        title={formatAbsolute(note.created_at)}
-      >
-        {t("collection.createdAt", { value: formatRelativeShort(note.created_at) })}
-      </div>
-      <div
-        className="w-20 shrink-0 text-right text-xs text-muted-foreground"
-        title={formatAbsolute(note.updated_at)}
-      >
-        {t("collection.updatedAt", { value: formatRelativeShort(note.updated_at) })}
-      </div>
-    </button>
+          </Link>
+        </span>
+        <span className="flex min-w-0 items-center gap-x-2 text-[13px] leading-5 text-ink-2">
+          <NoteKindBadge kind={note.kind} failureClass={note.failure_class} explained={false} className="peer relative z-[1] shrink-0 flex-nowrap" />
+          {explanation ? <NoteKindExplanation id={explanationId}>{explanation}</NoteKindExplanation> : null}
+          {note.preview ? <span data-note-preview className="min-w-0 truncate">{note.preview}</span> : null}
+        </span>
+      </span>
+      <span className="hidden truncate text-[13px] text-ink-2 sm:block">{authorName}</span>
+      <NoteStamp
+        kind="created"
+        at={note.created_at}
+        className="relative z-[1] hidden text-right text-[13px] whitespace-nowrap text-ink-2 tabular-nums md:block"
+      />
+      <NoteStamp
+        kind="updated"
+        at={note.updated_at}
+        className="relative z-[1] text-[13px] whitespace-nowrap text-ink-2 tabular-nums sm:text-right"
+      />
+    </div>
   );
 }

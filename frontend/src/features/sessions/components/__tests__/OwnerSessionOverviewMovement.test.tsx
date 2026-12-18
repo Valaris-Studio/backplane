@@ -8,6 +8,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, screen, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -167,6 +168,9 @@ function mount() {
     ledger.requests.push({ path, search: "", phase, status: 200 });
   }
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      ledger.requests.push({ path: url.pathname, search: url.search, phase, status: 200 });
+    }),
     http.get("/api/auth/modes", () => {
       ordinary("/api/auth/modes");
       return HttpResponse.json({
@@ -198,6 +202,8 @@ function mount() {
       return status === 200 ? HttpResponse.json(current)
         : HttpResponse.json({ detail: status === 403 ? "Overview authorization withdrawn" : "Overview temporarily unavailable" }, { status });
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
     http.all("*", ({ request }) => {
       ledger.unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected Home movement fixture request" }, { status: 500 });

@@ -50,7 +50,7 @@ beforeEach(() => {
 describe("NoteEditor — export to .md", () => {
   it("renders an Export button next to Save", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     expect(screen.getByTestId("export-note-md")).toBeInTheDocument();
   });
@@ -58,7 +58,7 @@ describe("NoteEditor — export to .md", () => {
   it("exports the in-progress edits, not the last-saved copy", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     const titleInput = screen.getByDisplayValue("My workspace note");
     await user.type(titleInput, "!");

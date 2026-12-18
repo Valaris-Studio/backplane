@@ -32,11 +32,9 @@ export function RolePanel({ slug, stage }: RolePanelProps) {
   ];
 
   return (
-    <div className="flex h-full w-full flex-col gap-3 overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/70 bg-card/40 p-3">
-      <div className="flex items-center gap-2">
-        <span className="font-mono text-sm font-semibold text-foreground">{stage.role}</span>
-      </div>
-      <div className="inline-flex w-fit rounded-[var(--radius-md)] border border-border/70 bg-card p-0.5">
+    <div className="flex h-full w-full flex-col gap-[12px] overflow-hidden border-t border-rule-strong pt-[12px]">
+      <span className="text-row font-semibold text-foreground">{stage.role}</span>
+      <div className="inline-flex w-fit gap-[2px]">
         {tabs.map((tabItem) => (
           <button
             key={tabItem.id}
@@ -44,10 +42,10 @@ export function RolePanel({ slug, stage }: RolePanelProps) {
             onClick={() => setTab(tabItem.id)}
             aria-pressed={tab === tabItem.id}
             className={cn(
-              "rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] px-3 py-1 text-xs font-medium transition-colors",
+              "inline-flex h-[28px] items-center rounded-[var(--radius-cap)] px-[10px] text-[12.5px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]",
               tab === tabItem.id
-                ? "bg-accent text-foreground"
-                : "text-muted-foreground hover:text-foreground",
+                ? "bg-surface-1 font-bold text-foreground ring-1 ring-inset ring-control"
+                : "font-medium text-ink-2 hover:bg-surface-1 hover:text-foreground",
             )}
           >
             {tabItem.label}
@@ -55,7 +53,7 @@ export function RolePanel({ slug, stage }: RolePanelProps) {
         ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div className="flex-1 overflow-y-auto pr-[4px]">
         {tab === "overview" ? (
           <RoleCapabilitiesCard capabilities={capabilities} />
         ) : (

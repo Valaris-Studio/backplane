@@ -226,7 +226,7 @@ describe("TemplateBoundView — authoritative binding after mutation", () => {
     await userEvent.click(screen.getByRole("button", { name: APPLY }));
     expect(state.puts).toHaveLength(1);
     state.recover();
-    await userEvent.click(await screen.findByRole("button", { name: "Retry loading" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
     await waitFor(() => expect(screen.getByRole("button", { name: APPLY })).toBeEnabled());
     await userEvent.click(screen.getByRole("button", { name: APPLY }));
     await waitFor(() => expect(state.puts).toHaveLength(2));

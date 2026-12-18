@@ -20,6 +20,8 @@ test("MCP handoff and advanced copy controls fit a narrow dialog", async ({ page
     } : [],
   }));
   await page.addInitScript((key) => localStorage.setItem(key, "1"), welcomeSeenKey(workspace!));
+  // On stacks with Companion enabled its one-time announcement would cover the panel.
+  await page.addInitScript(() => localStorage.setItem("valaris:companionAnnouncement:seen", "1"));
   await page.goto(`/${workspace}`);
   await page.getByRole("button", { name: "Connect your agent", exact: true }).click();
   await page.getByTestId("wizard-next").click();

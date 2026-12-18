@@ -5,9 +5,10 @@ import { useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Upload } from "lucide-react";
+import { Upload } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Lamp } from "@/components/signal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ExportButton } from "@/components/export/export-button";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
@@ -20,6 +21,9 @@ import {
   type LoopTemplateImportResult,
 } from "../api/loop-templates";
 import { findingsFrom } from "../lib/publish-findings";
+
+const SECTION_HEADING =
+  "border-b border-border pb-[8px] font-display text-section font-semibold tracking-[-0.005em] text-foreground";
 
 /**
  * Share a loop template as a bundle file, and take one back in.
@@ -109,42 +113,45 @@ export function LoopTemplateSharingTab({
 
   return (
     <div
-      className="flex flex-col gap-6"
+      className="flex max-w-[56rem] flex-col gap-[32px]"
       data-testid="loop-template-sharing-tab"
     >
-      <section className="flex flex-col gap-3">
-        <h3 className="text-sm font-medium">
+      <section className="flex flex-col gap-[12px]">
+        <h2 className={SECTION_HEADING}>
           {t("loopTemplates.sharing.exportTitle")}
-        </h3>
+        </h2>
 
         <p
           data-testid="loop-template-sharing-warning"
-          className="flex items-start gap-2 rounded-md border border-amber-300/60 bg-amber-50 p-2 text-xs text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200"
+          className="flex items-start gap-[10px] text-body text-ink-2"
         >
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <Lamp kind="waiting" className="mt-[5px]" />
           {t("loopTemplates.sharing.repoFactsWarning")}
         </p>
 
         {leakFindings.length > 0 && (
           <ul
-            className="space-y-1"
+            role="list"
+            className="grid border-t border-border"
             data-testid="loop-template-sharing-findings"
           >
             {leakFindings.map((finding, index) => (
               <li
                 key={`${finding.code}-${finding.match}-${finding.line}`}
                 data-testid={`sharing-leak-finding-${index}`}
-                className="rounded-md border border-border/70 p-2 text-xs"
+                className="grid gap-[2px] border-b border-border py-[8px] text-small"
               >
-                <code className="font-mono">{finding.match}</code>
-                <span className="text-muted-foreground ml-2">
-                  {t("loopTemplates.sharing.findingLine", {
-                    line: finding.line,
-                  })}
+                <span className="flex flex-wrap items-baseline gap-x-[10px]">
+                  <code className="font-mono text-foreground">{finding.match}</code>
+                  <span className="text-ink-2">
+                    {t("loopTemplates.sharing.findingLine", {
+                      line: finding.line,
+                    })}
+                  </span>
                 </span>
                 {/* Server copy, relayed verbatim: the lint codes are backend
                     vocabulary and translating them here would drift. */}
-                <p className="text-muted-foreground">{finding.hint}</p>
+                <p className="text-ink-2">{finding.hint}</p>
               </li>
             ))}
           </ul>
@@ -164,13 +171,13 @@ export function LoopTemplateSharingTab({
 
       {isAdmin && (
         <section
-          className="flex flex-col gap-3 border-t border-border/60 pt-4"
+          className="flex flex-col gap-[12px]"
           data-testid="loop-template-sharing-import"
         >
-          <h3 className="text-sm font-medium">
+          <h2 className={SECTION_HEADING}>
             {t("loopTemplates.sharing.importTitle")}
-          </h3>
-          <p className="text-muted-foreground text-xs">
+          </h2>
+          <p className="max-w-[70ch] text-small text-ink-2">
             {t("loopTemplates.sharing.importHint")}
           </p>
 
@@ -184,7 +191,7 @@ export function LoopTemplateSharingTab({
               data-testid="loop-template-sharing-choose-file"
               onClick={() => fileInput.current?.click()}
             >
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              <Upload aria-hidden="true" />
               {t("loopTemplates.sharing.chooseFile")}
             </Button>
           </div>
@@ -204,10 +211,10 @@ export function LoopTemplateSharingTab({
 
           {preview && (
             <div
-              className="space-y-2 rounded-md border border-border/70 p-3 text-xs"
+              className="grid justify-items-start gap-[10px] border-y border-border py-[12px] text-small"
               data-testid="loop-template-sharing-preview"
             >
-              <p data-testid="loop-template-sharing-preview-action">
+              <p data-testid="loop-template-sharing-preview-action" className="text-body text-foreground">
                 {t(`loopTemplates.sharing.action.${preview.action}`, {
                   slug: preview.slug,
                 })}
@@ -215,7 +222,7 @@ export function LoopTemplateSharingTab({
 
               {preview.diff_summary.length > 0 && (
                 <p
-                  className="text-muted-foreground"
+                  className="text-ink-2"
                   data-testid="loop-template-sharing-preview-diff"
                 >
                   {t("loopTemplates.sharing.diffSummary", {
@@ -225,15 +232,18 @@ export function LoopTemplateSharingTab({
               )}
 
               {preview.leak_findings.length > 0 && (
-                <ul className="space-y-1">
+                <ul role="list" className="grid gap-[4px]">
                   {preview.leak_findings.map((finding, index) => (
                     <li
                       key={`${finding.code}-${finding.match}-${finding.line}`}
                       data-testid={`sharing-preview-leak-${index}`}
-                      className="text-muted-foreground"
+                      className="flex items-baseline gap-[8px] text-ink-2"
                     >
-                      <code className="font-mono">{finding.match}</code>{" "}
-                      {finding.hint}
+                      <Lamp kind="waiting" className="self-center" />
+                      <span>
+                        <code className="font-mono text-foreground">{finding.match}</code>{" "}
+                        {finding.hint}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -241,13 +251,20 @@ export function LoopTemplateSharingTab({
 
               {preview.findings.length > 0 && (
                 <ul
-                  className="space-y-1 text-destructive"
+                  role="list"
+                  className="grid gap-[4px] text-failure"
                   data-testid="loop-template-sharing-preview-blocking"
                 >
                   {preview.findings.map((finding) => (
-                    <li key={`${finding.code}-${finding.field}`}>
-                      <code className="font-mono">{finding.field}</code>{" "}
-                      {finding.message}
+                    <li
+                      key={`${finding.code}-${finding.field}`}
+                      className="flex items-baseline gap-[8px]"
+                    >
+                      <Lamp kind="failure" className="self-center" />
+                      <span>
+                        <code className="font-data">{finding.field}</code>{" "}
+                        {finding.message}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -269,10 +286,11 @@ export function LoopTemplateSharingTab({
 
           {error && (
             <p
-              className="text-destructive text-xs"
+              className="flex items-start gap-[8px] text-body text-failure"
               data-testid="loop-template-sharing-error"
             >
-              {error}
+              <Lamp kind="failure" className="mt-[5px]" />
+              <span className="min-w-0 break-words">{error}</span>
             </p>
           )}
         </section>

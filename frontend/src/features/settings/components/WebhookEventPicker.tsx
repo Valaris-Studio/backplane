@@ -42,7 +42,7 @@ export function WebhookEventPicker({ slug, selected, existing = [], onChange }: 
     return (
       <label
         key={event}
-        className="flex min-w-0 cursor-pointer items-start gap-2.5 py-1.5 text-sm font-medium wrap-anywhere"
+        className="flex min-w-0 cursor-pointer items-start gap-2.5 py-1.5 text-body font-medium wrap-anywhere"
       >
         <input
           type="checkbox"
@@ -59,7 +59,7 @@ export function WebhookEventPicker({ slug, selected, existing = [], onChange }: 
 
   return (
     <fieldset className="space-y-2 border-t border-border/70 pt-4">
-      <legend className="float-left mb-2 flex w-full items-baseline justify-between gap-3 text-sm font-semibold">
+      <legend className="float-left mb-2 flex w-full items-baseline justify-between gap-3 text-body font-semibold">
         {t("webhooks.events")}
         <span className="text-xs font-normal text-muted-foreground">
           {t("webhooks.selected", { count: selected.length })}
@@ -67,7 +67,7 @@ export function WebhookEventPicker({ slug, selected, existing = [], onChange }: 
       </legend>
       <p className="clear-both text-xs text-muted-foreground">{t("webhooks.eventsHint")}</p>
       {catalog.isError ? (
-        <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-body">
           {t("webhooks.eventsError")}
           <Button
             type="button"
@@ -81,7 +81,7 @@ export function WebhookEventPicker({ slug, selected, existing = [], onChange }: 
         </div>
       ) : null}
       {catalog.isLoading ? (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="text-body text-muted-foreground">
           {t("common.loading")}
         </p>
       ) : null}
@@ -92,7 +92,7 @@ export function WebhookEventPicker({ slug, selected, existing = [], onChange }: 
       </div>
       {groups.size > 0 && (
         <details className="group border-t border-border/60">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3 text-sm font-medium hover:text-primary focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-3 text-body font-medium hover:text-foreground focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
             {t("webhooks.activityEvents")}
             <ChevronDown
               aria-hidden

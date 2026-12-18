@@ -3,10 +3,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckCircle2, Clock, Info, Loader2, XCircle } from "lucide-react";
+import { Lamp, type LampKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { formatDate } from "@/lib/format";
+import { Notice } from "@/features/auth/components/Notice";
 import { joinNames } from "@/features/mcp-connect/workspace-access";
 import { connectionWorkspaces, useMcpConnections } from "@/features/settings/api/use-mcp-connections";
 import type { McpConnection, McpConnectionWorkspaceAccess } from "@/types/mcp-connection";
@@ -35,6 +36,17 @@ function stillPending(connection: McpConnection | undefined): boolean {
 }
 
 type VerifyState = "waiting" | "authorized" | "connected" | "verified" | "expired" | "revoked";
+
+// Waiting and expired need the person's next move; allowed and connected are
+// the agent's turn, in progress; a revoked connection is simply over.
+const STATE_LAMP: Record<VerifyState, LampKind> = {
+  waiting: "waiting",
+  authorized: "live",
+  connected: "live",
+  verified: "done",
+  expired: "waiting",
+  revoked: "idle",
+};
 
 function verifyStateOf(connection: McpConnection | undefined): VerifyState {
   if (!connection) return "waiting";
@@ -72,20 +84,16 @@ export function StepRemoteVerify({
   const agentName = connection?.client.name ?? t("mcpOnboarding.remote.unnamedAgent");
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-remote-verify">
+    <div className="space-y-5" data-testid="wizard-step-remote-verify">
       {isError ? (
-        <div role="alert" className="space-y-2 rounded-[var(--radius-md)] border border-destructive/40 p-3 text-sm">
-          <p>{t("mcpOnboarding.remote.verify.requestError")}</p>
+        <div className="space-y-3">
+          <Notice>{t("mcpOnboarding.remote.verify.requestError")}</Notice>
           <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
             {t("mcpOnboarding.remote.verify.retry")}
           </Button>
         </div>
       ) : (
-        <div
-          role="status"
-          aria-live="polite"
-          className="rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-2)] px-3.5 py-3"
-        >
+        <div role="status" aria-live="polite" className="border-y border-border py-3">
           <StatePanel state={state} connection={connection} agentName={agentName} />
         </div>
       )}
@@ -147,17 +155,17 @@ function StatePanel({
   switch (state) {
     case "waiting":
       return (
-        <Panel testid="wizard-remote-verify-waiting" icon={<Loader2 className="motion-safe:animate-spin text-primary" />}
+        <Panel testid="wizard-remote-verify-waiting" state={state}
           title={copy("waitingTitle")} body={copy("waitingBody")} />
       );
     case "authorized":
       return (
-        <Panel testid="wizard-remote-verify-authorized" icon={<Loader2 className="motion-safe:animate-spin text-primary" />}
+        <Panel testid="wizard-remote-verify-authorized" state={state}
           title={copy("authorizedTitle", { agent: agentName })} body={copy("authorizedBody", { agent: agentName })} />
       );
     case "connected":
       return (
-        <Panel testid="wizard-remote-verify-connected" icon={<Loader2 className="motion-safe:animate-spin text-primary" />}
+        <Panel testid="wizard-remote-verify-connected" state={state}
           title={copy("connectedTitle", { agent: agentName })} body={copy("connectedBody")} />
       );
     case "verified": {
@@ -165,7 +173,7 @@ function StatePanel({
       if (!connection || !firstBoardReadAt) return null;
       const workspaces = connectionWorkspaces(connection);
       return (
-        <Panel testid="wizard-remote-verify-verified" icon={<CheckCircle2 className="text-success" />}
+        <Panel testid="wizard-remote-verify-verified" state={state}
           title={copy("verifiedTitle")}
           body={copy("verifiedBody", {
             agent: agentName,
@@ -177,27 +185,27 @@ function StatePanel({
           {workspaces.length === 1 ? (
             <ReachedBoards workspace={workspaces[0]!} />
           ) : (
-            <ul className="space-y-1.5 text-sm text-foreground">
+            <ul role="list" className="space-y-1.5 text-body text-foreground">
               {workspaces.map((workspace) => (
                 <li key={workspace.id}>
-                  <span className="font-medium wrap-anywhere">{workspace.name}</span>
+                  <span className="font-semibold wrap-anywhere">{workspace.name}</span>
                   <ReachedBoards workspace={workspace} />
                 </li>
               ))}
             </ul>
           )}
-          <p className="text-sm text-muted-foreground">{copy("verifiedChange")}</p>
+          <p className="text-small text-muted-foreground">{copy("verifiedChange")}</p>
         </Panel>
       );
     }
     case "expired":
       return (
-        <Panel testid="wizard-remote-verify-expired" icon={<Clock className="text-[color:var(--color-warning)]" />}
+        <Panel testid="wizard-remote-verify-expired" state={state}
           title={copy("expiredTitle")} body={copy("expiredBody", { agent: agentName })} />
       );
     case "revoked":
       return (
-        <Panel testid="wizard-remote-verify-revoked" icon={<XCircle className="text-muted-foreground" />}
+        <Panel testid="wizard-remote-verify-revoked" state={state}
           title={copy("revokedTitle")} body={copy("revokedBody", { agent: agentName })} />
       );
   }
@@ -206,10 +214,10 @@ function StatePanel({
 function ReachedBoards({ workspace }: { workspace: McpConnectionWorkspaceAccess }) {
   const { t } = useTranslation();
   if (workspace.all_boards) {
-    return <p className="text-sm text-foreground">{t("settings.mcpConnections.allBoards")}</p>;
+    return <p className="text-body text-foreground">{t("settings.mcpConnections.allBoards")}</p>;
   }
   return (
-    <ul className="list-disc pl-5 text-sm text-foreground">
+    <ul className="list-disc pl-5 text-body text-foreground marker:text-muted-foreground">
       {workspace.boards.map((board) => (
         <li key={board.id} className="wrap-anywhere">
           {board.name}
@@ -221,27 +229,25 @@ function ReachedBoards({ workspace }: { workspace: McpConnectionWorkspaceAccess 
 
 function Panel({
   testid,
-  icon,
+  state,
   title,
   body,
   children,
 }: {
   testid: string;
-  icon: React.ReactNode;
+  state: VerifyState;
   title: string;
   body: string;
   children?: React.ReactNode;
 }) {
   return (
-    <div data-testid={testid} className="flex items-start gap-3">
-      <span aria-hidden className="mt-0.5 shrink-0 [&_svg]:h-4 [&_svg]:w-4">
-        {icon}
-      </span>
-      <div className="min-w-0 space-y-1.5">
-        <p className="text-sm font-medium text-foreground wrap-anywhere">{title}</p>
-        <p className="text-sm leading-relaxed text-muted-foreground wrap-anywhere">{body}</p>
-        {children}
-      </div>
+    <div data-testid={testid} className="min-w-0 space-y-1.5">
+      <p className="flex items-center gap-2 text-body font-semibold text-foreground wrap-anywhere">
+        <Lamp kind={STATE_LAMP[state]} />
+        {title}
+      </p>
+      <p className="text-body text-ink-2 wrap-anywhere">{body}</p>
+      {children}
     </div>
   );
 }
@@ -262,23 +268,19 @@ function NothingArrivedHints({
   useEffect(() => titleRef.current?.focus(), []);
 
   return (
-    <div
-      data-testid="wizard-remote-verify-hints"
-      className="rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-muted)] px-3.5 py-3"
-    >
+    <div data-testid="wizard-remote-verify-hints" className="border-b border-border pb-3">
       <p
         ref={titleRef}
         tabIndex={-1}
-        className="flex items-start gap-2 text-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="rounded-sm text-body font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         {t("mcpOnboarding.remote.verify.hintsTitle")}
       </p>
-      <ul className="mt-2.5 space-y-1.5 pl-6 text-sm leading-relaxed text-muted-foreground">
-        <li className="list-disc wrap-anywhere">{t("mcpOnboarding.remote.verify.hintUrl", { url: remoteMcpUrl })}</li>
-        <li className="list-disc">{t("mcpOnboarding.remote.verify.hintSignIn")}</li>
-        <li className="list-disc">{t("mcpOnboarding.remote.verify.hintAllow")}</li>
-        <li className="list-disc">{t("mcpOnboarding.remote.verify.hintClaudeTeam")}</li>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-small text-ink-2 marker:text-muted-foreground">
+        <li className="wrap-anywhere">{t("mcpOnboarding.remote.verify.hintUrl", { url: remoteMcpUrl })}</li>
+        <li>{t("mcpOnboarding.remote.verify.hintSignIn")}</li>
+        <li>{t("mcpOnboarding.remote.verify.hintAllow")}</li>
+        <li>{t("mcpOnboarding.remote.verify.hintClaudeTeam")}</li>
       </ul>
       <div className="mt-3 flex justify-end">
         <Button variant="outline" size="sm" disabled={checking} onClick={onCheckAgain}>

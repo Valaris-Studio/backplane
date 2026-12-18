@@ -3,8 +3,9 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2, ChevronDown } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Row, RowList, StatusLabel } from "@/components/signal";
 import type { BoardDependencyValidation } from "@/types/kanban";
 
 interface DependencyValidationPanelProps {
@@ -21,22 +22,24 @@ interface IssueRowProps {
 }
 
 function IssueRow({ summary, cardId, onFocusCard }: IssueRowProps) {
-  const clickable = cardId != null && onFocusCard != null;
+  // Only an issue that names a card on this board can open it; any other is plain text.
+  if (cardId == null || onFocusCard == null) {
+    return (
+      <Row className="items-center text-body text-foreground">
+        <span className="py-[8px]">{summary}</span>
+      </Row>
+    );
+  }
   return (
-    <li>
+    <Row>
       <button
         type="button"
-        disabled={!clickable}
-        onClick={clickable ? () => onFocusCard!(cardId!) : undefined}
-        className={cn(
-          "w-full rounded-md px-2 py-1.5 text-left text-sm text-destructive/90",
-          clickable && "hover:bg-destructive/10 focus-visible:bg-destructive/10 focus-visible:outline-none",
-          !clickable && "cursor-default",
-        )}
+        onClick={() => onFocusCard(cardId)}
+        className="w-full py-[8px] text-left text-body text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
         {summary}
       </button>
-    </li>
+    </Row>
   );
 }
 
@@ -57,38 +60,25 @@ export function DependencyValidationPanel({
 
   if (validation.ok || issueCount === 0) {
     return (
-      <div
-        role="status"
-        className={cn(
-          "flex items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-success/30 bg-success/10 px-3 py-2 text-sm text-[color:var(--color-success)]",
-          className,
-        )}
-      >
-        <CheckCircle2 className="h-4 w-4 shrink-0" />
-        <span>{t("kanban.dependencyValidation.healthy")}</span>
-      </div>
+      <p role="status" className={cn("text-small", className)}>
+        <StatusLabel kind="done">{t("kanban.dependencyValidation.healthy")}</StatusLabel>
+      </p>
     );
   }
 
+  // A rule above and below, no tinted box: the failure lamp and its word carry the state.
   return (
-    <div
-      role="alert"
-      className={cn(
-        "rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-destructive/40 bg-destructive/10",
-        className,
-      )}
-    >
+    <div role="alert" className={cn("border-y border-border", className)}>
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium text-destructive"
+        className="flex min-h-[44px] w-full flex-wrap items-center gap-x-[12px] gap-y-[2px] text-left text-body focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
       >
-        <AlertTriangle className="h-4 w-4 shrink-0" />
-        <span>
+        <StatusLabel kind="failure">
           {t("kanban.dependencyValidation.issues", { count: issueCount })}
-        </span>
-        <span className="ml-1 text-xs font-normal text-destructive/80">
+        </StatusLabel>
+        <span className="text-small text-ink-2">
           {[
             cycleCount > 0 && t("kanban.dependencyValidation.cycleCount", { count: cycleCount }),
             conflictCount > 0 && t("kanban.dependencyValidation.conflictCount", { count: conflictCount }),
@@ -98,21 +88,22 @@ export function DependencyValidationPanel({
             .join(" · ")}
         </span>
         <ChevronDown
+          aria-hidden
           className={cn(
-            "ml-auto h-4 w-4 shrink-0 text-destructive/70 transition-transform",
+            "ml-auto size-[16px] shrink-0 text-muted-foreground transition-transform duration-150 ease-out",
             !expanded && "-rotate-90",
           )}
         />
       </button>
 
       {expanded ? (
-        <div className="space-y-3 px-3 pb-3">
+        <div className="grid gap-[12px] pb-[12px]">
           {cycleCount > 0 ? (
             <section>
-              <h4 className="px-2 text-xs font-semibold uppercase tracking-wide text-destructive/80">
+              <h4 className="text-fine font-bold text-ink-2">
                 {t("kanban.dependencyValidation.cyclesHeading")}
               </h4>
-              <ul className="mt-1">
+              <RowList className="mt-[4px] border-t border-border">
                 {validation.cycles.map((cycle, i) => (
                   <IssueRow
                     key={`cycle-${i}`}
@@ -121,16 +112,16 @@ export function DependencyValidationPanel({
                     onFocusCard={onFocusCard}
                   />
                 ))}
-              </ul>
+              </RowList>
             </section>
           ) : null}
 
           {conflictCount > 0 ? (
             <section>
-              <h4 className="px-2 text-xs font-semibold uppercase tracking-wide text-destructive/80">
+              <h4 className="text-fine font-bold text-ink-2">
                 {t("kanban.dependencyValidation.conflictsHeading")}
               </h4>
-              <ul className="mt-1">
+              <RowList className="mt-[4px] border-t border-border">
                 {validation.conflicts.map((conflict) => (
                   <IssueRow
                     key={`conflict-${conflict.card_id}`}
@@ -139,16 +130,16 @@ export function DependencyValidationPanel({
                     onFocusCard={onFocusCard}
                   />
                 ))}
-              </ul>
+              </RowList>
             </section>
           ) : null}
 
           {orphanCount > 0 ? (
             <section>
-              <h4 className="px-2 text-xs font-semibold uppercase tracking-wide text-destructive/80">
+              <h4 className="text-fine font-bold text-ink-2">
                 {t("kanban.dependencyValidation.orphansHeading")}
               </h4>
-              <ul className="mt-1">
+              <RowList className="mt-[4px] border-t border-border">
                 {validation.orphans.map((orphan, i) => (
                   <IssueRow
                     key={`orphan-${i}`}
@@ -157,7 +148,7 @@ export function DependencyValidationPanel({
                     onFocusCard={onFocusCard}
                   />
                 ))}
-              </ul>
+              </RowList>
             </section>
           ) : null}
         </div>

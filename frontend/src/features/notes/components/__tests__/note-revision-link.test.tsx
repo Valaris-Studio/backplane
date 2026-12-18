@@ -129,7 +129,7 @@ describe("links to saved note revisions", () => {
     { query: "revision=2", status: 403 },
   ])("reports an unavailable revision without opening the current editor ($query, $status)", async ({ query, status }) => {
     mountRecipient(null, query, { status });
-    expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+    expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Note content editor" })).not.toBeInTheDocument();
     expect(screen.queryByText("Saved revision 3 body")).not.toBeInTheDocument();
   });
@@ -153,7 +153,7 @@ describe("links to saved note revisions", () => {
       state.currentStatus = state.listStatus = state.detailStatus = state.compareStatus = 404;
       act(() => socket.emit(`activity.${entity}.deleted`, entity === "note" ? note.id : boardUuid));
       await waitFor(() => expect(screen.queryByText("Saved revision 2 body")).not.toBeInTheDocument());
-      expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+      expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
       expect(screen.queryByRole("textbox", { name: "Note content editor" })).not.toBeInTheDocument();
       expectReadOnly(state);
     });
@@ -196,7 +196,7 @@ describe("links to saved note revisions", () => {
       await settled(client);
       state.currentStatus = state.listStatus = state.detailStatus = state.compareStatus = 404;
       act(() => socket.emit("activity.note.deleted", noteUuid));
-      expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+      expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
       expect(screen.queryByText("Saved revision 2 body")).not.toBeInTheDocument();
       expectReadOnly(state);
     });
@@ -204,14 +204,14 @@ describe("links to saved note revisions", () => {
 
   it("reports a malformed note ID as unavailable", async () => {
     mountRecipient(null, "revision=2", { routeNote: "not-a-uuid" });
-    expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+    expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
     expect(screen.queryByRole("button", { name: /retry|try again/i })).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "Note content editor" })).not.toBeInTheDocument();
   });
 
   it("shows an unavailable revision when the viewer lookup denies access", async () => {
     const { state } = mountRecipient(null, "revision=2", { meStatus: 403 });
-    expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+    expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
     expect(screen.queryByRole("button", { name: /retry|try again/i })).not.toBeInTheDocument();
     expect(screen.queryByText("Saved revision 2 body")).not.toBeInTheDocument();
     expectReadOnly(state);
@@ -229,7 +229,7 @@ describe("links to saved note revisions", () => {
     expect(screen.queryByRole("button", { name: /copy.*link.*revision|copy.*revision.*link/i })).not.toBeInTheDocument();
     await act(async () => currentGate.release());
     if (deletedId === boardUuid) {
-      expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+      expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
       expect(screen.queryByText("Saved revision 2 body")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /copy.*link.*revision|copy.*revision.*link/i })).not.toBeInTheDocument();
     } else {
@@ -248,7 +248,7 @@ describe("links to saved note revisions", () => {
     state.listStatus = 403;
     act(() => socket.emit("activity.member.removed_member", OWNER.id));
     await waitFor(() => expect(screen.queryByText("Saved revision 2 body")).not.toBeInTheDocument());
-    expect(await screen.findByText(/unavailable|no longer have access|no longer available/i)).toBeVisible();
+    expect((await screen.findAllByText(/unavailable|no longer have access|no longer available/i))[0]).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Note content editor" })).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Select,
@@ -10,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PIPELINE_EXPECTATIONS_SCOPES } from "../../../lib/contextSourceCatalog";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { scope?: "current_role" | "all_roles" } }`.
 // Omitted scope means current_role (the agent's own stage). all_roles renders
@@ -28,6 +30,7 @@ const DEFAULT_SENTINEL = "__default__";
 
 export function PipelineExpectationsFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const scopeId = useId();
   const scopeValue =
     value.scope === undefined || value.scope === ""
       ? DEFAULT_SENTINEL
@@ -35,16 +38,16 @@ export function PipelineExpectationsFilter({ value, onChange, id }: Props) {
 
   return (
     <div data-testid={id}>
-      <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+      <FieldLabel id={`${scopeId}-label`}>
         {t("pipelineBuilder.llm.contextSources.filter.pipelineExpectations.scope")}
-      </label>
+      </FieldLabel>
       <Select
         value={scopeValue}
         onValueChange={(v) =>
           onChange(v === DEFAULT_SENTINEL ? {} : { scope: v })
         }
       >
-        <SelectTrigger className="h-8 text-xs">
+        <SelectTrigger id={scopeId} aria-labelledby={`${scopeId}-label ${scopeId}`}>
           <SelectValue>
             {value.scope ||
               t(

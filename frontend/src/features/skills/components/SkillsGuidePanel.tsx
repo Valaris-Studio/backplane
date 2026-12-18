@@ -12,7 +12,6 @@ import {
 import { useTranslation } from "react-i18next";
 import { gsap } from "gsap";
 import { ChevronDown, GraduationCap, X } from "lucide-react";
-import { Card } from "@/components/ui/card";
 import {
   Tooltip,
   TooltipContent,
@@ -34,7 +33,7 @@ import { promptSafeValues } from "./guide/prompt-values";
 const TRACKS: SkillsGuideTrack[] = ["sessions", "runs"];
 
 const ICON_BUTTON =
-  "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-[background-color,color] duration-200 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  "flex size-[44px] shrink-0 items-center justify-center rounded-sm text-ink-2 transition-[background-color,color] duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-[36px]";
 
 export function SkillsGuidePanel({
   workspaceSlug,
@@ -141,29 +140,29 @@ export function SkillsGuidePanel({
   };
 
   return (
-    <Card
+    <div
       ref={cardRef}
       role="region"
       aria-labelledby={titleId}
-      className="overflow-hidden"
+      className="border-y border-border"
     >
       <div
         onClick={isExpanded ? undefined : expandFromRow}
         className={cn(
-          "flex min-h-11 items-center gap-3 py-1.5 pl-[var(--card-padding)] pr-2",
+          "flex min-h-[44px] items-center gap-3 py-1.5 pr-1",
           !isExpanded && "cursor-pointer",
         )}
       >
-        <GraduationCap className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+        <GraduationCap className="h-4 w-4 shrink-0 text-ink-2" aria-hidden />
         <div className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-3">
           <h2
             id={titleId}
-            className="shrink-0 text-sm font-semibold text-foreground"
+            className="shrink-0 text-body font-semibold text-foreground"
           >
             {t("skills.guide.title")}
           </h2>
           {isExpanded ? null : (
-            <p className="text-xs leading-5 text-muted-foreground sm:truncate sm:text-sm">
+            <p className="text-xs leading-5 text-muted-foreground sm:truncate sm:text-body">
               {t("skills.guide.summary")}
             </p>
           )}
@@ -210,15 +209,15 @@ export function SkillsGuidePanel({
       </div>
 
       {isExpanded ? (
-        <div className="@container space-y-4 border-t border-border/60 px-[var(--card-padding)] pb-[var(--card-padding)] pt-3">
-          <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
+        <div className="@container space-y-4 border-t border-border pt-4 pb-5">
+          <p className="max-w-[68ch] text-body leading-6 text-ink-2">
             <GuideText text={t("skills.guide.intro")} />
           </p>
           <div
             role="tablist"
             aria-label={t("skills.guide.tracks.label")}
             onKeyDown={moveBetweenTabs}
-            className="flex gap-0.5 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-2)] p-0.5 sm:inline-flex"
+            className="flex gap-0.5 sm:inline-flex"
           >
             {TRACKS.map((candidate) => (
               <button
@@ -231,10 +230,11 @@ export function SkillsGuidePanel({
                 tabIndex={track === candidate ? 0 : -1}
                 onClick={() => chooseTrack(candidate)}
                 className={cn(
-                  "min-h-9 flex-1 rounded-[var(--radius-cap)] px-3 py-1.5 text-xs font-semibold leading-tight transition-[background-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none sm:text-sm",
+                  "min-h-[44px] flex-1 rounded-sm px-3 py-1.5 text-small sm:min-h-[36px] transition-[background-color,color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none",
+                  // Selected by a 3:1 boundary and weight, never by hue alone.
                   track === candidate
-                    ? "bg-card text-foreground shadow-soft"
-                    : "text-muted-foreground hover:text-foreground",
+                    ? "bg-surface-2 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+                    : "font-medium text-ink-2 hover:text-foreground",
                 )}
               >
                 {t(`skills.guide.tracks.${candidate}`)}
@@ -254,6 +254,6 @@ export function SkillsGuidePanel({
           </div>
         </div>
       ) : null}
-    </Card>
+    </div>
   );
 }

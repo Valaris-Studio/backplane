@@ -11,14 +11,8 @@ import {
 } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 
-// Rail refactor: the wizard's card grid became a single-line TIMELINE RAIL of
-// six pills, and step content stays in a portaled modal so opening a step
-// never resizes or shifts the dashboard beneath it. Two visual contracts ride
-// along:
-// - the six pills sit on one aligned six-column line;
-// - every step's icon gets the SAME treatment regardless of state — the
-//   done/skipped signal is the status icon and the pill's tint, never a
-//   recolored step glyph.
+// The six steps are rows of one ruled list, and step content stays in a portaled
+// modal so opening a step never resizes or shifts the dashboard beneath it.
 import { OnboardingChecklist } from "../OnboardingChecklist";
 
 const SLUG = "acme";
@@ -123,27 +117,28 @@ function modalEl() {
   return document.querySelector<HTMLElement>("[data-onboarding-modal]");
 }
 
-describe("OnboardingChecklist — single-line timeline rail", () => {
-  it("lays the six steps out on one aligned six-column line", async () => {
+// Design review finding 2: the guide is a ruled list of steps (comp 01's rows), each
+// with its state as a lamp and a word and its one action; the mini forms stay in the
+// step's dialog.
+describe("OnboardingChecklist — the steps as a ruled list", () => {
+  it("lists the six steps as the rows of one ruled list, not tiles", async () => {
     installWorkspaceHandlers();
     const { container } = renderChecklist();
 
     await screen.findByRole("button", { name: /Board/ });
 
-    const firstStep = stepEl(container, "board");
-    const rail = firstStep.parentElement!;
-    expect(rail.tagName).toBe("OL");
-    expect(rail.className).toContain("grid-cols-6");
-
-    // Every step is a direct child of that one rail — a nested wrapper would
-    // break the pills' alignment against the progress line behind them.
+    const list = stepEl(container, "board").parentElement!;
+    expect(list.tagName).toBe("OL");
+    expect(list.className).not.toContain("grid-cols-6");
     for (const id of STEP_IDS) {
-      expect(stepEl(container, id).parentElement).toBe(rail);
+      const row = stepEl(container, id);
+      expect(row.parentElement).toBe(list);
+      expect(row.className).toContain("border-b");
     }
-    expect(rail.children).toHaveLength(STEP_IDS.length);
+    expect(list.children).toHaveLength(STEP_IDS.length);
   });
 
-  it("gives every step icon the same treatment across done, empty and skipped", async () => {
+  it("states every step with a lamp and a word, in each of its states", async () => {
     installWorkspaceHandlers({
       boardCount: 1,
       channelCount: 1,
@@ -154,51 +149,45 @@ describe("OnboardingChecklist — single-line timeline rail", () => {
     const { container } = renderChecklist();
 
     await screen.findByRole("button", { name: /Board/ });
-    await waitFor(() =>
-      expect(stepEl(container, "board").getAttribute("data-step-state")).toBe(
-        "done",
-      ),
-    );
-
-    // Skip one step (now from inside its modal) so all three states are on
-    // screen at once.
+    await waitFor(() => expect(stepEl(container, "board").getAttribute("data-step-state")).toBe("done"));
     await user.click(within(stepEl(container, "notes")).getByRole("button"));
     await user.click(within(modalEl()!).getByText("Skip"));
     await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(stepEl(container, "notes").getAttribute("data-step-state")).toBe(
-        "skipped",
-      ),
+    await waitFor(() => expect(stepEl(container, "notes").getAttribute("data-step-state")).toBe("skipped"));
+
+    const status = (id: string) => stepEl(container, id).querySelector<HTMLElement>("[data-step-status]")!;
+    expect(status("board")).toHaveTextContent("Done");
+    expect(status("notes")).toHaveTextContent("Skipped");
+    expect(status("members")).toHaveTextContent("Pending");
+    for (const id of STEP_IDS) expect(status(id).querySelector("[data-lamp]")).not.toBeNull();
+  });
+
+  it("points at the next step to do and opens it from its one action", async () => {
+    installWorkspaceHandlers({ boardCount: 1, boards: [boardAlpha] });
+    const { container } = renderChecklist();
+
+    await screen.findByRole("button", { name: /Board/ });
+    await waitFor(() => expect(stepEl(container, "board").getAttribute("data-step-state")).toBe("done"));
+
+    expect(within(stepEl(container, "context")).getByRole("button")).toHaveAttribute("aria-current", "step");
+    expect(within(stepEl(container, "notes")).getByRole("button")).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("OnboardingChecklist — the guide's own furniture is gone", () => {
+  it("draws no connector line, no progress track, no boxed counter and no tag", async () => {
+    installWorkspaceHandlers({ boardCount: 1, boards: [boardAlpha] });
+    const { container } = renderChecklist();
+
+    await screen.findByRole("button", { name: /Board/ });
+    await waitFor(() => expect(container.querySelector("[data-onboarding-counter]")).toHaveTextContent("1 of 6"));
+
+    expect(container.querySelector(".border-dotted")).toBeNull();
+    expect(container.querySelector("[data-rail-progress]")).toBeNull();
+    expect(container.querySelector("[data-onboarding-counter]")!.className).not.toMatch(/\bborder\b|\bbg-/);
+    expect(within(container.querySelector<HTMLElement>("[data-onboarding-footer]")!).getByText(/experimental/).className).not.toMatch(
+      /\bborder\b|\bbg-/,
     );
-
-    const states = new Set<string>();
-    const iconClasses = new Set<string>();
-    for (const id of STEP_IDS) {
-      const step = stepEl(container, id);
-      states.add(step.getAttribute("data-step-state")!);
-      const tile = step.querySelector<SVGElement>("[data-step-icon]")!;
-      expect(tile, `step "${id}" has no icon glyph`).not.toBeNull();
-      // Drop lucide's per-icon identity class (lucide-kanban, lucide-users…)
-      // so what remains is purely the STYLING each state applies.
-      iconClasses.add(
-        tile
-          .getAttribute("class")!
-          .split(/\s+/)
-          .filter((c) => c !== "lucide" && !c.startsWith("lucide-"))
-          .join(" "),
-      );
-    }
-
-    expect(states.size).toBeGreaterThanOrEqual(3);
-    // One class string across every state — the owner's "inconsistent icons"
-    // complaint, encoded.
-    expect(iconClasses.size).toBe(1);
-    const [onlyClass] = [...iconClasses];
-    // The pill's own container carries the state tint; the step glyph itself
-    // inherits it and is never recolored per state.
-    expect(onlyClass).toContain("text-current");
-    expect(onlyClass).not.toContain("text-success");
-    expect(onlyClass).not.toContain("bg-success");
   });
 });
 
@@ -408,40 +397,5 @@ describe("OnboardingChecklist — step content lives in a didactic modal", () =>
     await waitFor(() =>
       expect(channelsStep.getAttribute("data-step-state")).toBe("empty"),
     );
-  });
-});
-
-// Owner feedback: the dotted progress line read well on light but was barely
-// visible on dark. Dark's --color-border is a DARK gray (oklch .308) against a
-// dark canvas where light's is near-white (oklch .89), so the same alpha lands
-// very differently. Both halves of the line carry an explicit dark variant.
-describe("OnboardingChecklist rail — progress line visibility per theme", () => {
-  it("gives the dotted track and its fill a dark-mode treatment", async () => {
-    installWorkspaceHandlers({ boardCount: 1, boards: [boardAlpha] });
-    const { container } = renderChecklist();
-
-    await screen.findByRole("button", { name: /Board/ });
-
-    const progress = container.querySelector<HTMLElement>("[data-rail-progress]")!;
-    expect(progress).not.toBeNull();
-    const fill = progress.querySelector<HTMLElement>(
-      "[data-rail-progress-fill]",
-    )!;
-    // The track is the fill's only sibling — the unfilled dotted baseline.
-    const track = Array.from(progress.children).find(
-      (child) => child !== fill,
-    ) as HTMLElement;
-    expect(track).toBeDefined();
-
-    // The track stays dotted in both themes — visibility comes from alpha and
-    // a brighter token, never from a thicker or solid line.
-    expect(track.className).toContain("border-dotted");
-    expect(track.className).toContain("dark:border-");
-    expect(fill.className).toContain("border-dotted");
-    expect(fill.className).toContain("dark:border-primary/70");
-
-    // Light mode keeps the subtler original values.
-    expect(track.className).toContain("border-border/65");
-    expect(fill.className).toContain("border-primary/40");
   });
 });

@@ -28,14 +28,14 @@ export function SkillBinaryFileList({
 
   return (
     <section className="space-y-2">
-      <h3 id={titleId} className="text-sm font-medium text-foreground">
+      <h3 id={titleId} className="text-body font-medium text-foreground">
         {t("skills.binary.title")}
       </h3>
       <ul aria-labelledby={titleId} className="divide-y divide-border/60">
         {files.map((file) => (
           <li
             key={file.path}
-            className="flex flex-wrap items-center gap-2 py-1.5 text-sm"
+            className="flex flex-wrap items-center gap-2 py-1.5 text-body"
           >
             <code className="break-all font-mono text-xs text-foreground">
               {file.path}

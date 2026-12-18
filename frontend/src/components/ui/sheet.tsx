@@ -8,8 +8,9 @@ import { gsap } from "gsap";
 import { X } from "lucide-react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { useEffectiveMaxWidth } from "@/hooks/use-effective-max-width";
-import { useFocusTrap } from "@/hooks/use-focus-trap";
+import { useFocusTrap, type InitialFocus } from "@/hooks/use-focus-trap";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { useScrollLock } from "@/hooks/use-scroll-lock";
 import { cn } from "@/lib/utils";
 
 interface SheetContextValue {
@@ -59,16 +60,14 @@ function SheetTrigger({
 }
 
 const sheetVariants = cva(
-  "fixed z-50 flex flex-col gap-5 overflow-y-auto border border-border/75 bg-card/95 p-6 shadow-panel backdrop-blur-xl transition-transform",
+  "fixed z-50 flex flex-col gap-5 overflow-y-auto border-border bg-card p-6 text-card-foreground shadow-float",
   {
     variants: {
       side: {
-        top: "inset-x-4 top-4 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border-b",
-        bottom: "inset-x-4 bottom-4 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border-t",
-        left:
-          "inset-y-4 left-4 h-[calc(100%-2rem)] w-[min(24rem,calc(100vw-2rem))] rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border-r",
-        right:
-          "inset-y-4 right-4 h-[calc(100%-2rem)] w-[min(38rem,calc(100vw-2rem))] rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.1rem))] border-l",
+        top: "inset-x-0 top-0 border-b",
+        bottom: "inset-x-0 bottom-0 border-t",
+        left: "inset-y-0 left-0 h-full w-[min(24rem,100vw)] border-r",
+        right: "inset-y-0 right-0 h-full w-[min(38rem,100vw)] border-l",
       },
     },
     defaultVariants: {
@@ -127,6 +126,14 @@ function storageKeyFor(key: string): string {
   return `sheet-width:${key}`;
 }
 
+// Whatever width a caller asks for, a sheet never runs off the window. Set
+// inline, where no caller class can outrank it; a caller's narrower maximum
+// still applies, under the viewport.
+function capAtViewport(maxWidth: React.CSSProperties["maxWidth"]): string {
+  if (maxWidth === undefined || maxWidth === "none") return "100vw";
+  return `min(${typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth}, 100vw)`;
+}
+
 function clampWidth(width: number, min: number, max: number): number {
   return Math.min(Math.max(width, min), max);
 }
@@ -183,6 +190,12 @@ interface SheetContentProps
   /** Position/size override for the built-in close (X) — e.g. headerless edit
    *  sheets tuck it into a tighter corner so the body can start higher. */
   closeClassName?: string;
+  /** Where focus lands on open: the first control (default), or the sheet itself so a
+   *  reading surface announces its name and lights no control. */
+  initialFocus?: InitialFocus;
+  /** From the sm breakpoint up, the panel and its veil start under the top bar,
+   *  so the bar stays visible and clickable; phones keep the full-height sheet. */
+  belowTopBar?: boolean;
 }
 
 const SheetContentImpl = React.forwardRef<
@@ -205,7 +218,10 @@ const SheetContentImpl = React.forwardRef<
       minWidth = 384,
       maxWidth = 1280,
       resizeHandleLabel = "Resize panel width",
+      initialFocus = "first",
+      belowTopBar = false,
       onExitComplete,
+      style: callerStyle,
       ...props
     },
     ref,
@@ -227,8 +243,10 @@ const SheetContentImpl = React.forwardRef<
     // only point where the content is guaranteed visible.
     const armInitialFocus = useFocusTrap(contentRef, open, {
       deferInitialFocus: true,
+      initialFocus,
     onEscape: () => onOpenChange(false),
     });
+    useScrollLock(open);
 
     // Lazily seeded from storage so a reopened sheet restores the operator's
     // width without a post-mount flash of the default.
@@ -242,6 +260,8 @@ const SheetContentImpl = React.forwardRef<
     } | null>(null);
 
     const effectiveMaxWidth = useEffectiveMaxWidth(maxWidth);
+    // A width stored or defaulted on a wider window renders within today's ceiling.
+    const renderedWidth = Math.min(width, effectiveMaxWidth);
 
     const commitWidth = React.useCallback(
       (next: number) => {
@@ -258,7 +278,7 @@ const SheetContentImpl = React.forwardRef<
     const growthDirection = resizeHandleSide === "left" ? -1 : 1;
 
     const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-      dragStateRef.current = { pointerX: event.clientX, width };
+      dragStateRef.current = { pointerX: event.clientX, width: renderedWidth };
       // Pointer capture keeps the drag alive when the cursor outruns the edge
       // zone, and suppresses the text selection a bare mousemove drag causes.
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -284,10 +304,10 @@ const SheetContentImpl = React.forwardRef<
     const handleResizeKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
       if (event.key === "ArrowRight") {
         event.preventDefault();
-        commitWidth(width + KEYBOARD_RESIZE_STEP * growthDirection);
+        commitWidth(renderedWidth + KEYBOARD_RESIZE_STEP * growthDirection);
       } else if (event.key === "ArrowLeft") {
         event.preventDefault();
-        commitWidth(width - KEYBOARD_RESIZE_STEP * growthDirection);
+        commitWidth(renderedWidth - KEYBOARD_RESIZE_STEP * growthDirection);
       } else if (event.key === "Home") {
         event.preventDefault();
         handleResetWidth();
@@ -378,7 +398,7 @@ const SheetContentImpl = React.forwardRef<
       <>
         <div
           ref={overlayRef}
-          className="fixed inset-0 z-50 bg-[color:color-mix(in_oklab,var(--color-background)_22%,black)]/72 backdrop-blur-md"
+          className={cn("fixed inset-0 z-50 bg-[color:var(--veil)]", belowTopBar && "sm:top-[var(--topbar-height)]")}
           onClick={() => onOpenChange(false)}
         />
         <div
@@ -390,13 +410,21 @@ const SheetContentImpl = React.forwardRef<
           className={cn(
             sheetVariants({ side }),
             "focus:outline-none",
+            // The close button sits over the sheet's corner, so its room (inset,
+            // size and a gap) stays clear in the sheet's own header, whatever
+            // padding the caller gives that header: a direct <header> child or
+            // a SheetHeader. These selectors outrank a caller's padding class.
+            "[--sheet-close-size:32px] pointer-coarse:[--sheet-close-size:44px] [--sheet-close-room:calc(0.88rem_+_var(--sheet-close-size)_+_0.5rem)] [&>header]:pr-[var(--sheet-close-room)] [&_[data-sheet-header]]:pr-[var(--sheet-close-room)]",
+            belowTopBar && "sm:top-[var(--topbar-height)] sm:h-[calc(100dvh-var(--topbar-height))]",
             // An exact-width `!w-*` pin would outrank the inline resize width
             // in the cascade and freeze the panel; drop it while resize is on.
             resizeActive ? stripImportantWidthUtilities(className) : className,
           )}
-          style={
-            resizeActive ? { width: `${width}px`, ...props.style } : props.style
-          }
+          style={{
+            ...(resizeActive ? { width: `${renderedWidth}px` } : null),
+            ...callerStyle,
+            maxWidth: capAtViewport(callerStyle?.maxWidth),
+          }}
           {...props}
         >
           {children}
@@ -405,7 +433,7 @@ const SheetContentImpl = React.forwardRef<
               role="separator"
               aria-orientation="vertical"
               aria-label={resizeHandleLabel}
-              aria-valuenow={width}
+              aria-valuenow={renderedWidth}
               aria-valuemin={minWidth}
               aria-valuemax={effectiveMaxWidth}
               tabIndex={0}
@@ -418,7 +446,7 @@ const SheetContentImpl = React.forwardRef<
                 // Invisible full-height hit strip: the entire free edge is
                 // grabbable, so there is no small pill to aim at. It only
                 // paints on hover/focus, where a hairline confirms the grab.
-                "absolute inset-y-0 hidden w-2 cursor-ew-resize bg-transparent transition-colors duration-200 hover:bg-primary/40 focus:bg-primary/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block",
+                "absolute inset-y-0 hidden w-[6px] cursor-ew-resize bg-transparent transition-colors duration-150 hover:bg-control/60 focus:bg-control/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block",
                 resizeHandleSide === "left" ? "left-0" : "right-0",
               )}
             />
@@ -426,12 +454,12 @@ const SheetContentImpl = React.forwardRef<
           <button
             type="button"
             className={cn(
-              "absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-transparent text-muted-foreground transition-[background-color,border-color,color,opacity] duration-200 hover:border-border/70 hover:bg-accent hover:text-accent-foreground",
+              "absolute right-4 top-4 flex size-[var(--sheet-close-size)] items-center justify-center rounded-[var(--radius-cap)] text-ink-2 transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
               closeClassName,
             )}
             onClick={() => onOpenChange(false)}
           >
-            <X className="h-4 w-4" />
+            <X className="size-[16px]" />
             <span className="sr-only">{t("common.close")}</span>
           </button>
         </div>
@@ -481,7 +509,8 @@ const SheetHeader = ({
   ...props
 }: React.HTMLAttributes<HTMLDivElement>) => (
   <div
-    className={cn("flex flex-col gap-2 text-center sm:text-left", className)}
+    data-sheet-header=""
+    className={cn("flex flex-col gap-2 text-left", className)}
     {...props}
   />
 );
@@ -511,7 +540,7 @@ const SheetTitle = React.forwardRef<
       ref={ref}
       id={id ?? titleId}
       className={cn(
-        "text-2xl font-bold tracking-[-0.04em] text-foreground",
+        "font-display text-[24px]/[30px] font-semibold tracking-[-0.012em] text-foreground",
         className,
       )}
       {...props}
@@ -526,7 +555,7 @@ const SheetDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm leading-6 text-muted-foreground", className)}
+    className={cn("text-body text-ink-2", className)}
     {...props}
   />
 ));

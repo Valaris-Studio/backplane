@@ -126,6 +126,8 @@ class ActivityTrendRead(UTCModel):
     timezone: str
     # Local calendar days in `timezone`, oldest first; the last one is today.
     days: list[date]
+    # Across the caller's workspaces (/api/me/activity-trend): the oldest one's
+    # creation day, or today when they belong to none.
     workspace_created_on: date
     families: list[ActivityTrendFamily]
     actors: list[ActivityTrendActor]

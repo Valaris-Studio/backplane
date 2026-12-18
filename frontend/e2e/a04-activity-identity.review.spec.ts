@@ -209,7 +209,7 @@ test("A04 native Back restores the originating activity after same-target insert
   await originalLink.focus(); await expect(originalLink).toBeFocused();
   await observe(page, "original-activity-before-departure");
   await originalLink.press("Enter");
-  const editor = page.getByRole("dialog", { name: en.cards.editTitle, exact: true });
+  const editor = page.getByRole("dialog", { name: cardTitle, exact: true });
   await expect(editor.getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(cardTitle);
   expect(path(page)).toBe(cardHref); await drained(state);
   expect(state.requests.some((request) => request.path === cardApi && request.status === 200)).toBe(true);

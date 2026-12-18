@@ -13,9 +13,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { Info } from "lucide-react";
 import type { LifecycleStep } from "../../api/pipelineConfig";
+import { FieldLabel } from "./kinds/FieldLabel";
 
 interface BranchingEditorProps {
   step: LifecycleStep;
@@ -50,6 +49,7 @@ export function BranchingEditor({
   const { t } = useTranslation();
   const rootId = useId();
   const nextId = `${rootId}-next`;
+  const onFailureId = `${rootId}-on-failure`;
 
   const hasBranches = !!step.branches && Object.keys(step.branches).length > 0;
   const hasNext = !!step.next;
@@ -108,21 +108,15 @@ export function BranchingEditor({
   }
 
   return (
-    <div className="space-y-3" data-testid="lifecycle-branching">
+    <div className="space-y-[12px]" data-testid="lifecycle-branching">
       <div data-testid="lifecycle-next-select">
-        <label
-          htmlFor={nextId}
-          className="mb-1 block text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground"
-        >
-          {t("pipeline.lifecycle.next.label")}
-        </label>
+        <FieldLabel htmlFor={nextId}>{t("pipeline.lifecycle.next.label")}</FieldLabel>
         <Select
           value={step.next ?? TERMINAL_SENTINEL}
           onValueChange={setNext}
         >
           <SelectTrigger
             id={nextId}
-            className="h-9 text-xs"
             disabled={disabled || hasBranches}
           >
             <SelectValue>
@@ -141,26 +135,21 @@ export function BranchingEditor({
           </SelectContent>
         </Select>
         {hasBranches && (
-          <p className="mt-1 text-[0.65rem] text-muted-foreground">
+          <p className="mt-[4px] text-small text-muted-foreground">
             {t("pipeline.lifecycle.next.disabledByBranches")}
           </p>
         )}
       </div>
 
       <div data-testid="lifecycle-on-failure-select">
-        <div className="mb-1 flex items-center gap-1">
-          <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-            {t("pipeline.lifecycle.onFailure.label")}
-          </span>
-          <RichTooltip i18nKey="pipelineStepOnFailure" side="top">
-            <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-          </RichTooltip>
-        </div>
+        <FieldLabel htmlFor={onFailureId} tooltipKey="pipelineStepOnFailure">
+          {t("pipeline.lifecycle.onFailure.label")}
+        </FieldLabel>
         <Select
           value={step.on_failure ?? NO_FAILURE_SENTINEL}
           onValueChange={setOnFailure}
         >
-          <SelectTrigger className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={onFailureId} disabled={disabled}>
             <SelectValue>
               {step.on_failure ?? t("pipeline.lifecycle.onFailure.none")}
             </SelectValue>
@@ -179,11 +168,11 @@ export function BranchingEditor({
       </div>
 
       {branchesAvailable && (
-        <div data-testid="lifecycle-branches-block" className="space-y-2 rounded-md border border-border/60 bg-muted/30 p-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        <div data-testid="lifecycle-branches-block" className="space-y-[8px] border-t border-border pt-[12px]">
+          <div className="flex items-center justify-between gap-[8px]">
+            <p className="text-body font-semibold text-foreground">
               {t("pipeline.lifecycle.branches.label")}
-            </span>
+            </p>
             <Button
               type="button"
               size="sm"
@@ -192,36 +181,40 @@ export function BranchingEditor({
               disabled={disabled || hasNext}
               data-testid="lifecycle-branches-add"
             >
-              <Plus className="mr-1 h-3 w-3" />
+              <Plus />
               {t("pipeline.lifecycle.branches.add")}
             </Button>
           </div>
           {hasNext && (
-            <p className="text-[0.65rem] text-muted-foreground">
+            <p className="text-small text-muted-foreground">
               {t("pipeline.lifecycle.branches.disabledByNext")}
             </p>
           )}
-          <p className="text-[0.65rem] text-muted-foreground">
+          <p className="text-small text-muted-foreground">
             {t("pipeline.lifecycle.branches.hint")}
           </p>
           {Object.entries(step.branches ?? {}).map(([key, target]) => (
             <div
               key={key}
-              className="grid grid-cols-[1fr_1fr_auto] items-center gap-2"
+              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-[8px]"
               data-testid={`lifecycle-branch-row-${key}`}
             >
               <Input
                 value={key}
                 onChange={(e) => renameBranchKey(key, e.target.value)}
                 placeholder={t("pipeline.lifecycle.branches.decisionPlaceholder")}
-                className="h-8 text-xs"
+                aria-label={t("pipeline.lifecycle.branches.decisionLabel")}
+                className="font-mono"
                 disabled={disabled}
               />
               <Select
                 value={target}
                 onValueChange={(v) => setBranchTarget(key, v)}
               >
-                <SelectTrigger className="h-8 text-xs" disabled={disabled}>
+                <SelectTrigger
+                  aria-label={t("pipeline.lifecycle.branches.targetLabel")}
+                  disabled={disabled}
+                >
                   <SelectValue>{target || "—"}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
@@ -234,13 +227,13 @@ export function BranchingEditor({
               </Select>
               <Button
                 type="button"
-                size="sm"
+                size="icon"
                 variant="ghost"
                 onClick={() => removeBranch(key)}
                 aria-label={t("pipeline.lifecycle.branches.remove")}
                 disabled={disabled}
               >
-                <X className="h-3.5 w-3.5" />
+                <X />
               </Button>
             </div>
           ))}

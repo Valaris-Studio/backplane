@@ -106,7 +106,7 @@ export function GettingStartedInstallingTheMcpServer() {
         </li>
         <li>
           VALARIS_API_KEY is a personal vlr_ key sent as Authorization: Bearer
-          on every request. Create it from the account menu under API Keys; the
+          on every request. Create it from the account menu under API keys; the
           plaintext is shown once.
         </li>
       </ul>
@@ -228,7 +228,7 @@ list_executions(workspace_slug="your-workspace", limit=1)`}
       </p>
       <ul>
         <li>
-          API Keys, in the account menu, shows the version next to the key,
+          API keys, in the account menu, shows the version next to the key,
           marked Update available, with a Copy message for your agent button.
           Paste that message into your agent. It sets the recommended version
           in the definition that launches the server and leaves environment
@@ -237,7 +237,7 @@ list_executions(workspace_slug="your-workspace", limit=1)`}
         </li>
         <li>
           You get one notification per key and recommended version. It opens
-          your API Keys.
+          your API keys.
         </li>
         <li>
           whoami returns an mcp_update block. Once per session, one tool result
@@ -251,7 +251,7 @@ list_executions(workspace_slug="your-workspace", limit=1)`}
       <p>
         After the change, restart or reconnect the MCP server and start a new
         session. get_server_info then shows the new version. A server older
-        than 0.10.5 cannot report its version, so API Keys says the server is
+        than 0.10.5 cannot report its version, so API keys says the server is
         older than 0.10.5. Runner keys and keys created by Companion get no
         notice: the runner and Companion choose the version they launch.
       </p>

@@ -130,7 +130,7 @@ const SPANISH_SAFETY_CRITICAL_TRANSLATION_CONTRACTS: readonly SpanishSafetyCriti
     {
       slug: "api-authentication-modes",
       source:
-        " can add a member by email with an optional initial password (applied only if the account has no password yet), and can generate a temporary password for any member of that workspace — shown exactly once, and it clears an active lockout. That temporary password is the recovery path: there is no SMTP dependency and no email-based reset. Everyone can change their own password from the sidebar, which requires the current password.",
+        " can add a member by email with an optional initial password (applied only if the account has no password yet), and can generate a temporary password for any member of that workspace — shown exactly once, and it clears an active lockout. That temporary password is the recovery path: there is no SMTP dependency and no email-based reset. To change your own password, open the Account menu in the top bar and choose Change password. Enter your current password.",
       clauses: {
         "initial password applies only to passwordless accounts": /contrase(?:ñ|n)a inicial.+solo.+cuenta.+no tiene.+contrase(?:ñ|n)a/iu,
         "temporary password is available for any member": /contrase(?:ñ|n)a temporal.+cualquier miembro/iu,

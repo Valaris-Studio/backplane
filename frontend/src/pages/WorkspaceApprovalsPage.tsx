@@ -46,14 +46,22 @@ function LinkedApproval({
   const rights = useCanWriteSkills(slug);
   if (approval.isPending) return null;
   if (!approval.isSuccess)
-    return <p role="alert">{t("resolution.approvalUnavailable")}</p>;
+    return (
+      <p role="alert" className="mt-4 text-body text-failure">
+        {t("resolution.approvalUnavailable")}
+      </p>
+    );
   if (
     approval.data.category === "skill_publication" &&
     approval.data.status === "pending"
   ) {
     if (rights.isLoading) return null;
     if (!rights.canWriteSkills)
-      return <p role="status">{t("approvals.skillPublication.needsRights")}</p>;
+      return (
+        <p role="status" className="mt-4 text-body text-ink-2">
+          {t("approvals.skillPublication.needsRights")}
+        </p>
+      );
   }
   return (
     <ApprovalDecideDialog

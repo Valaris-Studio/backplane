@@ -176,6 +176,14 @@ describe("McpConnectPage", () => {
     expect(requested).toEqual([REQUEST]);
   });
 
+  it("names the page in the browser tab", async () => {
+    consentReturns({});
+    renderPage();
+
+    await screen.findByText("Example CLI Agent");
+    expect(document.title).toBe("Connect an agent · Backplane");
+  });
+
   it("treats the agent's name and website as text, and links only an https website", async () => {
     consentReturns({
       client: {

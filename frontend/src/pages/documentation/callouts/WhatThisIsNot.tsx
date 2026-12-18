@@ -17,7 +17,6 @@ export function WhatThisIsNot({ title, children, className }: WhatThisIsNotProps
       variant="what-is-not"
       icon={CircleSlash}
       title={title}
-      colorClass="border-rose-400/60 text-rose-900 dark:border-rose-500/55 dark:text-rose-100"
       className={className}
     >
       {children}

@@ -46,6 +46,30 @@ function mockBackend(agents: AgentMetric[]) {
   );
 }
 
+describe("RunnerRunnersTab: one primary action per screen", () => {
+  it("keeps the header Create runner quiet while the empty state offers the first runner", async () => {
+    mockBackend([]);
+    renderWithProviders(<RunnerRunnersTab slug={SLUG} />, {
+      routerProps: { initialEntries: [`/${SLUG}/runner/runners`] },
+    });
+
+    const first = await screen.findByRole("button", { name: /create your first runner/i });
+    const header = screen.getByRole("button", { name: /^create runner$/i });
+    expect(first).toHaveClass("bg-primary");
+    expect(header).not.toHaveClass("bg-primary");
+  });
+
+  it("makes the header Create runner the primary once runners exist", async () => {
+    mockBackend([makeAgent()]);
+    renderWithProviders(<RunnerRunnersTab slug={SLUG} />, {
+      routerProps: { initialEntries: [`/${SLUG}/runner/runners`] },
+    });
+
+    await screen.findByText("frogger");
+    expect(screen.getByRole("button", { name: /^create runner$/i })).toHaveClass("bg-primary");
+  });
+});
+
 describe("RunnerRunnersTab — persistent Create-runner CTA", () => {
   it("shows a Create runner button in the header even when runners already exist", async () => {
     mockBackend([makeAgent()]);

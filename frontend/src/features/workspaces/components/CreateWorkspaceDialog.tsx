@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { HelpCircle } from "lucide-react";
 import { useCreateWorkspace } from "../api/use-workspaces";
@@ -36,6 +36,8 @@ export function CreateWorkspaceDialog({
   const [submitError, setSubmitError] = useState<unknown>(null);
   const createWorkspace = useCreateWorkspace();
   const { t, i18n } = useTranslation();
+  const nameInputId = useId();
+  const slugInputId = useId();
 
   const trimmedSlug = slug.trim();
   const slugIsInvalid = trimmedSlug !== "" && !isValidWorkspaceSlug(trimmedSlug);
@@ -86,8 +88,9 @@ export function CreateWorkspaceDialog({
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("createWorkspace.nameLabel")}</label>
+              <label htmlFor={nameInputId} className="text-body font-medium">{t("createWorkspace.nameLabel")}</label>
               <Input
+                id={nameInputId}
                 placeholder={t("createWorkspace.namePlaceholder")}
                 value={name}
                 onChange={(e) => handleNameChange(e.target.value)}
@@ -95,16 +98,16 @@ export function CreateWorkspaceDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-sm font-medium">
-                {t("createWorkspace.slugLabel")}
+              {/* The help opens a panel, so it is a control of its own: beside the label, never inside it. */}
+              <div className="flex items-center gap-1.5">
+                <label htmlFor={slugInputId} className="text-body font-medium">{t("createWorkspace.slugLabel")}</label>
                 <RichTooltip i18nKey="workspace.create.slug" side="right">
-                  <HelpCircle
-                    aria-label={t("createWorkspace.slugLabel")}
-                    className="h-3.5 w-3.5 text-muted-foreground"
-                  />
+                  <HelpCircle aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span className="sr-only">{t("createWorkspace.slugHelp")}</span>
                 </RichTooltip>
-              </label>
+              </div>
               <Input
+                id={slugInputId}
                 placeholder={t("createWorkspace.slugPlaceholder")}
                 value={slug}
                 aria-invalid={slugIsInvalid}
@@ -138,7 +141,7 @@ export function CreateWorkspaceDialog({
               )}
             </div>
             {submitErrorMessage && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="text-small text-destructive">
                 {submitErrorMessage}
               </p>
             )}

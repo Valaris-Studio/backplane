@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi } from "vitest";
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
+import { renderWithProviders, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
@@ -69,15 +69,29 @@ async function openEditor(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole("menuitem", { name: /change column type/i }));
 }
 
+describe("ColumnHeader — a long name", () => {
+  it("ends in an ellipsis, not a cut word, when the count and type follow", () => {
+    setup({ name: "Revisión de código del equipo de plataforma" });
+    const name = screen.getByText("Revisión de código del equipo de plataforma");
+    // jsdom has no layout: what lets the name shrink and ellipsize is that
+    // every box from the heading down may shrink below its content.
+    expect(name).toHaveClass("block", "min-w-0", "truncate");
+    const tooltip = name.closest("h2 > div");
+    // Every box the tooltip wraps the name in, however deep, may shrink.
+    expect(tooltip).toHaveClass("min-w-0", "max-w-full", "[&_*]:min-w-0", "[&_*]:max-w-full");
+    expect(name.closest("h2")).toHaveClass("min-w-0", "truncate");
+  });
+});
+
 describe("ColumnHeader — type badge", () => {
-  it("renders the column type badge with the translated label", () => {
+  it("names the column type in a lowercase word", () => {
     setup({ columnType: "backlog" });
-    expect(screen.getByText("Backlog")).toBeInTheDocument();
+    expect(screen.getByText("backlog")).toBeInTheDocument();
   });
 
-  it("renders None when columnType is null", () => {
+  it("calls a column without a type untyped", () => {
     setup({ columnType: null });
-    expect(screen.getByText("None")).toBeInTheDocument();
+    expect(screen.getByText("untyped")).toBeInTheDocument();
   });
 
   it("dropdown trigger exposes an accessible name", () => {
@@ -168,8 +182,8 @@ describe("ColumnHeader — type editor", () => {
     await user.keyboard("{Escape}");
 
     expect(props.onTypeChange).not.toHaveBeenCalled();
-    // Non-editor view restored: the badge is visible again.
-    expect(screen.getByText("Backlog")).toBeInTheDocument();
+    // Non-editor view restored: the type word is visible again.
+    expect(screen.getByText("backlog")).toBeInTheDocument();
   });
 });
 
@@ -235,15 +249,65 @@ describe("ColumnHeader — done gate indicator", () => {
     expect(indicator).toHaveAttribute("aria-label", en.columns.doneGateBadge);
   });
 
-  it("exposes a RichTooltip explaining the gate, reusing the existing tooltip idiom", async () => {
+  it("explains the gate in the head's one help, not in a help stop of its own", async () => {
     mockConfig(true);
     setup({ columnType: "done" });
 
+    const user = userEvent.setup();
     const indicator = await screen.findByTestId("column-done-gate-indicator");
-    // RichTooltip's trigger idiom: role="button" wrapping the visible content,
-    // with aria-describedby wiring the (portal-rendered) tooltip/panel node.
-    const trigger = indicator.closest("[role='button']") ?? indicator;
-    expect(trigger).toHaveAttribute("aria-describedby");
+    // The mark is an image, not a focus stop (ruling 29.2: one help per head).
+    expect(indicator.closest("button, [role='button'], [tabindex='0']")).toBeNull();
+    const help = screen.getByText("To Do").closest<HTMLElement>("button, [tabindex='0']")!;
+    await user.click(help);
+    expect(await screen.findByRole("dialog")).toHaveTextContent(en.ui.tooltips.kanban.doneGateEnforced.summary);
+  });
+});
+
+describe("ColumnHeader — folded into a phone's picker row", () => {
+  function setupFolded(overrides: Partial<React.ComponentProps<typeof ColumnHeader>> = {}) {
+    const slot = document.createElement("div");
+    document.body.appendChild(slot);
+    return setup({ folded: true, foldedInto: slot, ...overrides });
+  }
+
+  it("opens the column's one help panel from the first item of its ⋯: type, count, gate and the documentation link", async () => {
+    mockConfig(true);
+    const user = userEvent.setup();
+    setupFolded({ columnType: "done" });
+    await screen.findByTestId("column-done-gate-indicator");
+
+    await user.click(screen.getByRole("button", { name: "Column actions: To Do" }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items[0]).toHaveTextContent("About this column");
+    await user.click(items[0]!);
+
+    const dialog = await screen.findByRole("dialog");
+    const tips = en.ui.tooltips.kanban;
+    expect(dialog).toHaveTextContent(tips.columnName.summary);
+    expect(dialog).toHaveTextContent(tips.columnType.summary);
+    expect(dialog).toHaveTextContent(tips.cardCount.summary);
+    expect(dialog).toHaveTextContent(tips.doneGateEnforced.summary);
+    expect(within(dialog).getByRole("link", { name: tips.columnName.links[0]!.label })).toHaveAttribute(
+      "href",
+      `/${SLUG}/${tips.columnName.links[0]!.href}`,
+    );
+  });
+
+  it("returns focus to the column's ⋯ when the help closes", async () => {
+    const user = userEvent.setup();
+    setupFolded();
+    const actions = screen.getByRole("button", { name: "Column actions: To Do" });
+    await user.click(actions);
+    await user.click(within(screen.getByRole("menu")).getByRole("menuitem", { name: "About this column" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(actions).toHaveFocus());
+  });
+
+  it("offers no separate help in the folded row: the ⋯ item is the way in", () => {
+    setupFolded();
+    expect(screen.queryByRole("button", { name: "To Do" })).toBeNull();
   });
 });
 

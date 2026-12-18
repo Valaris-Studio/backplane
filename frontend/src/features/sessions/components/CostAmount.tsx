@@ -20,12 +20,12 @@ export function CostAmount({ amount, basis, source, complete, className }: CostA
   const { t } = useTranslation();
 
   if (amount === null) {
-    return <span className={cn("text-sm text-muted-foreground", className)}>{t("sessions.cost.none")}</span>;
+    return <span className={cn("text-small text-muted-foreground", className)}>{t("sessions.cost.none")}</span>;
   }
 
   return (
     <span className={cn("inline-flex flex-col items-end leading-tight", className)}>
-      <span className="inline-flex items-baseline gap-1 text-[0.95rem] font-bold tabular-nums text-foreground">
+      <span className="inline-flex items-baseline gap-1 font-data text-[13px] font-bold tabular-nums text-foreground">
         {formatUsd(amount)}
         {!complete ? (
           <span title={t("sessions.cost.incompleteHint")} className="cursor-help text-muted-foreground">
@@ -33,12 +33,12 @@ export function CostAmount({ amount, basis, source, complete, className }: CostA
           </span>
         ) : null}
       </span>
-      <span className="inline-flex items-center gap-1 whitespace-nowrap text-[0.78rem] font-medium text-muted-foreground">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs font-medium text-ink-2">
         {basis ? t(basis === "spend" ? "sessions.cost.spend" : "sessions.cost.apiEquivalent") : null}
         {source === "estimated" ? (
           <span
             title={t("sessions.cost.estimatedHint")}
-            className="rounded-[var(--radius-cap)] border border-border px-1 text-[0.75rem] font-bold"
+            className="cursor-help underline decoration-control decoration-dotted underline-offset-2"
           >
             {t("sessions.cost.estimated")}
           </span>

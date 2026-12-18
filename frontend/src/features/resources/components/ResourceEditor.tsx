@@ -125,7 +125,7 @@ export function ResourceEditor({
       }
     >
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("resources.namePlaceholder")}</label>
+        <label className="text-body font-medium">{t("resources.namePlaceholder")}</label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -134,7 +134,7 @@ export function ResourceEditor({
       </div>
 
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("resources.description")}</label>
+        <label className="text-body font-medium">{t("resources.description")}</label>
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}
@@ -144,11 +144,11 @@ export function ResourceEditor({
       </div>
 
       <div className="space-y-2">
-        <label className="flex items-center gap-1.5 text-sm font-medium">
+        <label className="flex items-center gap-1.5 text-body font-medium">
           {t("resources.tags")}
           <RichTooltip i18nKey="workspace.resources.tags" side="right">
             <HelpCircle
-              aria-label={t("resources.tags")}
+              aria-label={t("resources.tagsHelp")}
               className="h-3.5 w-3.5 text-muted-foreground"
             />
           </RichTooltip>

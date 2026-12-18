@@ -9,9 +9,9 @@ import { screen, waitFor, within, userEvent } from "@/test/test-utils";
 // sources" sit under a single search box that matches across all of them.
 //
 // Pinned shapes the implementer must match:
-//   search input   role="combobox"
+//   search input   role="searchbox"
 //   section        role="group", named by its heading: title plus match count
-//   row            role="option", inside an <li> that also holds the row's
+//   row            a button, inside an <li> that also holds the row's
 //                  chips and inline action
 //   SkillsLibrary  optional prop onImportFrom({ source, ref })
 const adminState = { current: { role: "admin" as string | null } };
@@ -35,6 +35,7 @@ import {
   findSection,
   querySection,
   renderLibrary,
+  rowButtons,
   rowNames,
   searchBox,
   skillFixture,
@@ -86,18 +87,18 @@ describe("SkillsLibrary single list: sections", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("puts every section in one listbox that the search box controls", async () => {
+  it("puts every section in one results group that the search box controls", async () => {
     stubLibrary();
     renderLibrary();
 
     const workspace = await findSection("workspace");
     const catalog = await findSection("catalog");
-    const listbox = screen.getByRole("listbox");
+    const results = screen.getByRole("group", { name: "Skills, catalog entries and sources" });
 
-    expect(listbox).toContainElement(workspace);
-    expect(listbox).toContainElement(catalog);
-    expect(searchBox()).toHaveAttribute("aria-controls", listbox.id);
-    expect(listbox.id).not.toBe("");
+    expect(results).toContainElement(workspace);
+    expect(results).toContainElement(catalog);
+    expect(searchBox()).toHaveAttribute("aria-controls", results.id);
+    expect(results.id).not.toBe("");
   });
 
   it("names each section with its heading and the number of rows it holds", async () => {
@@ -118,7 +119,7 @@ describe("SkillsLibrary single list: sections", () => {
       "placeholder",
       "Search skills, the catalog and sources",
     );
-    expect(screen.getAllByRole("combobox")).toHaveLength(1);
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
   });
 });
 
@@ -208,13 +209,13 @@ describe("SkillsLibrary single list: catalog section", () => {
     expect(within(freshItem).queryByText("Activated")).not.toBeInTheDocument();
   });
 
-  it("says the catalog could not be loaded and recovers on Try again", async () => {
+  it("says the catalog could not be loaded and recovers on Retry", async () => {
     const observed = stubLibrary({ catalogFails: true });
     const user = userEvent.setup();
     renderLibrary();
 
     expect(
-      await screen.findByText("The catalog could not be loaded."),
+      await screen.findByRole("heading", { level: 3, name: "The catalog could not be loaded." }),
     ).toBeInTheDocument();
     // The other section is unaffected.
     expect(await findRow("workspace", "Release Checklist")).toBeInTheDocument();
@@ -312,7 +313,7 @@ describe("SkillsLibrary single list: Import from GitHub row", () => {
     await user.type(searchBox(), query);
 
     const github = await findSection("github");
-    const rows = within(github).getAllByRole("option");
+    const rows = rowButtons(github);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toHaveTextContent("Look for skills in " + query);
     // The repository row is a result, so the no-match block stays away.

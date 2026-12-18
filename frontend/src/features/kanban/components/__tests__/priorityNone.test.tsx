@@ -64,19 +64,17 @@ describe("priority \"none\" rendering", () => {
       <KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />,
     );
     expect(screen.queryByText("cards.priorities.none")).toBeNull();
-    expect(screen.getByLabelText("None")).toBeInTheDocument();
+    expect(screen.getByText("None")).toBeInTheDocument();
   });
 
-  it("KanbanCard's priority chip carries a real tint, not `undefined`", () => {
+  it("KanbanCard draws a real glyph for `none`, never an empty slot", () => {
     renderWithProviders(
       <KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />,
     );
-    // jsdom does not resolve CSS custom properties, so we assert the exact
-    // style property the component writes: the gradient must interpolate a
-    // real token, never the string "undefined" that an unmapped key produces.
-    const chip = screen.getByLabelText("None");
-    expect(chip.getAttribute("style")).not.toContain("undefined");
-    expect(chip.getAttribute("style")).toContain("var(--color-");
+    // The priority is a shape plus a word; an unmapped key would leave no glyph.
+    const facet = screen.getByText("None").closest("[data-card-priority]");
+    expect(facet).toHaveAttribute("data-card-priority", "none");
+    expect(facet?.querySelector("svg")).not.toBeNull();
   });
 
   it("KanbanTableView renders the translated label, not the raw i18n key", () => {
@@ -107,7 +105,7 @@ describe("priority \"none\" rendering", () => {
       />,
     );
     expect(screen.queryByText("cards.priorities.critical")).toBeNull();
-    expect(screen.getByLabelText("critical")).toBeInTheDocument();
+    expect(screen.getByText("critical")).toBeInTheDocument();
   });
 
   it("KanbanTableView humanizes an uncatalogued priority instead of leaking the key", () => {

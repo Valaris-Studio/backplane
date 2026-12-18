@@ -10,6 +10,21 @@ function plainClick(event: React.MouseEvent<HTMLAnchorElement>) {
   return !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.currentTarget.target !== "_blank";
 }
 
+// The link keeps its normal destination for new tabs, unknown origins and
+// entries that are no longer adjacent in this person's return registry.
+export function useReturnToOrigin(matches: (href: string) => boolean) {
+  const navigation = useReturnNavigation();
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  return (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!plainClick(event)) return;
+    const origin = navigation?.resolve(state?.bpReturn);
+    if (!origin?.canPop || !matches(origin.href)) return;
+    event.preventDefault();
+    void navigate(-1);
+  };
+}
+
 // `handoff` is private context for this tab's destination only. It stays in the
 // owner's return registry: never in the href, history state or a copied link.
 export function ContextLink({ onClick, id, state, handoff, ...props }: LinkProps & { handoff?: unknown }) {

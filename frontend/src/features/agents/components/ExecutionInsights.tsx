@@ -2,27 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import {
-  AlertTriangle,
-  Lightbulb,
-  MessageSquare,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import { Stat } from "@/components/ui/stat";
 import { EntityLink } from "@/components/shared/EntityLink";
-import { formatDuration, formatNumber, formatUsd } from "@/lib/format";
+import { SectionHeading, StatusLabel } from "@/components/signal";
+import { formatDuration, formatUsd } from "@/lib/format";
 import type { Execution } from "../api/agents";
 
 interface ExecutionInsightsProps {
   execution: Execution;
   slug: string;
+  /** The level of the insight headings: one under the page's title. */
+  headingLevel?: "h2" | "h3";
 }
 
 /**
@@ -30,103 +21,83 @@ interface ExecutionInsightsProps {
  * The MCP tracker reports the count on the execution PATCH and posts the
  * itemized rows to a separate endpoint; both are fire-and-forget, and non-MCP
  * runners report neither. So an execution can legitimately carry a reported
- * total with no rows behind it. Rendering that as "0" next to the header
- * tile's "3" reads as a contradiction rather than as missing detail — the
+ * total with no rows behind it. Rendering that as "0" next to the head's
+ * reported "3" reads as a contradiction rather than as missing detail: the
  * em-dash says "not captured", which is what actually happened.
  */
 function itemizedToolCalls(execution: Execution): string {
   const itemized = execution.tool_invocations?.length ?? 0;
-  if (itemized === 0 && execution.tool_calls_count > 0) return "—";
-  return formatNumber(itemized);
+  if (itemized === 0 && execution.tool_calls_count > 0) return "\u2014";
+  return String(itemized);
 }
 
-export function ExecutionInsights({ execution, slug }: ExecutionInsightsProps) {
+export function ExecutionInsights({ execution, slug, headingLevel = "h2" }: ExecutionInsightsProps) {
   const { t } = useTranslation();
   const isReview = execution.action?.includes("review");
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {execution.input_summary && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm flex items-center gap-2">
-              <MessageSquare className="h-4 w-4" />
-              {t("analytics.inputSummary")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground whitespace-pre-wrap leading-relaxed">
-              {execution.input_summary}
-            </p>
-          </CardContent>
-        </Card>
+        <section aria-label={t("analytics.inputSummary")} className="space-y-2">
+          <SectionHeading as={headingLevel} title={t("analytics.inputSummary")} />
+          <p className="max-w-[72ch] whitespace-pre-wrap text-body text-foreground">
+            {execution.input_summary}
+          </p>
+        </section>
       )}
 
       {execution.output_summary && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-sm flex items-center gap-2">
-              <Lightbulb className="h-4 w-4" />
-              {isReview
-                ? t("analytics.reviewDecision")
-                : t("analytics.outputSummary")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm whitespace-pre-wrap leading-relaxed">
-              {execution.output_summary}
-            </p>
-          </CardContent>
-        </Card>
+        <section
+          aria-label={isReview ? t("analytics.reviewDecision") : t("analytics.outputSummary")}
+          className="space-y-2"
+        >
+          <SectionHeading
+            as={headingLevel}
+            title={isReview ? t("analytics.reviewDecision") : t("analytics.outputSummary")}
+          />
+          <p className="max-w-[72ch] whitespace-pre-wrap text-body text-foreground">
+            {execution.output_summary}
+          </p>
+        </section>
       )}
 
-      <Card>
-        <CardContent className="flex items-center justify-between p-4">
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2 border-y border-border py-3 text-small text-ink-2">
+        <Stat
+          label={t("analytics.cost")}
+          value={formatUsd(execution.cost_usd ?? 0, {
+            minimumFractionDigits: 4,
+            maximumFractionDigits: 4,
+          })}
+        />
+        <Stat label={t("analytics.tokens")} value={String(execution.tokens_used ?? 0)} />
+        <Stat
+          data-testid="stat-itemized-tool-calls"
+          label={t("analytics.itemizedToolCalls")}
+          value={itemizedToolCalls(execution)}
+        />
+        {execution.duration_seconds != null && (
           <Stat
-            label={t("analytics.cost")}
-            value={formatUsd(execution.cost_usd ?? 0, {
-              minimumFractionDigits: 4,
-              maximumFractionDigits: 4,
-            })}
+            label={t("analytics.duration")}
+            value={formatDuration(execution.duration_seconds)}
           />
-          <Stat
-            label={t("analytics.tokens")}
-            value={formatNumber(execution.tokens_used ?? 0)}
-          />
-          <Stat
-            data-testid="stat-itemized-tool-calls"
-            label={t("analytics.itemizedToolCalls")}
-            value={itemizedToolCalls(execution)}
-          />
-          {execution.duration_seconds != null && (
-            <Stat
-              label={t("analytics.duration")}
-              value={formatDuration(execution.duration_seconds)}
-            />
-          )}
-        </CardContent>
-      </Card>
+        )}
+      </div>
 
       {execution.error_message && (
-        <Card className="border-destructive/50">
-          <CardHeader>
-            <CardTitle className="text-sm text-destructive flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4" />
-              {t("analytics.errorDetails")}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <pre className="text-xs bg-muted p-3 rounded overflow-x-auto">
-              {execution.error_message}
-            </pre>
-          </CardContent>
-        </Card>
+        <section aria-label={t("analytics.errorDetails")} className="space-y-2">
+          <StatusLabel kind="failure" className="text-body">
+            {t("analytics.errorDetails")}
+          </StatusLabel>
+          <pre className="overflow-x-auto whitespace-pre-wrap rounded-sm bg-surface-1 p-3 font-mono text-xs text-foreground">
+            {execution.error_message}
+          </pre>
+        </section>
       )}
 
       {execution.cards_affected && execution.cards_affected.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <RichTooltip i18nKey="execution.cardsAffected" side="top">
-            <span className="text-xs text-muted-foreground">
+            <span className="text-xs font-semibold text-ink-2">
               {t("analytics.cardsAffected")}:
             </span>
           </RichTooltip>
@@ -169,21 +140,16 @@ export function CardRefs({
               id={ref.id}
               boardId={ref.board_id ?? undefined}
               slug={slug}
-              className="text-xs font-medium text-primary hover:underline"
+              className="rounded-sm text-small font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               {ref.title}
             </EntityLink>
           );
         }
         return (
-          <Badge
-            key={id}
-            variant="outline"
-            className="text-[0.6rem] font-mono"
-            title={id}
-          >
+          <span key={id} className="font-data text-xs text-ink-2" title={id}>
             {id.slice(0, 8)}
-          </Badge>
+          </span>
         );
       })}
     </>

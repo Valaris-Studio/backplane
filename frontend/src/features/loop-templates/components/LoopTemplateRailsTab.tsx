@@ -4,7 +4,9 @@
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "@/components/ui/skeleton";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { TemplateHelp } from "./TemplateHelp";
+import { StatusLabel } from "@/components/signal";
+import { cn } from "@/lib/utils";
 import { ToolPicker } from "@/features/agents/components/pipeline-builder/ToolPicker";
 import { useTemplateDraftContext } from "../hooks/TemplateDraftProvider";
 import {
@@ -24,14 +26,20 @@ import {
 } from "../lib/rails-catalog";
 
 const INPUT_CLASS =
-  "border-input bg-background h-8 w-full rounded-md border px-2 text-xs disabled:cursor-not-allowed disabled:opacity-60";
+  "h-[36px] w-full rounded-[var(--radius-cap)] border border-control bg-card px-[10px] text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-[44px]";
+
+const SECTION_HEADING =
+  "block border-b border-border pb-[8px] font-display text-section font-semibold tracking-[-0.005em] text-foreground";
+
+const TEXT_ACTION =
+  "inline-flex min-h-[30px] items-center rounded-sm text-small font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring pointer-coarse:min-h-[44px]";
 
 const SELECT_CLASS = INPUT_CLASS;
 
 /**
- * The tooltip PANEL copy lands in p3-09; this card owns the trigger and the
- * key. `data-tooltip-key` makes the wiring assertable without rendering the
- * panel, which needs a hover the jsdom layout engine cannot drive.
+ * The rail's name labels its field; its help sits beside it. The help keeps
+ * `data-tooltip-key`, which makes the wiring assertable without rendering the
+ * panel (a hover the jsdom layout engine cannot drive).
  */
 function RailLabel({
   rail,
@@ -43,16 +51,16 @@ function RailLabel({
   children: React.ReactNode;
 }) {
   return (
-    <RichTooltip i18nKey={`loopTemplates.rails.${rail}`} side="right">
-      <label
-        htmlFor={htmlFor}
-        data-testid={`loop-template-rail-tooltip-${rail}`}
-        data-tooltip-key={`loopTemplates.rails.${rail}`}
-        className="text-foreground cursor-help font-mono text-xs underline decoration-dotted underline-offset-4"
-      >
+    <span className="inline-flex items-center gap-[2px]">
+      <label htmlFor={htmlFor} className="font-data text-figure text-foreground">
         {children}
       </label>
-    </RichTooltip>
+      <TemplateHelp
+        i18nKey={`loopTemplates.rails.${rail}`}
+        about={rail}
+        testId={`loop-template-rail-tooltip-${rail}`}
+      />
+    </span>
   );
 }
 
@@ -124,19 +132,19 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
   const offSwitchMissing = !hasOffSwitch(tools);
 
   return (
-    <div className="flex flex-col gap-4" data-testid="loop-template-rails-tab">
+    <div className="flex flex-col gap-[28px]" data-testid="loop-template-rails-tab">
       {readOnly && (
         <p
           data-testid="loop-template-rails-readonly"
-          className="text-muted-foreground text-xs"
+          className="text-small text-ink-2"
         >
           {t("loopTemplates.rails.readOnly")}
         </p>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-2">
+      <section className="grid max-w-[48rem] gap-x-[24px] gap-y-[14px] sm:grid-cols-2">
         {NUMERIC_RAILS.map((rail) => (
-          <div key={rail} className="space-y-1.5">
+          <div key={rail} className="grid gap-[6px]">
             <RailLabel rail={rail} htmlFor={`rail-${rail}`}>
               {rail}
             </RailLabel>
@@ -155,7 +163,7 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
         ))}
 
         {ENUM_RAIL_NAMES.map((rail) => (
-          <div key={rail} className="space-y-1.5">
+          <div key={rail} className="grid gap-[6px]">
             <RailLabel rail={rail} htmlFor={`rail-${rail}`}>
               {rail}
             </RailLabel>
@@ -176,7 +184,7 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
           </div>
         ))}
 
-        <div className="space-y-1.5">
+        <div className="grid gap-[6px]">
           <RailLabel rail="model" htmlFor="rail-model">
             model
           </RailLabel>
@@ -214,7 +222,7 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="grid gap-[6px]">
           <RailLabel rail="provider" htmlFor="rail-provider">
             provider
           </RailLabel>
@@ -229,20 +237,20 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
         </div>
       </section>
 
-      <section className="space-y-2">
-        <span className="text-sm font-medium">
+      <section className="grid justify-items-start gap-[10px]">
+        <span className={cn(SECTION_HEADING, "w-full")}>
           {t("loopTemplates.rails.toolsLabel")}
         </span>
         {offSwitchMissing && (
           <p
             data-testid="loop-template-rails-off-switch-warning"
-            className="text-destructive text-xs"
+            className="text-small"
           >
-            {t("loopTemplates.rails.offSwitchWarning")}
+            <StatusLabel kind="failure">{t("loopTemplates.rails.offSwitchWarning")}</StatusLabel>
           </p>
         )}
         {readOnly ? (
-          <p className="text-muted-foreground font-mono text-xs">
+          <p className="font-data text-figure text-ink-2">
             {tools.length ? tools.join(", ") : t("loopTemplates.rails.noTools")}
           </p>
         ) : (
@@ -254,7 +262,7 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
             <button
               type="button"
               data-testid="loop-template-rails-tools-clear"
-              className="text-muted-foreground hover:text-foreground text-xs underline"
+              className={TEXT_ACTION}
               onClick={() => setField("content.tools", [])}
             >
               {t("loopTemplates.rails.clearTools")}
@@ -263,13 +271,13 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
         )}
       </section>
 
-      <section className="space-y-2">
-        <span className="text-sm font-medium">
+      <section className="grid justify-items-start gap-[10px]">
+        <span className={cn(SECTION_HEADING, "w-full")}>
           {t("loopTemplates.rails.derivedLabel")}
         </span>
         <p
           data-testid="loop-template-derived-rails-summary"
-          className="text-muted-foreground font-mono text-xs"
+          className="font-data text-figure text-ink-2"
         >
           {Object.keys(derived).length
             ? Object.keys(derived).join(", ")
@@ -280,7 +288,8 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
             <button
               type="button"
               data-testid="loop-template-derived-rails-toggle"
-              className="text-muted-foreground hover:text-foreground text-xs underline"
+              aria-expanded={advancedOpen}
+              className={TEXT_ACTION}
               onClick={() => {
                 setJsonText(JSON.stringify(derived, null, 2));
                 setAdvancedOpen((open) => !open);
@@ -289,21 +298,21 @@ export function LoopTemplateRailsTab(_props: { slug: string; templateRef: string
               {t("loopTemplates.rails.derivedAdvanced")}
             </button>
             {advancedOpen && (
-              <div className="space-y-1.5">
+              <div className="grid w-full max-w-[48rem] gap-[6px]">
                 <textarea
                   data-testid="loop-template-derived-rails-json"
                   aria-label={t("loopTemplates.rails.derivedAdvanced")}
                   rows={6}
-                  className="border-input bg-background w-full rounded-md border p-2 font-mono text-xs"
+                  className="w-full rounded-[var(--radius-cap)] border border-control bg-card p-[10px] font-mono text-small text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   value={jsonText ?? JSON.stringify(derived, null, 2)}
                   onChange={(e) => commitJson(e.target.value)}
                 />
                 {jsonError && (
                   <p
                     data-testid="loop-template-derived-rails-error"
-                    className="text-destructive text-xs"
+                    className="text-small"
                   >
-                    {t("loopTemplates.rails.derivedInvalid")}
+                    <StatusLabel kind="failure">{t("loopTemplates.rails.derivedInvalid")}</StatusLabel>
                   </p>
                 )}
               </div>

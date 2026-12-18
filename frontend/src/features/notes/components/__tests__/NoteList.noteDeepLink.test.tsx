@@ -123,14 +123,14 @@ describe("NoteList — ?note= deep-linking", () => {
     }
   });
 
-  it("opens the referenced note's editor sheet from a ?note= param", async () => {
+  it("opens the referenced note for reading from a ?note= param", async () => {
     renderList("/acme/notes?note=n2");
-    expect(await screen.findByDisplayValue("Second note")).toBeInTheDocument();
+    expect(await screen.findByText("Second note", { selector: "h2" })).toBeInTheDocument();
   });
 
   it("clears the ?note= param when the editor sheet closes", async () => {
     renderList("/acme/notes?note=n2");
-    await screen.findByDisplayValue("Second note");
+    await screen.findByText("Second note", { selector: "h2" });
 
     // Match the close control by its label text, not by role: the sheet's GSAP
     // entrance holds the panel at `visibility: hidden`, which drops it out of
@@ -155,7 +155,10 @@ describe("NoteList — ?note= deep-linking", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(
       /\/acme\/notes\?note=ghost-note$/,
     );
-    expect(screen.queryByDisplayValue("First note")).not.toBeInTheDocument();
-    expect(screen.queryByDisplayValue("Second note")).not.toBeInTheDocument();
+    // The shared no-access shape: a heading naming it, the sentence, and the way back.
+    expect(screen.getByRole("heading", { level: 2, name: "Note unavailable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Back to notes" })).toBeInTheDocument();
+    expect(screen.queryByText("First note", { selector: "h2" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Second note", { selector: "h2" })).not.toBeInTheDocument();
   });
 });

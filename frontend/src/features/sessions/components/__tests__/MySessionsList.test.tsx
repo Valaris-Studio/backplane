@@ -160,6 +160,31 @@ describe("My sessions list — grouping and period", () => {
     expect(screen.getByTestId("location")).toHaveTextContent("period=30d");
   });
 
+  it("heads an older day with its weekday and date, and the year only when it is not this one", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 9, 14, 12, 1));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const thisYear = new Date(2026, 9, 11, 10, 0);
+    const lastYear = new Date(2025, 9, 11, 10, 0);
+    serveSessions(() => ({
+      items: [
+        makeSession({ id: "a", title: "This year's session", last_event_at: thisYear.toISOString(), ended_at: thisYear.toISOString() }),
+        makeSession({ id: "b", title: "Last year's session", last_event_at: lastYear.toISOString(), ended_at: lastYear.toISOString() }),
+      ],
+      next_cursor: null,
+    }));
+    renderList();
+    await screen.findByText("This year's session");
+    const dayHeaders = [...document.querySelectorAll('th[scope="rowgroup"]')].map((header) => header.textContent);
+    const heading = (day: Date, year?: "numeric") =>
+      new Intl.DateTimeFormat("en", { weekday: "long", month: "short", day: "numeric", year }).format(day);
+
+    expect(dayHeaders).toContainEqual(expect.stringContaining(heading(thisYear)));
+    expect(dayHeaders).toContainEqual(expect.stringContaining(heading(lastYear, "numeric")));
+  });
+
   it.each([0, 12])("drops day groups when sorted by anything but recent activity at local hour %i", async (hour) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 9, 14, hour, 1));
@@ -180,7 +205,7 @@ describe("My sessions list — grouping and period", () => {
     expect(dayHeaders()).toContainEqual(expect.stringContaining("Today"));
     if (hour === 0) expect(dayHeaders()).toContainEqual(expect.stringContaining("Yesterday"));
 
-    await userEvent.click(screen.getByRole("button", { name: "Sort" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Sort\b/ }));
     await userEvent.click(screen.getByRole("option", { name: "Most tokens" }));
 
     await waitFor(() => expect(requests.at(-1)?.get("sort")).toBe("tokens"));
@@ -212,12 +237,12 @@ describe("My sessions list — filters live in the URL", () => {
     }));
     renderList();
 
-    const claude = await screen.findByRole("button", { name: "Only Claude Code" });
+    const claude = await screen.findByRole("button", { name: "Claude Code, only this agent" });
     expect(claude).toHaveAttribute("aria-pressed", "false");
     await userEvent.click(claude);
 
     await waitFor(() => expect(requests.at(-1)?.get("harness")).toBe("claude_code"));
-    expect(screen.getByRole("button", { name: "Only Claude Code" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Claude Code, only this agent" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTestId("location")).toHaveTextContent("agent=claude");
   });
 
@@ -233,8 +258,8 @@ describe("My sessions list — filters live in the URL", () => {
     renderList();
 
     await screen.findByText("Codex app work");
-    expect(screen.getAllByRole("button", { name: /^Only Codex/ })).toHaveLength(1);
-    await userEvent.click(screen.getByRole("button", { name: "Only Codex" }));
+    expect(screen.getAllByRole("button", { name: /^Codex/ })).toHaveLength(1);
+    await userEvent.click(screen.getByRole("button", { name: "Codex, only this agent" }));
 
     await waitFor(() => expect(screen.queryByText("Claude work")).not.toBeInTheDocument());
     expect(screen.getByText("Codex CLI work")).toBeInTheDocument();
@@ -278,7 +303,7 @@ describe("My sessions list — filters live in the URL", () => {
     serveSessions(() => ({ items: [makeSession()], next_cursor: null }));
     renderList();
     await screen.findByText("Audit i18n keys for the sessions namespace");
-    await userEvent.click(screen.getByRole("button", { name: "State" }));
+    await userEvent.click(screen.getByRole("button", { name: /^State\b/ }));
     for (const state of ["Live", "Idle", "Ended", "Incomplete", "Paused", "Disconnected"]) {
       expect(screen.getByRole("option", { name: state })).toBeInTheDocument();
     }
@@ -316,7 +341,7 @@ describe("My sessions list — filters live in the URL", () => {
     renderList();
 
     expect(await screen.findByRole("heading", { name: "No sessions match" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "See what your agents did" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No captured sessions yet" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Show subagents" }));
     expect(await screen.findByText("A subagent thread")).toBeInTheDocument();
   });
@@ -324,7 +349,7 @@ describe("My sessions list — filters live in the URL", () => {
   it("still teaches the first run when nothing at all was captured", async () => {
     serveSessions(() => ({ items: [], next_cursor: null }));
     renderList();
-    expect(await screen.findByRole("heading", { name: "See what your agents did" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No captured sessions yet" })).toBeInTheDocument();
   });
 
   it("does not blame hidden subagents when the only sessions are older than the period", async () => {
@@ -363,8 +388,7 @@ describe("My sessions list — filters live in the URL", () => {
 
     const retry = await screen.findByRole("button", { name: "Try again" });
     expect(screen.queryByText(/Only subagent sessions were captured/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "See what your agents did" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Companion is connected" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No captured sessions yet" })).not.toBeInTheDocument();
     unavailable = false;
     await userEvent.click(retry);
     expect(await screen.findByText("Nothing was captured in the last 7 days.")).toBeInTheDocument();
@@ -402,12 +426,14 @@ describe("My sessions list — filters live in the URL", () => {
     serveDevices([]);
     renderList();
 
-    expect(await screen.findByRole("heading", { name: "See what your agents did" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No captured sessions yet" })).toBeInTheDocument();
+    expect(await screen.findByText(/Install it where they run, sign in from it/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Setup guide" })).toHaveAttribute(
       "href",
       `/${SLUG}/documentation/capturing-sessions-with-companion`,
     );
-    expect(screen.getByRole("list", { name: "How to start" })).toBeInTheDocument();
+    // One alignment (comp 09): the action sits under the sentence, left-aligned like the heading.
+    expect(screen.getByTestId("get-companion")).toHaveClass("items-start");
   });
 
   it("still offers Companion when every paired computer was signed out", async () => {
@@ -415,8 +441,9 @@ describe("My sessions list — filters live in the URL", () => {
     serveDevices([{ installation_id: "old", name: "Old Mac", revoked_at: minutesAgo(60) }]);
     renderList();
 
-    expect(await screen.findByRole("heading", { name: "See what your agents did" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Companion is connected" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "No captured sessions yet" })).toBeInTheDocument();
+    expect(await screen.findByTestId("get-companion")).toBeInTheDocument();
+    expect(screen.queryByText(/Companion is connected/)).not.toBeInTheDocument();
   });
 
   it("tells someone with a paired computer what is left before the first session arrives", async () => {
@@ -424,10 +451,10 @@ describe("My sessions list — filters live in the URL", () => {
     serveDevices([{ installation_id: "mac", name: "Carol's MacBook Pro", revoked_at: null }]);
     renderList();
 
-    expect(await screen.findByRole("heading", { name: "Companion is connected" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "See what your agents did" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Download for macOS" })).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Open Devices" })).toHaveAttribute("href", `/${SLUG}/sessions/devices`);
+    expect(await screen.findByRole("heading", { name: "No captured sessions yet" })).toBeInTheDocument();
+    expect(await screen.findByText(/Companion is connected\./)).toBeInTheDocument();
+    expect(screen.queryByTestId("get-companion")).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open devices" })).toHaveAttribute("href", `/${SLUG}/sessions/devices`);
   });
 
   it("explains an empty filtered result and clears the filters", async () => {
@@ -439,7 +466,7 @@ describe("My sessions list — filters live in the URL", () => {
 
     expect(await screen.findByRole("heading", { name: "No sessions match" })).toBeInTheDocument();
     // A deep link to one agent can still switch to another without clearing.
-    expect(screen.getByRole("button", { name: "Only Claude Code" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Claude Code, only this agent" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.getByText(/Nothing in the last 7 days matches Pi/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     expect(await screen.findByText("Back again")).toBeInTheDocument();
@@ -527,13 +554,14 @@ describe("My sessions list — rows", () => {
     expect(changed.closest("a")).toBeNull();
     expect(changed).not.toHaveAttribute("href");
     expect(changed).toHaveAttribute("data-relation", "changed");
-    expect(changed).toHaveClass("border-primary/25", "bg-primary/9");
+    expect(changed).toHaveClass("border-control", "text-foreground");
+    expect(changed.className).not.toMatch(/\bbg-primary/);
     const consulted = screen.getByLabelText("Consulted: Codex desktop capture plan, matched by timing");
     expect(consulted).toHaveTextContent("Codex desktop capture plan");
     expect(consulted.closest("a")).toBeNull();
     expect(consulted).not.toHaveAttribute("href");
     expect(consulted).toHaveAttribute("data-relation", "consulted");
-    expect(consulted).toHaveClass("border-border", "bg-transparent", "border-dashed");
+    expect(consulted).toHaveClass("border-border", "text-ink-2", "border-dashed");
     expect(screen.getByText("+1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Audit i18n keys for the sessions namespace" })).toHaveAttribute("href", `/${SLUG}/sessions/sess-1`);
   });

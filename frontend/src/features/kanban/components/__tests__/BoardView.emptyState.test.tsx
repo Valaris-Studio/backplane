@@ -97,6 +97,9 @@ describe("BoardView — empty board", () => {
     renderBoard();
 
     expect(screen.getByTestId("board-empty-state")).toBeInTheDocument();
+    // The product's one empty shape (comp 09, `EmptyState`).
+    const heading = screen.getByRole("heading", { level: 2 });
+    expect(heading.closest("section[data-variant='empty']")).not.toBeNull();
   });
 
   it("offers a control that opens the create-column dialog", async () => {

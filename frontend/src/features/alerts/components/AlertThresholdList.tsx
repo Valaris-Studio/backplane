@@ -3,19 +3,19 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Bell, Plus, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
+import {
+  Figure,
+  Row,
+  RowList,
+  SectionHeading,
+  StatusLabel,
+} from "@/components/signal";
 import {
   useAlertThresholds,
   useDeleteAlert,
@@ -32,11 +32,13 @@ const OPERATOR_LABELS: Record<string, string> = {
   eq: "=",
 };
 
+const THRESHOLDS_HEADING_ID = "alert-thresholds-heading";
+
 interface AlertThresholdListProps {
   slug: string;
   boardId?: string;
   // True when the caller is board-scoped by design (e.g. BoardAlertsPage)
-  // but the board hasn't resolved to its canonical id yet — holds the fetch
+  // but the board hasn't resolved to its canonical id yet: holds the fetch
   // instead of falling through to `useAlertThresholds`'s no-boardId branch,
   // which means "workspace-wide" and would flash the wrong list.
   boardPending?: boolean;
@@ -56,27 +58,32 @@ function AlertRow({
   const deleteAlert = useDeleteAlert(slug, boardId);
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[min(var(--radius-cap),calc(var(--radius-lg)-0.15rem))] border border-border/50 bg-[color:var(--color-surface-1)]/60 px-4 py-3 transition-colors duration-150 hover:border-border/80 hover:bg-muted/30">
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-medium text-foreground">
-            {threshold.name}
-          </span>
-          <Badge variant={threshold.is_active ? "success" : "secondary"}>
-            {threshold.is_active ? t("alerts.active") : t("alerts.inactive")}
-          </Badge>
-        </div>
-        <p className="mt-0.5 text-xs text-muted-foreground">
+    <Row className="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[18px] py-[8px]">
+      <div className="grid min-w-0 gap-y-[2px] sm:grid-cols-[minmax(0,1fr)_minmax(0,16rem)_8rem] sm:items-center sm:gap-x-[18px]">
+        <span className="text-row font-semibold text-foreground">{threshold.name}</span>
+        <span className="text-small text-ink-2">
           {t(`alerts.metrics.${threshold.metric}`)}{" "}
-          {OPERATOR_LABELS[threshold.operator] ?? threshold.operator}{" "}
-          {threshold.value}
-        </p>
+          <span className="font-data text-figure text-foreground">
+            {OPERATOR_LABELS[threshold.operator] ?? threshold.operator}
+          </span>{" "}
+          <Figure className="text-figure text-foreground">{threshold.value}</Figure>
+        </span>
+        <span className="text-small">
+          {threshold.is_active ? (
+            <StatusLabel kind="live">{t("alerts.active")}</StatusLabel>
+          ) : (
+            <StatusLabel kind="idle">{t("alerts.inactive")}</StatusLabel>
+          )}
+        </span>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-[4px]">
         <Button
           variant="ghost"
           size="sm"
+          aria-label={t(threshold.is_active ? "alerts.disableNamed" : "alerts.enableNamed", {
+            name: threshold.name,
+          })}
           onClick={() =>
             updateAlert.mutate({
               thresholdId: threshold.id,
@@ -89,14 +96,14 @@ function AlertRow({
         <Button
           variant="ghost"
           size="icon"
-          className="h-8 w-8 text-destructive hover:text-destructive"
+          className="size-[30px] text-failure hover:text-failure"
           onClick={() => deleteAlert.mutate(threshold.id)}
-          aria-label={t("a11y.alerts.deleteThreshold")}
+          aria-label={t("a11y.alerts.deleteThresholdNamed", { name: threshold.name })}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 aria-hidden="true" />
         </Button>
       </div>
-    </div>
+    </Row>
   );
 }
 
@@ -107,71 +114,94 @@ export function AlertThresholdList({
 }: AlertThresholdListProps) {
   const { t } = useTranslation();
   const [createOpen, setCreateOpen] = useState(false);
-  const { data: thresholds, isLoading } = useAlertThresholds(slug, boardId, {
+  const { data: thresholds, isLoading, isError, isFetching, refetch } = useAlertThresholds(slug, boardId, {
     enabled: !boardPending,
   });
 
-  if (isLoading) {
+  function renderThresholds() {
+    if (isLoading) {
+      return (
+        <SkeletonRegion>
+          {[0, 1, 2].map((index) => (
+            <div key={index} className="flex min-h-[44px] items-center gap-[18px] border-b border-border">
+              <Skeleton className="h-[16px] w-[30%]" />
+              <Skeleton className="h-[14px] w-[20%]" />
+            </div>
+          ))}
+        </SkeletonRegion>
+      );
+    }
+    if (isError) {
+      return (
+        <div role="alert">
+          <EmptyState
+            className="py-[16px]"
+            title={t("alerts.loadErrorTitle")}
+            description={t("alerts.loadErrorHint")}
+            action={
+              <Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+                {t("alerts.retry")}
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+    if (!thresholds?.length) {
+      // The header's Create alert is the screen's primary; the empty state offers the same action quietly.
+      return (
+        <EmptyState
+          className="py-[16px]"
+          title={t("alerts.noThresholds")}
+          description={t("alerts.emptyHint")}
+          action={
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" />
+              {t("alerts.create")}
+            </Button>
+          }
+        />
+      );
+    }
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-20 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-        <Skeleton className="h-48 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-      </div>
+      <RowList aria-labelledby={THRESHOLDS_HEADING_ID}>
+        {thresholds.map((threshold) => (
+          <AlertRow
+            key={threshold.id}
+            threshold={threshold}
+            slug={slug}
+            boardId={boardId}
+          />
+        ))}
+      </RowList>
     );
   }
 
   return (
-    <div className="space-y-[var(--page-section-gap)]">
+    <div className="grid gap-[var(--page-section-gap)]">
       <PageHeader
         slim
         title={t("alerts.title")}
         actions={
-          <Button onClick={() => setCreateOpen(true)} className="gap-2">
-            <Plus className="h-4 w-4" />
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus aria-hidden="true" />
             {t("alerts.create")}
           </Button>
         }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">
+      <section aria-labelledby={THRESHOLDS_HEADING_ID} className="grid">
+        <SectionHeading
+          id={THRESHOLDS_HEADING_ID}
+          title={
             <RichTooltip i18nKey="budget.alerts" side="bottom">
               <span>{t("alerts.thresholds")}</span>
             </RichTooltip>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!thresholds?.length ? (
-            <EmptyState
-              icon={Bell}
-              title={t("alerts.title")}
-              description={t("alerts.noThresholds")}
-              action={
-                <Button
-                  variant="outline"
-                  onClick={() => setCreateOpen(true)}
-                  className="mt-3 gap-2"
-                >
-                  <Plus className="h-4 w-4" />
-                  {t("alerts.create")}
-                </Button>
-              }
-            />
-          ) : (
-            <div className="space-y-2">
-              {thresholds.map((threshold) => (
-                <AlertRow
-                  key={threshold.id}
-                  threshold={threshold}
-                  slug={slug}
-                  boardId={boardId}
-                />
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+          }
+          count={thresholds?.length}
+        />
+        {renderThresholds()}
+      </section>
 
       <CreateAlertDialog
         open={createOpen}

@@ -3,7 +3,7 @@
 
 export const PT_BR_OPERATING = {
   "reading-the-runner-overview": {
-    "The Runner Console at ": "O Console de runners em ",
+    "The Runner console at ": "O Console de runners em ",
     " has four tabs:": " tem quatro abas:",
     Overview: "Visão geral",
     Pipeline: "Pipeline",
@@ -16,7 +16,7 @@ export const PT_BR_OPERATING = {
       "Visão geral de runners com cinco métricas principais, aprovações pendentes e análises",
     "Overview is a health summary. Its metric cards link to the tabs that own the detail.":
       "A Visão geral é um resumo de saúde. Seus cartões de métricas levam às abas que contêm os detalhes.",
-    "Runner Console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.":
+    "Runner console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.":
       "Abas do Console de runners: Visão geral, Pipeline, Runners e Atividade, com Visão geral ativa.",
     "An optional configuration-error alert links to Runners; a no-runners hint does the same.":
       "Um alerta opcional de erro de configuração leva a Runners; a indicação de que não há runners faz o mesmo.",
@@ -101,7 +101,7 @@ export const PT_BR_OPERATING = {
     Timeline: "Linha do tempo",
     " tab when replaying board state will clarify the sequence.":
       " quando reproduzir o estado do quadro ajudar a esclarecer a sequência.",
-    "Open the Runner Console's ": "Abra a aba ",
+    "Open the Runner console's ": "Abra a aba ",
     Runners: "Runners",
     " tab for last heartbeat, liveness, inactive state, and ":
       " do Console de runners para verificar o último heartbeat, liveness, estado inativo e ",
@@ -139,8 +139,8 @@ export const PT_BR_OPERATING = {
   "activity-history-and-audit-logs": {
     "Recorded platform mutations write durable ":
       "As mutações registradas da plataforma gravam linhas duráveis de ",
-    " rows and publish live bus events. Workspace History at":
-      " e publicam eventos ao vivo no bus. O Histórico do workspace em",
+    " rows and publish live bus events. Workspace history at":
+      " e publicam eventos ao vivo no bus. O Histórico do espaço de trabalho em",
     " spans the workspace; a board's History tab scopes the same feed to that board. The stored feed is the source to use for audit questions after a live WebSocket event has passed.":
       " abrange todo o workspace; a aba Histórico de um quadro limita o mesmo feed àquele quadro. O feed armazenado é a fonte indicada para perguntas de auditoria depois que um evento WebSocket ao vivo já passou.",
     "History feed with entity, action, and search controls":
@@ -194,9 +194,9 @@ export const PT_BR_OPERATING = {
   "webhooks-and-external-notifications": {
     "A webhook sends the workspace events you select to an external destination. Choose a message format for Slack or Teams Workflows, or signed JSON for a service that processes Backplane events.":
       "Um webhook envia os eventos selecionados do espaço de trabalho para um destino externo. Escolha o formato de mensagem para Slack ou Fluxos de Trabalho do Teams, ou JSON assinado para um serviço que processe eventos do Backplane.",
-    "Set up a destination in Workspace Settings":
+    "Set up a destination in Workspace settings":
       "Configurar um destino nas configurações do espaço de trabalho",
-    "Workspace owners and admins can manage webhooks in Workspace Settings, through the REST API, or through MCP. Existing API keys use the permissions of their workspace identity.":
+    "Workspace owners and admins can manage webhooks in Workspace settings, through the REST API, or through MCP. Existing API keys use the permissions of their workspace identity.":
       "Proprietários e administradores podem gerenciar webhooks nas configurações do espaço de trabalho, pela API REST ou pelo MCP. As chaves de API existentes usam as permissões de sua identidade no espaço de trabalho.",
     "Under Webhooks, add a destination, paste its HTTPS URL, and choose the exact events it should receive. Give it a name that identifies the channel or service. For example, send approval requests to a review channel and cost alerts to your operations team.":
       "Em Webhooks, adicione um destino, cole a URL HTTPS e escolha os eventos exatos que ele deve receber. Dê um nome que identifique o canal ou serviço. Por exemplo, envie pedidos de aprovação para um canal de revisão e alertas de custo para a equipe de operações.",

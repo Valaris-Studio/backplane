@@ -174,7 +174,7 @@ export function CreateCardDialog({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <label htmlFor={fieldId("title")} className="text-sm font-medium">
+              <label htmlFor={fieldId("title")} className="text-small font-medium">
                 {t("cards.titleLabel")}
               </label>
               <Input
@@ -186,7 +186,7 @@ export function CreateCardDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("cards.descriptionLabel")}</label>
+              <label className="text-small font-medium">{t("cards.descriptionLabel")}</label>
               <RichTextEditor
                 content={description}
                 onChange={setDescription}
@@ -196,7 +196,7 @@ export function CreateCardDialog({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label htmlFor={fieldId("type")} className="text-sm font-medium">
+                <label htmlFor={fieldId("type")} className="text-small font-medium">
                   <RichTooltip i18nKey={CARD_TYPE_TOOLTIP_KEYS[cardType]} side="top">
                     <span>{t("cards.typeLabel")}</span>
                   </RichTooltip>
@@ -214,7 +214,7 @@ export function CreateCardDialog({
                 </Select>
               </div>
               <div className="space-y-2">
-                <label htmlFor={fieldId("priority")} className="text-sm font-medium">
+                <label htmlFor={fieldId("priority")} className="text-small font-medium">
                   {t("cards.priorityLabel")}
                 </label>
                 <Select value={priority} onValueChange={(v) => setPriority(v as Priority)}>
@@ -232,7 +232,7 @@ export function CreateCardDialog({
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <label htmlFor={fieldId("dueDate")} className="text-sm font-medium">
+                <label htmlFor={fieldId("dueDate")} className="text-small font-medium">
                   {t("cards.dueDateLabel")}
                 </label>
                 <Input
@@ -243,7 +243,7 @@ export function CreateCardDialog({
                 />
               </div>
               <div className="space-y-2">
-                <label htmlFor={fieldId("status")} className="text-sm font-medium">
+                <label htmlFor={fieldId("status")} className="text-small font-medium">
                   {t("cards.statusLabel")}
                 </label>
                 <Select value={status} onValueChange={setStatus}>
@@ -263,7 +263,7 @@ export function CreateCardDialog({
               </div>
             </div>
             <div className="space-y-2">
-              <label htmlFor={fieldId("labels")} className="text-sm font-medium">
+              <label htmlFor={fieldId("labels")} className="text-small font-medium">
                 {t("cards.labelsLabel")}
               </label>
               <Input
@@ -275,7 +275,7 @@ export function CreateCardDialog({
             </div>
 
             <div className="space-y-2">
-              <label htmlFor={fieldId("column")} className="text-sm font-medium">
+              <label htmlFor={fieldId("column")} className="text-small font-medium">
                 {t("cards.columnLabel")}
               </label>
               <Select value={columnId} onValueChange={setColumnId}>
@@ -296,7 +296,7 @@ export function CreateCardDialog({
 
             {/* Participants */}
             <div className="space-y-3">
-              <label className="text-sm font-medium">{t("cards.participants")}</label>
+              <label className="text-small font-medium">{t("cards.participants")}</label>
 
               {participants.length > 0 ? (
                 <div className="space-y-2">
@@ -305,16 +305,16 @@ export function CreateCardDialog({
                     .map((p) => (
                       <div key={p.user_id} className="flex items-center justify-between rounded-md border border-border/75 px-3 py-2">
                         <div className="flex items-center gap-2">
-                          <Avatar className="h-6 w-6">
+                          <Avatar className="h-[24px] w-[24px]">
                             {p.avatar_url ? (
                               <AvatarImage src={p.avatar_url} alt={p.name} />
                             ) : null}
-                            <AvatarFallback className="text-[0.6rem]">
+                            <AvatarFallback className="text-fine font-bold">
                               {p.name.split(" ").map((part) => part[0]).join("").toUpperCase().slice(0, 2)}
                             </AvatarFallback>
                           </Avatar>
-                          <span className="text-sm">{p.name || p.email}</span>
-                          <Badge variant="outline" className="text-[0.65rem]">
+                          <span className="text-body">{p.name || p.email}</span>
+                          <Badge variant="outline" className="text-fine">
                             {t(`cards.roles.${p.role}`)}
                           </Badge>
                         </div>

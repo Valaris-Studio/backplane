@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { fireEvent } from "@testing-library/react";
-import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
+import { renderWithProviders, screen, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { PipelineCanvas } from "../PipelineCanvas";
 import { useLifecycleDraft } from "../../../hooks/useLifecycleDraft";
@@ -153,5 +153,24 @@ describe("PipelineCanvas — focus crosshair", () => {
       height: number;
     };
     expect(bounds).toEqual(ABSOLUTE_ROLE_RECT);
+  });
+
+  // The opening view (fit down to the legibility floor, else 1:1 from the top
+  // left) is decided by openingViewport and tested there on both sides of the
+  // floor: jsdom gives the canvas no size, so React Flow never measures it here.
+  it("keeps zoom in, zoom out and fit as a named group, and fit shows the whole graph on request", async () => {
+    renderCanvas();
+    await waitFor(() => expect(screen.getByText("frogger")).toBeInTheDocument());
+
+    const controls = screen.getByRole("group", { name: /zoom controls/i });
+    expect(within(controls).getByRole("button", { name: /zoom in/i })).toBeInTheDocument();
+    expect(within(controls).getByRole("button", { name: /zoom out/i })).toBeInTheDocument();
+
+    fitViewSpy.mockClear();
+    fireEvent.click(within(controls).getByRole("button", { name: /fit the whole graph/i }));
+    expect(fitViewSpy).toHaveBeenCalledTimes(1);
+    // The explicit fit is the one view allowed below the readable floor.
+    const options = fitViewSpy.mock.calls[0]?.[0] as { minZoom?: number } | undefined;
+    expect(options?.minZoom ?? 0).toBeLessThan(1);
   });
 });

@@ -3,6 +3,7 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders, screen } from "@/test/test-utils";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import type { Definition } from "@/types/definition";
 import type { WorkspaceMember } from "@/types/member";
 
@@ -68,8 +69,25 @@ const SAVED_DEFINITION = {
   updated_at: "2026-01-02T00:00:00Z",
 } satisfies Definition;
 
+// "Updated on Jan 2, 2026 by Ada Lovelace": the moment through formatWhen (ruling 1), its
+// exact form on hover and for screen readers, and the sentence chosen by the kind of answer.
+const UPDATED_WHEN = formatWhen("2026-01-02T00:00:00Z");
+
 function footer(): HTMLElement {
-  return screen.getByText(/last updated by/i);
+  return screen.getByText((_, element) => element?.tagName === "P" && /^Updated /.test(element.textContent ?? ""));
+}
+
+/** The sentence as seen: the exact moment inside <time> is for screen readers only. */
+function seenSentence(): string {
+  const copy = footer().cloneNode(true) as HTMLElement;
+  copy.querySelectorAll(".sr-only").forEach((node) => node.remove());
+  return copy.textContent ?? "";
+}
+
+function expectStamp() {
+  const time = footer().querySelector("time")!;
+  expect(time).toHaveAttribute("dateTime", "2026-01-02T00:00:00Z");
+  expect(time).toHaveAttribute("title", formatExactDateTime("2026-01-02T00:00:00Z"));
 }
 
 beforeEach(() => {
@@ -86,8 +104,9 @@ describe("DefinitionEditor — footer names the updater instead of the raw user 
     useMembersMock.mockReturnValue({ data: [member()] });
     renderWithProviders(<DefinitionEditor />);
 
-    expect(footer()).toHaveTextContent("Last updated by Ada Lovelace at");
+    expect(seenSentence()).toBe(`Updated on ${UPDATED_WHEN} by Ada Lovelace`);
     expect(footer()).not.toHaveTextContent(UPDATER_ID);
+    expectStamp();
   });
 
   it("falls back to the member's email when the member has no name", () => {
@@ -95,7 +114,7 @@ describe("DefinitionEditor — footer names the updater instead of the raw user 
     useMembersMock.mockReturnValue({ data: [member({ name: "" })] });
     renderWithProviders(<DefinitionEditor />);
 
-    expect(footer()).toHaveTextContent("Last updated by ada@example.com at");
+    expect(seenSentence()).toBe(`Updated on ${UPDATED_WHEN} by ada@example.com`);
     expect(footer()).not.toHaveTextContent(UPDATER_ID);
   });
 
@@ -105,9 +124,7 @@ describe("DefinitionEditor — footer names the updater instead of the raw user 
     });
     renderWithProviders(<DefinitionEditor />);
 
-    expect(footer()).toHaveTextContent(
-      `Last updated by ${UPDATER_ID.slice(0, 8)} at`,
-    );
+    expect(seenSentence()).toBe(`Updated on ${UPDATED_WHEN} by ${UPDATER_ID.slice(0, 8)}`);
     expect(footer()).not.toHaveTextContent(UPDATER_ID);
   });
 });

@@ -7,8 +7,8 @@ interface TextPreviewProps {
 
 export function TextPreview({ content }: TextPreviewProps) {
   return (
-    <div className="max-h-[70vh] overflow-auto rounded bg-muted/50 p-4">
-      <pre className="whitespace-pre-wrap font-mono text-sm text-foreground">
+    <div className="max-h-[70vh] overflow-auto rounded-[var(--radius-sm)] bg-surface-1 p-4">
+      <pre className="whitespace-pre-wrap font-mono text-body text-foreground">
         {content}
       </pre>
     </div>

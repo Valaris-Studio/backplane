@@ -140,14 +140,14 @@ function renderLibrary() {
   );
 }
 
-// The list row is the <li> around the skill's option in the "In this
+// The list row is the <li> around the skill's row button in the "In this
 // workspace" section; the detail header is everything NOT inside a list row
 // (the h2 + its badges). Chips are told apart by that containment so the test
 // does not pin the header's markup.
 function listRow(name: string) {
   const workspace = screen.getByRole("group", { name: /^In this workspace/ });
   const row = within(workspace)
-    .getByRole("option", { name: new RegExp(name) })
+    .getByRole("button", { name: new RegExp(name) })
     .closest("li");
   expect(row, `no list row for ${name}`).not.toBeNull();
   return row as HTMLElement;
@@ -271,7 +271,7 @@ describe("SkillsLibrary — toolset chips on catalog entries", () => {
       name: /^Built-in catalog/,
     });
     const row = (
-      await within(catalog).findByRole("option", { name: new RegExp(name) })
+      await within(catalog).findByRole("button", { name: new RegExp(name) })
     ).closest("li");
     expect(row, `no catalog row for ${name}`).not.toBeNull();
     return row as HTMLElement;

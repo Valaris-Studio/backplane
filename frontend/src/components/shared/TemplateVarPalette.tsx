@@ -26,7 +26,7 @@ export type PaletteGroup = {
 };
 
 const CHIP_CLASS =
-  "rounded-[var(--radius-sm)] border border-border/70 bg-surface-1/60 px-1.5 py-0.5 font-mono text-[0.7rem] text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
+  "rounded-[var(--radius-sm)] border border-border/70 bg-surface-1/60 px-1.5 py-0.5 font-mono text-fine text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground";
 
 // One group = one tab stop. Arrow keys move within it and wrap, so a keyboard
 // user tabs past a 58-slot catalog in a single press instead of 58.
@@ -156,7 +156,7 @@ export function TemplateVarPalette({
     return (
       <div className="flex flex-col gap-1.5">
         {legend ? (
-          <span className="text-[0.7rem] text-muted-foreground">{legend}</span>
+          <span className="text-fine text-muted-foreground">{legend}</span>
         ) : null}
         {groups.map((group) => (
           <PaletteGroupRow
@@ -175,7 +175,7 @@ export function TemplateVarPalette({
   return (
     <div className={className} role="group" aria-label={groupLabel}>
       {legend ? (
-        <span className="text-[0.7rem] text-muted-foreground">{legend}</span>
+        <span className="text-fine text-muted-foreground">{legend}</span>
       ) : null}
       {(vars ?? []).map((name) => (
         <button

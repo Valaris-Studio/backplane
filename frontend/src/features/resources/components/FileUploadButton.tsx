@@ -86,17 +86,16 @@ export function FileUploadButton({
       />
       <RichTooltip i18nKey="workspace.resources.upload" side="top">
         <Button
-          size="sm"
           variant="surface"
           disabled={uploading || disabled}
           onClick={() => inputRef.current?.click()}
         >
-          <Upload className="mr-1 h-4 w-4" />
+          <Upload aria-hidden="true" className="h-4 w-4" />
           {uploading ? t("resources.uploading") : t("resources.uploadFile")}
         </Button>
       </RichTooltip>
       {errorMessage && (
-        <p role="alert" className="text-xs text-destructive">{errorMessage}</p>
+        <p role="alert" className="text-small text-failure">{errorMessage}</p>
       )}
     </div>
   );

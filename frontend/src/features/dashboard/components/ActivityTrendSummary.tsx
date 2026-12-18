@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { CountUp } from "@/components/ui/count-up";
-import { formatNumber } from "@/lib/format";
+import { Figure } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import type { TrendView } from "../utils/activity-trend-model";
 import type { TrendText } from "../utils/activity-trend-text";
@@ -43,40 +42,29 @@ export function ActivityTrendSummary({
   return (
     <div
       data-testid="trend-summary"
-      className="grid grid-cols-2 items-start gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:items-end sm:gap-x-9"
+      className="mt-[14px] max-w-[72ch] text-body leading-[21px] text-ink-2"
     >
-      <div className="col-span-2">
-        <p className="flex items-baseline gap-2">
-          <span
-            data-testid="trend-total"
-            className="font-display text-[2.3rem] font-bold leading-none tabular-nums tracking-tight text-foreground"
-          >
-            <CountUp value={view.total} />
-          </span>
-          <span className="text-sm font-medium text-muted-foreground">
-            {t("dashboard.activityTrend.events", { count: view.total })}
-          </span>
-        </p>{" "}
+      <p>
+        <Figure className="text-[13.5px] font-bold text-foreground">
+          <span data-testid="trend-total">{view.total}</span>
+        </Figure>{" "}
+        {t("dashboard.activityTrend.events", { count: view.total })}
         {!matchesNothing && (
-          // Less activity is not an error: only the arrow and a quieter ink
-          // mark a drop, never red.
-          <p
-            className={cn(
-              "mt-1.5 text-xs font-semibold",
-              rose ? "text-primary" : "text-muted-foreground",
-            )}
-          >
-            {t(CHANGE_KEYS[change.kind], {
-              percent: change.percent,
-              count: rangeDays,
-            })}
-          </p>
+          <>
+            {" · "}
+            {/* Less activity is not an error: only the arrow and a quieter
+                weight mark a drop, never red. */}
+            <span className={cn(rose && "font-semibold text-foreground")}>
+              {t(CHANGE_KEYS[change.kind], {
+                percent: change.percent,
+                count: rangeDays,
+              })}
+            </span>
+          </>
         )}
-      </div>
+      </p>
 
-      {/* Grid cells on a phone; from sm up a row of their own, so the three
-          labels share a line whatever sits under them. */}
-      <div className="contents sm:flex sm:items-start sm:gap-x-9">
+      <dl className="mt-[4px] flex flex-wrap gap-x-[20px] gap-y-[2px]">
         {busiest && (
           <Fact
             testId="trend-fact-busiest"
@@ -86,13 +74,13 @@ export function ActivityTrendSummary({
                 : "dashboard.activityTrend.busiestDay",
             )}
           >
-            {`${
-              weekly
-                ? t("dashboard.activityTrend.weekOf", {
-                    date: text.shortDay(busiest.start),
-                  })
-                : text.mediumDay(busiest.start)
-            } · ${formatNumber(busiest.total)}`}
+            {weekly
+              ? t("dashboard.activityTrend.weekOf", {
+                  date: text.shortDay(busiest.start),
+                })
+              : text.mediumDay(busiest.start)}
+            {" · "}
+            <Figure className="text-[13.5px]">{busiest.total}</Figure>
           </Fact>
         )}
 
@@ -104,34 +92,18 @@ export function ActivityTrendSummary({
               : "dashboard.activityTrend.quietDays",
           )}
         >
-          {formatNumber(view.quietCount)}
+          <Figure className="text-[13.5px]">{view.quietCount}</Figure>
         </Fact>
 
         {split && (
           <Fact
             testId="trend-fact-split"
             label={t("dashboard.activityTrend.peopleAndAgents")}
-            className="col-span-2"
           >
             {t("dashboard.activityTrend.peopleAgentsSplit", split)}
-            {/* Ink and muted ink, not series colours: this is not a legend. */}
-            <span aria-hidden="true" className="mt-1.5 flex h-1.5 w-40 gap-0.5">
-              {split.people > 0 && (
-                <span
-                  className="min-w-1 rounded-full bg-foreground forced-colors:border forced-colors:border-[CanvasText]"
-                  style={{ flexGrow: split.people }}
-                />
-              )}
-              {split.agents > 0 && (
-                <span
-                  className="min-w-1 rounded-full bg-muted-foreground/55 forced-colors:border forced-colors:border-[CanvasText]"
-                  style={{ flexGrow: split.agents }}
-                />
-              )}
-            </span>
           </Fact>
         )}
-      </div>
+      </dl>
     </div>
   );
 }
@@ -139,20 +111,16 @@ export function ActivityTrendSummary({
 function Fact({
   testId,
   label,
-  className,
   children,
 }: {
   testId: string;
   label: string;
-  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <div data-testid={testId} className={cn("min-w-0 text-xs", className)}>
-      <p className="text-muted-foreground">{label}</p>
-      <div className="mt-0.5 text-[0.92rem] font-semibold text-foreground">
-        {children}
-      </div>
+    <div data-testid={testId} className="flex min-w-0 items-baseline gap-1.5">
+      <dt>{label}</dt>
+      <dd className="text-foreground">{children}</dd>
     </div>
   );
 }

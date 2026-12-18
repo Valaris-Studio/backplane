@@ -41,11 +41,11 @@ const TAB_NOTICE: Record<string, Record<string, string>> = {
       "Esta plantilla es de solo lectura. Las vistas previas siguen funcionando.",
   },
   "pt-BR": {
-    slots: "Este modelo é somente leitura.",
-    rails: "Este modelo é somente leitura.",
-    contract: "Este modelo é somente leitura.",
+    slots: "Este template é somente leitura.",
+    rails: "Este template é somente leitura.",
+    contract: "Este template é somente leitura.",
     prompts:
-      "Este modelo é somente leitura. As pré-visualizações continuam funcionando.",
+      "Este template é somente leitura. As pré-visualizações continuam funcionando.",
   },
 };
 

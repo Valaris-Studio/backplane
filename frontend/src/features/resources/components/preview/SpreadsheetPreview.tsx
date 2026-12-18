@@ -3,7 +3,8 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { PreviewLoading } from "./PreviewLoading";
 import { SheetTable } from "./SheetTable";
 
 interface SpreadsheetPreviewProps {
@@ -45,21 +46,28 @@ export function SpreadsheetPreview({ data }: SpreadsheetPreviewProps) {
     };
   }, [data]);
 
-  if (state.status === "parsing") return <Skeleton className="h-[40vh] w-full" />;
+  if (state.status === "parsing") return <PreviewLoading />;
 
   if (state.status === "failed") {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        {t("resources.officeParseFailed")}
-      </p>
+      <EmptyState
+        variant="error"
+        headingLevel={3}
+        className="p-4"
+        title={t("resources.officeParseFailedTitle")}
+        description={t("resources.officeParseFailed")}
+      />
     );
   }
 
   if (state.rows.length === 0) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        {t("resources.spreadsheetEmpty")}
-      </p>
+      <EmptyState
+        headingLevel={3}
+        className="p-4"
+        title={t("resources.spreadsheetEmptyTitle")}
+        description={t("resources.spreadsheetEmpty")}
+      />
     );
   }
 

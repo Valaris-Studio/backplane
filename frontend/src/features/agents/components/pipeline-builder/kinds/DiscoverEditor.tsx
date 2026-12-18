@@ -30,8 +30,8 @@ export function DiscoverEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-[12px]">
+      <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor={id("strategy")} tooltipKey="pipelineDiscoverStrategy">
             {t("pipelineBuilder.lifecycle.kinds.discover.params.strategy.label")}
@@ -40,7 +40,7 @@ export function DiscoverEditor({
             value={params.strategy ?? ""}
             onValueChange={(v) => patch({ strategy: (v || undefined) as Strategy | undefined })}
           >
-            <SelectTrigger id={id("strategy")} className="h-9 text-xs" disabled={disabled}>
+            <SelectTrigger id={id("strategy")} disabled={disabled}>
               <SelectValue>
                 {params.strategy
                   ? t(
@@ -70,9 +70,7 @@ export function DiscoverEditor({
             placeholder={t(
               "pipelineBuilder.lifecycle.kinds.discover.params.column_type.placeholder",
             )}
-            onChange={(e) => patch({ column_type: e.target.value })}
-            className="h-9 text-xs"
-          />
+            onChange={(e) => patch({ column_type: e.target.value })}          />
         </div>
 
         <div>
@@ -86,9 +84,7 @@ export function DiscoverEditor({
             placeholder={t(
               "pipelineBuilder.lifecycle.kinds.discover.params.column_type_exclude.placeholder",
             )}
-            onChange={(e) => patch({ column_type_exclude: e.target.value })}
-            className="h-9 text-xs"
-          />
+            onChange={(e) => patch({ column_type_exclude: e.target.value })}          />
         </div>
 
         <div>

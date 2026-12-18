@@ -19,7 +19,8 @@ vi.mock("@/components/shared/RichTextEditor", () => ({
 import { NoteEditor } from "../NoteEditor";
 
 const STORAGE_KEY = "sheet-width:note-editor";
-const DEFAULT_WIDTH = 896;
+// Wide enough for the reading measure plus the facts margin beside it.
+const DEFAULT_WIDTH = 1024;
 
 function setViewportWidth(width: number) {
   Object.defineProperty(window, "innerWidth", {

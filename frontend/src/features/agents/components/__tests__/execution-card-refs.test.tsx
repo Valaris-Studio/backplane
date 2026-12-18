@@ -133,9 +133,9 @@ describe("ExecutionTimeline — card references", () => {
 
     renderWithProviders(<ExecutionTimeline slug={SLUG} agents={AGENTS} />);
 
-    // Affected cards live in the expandable row body — open it first.
-    const row = await screen.findByText("implement");
-    await userEvent.click(row.closest("button")!);
+    // Affected cards live in the expandable row body; its own control opens it.
+    await screen.findByText("implement");
+    await userEvent.click(screen.getByRole("button", { name: /show details for implement/i }));
 
     const link = await screen.findByRole("link", { name: "Wire the webhook" });
     expect(link).toHaveAttribute(

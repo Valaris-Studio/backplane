@@ -65,13 +65,13 @@ function setupHandlers(actingAs: WorkspaceMember) {
 async function allRows() {
   await screen.findByText("Olive Owner");
   return Array.from(
-    document.querySelectorAll("[data-stagger-item]"),
+    document.querySelectorAll("[data-member-row]"),
   ) as HTMLElement[];
 }
 
 async function rowOf(name: string) {
   const label = await screen.findByText(name);
-  const row = label.closest("[data-stagger-item]") as HTMLElement | null;
+  const row = label.closest("[data-member-row]") as HTMLElement | null;
   expect(row).not.toBeNull();
   return row as HTMLElement;
 }
@@ -109,6 +109,17 @@ describe("MemberList row alignment slots", () => {
     const classNames = new Set(slots.map((slot) => slot.className));
     expect(classNames.size).toBe(1);
     expect([...classNames][0]).toMatch(/\bw-/);
+  });
+
+  it("keeps the role select quiet in the row: the value reads as text until hover, focus or open", async () => {
+    setupHandlers(ADMIN);
+    renderWithProviders(<MemberList slug={SLUG} />);
+
+    const select = within(slotIn(await rowOf("Mel Member"), "member-role")).getByRole("button", {
+      name: /change workspace member role/i,
+    });
+    expect(select).toHaveClass("border-transparent", "bg-transparent", "hover:border-control", "aria-expanded:border-control", "focus-visible:border-control");
+    expect(select).not.toHaveClass("border-control", "bg-card");
   });
 
   it("reserves a member-actions slot on every row, including owner rows without a delete button", async () => {

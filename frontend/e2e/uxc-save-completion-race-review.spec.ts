@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
+import { cardSheetName } from "./fixtures/uxc-card-navigation-review";
 import {
   boardPath, cardA, cardB, cardHref, cardNames, installFinalSeamsFixture,
   originalCards, type FinalSeamsFixture,
@@ -37,7 +38,8 @@ const manifestPath = process.env.BACKPLANE_E2E_UXC_CARD_ASSET_MANIFEST;
 const manifestBytes = manifestPath ? readFileSync(manifestPath) : null;
 const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head: string; tree: string; files: Record<string, string>; source_files: Record<string, string> } : null;
 const states = new Map<Page, { fixture: FinalSeamsFixture; inputsBefore: ReturnType<typeof hashes>; productionBefore: ReturnType<typeof hashes>; observations: unknown[] }>();
-const editor = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+// A saved title renames the sheet, so the title this spec submits is one of its names.
+const editor = (page: Page) => page.getByRole("dialog", { name: cardSheetName("Submitted title at completion"), includeHidden: true });
 const fieldControl = (page: Page, field: Field) => field === "title"
   ? editor(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true })
   : editor(page).locator('[contenteditable="true"]');
@@ -171,8 +173,18 @@ for (const field of ["title", "description"] as const) {
       expect(fixture.cardWrites.map((write) => write.payload)).toEqual([{ [field]: submittedValue }]);
       // The first save cannot auto-close: input occurred while it was pending.
       // Returning to the submitted value leaves no unrelated dirty-field shield.
-      await control.fill("Temporary held edit");
-      await control.fill(submittedText);
+      for (const value of ["Temporary held edit", submittedText]) {
+        if (field === "description") {
+          // Let ProseMirror own the selection. Back-to-back fill() calls can
+          // append to the previous paragraph before the save is even released.
+          await control.press("ControlOrMeta+a");
+          await page.keyboard.insertText(value);
+          await expect(control).toHaveText(value);
+        } else {
+          await control.fill(value);
+          await expect(control).toHaveValue(value);
+        }
+      }
       await expect(control).toBeFocused();
       await frames(page);
       await observation(page, "held-response-before-injection");

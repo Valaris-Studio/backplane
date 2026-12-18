@@ -63,7 +63,8 @@ export function isChurn(a: Activity): boolean {
  * field edits) is not a transition.
  */
 export function isStateTransition(a: Activity): boolean {
-  if (isChurn(a)) return false;
+  // Only a card has a lifecycle: linking a repository or deleting a note is an ordinary event.
+  if (a.entity_type !== "card" || isChurn(a)) return false;
   if (a.action === "created" || a.action === "deleted" || a.action === "moved" || a.action === "archived") {
     return true;
   }

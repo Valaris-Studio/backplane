@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextRenderer } from "@/components/shared/RichTextRenderer";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime } from "@/lib/format";
 import { isApiError } from "@/lib/api-error";
 import { memberKeys, workspaceConfigKeys } from "@/lib/query-keys";
 import { useDecideApproval } from "../hooks/useApprovals";
@@ -96,7 +96,7 @@ export function ApprovalDecideDialog({
 
         {approvalDetails ? (
           <div className="space-y-1">
-            <p className="text-sm font-medium text-foreground">
+            <p className="text-body font-semibold text-foreground">
               {t("approvals.decideDialog.details")}
             </p>
             <RichTextRenderer
@@ -109,17 +109,20 @@ export function ApprovalDecideDialog({
         {isDecided && approval ? (
           <>
             <div className="space-y-1 rounded-[var(--radius-md)] border border-border/60 bg-muted/30 p-3">
-              <p className="text-sm font-medium text-foreground">
+              <p className="text-body font-semibold text-foreground">
                 {t("approvals.decideDialog.decision")}
               </p>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-small text-ink-2">
                 {t(`approvals.status.${approval.status}`)}
                 {approval.decided_by_name
                   ? ` · ${t("approvals.decideDialog.decidedBy", { name: approval.decided_by_name })}`
                   : ""}
-                {approval.decided_at
-                  ? ` · ${formatDateTime(approval.decided_at)}`
-                  : ""}
+                {approval.decided_at ? (
+                  <>
+                    {" · "}
+                    <time dateTime={approval.decided_at}>{formatExactDateTime(approval.decided_at, { seconds: true })}</time>
+                  </>
+                ) : null}
               </p>
               {approval.decision_reason ? (
                 <RichTextRenderer
@@ -140,7 +143,7 @@ export function ApprovalDecideDialog({
             <div className="space-y-2">
               <label
                 htmlFor="approval-reason"
-                className="text-sm font-medium text-foreground"
+                className="text-body font-semibold text-foreground"
               >
                 {t("approvals.decideDialog.reason")}
               </label>
@@ -165,7 +168,6 @@ export function ApprovalDecideDialog({
               </RichTooltip>
               <RichTooltip i18nKey="approvals.decide.approve">
                 <Button
-                  className="bg-success text-success-foreground hover:bg-success/90"
                   onClick={() => handleDecide("approved")}
                   disabled={decide.isPending}
                 >

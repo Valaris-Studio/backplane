@@ -57,7 +57,7 @@ describe("NoteList same-page replacement preserves an opaque return reference", 
     const { router, traffic } = mount();
     const originKey = router.state.location.key;
     await userEvent.click(screen.getByRole("link", { name: "Open shared note" }));
-    await screen.findByDisplayValue(note.title);
+    await screen.findByRole("heading", { name: note.title });
     const state = router.state.location.state;
     expect(state).toEqual({ bpReturn: { v: 1, originKey: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i), originIdx: 0 } });
     expect(JSON.stringify(state)).not.toMatch(/private-session|private-investigation|content-private/);
@@ -65,7 +65,7 @@ describe("NoteList same-page replacement preserves an opaque return reference", 
 
     await userEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(router.state.location.search).toBe("?sort=updated"));
-    expect(screen.queryByDisplayValue(note.title)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: note.title })).not.toBeInTheDocument();
     expect(router.state.historyAction).toBe("REPLACE");
     expect(router.state.location.pathname + router.state.location.search).toBe("/acme/notes?sort=updated");
     expect(traffic.writes).toEqual([]);
@@ -81,6 +81,8 @@ describe("NoteList same-page replacement preserves an opaque return reference", 
   it("Cancel keeps the dirty note, URL and opaque state without a write or replacement", async () => {
     const { router, traffic } = mount();
     await userEvent.click(screen.getByRole("link", { name: "Open shared note" }));
+    await screen.findByRole("heading", { name: note.title });
+    await userEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]!);
     const title = await screen.findByDisplayValue(note.title);
     const before = router.state.location;
     fireEvent.change(title, { target: { value: "Unsaved local title" } });

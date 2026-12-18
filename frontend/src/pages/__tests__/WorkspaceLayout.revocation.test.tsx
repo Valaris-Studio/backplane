@@ -122,9 +122,17 @@ function mount() {
   return { ...rendered, state };
 }
 
-async function openNote() {
-  await screen.findByDisplayValue(TITLE);
+// The deep-linked note opens for reading; its editor is one Edit away. The dirty-draft
+// cases below start from that editor, exactly as they started from it before.
+async function openNoteEditor() {
+  await screen.findByRole("heading", { name: TITLE });
+  fireEvent.click(screen.getAllByRole("button", { name: String(i18n.t("notes.reading.edit")) })[0]!);
+  expect(await screen.findByDisplayValue(TITLE)).toBeVisible();
   expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue(BODY);
+}
+
+async function openNote() {
+  await openNoteEditor();
   await waitFor(() => expect(ServerSocket.instances).toHaveLength(1));
   const socket = ServerSocket.instances[0]!;
   act(() => socket.open());
@@ -167,6 +175,56 @@ afterEach(() => {
   clients.splice(0).forEach((client) => client.clear());
   vi.unstubAllGlobals();
   stubReducedMotion(false);
+});
+
+// Every note now opens for reading: the revocation cases below also run against the
+// reading view, where the title is a heading and the body is rendered text, not fields.
+async function openNoteForReading() {
+  await screen.findByRole("heading", { name: TITLE });
+  expect(await screen.findByText("Restricted current body")).toBeInTheDocument();
+  await waitFor(() => expect(ServerSocket.instances).toHaveLength(1));
+  const socket = ServerSocket.instances[0]!;
+  act(() => socket.open());
+  return socket;
+}
+
+async function expectReadingViewHidden() {
+  await expectWorkspaceHidden();
+  expect(screen.queryByRole("heading", { name: TITLE })).not.toBeInTheDocument();
+  expect(screen.queryByText("Restricted current body")).not.toBeInTheDocument();
+}
+
+describe("WorkspaceLayout access revocation of a note open for reading", () => {
+  it("removes the reading view when the viewer is removed", async () => {
+    const { state } = mount();
+    const socket = await openNoteForReading();
+    state.authorized = false;
+    act(() => socket.removeMember(VIEWER.id));
+    await expectReadingViewHidden();
+    expect(state.writes).toEqual([]);
+    expect(state.unexpected).toEqual([]);
+  });
+
+  it.each([4001, 4002])("removes the reading view on accepted-socket authority close %s", async (code) => {
+    const { state } = mount();
+    const socket = await openNoteForReading();
+    state.authorized = false;
+    act(() => socket.close(code));
+    await expectReadingViewHidden();
+    expect(state.writes).toEqual([]);
+    expect(state.unexpected).toEqual([]);
+  });
+
+  it("keeps the reading view across an unrelated member removal", async () => {
+    const { state, client } = mount();
+    const socket = await openNoteForReading();
+    act(() => socket.removeMember("other-member"));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(screen.getByRole("heading", { name: TITLE })).toBeVisible();
+    expect(screen.getByText("Restricted current body")).toBeVisible();
+    expect(screen.queryByTestId("workspace-not-found")).not.toBeInTheDocument();
+    expect(state.writes).toEqual([]);
+  });
 });
 
 describe("WorkspaceLayout access revocation through the live provider", () => {
@@ -259,8 +317,7 @@ describe("WorkspaceLayout revocation recovery", () => {
     state.authorized = true;
     const restoredReads = state.workspaceRequests;
     await act(async () => { await router.navigate(NOTE_ROUTE); });
-    expect(await screen.findByDisplayValue(TITLE)).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue(BODY);
+    await openNoteEditor();
     expect(state.workspaceRequests).toBeGreaterThan(restoredReads);
     expect(state.writes).toEqual([]);
     expect(state.unexpected).toEqual([]);
@@ -307,8 +364,7 @@ it("recovers a revoked open route only after reconnection and a fresh authorized
   state.authorized = true;
   await waitFor(() => expect(ServerSocket.instances).toHaveLength(2), { timeout: 3000 });
   act(() => ServerSocket.instances[1]!.open());
-  expect(await screen.findByDisplayValue(TITLE)).toBeVisible();
-  expect(screen.getByRole("textbox", { name: "Note body" })).toHaveValue(BODY);
+  await openNoteEditor();
   expect(state.workspaceRequests).toBeGreaterThan(previousReads);
   expect(state.writes).toEqual([]);
   expect(state.unexpected).toEqual([]);
@@ -340,7 +396,7 @@ describe("WorkspaceLayout revocation focus", () => {
     await waitFor(() => expect(client.isFetching()).toBe(0));
     const unavailable = await screen.findByTestId("workspace-not-found");
     const heading = within(unavailable).getByRole("heading", { name: String(i18n.t("workspace.notFound.title")) });
-    const recovery = within(unavailable).getByRole("link", { name: String(i18n.t("workspace.notFound.backToList")) });
+    const recovery = within(unavailable).getByRole("link", { name: String(i18n.t("shell.notFoundBack")) });
     const region = screen.queryByRole("region", { name: String(i18n.t("workspace.notFound.title")) });
     expect(heading).toBeVisible();
     expect(recovery).toBeVisible();

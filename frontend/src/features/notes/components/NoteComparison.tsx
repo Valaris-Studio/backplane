@@ -22,7 +22,7 @@ function MetadataValue({ value }: { value: unknown }) {
 
 function SnapshotMetadata({ snapshot, fields }: { snapshot: NoteRevisionSnapshot; fields: readonly (keyof NoteRevisionSnapshot)[] }) {
   const { t } = useTranslation();
-  return <dl className="space-y-3 text-sm">{fields.map((field) => <div key={field}>
+  return <dl className="space-y-3 text-body">{fields.map((field) => <div key={field}>
     <dt className="text-xs text-muted-foreground">{t(`notes.comparison.fields.${field}`)}</dt>
     <dd className="mt-0.5 break-words [overflow-wrap:anywhere]">{field === "pinned"
       ? t(snapshot.pinned ? "notes.comparison.pinned" : "notes.comparison.unpinned")
@@ -38,7 +38,7 @@ function RichSnapshot({ blocks, identity }: { blocks: RichNode[]; identity: stri
     {unsupported.length ? <>
       <p className="text-xs text-muted-foreground">{t("notes.comparison.unsupportedStructure")}</p>
       <ul className="text-xs">{unsupported.map((type) => <li key={type}>{type}</li>)}</ul>
-      <div className="space-y-3 text-sm">{blocks.map((block, index) => <p key={index} className="whitespace-pre-wrap">{retainedText(block)}</p>)}</div>
+      <div className="space-y-3 text-body">{blocks.map((block, index) => <p key={index} className="whitespace-pre-wrap">{retainedText(block)}</p>)}</div>
     </> : <RichTextRenderer key={identity} content={richDocument(blocks)} className="min-w-0 [&_table]:max-w-full [&_pre]:overflow-x-auto" />}
     {links.length > 0 && <div className="space-y-1 border-t border-border/50 pt-2 text-xs">
       <p className="font-medium text-muted-foreground">{t("notes.comparison.linkDestinations")}</p>
@@ -57,7 +57,7 @@ function UnrenderableSnapshot({ content }: { content: string }) {
   const { t } = useTranslation();
   let stored: unknown = content;
   try { stored = JSON.parse(content); } catch { /* Preserve non-JSON source as escaped text. */ }
-  return <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
+  return <div className="min-w-0 space-y-3 text-body [overflow-wrap:anywhere]">
     <p className="text-muted-foreground">{t("notes.comparison.unsupportedStructure")}</p>
     <details>
       <summary className="cursor-pointer py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("notes.comparison.attributes")}</summary>
@@ -106,15 +106,15 @@ export function NoteComparison({ before, after, identity }: {
         <SnapshotMetadata snapshot={after.snapshot} fields={changedFields} />
       </section>
     </div>
-    {unchangedFields.length > 0 && <details className="text-sm">
+    {unchangedFields.length > 0 && <details className="text-body">
       <summary className="cursor-pointer py-2 text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{t("notes.comparison.unchangedMetadata")}</summary>
       <SnapshotMetadata snapshot={after.snapshot} fields={unchangedFields} />
     </details>}
     {!before ? <>
-      {after.revision === 1 && after.capture_kind !== "baseline" && <p className="text-sm text-muted-foreground">{t("notes.comparison.noPrevious")}</p>}
+      {after.revision === 1 && after.capture_kind !== "baseline" && <p className="text-body text-muted-foreground">{t("notes.comparison.noPrevious")}</p>}
       {afterBlocks ? <RichSnapshot blocks={afterBlocks} identity={afterIdentity} /> : <UnrenderableSnapshot content={after.snapshot.content} />}
     </> : <div className="space-y-5 border-t border-border/70 pt-5">
-      {structuresEqual && <p className="text-sm text-muted-foreground">{t(before.content_sha256 !== after.content_sha256
+      {structuresEqual && <p className="text-body text-muted-foreground">{t(before.content_sha256 !== after.content_sha256
         ? "notes.comparison.storedChanged" : "notes.comparison.contentUnchanged")}</p>}
       {!beforeBlocks || !afterBlocks ? <div className="grid min-w-0 gap-5 md:grid-cols-2">
         <section className="min-w-0 space-y-2"><h4 className="text-xs font-medium text-muted-foreground">{t("notes.comparison.before")}</h4>
@@ -124,15 +124,15 @@ export function NoteComparison({ before, after, identity }: {
           {afterBlocks ? <RichSnapshot blocks={afterBlocks} identity={afterIdentity} /> : <UnrenderableSnapshot content={after.snapshot.content} />}
         </section>
       </div> : changes === null ? <>
-        <p className="text-sm text-muted-foreground">{t("notes.comparison.alignmentUnavailable")}</p>
+        <p className="text-body text-muted-foreground">{t("notes.comparison.alignmentUnavailable")}</p>
         <SnapshotPair before={beforeBlocks} after={afterBlocks} beforeIdentity={beforeIdentity} afterIdentity={afterIdentity} />
       </> : changes.map((change, index) => change.kind === "unchanged" ? <details key={index} className="border-b border-border/50 pb-3">
-        <summary className="cursor-pointer py-2 text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <summary className="cursor-pointer py-2 text-body text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t("notes.comparison.unchanged", { count: change.after.length })}
         </summary>
         <RichSnapshot blocks={change.after} identity={`${afterIdentity}/unchanged/${index}`} />
       </details> : <section key={index} className="space-y-3">
-        <h3 className="text-sm font-medium">{t(`notes.comparison.${change.kind}`)}</h3>
+        <h3 className="text-body font-medium">{t(`notes.comparison.${change.kind}`)}</h3>
         <SnapshotPair before={change.before} after={change.after} beforeIdentity={`${beforeIdentity}/${index}`} afterIdentity={`${afterIdentity}/${index}`} />
       </section>)}
     </div>}

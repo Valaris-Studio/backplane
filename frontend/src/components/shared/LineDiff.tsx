@@ -11,8 +11,8 @@ import { diffLines, type DiffRowType } from "@/lib/line-diff";
 // (index.css:313), so a dark theme keeps its contrast without a second class.
 const ROW_CLASS: Record<DiffRowType, string> = {
   eq: "text-muted-foreground",
-  add: "bg-success/15 text-[color:var(--color-success-foreground)]",
-  del: "bg-destructive/15 text-destructive",
+  add: "bg-live-soft text-live-soft-foreground",
+  del: "bg-failure-soft text-failure-soft-foreground",
 };
 
 const MARKER: Record<DiffRowType, string> = { eq: " ", add: "+", del: "-" };
@@ -40,7 +40,7 @@ export function LineDiff({ before, after, ariaLabel, className }: LineDiffProps)
     return (
       <p
         data-testid="line-diff-too-large"
-        className="text-muted-foreground rounded-md border border-dashed p-3 text-xs"
+        className="rounded-[var(--radius-sm)] border border-dashed border-control p-3 text-xs text-muted-foreground"
       >
         {t("lineDiff.tooLarge")}
       </p>
@@ -51,7 +51,7 @@ export function LineDiff({ before, after, ariaLabel, className }: LineDiffProps)
     return (
       <p
         data-testid="line-diff-identical"
-        className="text-muted-foreground rounded-md border border-dashed p-3 text-xs"
+        className="rounded-[var(--radius-sm)] border border-dashed border-control p-3 text-xs text-muted-foreground"
       >
         {t("lineDiff.identical")}
       </p>
@@ -62,7 +62,7 @@ export function LineDiff({ before, after, ariaLabel, className }: LineDiffProps)
     <div
       data-testid="line-diff"
       aria-label={ariaLabel}
-      className={cn("overflow-x-auto rounded-md border font-mono text-xs", className)}
+      className={cn("overflow-x-auto rounded-[var(--radius-sm)] border border-border font-mono text-xs", className)}
     >
       {diff.rows.map((row, index) => (
         <div

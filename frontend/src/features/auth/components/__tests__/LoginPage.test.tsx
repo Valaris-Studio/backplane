@@ -1,13 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { Route, Routes } from "react-router-dom";
+import i18n from "@/i18n/config";
 import {
   renderWithProviders,
   screen,
   userEvent,
   waitFor,
+  within,
 } from "@/test/test-utils";
 import { LoginPage } from "../LoginPage";
 import { returnedFromSignInTo } from "../../redirect-to-login";
@@ -241,6 +243,87 @@ describe("LoginPage", () => {
       /could not sign in/i,
     );
     expect(screen.queryByText("app-home")).not.toBeInTheDocument();
+  });
+
+  it("names the page in the browser tab", async () => {
+    mockModes(PASSWORD_ONLY_MODES);
+
+    renderWithProviders(<LoginPage />);
+
+    await screen.findByLabelText(/email/i);
+    expect(document.title).toBe("Sign in · Backplane");
+  });
+
+  it("shows the callback code as a machine value the person can quote", async () => {
+    mockModes(PASSWORD_ONLY_MODES);
+
+    renderLoginRoute("/login?code=email_domain_not_allowed");
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByText("email_domain_not_allowed", { selector: "code" }),
+    ).toBeInTheDocument();
+  });
+
+  // A sign-in link anyone can craft: only a code shaped like the backend's
+  // (backend/app/routers/auth/oidc.py, _error_redirect) is repeated back.
+  it.each([
+    ["a sentence", "ERR-4471. Your account is locked. Call IT support and read them your password."],
+    ["spaces", "account locked"],
+    ["punctuation", "locked!"],
+    ["65 characters", "a".repeat(65)],
+    ["an empty value", ""],
+  ])("says sign-in failed without repeating %s from the link", async (_label, code) => {
+    mockModes(PASSWORD_ONLY_MODES);
+
+    renderLoginRoute(`/login?code=${encodeURIComponent(code)}`);
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Sign-in did not complete. Try again, or ask your administrator for help.",
+    );
+    expect(within(alert).queryByText(/./, { selector: "code" })).not.toBeInTheDocument();
+    if (code) expect(alert.textContent).not.toContain(code);
+  });
+
+  describe.each([
+    {
+      locale: "en",
+      withCode: "Sign-in did not complete. Try again, or send this code to your administrator: email_domain_not_allowed",
+      withoutCode: "Sign-in did not complete. Try again, or ask your administrator for help.",
+    },
+    {
+      locale: "es",
+      withCode: "No se pudo iniciar sesión. Inténtalo de nuevo o envía este código a quien administra Backplane: email_domain_not_allowed",
+      withoutCode: "No se pudo iniciar sesión. Inténtalo de nuevo o pide ayuda a quien administra Backplane.",
+    },
+    {
+      locale: "pt-BR",
+      withCode: "Não foi possível entrar. Tente novamente ou envie este código para quem administra o Backplane: email_domain_not_allowed",
+      withoutCode: "Não foi possível entrar. Tente novamente ou peça ajuda a quem administra o Backplane.",
+    },
+  ])("$locale sign-in failure notice", ({ locale, withCode, withoutCode }) => {
+    afterEach(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    it("asks to send a code only when it shows one", async () => {
+      await i18n.changeLanguage(locale);
+      mockModes(PASSWORD_ONLY_MODES);
+
+      renderLoginRoute("/login?code=email_domain_not_allowed");
+
+      expect((await screen.findByRole("alert")).textContent).toBe(withCode);
+    });
+
+    it("asks for no code when the link's code is not one Backplane sends", async () => {
+      await i18n.changeLanguage(locale);
+      mockModes(PASSWORD_ONLY_MODES);
+
+      renderLoginRoute("/login?code=call%20555-0100");
+
+      expect((await screen.findByRole("alert")).textContent).toBe(withoutCode);
+    });
   });
 
   it("keeps the callback error banner alongside the password form", async () => {

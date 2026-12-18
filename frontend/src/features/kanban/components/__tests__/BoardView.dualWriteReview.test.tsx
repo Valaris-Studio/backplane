@@ -218,7 +218,7 @@ describe("independent move and field-write acknowledgment delivery", () => {
           expect(fixture.state.unexpected).toEqual([]);
           expect(unloadWarns()).toBe(false);
           await user.clear(title); await user.type(title, "Submitted B");
-          await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+          await user.click(await screen.findByRole("button", { name: "Edit properties" }));
           await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
           await user.click(await screen.findByRole("option", { name: "Queued" }));
           await user.click(screen.getByRole("button", { name: "Save" }));
@@ -302,7 +302,7 @@ for (const dual of [true, false]) {
       expect(unloadWarns()).toBe(false);
       await user.clear(title); await user.type(title, "Submitted B");
       if (dual) {
-        await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+        await user.click(await screen.findByRole("button", { name: "Edit properties" }));
         await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
         await user.click(await screen.findByRole("option", { name: "Queued" }));
       }
@@ -388,7 +388,7 @@ for (const dual of [true, false]) {
       expect(unloadWarns()).toBe(false);
       await user.clear(title); await user.type(title, "Submitted B");
       if (dual) {
-        await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+        await user.click(await screen.findByRole("button", { name: "Edit properties" }));
         await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
         await user.click(await screen.findByRole("option", { name: "Queued" }));
       }

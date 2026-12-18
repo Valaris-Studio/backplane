@@ -4,13 +4,7 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Row, RowList, SectionHeading, StatusLabel } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import { usePipelineConfig } from "../hooks/usePipelineConfig";
 
@@ -62,47 +56,39 @@ export function TeamCompositions({ currentRoles }: TeamCompositionsProps) {
     return result;
   }, [pipelineRoles]);
 
+  if (compositions.length === 0) return null;
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-lg">
-          {t("teams.compositions.title")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid gap-3 sm:grid-cols-3">
-          {compositions.map((comp) => {
-            const isActive = rolesMatch(currentRoles, comp.roles);
-            return (
-              <div
-                key={comp.nameKey}
-                className={cn(
-                  "rounded-lg border p-3 transition-colors",
-                  isActive
-                    ? "border-primary bg-primary/5"
-                    : "border-border bg-muted/30",
+    <section aria-labelledby="team-compositions-title" className="grid">
+      <SectionHeading id="team-compositions-title" title={t("teams.compositions.title")} />
+      <RowList aria-labelledby="team-compositions-title">
+        {compositions.map((comp) => {
+          const isActive = rolesMatch(currentRoles, comp.roles);
+          return (
+            <Row
+              key={comp.nameKey}
+              className="grid-cols-1 gap-y-[2px] py-[10px] sm:grid-cols-[minmax(0,16rem)_minmax(0,1fr)_auto] sm:items-baseline sm:gap-x-[18px]"
+            >
+              <span className={cn("text-row text-foreground", isActive ? "font-bold" : "font-semibold")}>
+                {t(comp.nameKey)}
+              </span>
+              <span className="text-small text-ink-2">
+                {t(comp.descKey)}{" "}
+                <span className="text-foreground">
+                  {comp.roles
+                    .map((role) => t(`teams.roles.${role}`, { defaultValue: role }))
+                    .join(", ")}
+                </span>
+              </span>
+              <span className="text-small">
+                {isActive && (
+                  <StatusLabel kind="done">{t("teams.compositions.current")}</StatusLabel>
                 )}
-              >
-                <p className="text-sm font-medium mb-1">{t(comp.nameKey)}</p>
-                <p className="text-xs text-muted-foreground mb-2">
-                  {t(comp.descKey)}
-                </p>
-                <div className="flex flex-wrap gap-1">
-                  {comp.roles.map((role) => (
-                    <Badge
-                      key={role}
-                      variant={isActive ? "default" : "outline"}
-                      className="text-[0.6rem]"
-                    >
-                      {t(`teams.roles.${role}`, { defaultValue: role })}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </CardContent>
-    </Card>
+              </span>
+            </Row>
+          );
+        })}
+      </RowList>
+    </section>
   );
 }

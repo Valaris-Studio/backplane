@@ -16,3 +16,5 @@ export { CollectionLayout } from "./CollectionLayout";
 export { FilterMultiSelect } from "./FilterMultiSelect";
 export type { FilterMultiSelectOption } from "./FilterMultiSelect";
 export { FilterToggle } from "./FilterToggle";
+export { useCollectionTimestamp } from "./use-collection-timestamp";
+export type { CollectionTimestampKind } from "./use-collection-timestamp";

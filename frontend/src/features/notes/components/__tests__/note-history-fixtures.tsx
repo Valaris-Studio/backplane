@@ -212,7 +212,7 @@ export function mountHistory(options: HistoryOptions = {}) {
   const { note, client, state, historyBase, socket } = prepareHistoryFixture(options);
   const onOpenChange = vi.fn();
   const view = (next = note) => <WebSocketContext.Provider value={socket}>
-    <NoteEditor note={next} slug={SLUG} boardId={next.board_id ?? undefined} open onOpenChange={onOpenChange} />
+    <NoteEditor initialMode="edit" note={next} slug={SLUG} boardId={next.board_id ?? undefined} open onOpenChange={onOpenChange} />
   </WebSocketContext.Provider>;
   const rendered = renderWithProviders(view(), { queryClient: client });
   return { ...rendered, state, client, socket, onOpenChange, historyBase,

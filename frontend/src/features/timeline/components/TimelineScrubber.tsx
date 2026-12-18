@@ -392,7 +392,7 @@ export function TimelineScrubber({
                   className={cn("absolute top-1/2 flex size-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded bg-background transition-colors hover:bg-muted focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", indices.includes(current) && "ring-1 ring-current")}
                   style={{ left: last > 0 ? `${(position / last) * 100}%` : "0%", color: tickAccents[index] }}>
                   <Icon aria-hidden className="size-3" />
-                  {grouped && <span aria-hidden className="absolute -right-1 -top-1 rounded bg-background px-0.5 text-[8px] font-medium tabular-nums">{indices.length}</span>}
+                  {grouped && <span aria-hidden className="absolute -right-[6px] -top-[7px] rounded bg-background px-[2px] font-data text-fine leading-none tabular-nums">{indices.length}</span>}
                 </button>
               );
             })}
@@ -400,18 +400,18 @@ export function TimelineScrubber({
         </div>
       )}
       {dateLabels && (
-        <div className="flex justify-between text-[0.65rem] tabular-nums text-muted-foreground/80">
+        <div className="flex justify-between text-xs tabular-nums text-muted-foreground/80">
           <span data-testid="scrubber-start-date">{dateLabels.start}</span>
           <span data-testid="scrubber-end-date">{dateLabels.end}</span>
         </div>
       )}
       <div className="flex items-center justify-between gap-3">
-        <p className="hidden text-[0.7rem] text-muted-foreground/70 sm:block">
+        <p className="hidden text-xs text-muted-foreground/70 sm:block">
           {t("timeline.scrubber.keyboardHint")}
         </p>
         <div
           data-testid="scrubber-legend"
-          className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-[0.65rem] text-muted-foreground/70 md:flex"
+          className="hidden flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground/70 md:flex"
         >
           <span>{t("timeline.scrubber.legend")}</span>
           {LEGEND_KINDS.map(({ kind, token }) => (

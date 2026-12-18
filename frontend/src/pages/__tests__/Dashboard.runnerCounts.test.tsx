@@ -81,8 +81,12 @@ function renderDashboard() {
 describe("Dashboard — runner activity counts are agent-comparable", () => {
   it("shows 1 runner working (distinct agents), NOT 4 (execution rows)", () => {
     renderDashboard();
-    // The working badge must reflect 1 distinct agent, not 4 execution rows.
-    expect(screen.getByText(/1 runner working/i)).toBeInTheDocument();
-    expect(screen.queryByText(/4 runners working/i)).toBeNull();
+    // Working runners are distinct agents, never execution rows; the rows are
+    // reported under their own unit beside it.
+    const facts = screen.getByTestId("runner-facts");
+    expect(facts).toHaveTextContent("1 registered");
+    expect(facts).toHaveTextContent("1 runner working");
+    expect(facts).not.toHaveTextContent(/4 runners working/i);
+    expect(facts).toHaveTextContent("4 executions in progress");
   });
 });

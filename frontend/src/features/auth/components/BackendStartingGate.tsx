@@ -4,9 +4,9 @@
 import { useEffect } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Loader2 } from "lucide-react";
 import { useAuthModes } from "../api/use-auth-modes";
 import { isApiError } from "@/lib/api-error";
+import { StandaloneHeading, StandalonePage } from "./StandalonePage";
 
 // self-host first-run: compose brings frontend up before backend finishes
 // `alembic upgrade head`, so the very first /auth/modes call can hit a closed
@@ -37,18 +37,18 @@ export function BackendStartingGate({ children }: { children: ReactNode }) {
   // Any other failure (401/403 from an IAP/proxy deployment where the SPA
   // never has an unauthenticated auth-modes view) must render children
   // normally -- this gate is only for "the backend isn't up yet".
+  // No spinner: nothing here was started by the person, so the progress is
+  // said in words, including that the page carries on by itself.
   if (backendDown) {
     return (
-      <div
-        data-testid="backend-starting"
-        className="flex min-h-screen flex-col items-center justify-center gap-3 text-center text-muted-foreground"
-        role="status"
-        aria-live="polite"
-      >
-        <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
-        <p className="text-sm font-medium text-foreground">{t("auth.backendStarting")}</p>
-        <p className="text-sm">{t("auth.backendStartingSubline")}</p>
-      </div>
+      <StandalonePage testId="backend-starting">
+        <div role="status" aria-live="polite">
+          <StandaloneHeading title={t("auth.backendStarting")} lead={t("auth.backendStartingSubline")} />
+          <p className="mt-5 text-body text-pretty text-muted-foreground">
+            {t("auth.backendStartingRecheck")}
+          </p>
+        </div>
+      </StandalonePage>
     );
   }
 

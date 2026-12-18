@@ -74,22 +74,14 @@ vi.mock("@/features/approvals/hooks/useApprovals", async (importOriginal) => {
   };
 });
 
-describe("RunnerConsoleOverview — total cost metric", () => {
-  it("renders the summed per-agent cost as a $X.XX metric card", () => {
+describe("RunnerConsoleOverview total cost", () => {
+  it("sums the per-runner cost into the totals line", () => {
     renderWithProviders(<RunnerConsoleOverview slug="acme" />, {
       routerProps: { initialEntries: ["/acme/runner/overview"] },
     });
 
-    expect(screen.getByText("Total Cost")).toBeInTheDocument();
-    // 0.42 + 0.48 = 0.90 — the value now counts up, so the "$" prefix and the
-    // tweened digits are separate nodes; match on the card title's full text.
-    expect(
-      screen.getByText(
-        (_, element) =>
-          element instanceof HTMLElement &&
-          element.classList.contains("tabular-nums") &&
-          element.textContent === "$0.90",
-      ),
-    ).toBeInTheDocument();
+    // 0.42 + 0.48 = 0.90
+    const totals = screen.getByRole("link", { name: "2 runners" }).closest("p")!;
+    expect(totals).toHaveTextContent("$0.90 total cost to date");
   });
 });

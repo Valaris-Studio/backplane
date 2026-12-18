@@ -48,9 +48,10 @@ export function EditableList({ items, onChange, placeholder }: EditableListProps
             variant="ghost"
             size="sm"
             onClick={() => removeItem(index)}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+            aria-label={item.trim() ? t("editableList.removeItem", { name: item }) : t("editableList.removeEmptyItem")}
+            className="size-[36px] shrink-0 p-0 text-ink-2 hover:text-failure max-sm:size-[44px]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       ))}
@@ -75,7 +76,7 @@ export function EditableList({ items, onChange, placeholder }: EditableListProps
           disabled={!newItem.trim()}
           className="shrink-0"
         >
-          <Plus className="h-4 w-4" />
+          <Plus aria-hidden="true" className="h-4 w-4" />
           {t("common.add")}
         </Button>
       </div>

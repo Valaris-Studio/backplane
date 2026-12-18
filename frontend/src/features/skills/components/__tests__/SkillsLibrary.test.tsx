@@ -445,7 +445,7 @@ describe("SkillsLibrary — catalog activated state", () => {
     await waitFor(() => {
       const catalog = screen.getByRole("group", { name: /^Built-in catalog/ });
       const freshItem = within(catalog)
-        .getByRole("option", { name: /Postmortem Writer/ })
+        .getByRole("button", { name: /Postmortem Writer/ })
         .closest("li");
       expect(freshItem).not.toBeNull();
       const freshRow = within(freshItem!);

@@ -3,6 +3,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { Figure, Lamp } from "@/components/signal";
 import { api } from "@/lib/api";
 import { resolutionKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
@@ -12,14 +13,21 @@ import {
   useDecisionRequestOwner,
 } from "./api";
 
+const COMPACT_CEILING = 99;
+
+// `lamp={false}` where a bar shows a bare count beside its own label.
 export function DecisionBadge({
   workspace,
   membership,
   compact = false,
+  lamp = true,
+  className,
 }: {
   workspace?: string;
   membership?: string[];
   compact?: boolean;
+  lamp?: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const owner = useDecisionRequestOwner();
@@ -50,13 +58,19 @@ export function DecisionBadge({
   return (
     <span
       className={cn(
-        "inline-flex min-w-4 shrink-0 items-center justify-center rounded-full bg-secondary px-1.5 text-xs font-medium leading-4 text-secondary-foreground tabular-nums",
-        compact && "absolute right-0 top-0 px-1",
+        "inline-flex shrink-0 items-center gap-[7px] text-figure",
+        compact
+          ? "absolute -right-[4px] -top-[4px] rounded-sm bg-sidebar-background px-[2px] leading-[16px]"
+          : "ml-auto",
+        className,
       )}
     >
-      <span aria-hidden="true">
-        {compact && count.data > 99 ? "99+" : count.data}
-      </span>
+      {lamp && !compact ? <Lamp kind="waiting" /> : null}
+      <Figure className={lamp ? undefined : "font-bold text-foreground"}>
+        <span aria-hidden="true">
+          {compact && count.data > COMPACT_CEILING ? `${COMPACT_CEILING}+` : count.data}
+        </span>
+      </Figure>
       <span className="sr-only">
         {t("resolution.pendingCount", { count: count.data })}
       </span>

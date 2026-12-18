@@ -45,6 +45,13 @@ class QuestionCount(BaseModel):
     workspace: str | None = None
 
 
+class QuestionCounts(BaseModel):
+    status: Literal["complete"]
+    checked_at: AwareDatetime
+    counts: dict[str, int]
+    total: int
+
+
 class CenterDecision(DecisionRead):
     # The personal center omits nulls; source detail routes return them explicitly.
     board_id: UUID | None = None

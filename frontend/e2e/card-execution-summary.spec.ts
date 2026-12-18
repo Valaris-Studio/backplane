@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { expect, test } from "@playwright/test";
-import { boardId, cardA, cardHref, installCardNavigationFixture, slug } from "./fixtures/uxc-card-navigation-review";
+import { boardId, cardA, cardHref, cardNames, installCardNavigationFixture, slug } from "./fixtures/uxc-card-navigation-review";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 
 test("the open card follows a successor run when its execution history refreshes", async ({ page }) => {
@@ -21,7 +21,8 @@ test("the open card follows a successor run when its execution history refreshes
     return route.fulfill({ json: rows });
   });
   await page.goto(cardHref(cardA));
-  const sheet = page.getByRole("dialog", { name: en.cards.editTitle, exact: true });
+  // The card sheet is named by the card it shows.
+  const sheet = page.getByRole("dialog", { name: cardNames[cardA], exact: true });
   await sheet.getByRole("tab", { name: en.cards.sheet.execution }).click();
   const panel = sheet.getByRole("tabpanel", { name: en.cards.sheet.execution });
   await expect(panel.getByRole("link", { name: original.action, exact: true }))

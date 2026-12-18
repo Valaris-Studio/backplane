@@ -11,11 +11,11 @@ vi.mock("@/hooks/use-websocket", () => ({
 
 import { TopBar } from "../TopBar";
 
-// The TopBar bar must align with the top edge of the floating sidebar, which
-// sits flush at the lg:p-4 gutter with no extra offset. A top padding on the
-// resting header (the old `pt-4`) pushed the bar 1rem lower than the menu once
-// a page was tall enough to scroll. Guard against that offset returning.
-describe("TopBar alignment with the floating sidebar", () => {
+// The bar's top edge meets the viewport, level with the rail's brand block
+// (both are var(--topbar-height) tall, so their bottom rules line up). A top
+// padding on the header (the old `pt-4`) pushed the bar below the rail once a
+// page was tall enough to scroll. Guard against that offset returning.
+describe("TopBar alignment with the rail", () => {
   it("renders the resting header without a top-padding offset", () => {
     const { container } = renderWithProviders(
       <TopBar isMobile={false} sidebarCollapsed={false} onToggleSidebar={() => {}} />,

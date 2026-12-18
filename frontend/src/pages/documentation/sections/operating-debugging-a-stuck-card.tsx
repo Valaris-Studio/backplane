@@ -74,7 +74,7 @@ export function OperatingDebuggingAStuckCard() {
           sequence.
         </li>
         <li>
-          Open the Runner Console's <em>Runners</em> tab for last heartbeat,
+          Open the Runner console's <em>Runners</em> tab for last heartbeat,
           liveness, inactive state, and <code>health_config_errors</code>.
         </li>
         <li>

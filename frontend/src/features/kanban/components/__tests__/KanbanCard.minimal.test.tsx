@@ -25,7 +25,7 @@ function makeCard(overrides: Partial<Card> = {}): Card {
   };
 }
 
-describe("KanbanCard — minimalist (title only + hover marquee)", () => {
+describe("KanbanCard: title first, no marquee", () => {
   it("always renders the title", () => {
     renderWithProviders(
       <KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />,
@@ -53,7 +53,7 @@ describe("KanbanCard — minimalist (title only + hover marquee)", () => {
     }
   });
 
-  it("provides a hover marquee track carrying the description when present", () => {
+  it("offers the description as plain text on the title's hover hint, never as a marquee", () => {
     const { container } = renderWithProviders(
       <KanbanCard
         card={makeCard({ description: "<p>Implement the OAuth2 PKCE flow</p>" })}
@@ -61,41 +61,27 @@ describe("KanbanCard — minimalist (title only + hover marquee)", () => {
         onClick={vi.fn()}
       />,
     );
-    const marquee = container.querySelector("[data-card-marquee]");
-    expect(marquee).not.toBeNull();
-    expect(marquee?.textContent).toContain("Implement the OAuth2 PKCE flow");
+    expect(container.querySelector("[data-card-marquee]")).toBeNull();
+    expect(screen.getByRole("link", { name: "Build the thing" })).toHaveAttribute(
+      "title",
+      expect.stringContaining("Implement the OAuth2 PKCE flow"),
+    );
   });
 
-  it("renders no marquee when there is no description", () => {
+  it("renders no marquee and no hint when there is no description", () => {
     const { container } = renderWithProviders(
       <KanbanCard card={makeCard({ description: "" })} boardId="b1" onClick={vi.fn()} />,
     );
     expect(container.querySelector("[data-card-marquee]")).toBeNull();
+    expect(screen.getByRole("link", { name: "Build the thing" })).not.toHaveAttribute("title");
   });
 
-  it("keeps the marquee collapsed by default (0fr) and expands only on group-hover (no idle height)", () => {
-    const { container } = renderWithProviders(
-      <KanbanCard
-        card={makeCard({ description: "<p>some details</p>" })}
-        boardId="b1"
-        onClick={vi.fn()}
-      />,
-    );
-    const marquee = container.querySelector("[data-card-marquee]");
-    // Collapsed (0fr) at rest; only group-hover expands it — so idle cards add
-    // no height and never shift their neighbours.
-    expect(marquee?.className).toContain("grid-rows-[0fr]");
-    expect(marquee?.className).toContain("group-hover:grid-rows-[1fr]");
-  });
-
-  it("does not apply ring/offset utilities on the card root (highlight is border-color only)", () => {
+  it("draws its boundary inset, so a highlight never grows or shifts the card", () => {
     const { container } = renderWithProviders(
       <KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />,
     );
     const root = container.querySelector("[data-card-root]");
-    // Even the highlight branch must be ringless (asserted on the source class
-    // join — the cn() output never contains ring utilities for this card).
-    expect(root?.className).not.toMatch(/\bring-2\b/);
+    expect(root?.className).toMatch(/\bring-inset\b/);
     expect(root?.className).not.toMatch(/ring-offset/);
   });
 });

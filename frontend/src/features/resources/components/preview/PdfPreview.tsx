@@ -18,7 +18,7 @@ export function PdfPreview({ url }: PdfPreviewProps) {
         className="w-full h-[70vh] rounded border-0"
       />
       <noscript>
-        <p className="text-sm text-muted-foreground mt-2">
+        <p className="text-body text-muted-foreground mt-2">
           {t("resources.pdfFallback")}
         </p>
       </noscript>

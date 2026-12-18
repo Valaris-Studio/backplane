@@ -53,8 +53,8 @@ export function SortSelect({ sort, onChange }: SortSelectProps) {
   const { t } = useTranslation();
   return (
     <Select value={sort} onValueChange={(value) => onChange(value as SessionFilters["sort"])}>
-      <SelectTrigger aria-label={t("sessions.filters.sort")} className="h-9 w-auto min-w-[10.5rem] gap-2">
-        <ArrowDownUp aria-hidden className="size-4 text-muted-foreground" />
+      <SelectTrigger aria-label={t("sessions.filters.sort")} className="h-[36px] w-auto min-w-[147px] gap-[8px]">
+        <ArrowDownUp aria-hidden className="size-[16px] text-muted-foreground" />
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
@@ -88,7 +88,9 @@ export function SessionsFilterBar({ slug, filters, agents, onChange, trailing }:
   const folded = [filters.q.trim(), filters.board, filters.linkedOnly, filters.subagents].filter(Boolean).length;
 
   const agentToggles = agents.length ? (
-    <div role="group" aria-label={t("sessions.filters.agents")} className="inline-flex gap-0.5 rounded-[var(--radius-cap)] border border-border bg-card p-0.5">
+    // A chip is ink: its boundary and weight say whether it is chosen. The agent's identity colour
+    // stays on the mark inside it, as everywhere a mark sits beside the agent's name.
+    <div role="group" aria-label={t("sessions.filters.agents")} className="inline-flex flex-wrap gap-[6px]">
       {agents.map((agent) => {
         const pressed = filters.agent === agent.key;
         return (
@@ -96,15 +98,17 @@ export function SessionsFilterBar({ slug, filters, agents, onChange, trailing }:
             key={agent.key}
             type="button"
             aria-pressed={pressed}
-            aria-label={t("sessions.filters.agentToggle", { agent: agent.displayName })}
-            title={agent.displayName}
             onClick={() => onChange({ agent: pressed ? null : agent.key })}
             className={cn(
-              "rounded-[var(--radius-cap)] transition-[opacity,filter] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              filters.agent && !pressed && "opacity-45 saturate-[0.3] hover:opacity-80",
+              "inline-flex h-[30px] items-center gap-[6px] rounded-[var(--radius-cap)] border pl-[3px] pr-[10px] text-small transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]",
+              pressed
+                ? "border-foreground bg-surface-1 font-bold text-foreground"
+                : "border-control font-medium text-ink-2 hover:bg-accent hover:text-foreground",
             )}
           >
-            <AgentMark harness={agent.harness} displayName={agent.displayName} decorative className="h-7" />
+            <AgentMark harness={agent.harness} displayName={agent.displayName} decorative size="sm" />
+            {agent.displayName}
+            <span className="sr-only">{t("sessions.filters.onlyThisAgent")}</span>
           </button>
         );
       })}
@@ -115,7 +119,7 @@ export function SessionsFilterBar({ slug, filters, agents, onChange, trailing }:
     <Select value={filters.state ?? ANY} onValueChange={(value) => onChange({ state: value === ANY ? null : (value as SessionFilters["state"]) })}>
       <SelectTrigger
         aria-label={t("sessions.filters.state")}
-        className={cn("h-9 w-auto min-w-[9.5rem] gap-2", filters.state && "border-foreground/35 bg-accent")}
+        className={cn("h-[36px] w-auto min-w-[133px] gap-[8px]", filters.state && "border-foreground bg-surface-1 font-bold")}
       >
         <SelectValue />
       </SelectTrigger>
@@ -137,7 +141,7 @@ export function SessionsFilterBar({ slug, filters, agents, onChange, trailing }:
         <Select value={filters.board ?? ANY} onValueChange={(value) => onChange({ board: value === ANY ? null : value })}>
           <SelectTrigger
             aria-label={t("sessions.filters.board")}
-            className={cn("h-9 w-auto min-w-[9.5rem] max-w-[16rem] gap-2", filters.board && "border-foreground/35 bg-accent")}
+            className={cn("h-[36px] w-auto min-w-[133px] max-w-[224px] gap-[8px]", filters.board && "border-foreground bg-surface-1 font-bold")}
           >
             <SelectValue />
           </SelectTrigger>
@@ -165,8 +169,7 @@ export function SessionsFilterBar({ slug, filters, agents, onChange, trailing }:
           {trailing}
           <Button
             variant="outline"
-            size="sm"
-            className="h-9"
+            className="h-[36px]"
             aria-expanded={moreOpen}
             aria-controls={moreId}
             onClick={() => setMoreOpen((open) => !open)}

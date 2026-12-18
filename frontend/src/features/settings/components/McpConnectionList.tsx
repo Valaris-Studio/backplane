@@ -3,10 +3,11 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Plug } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { Lamp, StatusLabel, type LampKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { formatDate } from "@/lib/format";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { formatExactDateTime, formatShortDate, formatWhen } from "@/lib/format";
 import { useAuthModes } from "@/features/auth/api/use-auth-modes";
 import {
   CARDS_WRITE,
@@ -24,11 +25,12 @@ import {
 } from "../api/use-mcp-connections";
 import { McpConnectionEditor } from "./McpConnectionEditor";
 
-const STATUS_BADGE: Record<McpConnectionStatus, "success" | "info" | "warning" | "outline"> = {
-  connected: "success",
-  authorized: "info",
-  expired: "warning",
-  revoked: "outline",
+// An expired connection waits on the person to sign in again or revoke it; the others need nothing.
+const STATUS_LAMP: Record<McpConnectionStatus, LampKind> = {
+  connected: "done",
+  authorized: "idle",
+  expired: "waiting",
+  revoked: "idle",
 };
 
 // The website is the agent's own claim: linked only over https, never as
@@ -50,43 +52,52 @@ export function McpConnectionList() {
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <SkeletonRegion label={t("settings.mcpConnections.loading")} className="border-t border-border">
         {[1, 2].map((placeholder) => (
-          <div key={placeholder} className="h-24 animate-pulse rounded-[var(--radius-md)] bg-muted/50" />
+          <div key={placeholder} className="space-y-2 border-b border-border py-3.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3 w-56" />
+          </div>
         ))}
-      </div>
+      </SkeletonRegion>
     );
   }
 
   return (
     <div className="space-y-3">
       {isError ? (
-        <div role="alert" className="space-y-2 rounded-[var(--radius-md)] border border-destructive/40 p-3 text-sm">
-          <p>{t("settings.mcpConnections.loadFailed")}</p>
-          <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
-            {t("settings.mcpConnections.tryAgain")}
-          </Button>
-        </div>
+        <EmptyState
+          variant="error"
+          headingLevel={3}
+          title={t("settings.mcpConnections.loadFailedTitle")}
+          description={t("settings.mcpConnections.loadFailed")}
+          onRetry={() => void refetch()}
+          retrying={isFetching}
+          className="py-4"
+        />
       ) : null}
 
       {connections && connections.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
-          <Plug className="h-8 w-8" aria-hidden />
-          <p className="text-sm">{t("settings.mcpConnections.empty")}</p>
-        </div>
+        <EmptyState
+          headingLevel={3}
+          title={t("settings.mcpConnections.empty")}
+          description={t("settings.mcpConnections.emptyHint")}
+          className="py-4"
+        />
       ) : null}
 
       {connections && connections.length > 0 ? (
         <>
           {modes?.remote_mcp_enabled === false ? (
-            <p className="rounded-[var(--radius-md)] border border-border/60 bg-muted/30 px-3 py-2 text-sm text-muted-foreground">
-              {t("settings.mcpConnections.switchedOff")}
+            <p className="flex items-start gap-2.5 text-body text-ink-2">
+              <Lamp kind="waiting" className="mt-[0.3em]" />
+              <span>{t("settings.mcpConnections.switchedOff")}</span>
             </p>
           ) : null}
-          <p className="text-xs text-muted-foreground">{t("settings.mcpConnections.unverified")}</p>
-          <ul aria-label={t("a11y.settings.mcpConnections.list")} className="space-y-2">
+          <p className="text-small text-muted-foreground">{t("settings.mcpConnections.unverified")}</p>
+          <ul role="list" aria-label={t("a11y.settings.mcpConnections.list")} className="border-t border-border">
             {connections.map((connection) => (
-              <li key={connection.id}>
+              <li key={connection.id} className="border-b border-border">
                 <ConnectionCard connection={connection} />
               </li>
             ))}
@@ -141,7 +152,7 @@ function ConnectionCard({ connection }: { connection: McpConnection }) {
   return (
     <article
       aria-labelledby={headingId}
-      className="space-y-3 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-4 py-3"
+      className="space-y-3 py-3.5"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -149,7 +160,7 @@ function ConnectionCard({ connection }: { connection: McpConnection }) {
             id={headingId}
             ref={focusTargets.heading}
             tabIndex={-1}
-            className="text-sm font-medium wrap-anywhere focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="text-row font-semibold wrap-anywhere focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {agentName}
           </h3>
@@ -158,15 +169,15 @@ function ConnectionCard({ connection }: { connection: McpConnection }) {
               href={website.href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-xs text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="font-data text-figure text-ink-2 underline decoration-control underline-offset-4 wrap-anywhere hover:text-foreground focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {website.host}
             </a>
           ) : null}
         </div>
-        <Badge variant={STATUS_BADGE[connection.status]} size="sm">
+        <StatusLabel kind={STATUS_LAMP[connection.status]} className="text-small">
           {t(`settings.mcpConnections.status.${connection.status}`)}
-        </Badge>
+        </StatusLabel>
       </div>
 
       <ConnectionFacts connection={connection} />
@@ -199,11 +210,11 @@ function ConnectionCard({ connection }: { connection: McpConnection }) {
         <div
           role="group"
           aria-label={t("a11y.settings.mcpConnections.revoke", { agent: agentName })}
-          className="space-y-2 rounded-[var(--radius-md)] border border-destructive/40 p-3"
+          className="space-y-2 border-l border-control pl-4"
         >
-          <p className="text-sm">{t("settings.mcpConnections.revokeConfirm", { agent: agentName })}</p>
+          <p className="text-body">{t("settings.mcpConnections.revokeConfirm", { agent: agentName })}</p>
           {revoke.isError ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-body text-failure">
               {t("settings.mcpConnections.revokeFailed")}
             </p>
           ) : null}
@@ -247,7 +258,6 @@ function ConnectionCard({ connection }: { connection: McpConnection }) {
               ref={focusTargets.revoke}
               variant="ghost"
               size="sm"
-              className="text-muted-foreground hover:text-destructive"
               aria-label={t("a11y.settings.mcpConnections.revoke", { agent: agentName })}
               onClick={() => {
                 setJustSaved(false);
@@ -270,7 +280,7 @@ function ConnectionFacts({ connection }: { connection: McpConnection }) {
   const pausedIn = readOnlyNames.length > 0 ? joinNames(readOnlyNames, i18n.resolvedLanguage) : null;
 
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-xs sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
+    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-small sm:grid-cols-[minmax(0,auto)_minmax(0,1fr)]">
       <Fact label={t("settings.mcpConnections.workspaces")}>
         <ul className="space-y-1.5">
           {workspaces.map((workspace) => (
@@ -278,9 +288,7 @@ function ConnectionFacts({ connection }: { connection: McpConnection }) {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <span className="font-medium wrap-anywhere">{workspace.name}</span>
                 {workspace.can_write ? null : (
-                  <Badge variant="outline" size="sm">
-                    {t("settings.mcpConnections.readOnlyHere")}
-                  </Badge>
+                  <span className="text-muted-foreground">{t("settings.mcpConnections.readOnlyHere")}</span>
                 )}
               </div>
               {workspace.all_boards ? (
@@ -336,17 +344,36 @@ function ConnectionFacts({ connection }: { connection: McpConnection }) {
         </ul>
       </Fact>
       <Fact label={t("settings.mcpConnections.lastUsed")}>
-        {connection.last_used_at ? formatDate(connection.last_used_at) : t("settings.mcpConnections.neverUsed")}
+        {connection.last_used_at ? (
+          <When at={connection.last_used_at} format={formatWhen} />
+        ) : (
+          t("settings.mcpConnections.neverUsed")
+        )}
       </Fact>
       <Fact label={t("settings.mcpConnections.firstBoardRead")}>
-        {connection.first_board_read_at
-          ? formatDate(connection.first_board_read_at)
-          : t("settings.mcpConnections.noBoardReadYet")}
+        {connection.first_board_read_at ? (
+          <When at={connection.first_board_read_at} format={formatWhen} />
+        ) : (
+          t("settings.mcpConnections.noBoardReadYet")
+        )}
       </Fact>
       {connection.revoked_at ? (
-        <Fact label={t("settings.mcpConnections.revokedOn")}>{formatDate(connection.revoked_at)}</Fact>
+        <Fact label={t("settings.mcpConnections.revokedOn")}>
+          <When at={connection.revoked_at} format={formatShortDate} />
+        </Fact>
       ) : null}
     </dl>
+  );
+}
+
+// The words say when; the exact moment stays on hover and for screen readers.
+function When({ at, format }: { at: string; format: (value: string) => string }) {
+  const exact = formatExactDateTime(at);
+  return (
+    <time dateTime={at} title={exact}>
+      {format(at)}
+      <span className="sr-only"> ({exact})</span>
+    </time>
   );
 }
 

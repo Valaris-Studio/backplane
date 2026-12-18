@@ -24,6 +24,8 @@ interface Props {
    * render the icon (don't hide it) so the column header keeps its layout.
    */
   disabled?: boolean;
+  /** Size override, e.g. the 44px row a phone folds the column head into. */
+  className?: string;
 }
 
 const MODE_KEYS: Record<ColumnSortMode, string> = {
@@ -32,7 +34,7 @@ const MODE_KEYS: Record<ColumnSortMode, string> = {
   agent_activity: "columns.sortBy.agentActivity",
 };
 
-export function ColumnSortDropdown({ value, onChange, disabled = false }: Props) {
+export function ColumnSortDropdown({ value, onChange, disabled = false, className }: Props) {
   const { t } = useTranslation();
 
   if (disabled) {
@@ -40,9 +42,12 @@ export function ColumnSortDropdown({ value, onChange, disabled = false }: Props)
       <span
         aria-disabled="true"
         title={t("columns.sortBy.disabledByBoardSort")}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground/50"
+        className={cn(
+          "inline-grid size-[24px] cursor-not-allowed place-items-center text-muted-foreground opacity-60 pointer-coarse:size-[44px]",
+          className,
+        )}
       >
-        <ArrowUpDown className="h-3.5 w-3.5" />
+        <ArrowUpDown aria-hidden className="size-[14px]" />
       </span>
     );
   }
@@ -51,9 +56,12 @@ export function ColumnSortDropdown({ value, onChange, disabled = false }: Props)
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t("columns.sortBy.label")}
-        className="flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+        className={cn(
+          "inline-grid size-[24px] place-items-center rounded-[2px] text-ink-2 hover:bg-accent hover:text-foreground pointer-coarse:size-[44px]",
+          className,
+        )}
       >
-        <ArrowUpDown className="h-3.5 w-3.5" />
+        <ArrowUpDown aria-hidden className="size-[14px]" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {COLUMN_SORT_MODES.map((mode) => (
@@ -62,7 +70,7 @@ export function ColumnSortDropdown({ value, onChange, disabled = false }: Props)
             onClick={() => onChange(mode)}
             aria-checked={value === mode}
             role="menuitemradio"
-            className={cn(value === mode && "font-semibold text-primary")}
+            className={cn(value === mode && "font-semibold text-foreground")}
           >
             {t(MODE_KEYS[mode])}
           </DropdownMenuItem>

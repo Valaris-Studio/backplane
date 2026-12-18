@@ -116,6 +116,6 @@ describe("loop status chip refreshes on save (card 9dafe313)", () => {
 
     // Same DOM node throughout: this is a live update, not a re-mount.
     await waitFor(() => expect(chip).toHaveAttribute("data-state", "waiting"));
-    expect(chip).toHaveTextContent("Loop waiting");
+    expect(chip).toHaveTextContent("loop waiting");
   });
 });

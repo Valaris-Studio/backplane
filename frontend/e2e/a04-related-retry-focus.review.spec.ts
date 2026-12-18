@@ -41,7 +41,7 @@ const entry = (page: Page) => page.evaluate(() => ({ key: history.state?.key, id
 const mutations = (state: A04Fixture) => state.requests.filter((request) => !["GET", "HEAD"].includes(request.method));
 const listPath = (kind: Kind) => kind === "card" ? `${cardApi}/sessions` : `${notePath}/sessions`;
 const editorFor = (page: Page, locale: Locale, kind: Kind) => page.getByRole("dialog", {
-  name: kind === "card" ? catalogs[locale].cards.editTitle : catalogs[locale].notes.editTitle, exact: true,
+  name: kind === "card" ? cardTitle : catalogs[locale].notes.editTitle, exact: true,
 });
 function labelsFor(locale: Locale, kind: Kind) {
   const linked = catalogs[locale].sessions.linked;
@@ -163,6 +163,8 @@ async function heldRetryJourney(page: Page, locale: Locale, kind: Kind, width: n
   } else {
     await page.goto(noteHref);
     await expect(page.getByRole("banner")).toBeVisible(); await expect(page.getByRole("main")).toBeVisible();
+    const reading = page.getByRole("dialog", { name: `${catalogs[locale].notes.reading.sheetLabel} ${originalNoteTitle}`, exact: true });
+    await reading.getByRole("button", { name: catalogs[locale].notes.reading.edit, exact: true }).press("Enter");
     await expect(title).toHaveValue(originalNoteTitle);
     await settled(state);
     // At 390×844 the note's lazy section can start in view and load once by

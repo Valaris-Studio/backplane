@@ -9,7 +9,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.private_route import PrivateContentRoute
 from app.database import get_db
 from app.routers.personal_access import PersonalUser
-from app.schemas.resolution_center import CenterQuery, QuestionCount, ResolutionCenter
+from app.schemas.resolution_center import (
+    CenterQuery,
+    QuestionCount,
+    QuestionCounts,
+    ResolutionCenter,
+)
 from app.services.resolution_center import ResolutionCenterService
 
 router = APIRouter(tags=["resolution center"], route_class=PrivateContentRoute)
@@ -38,3 +43,11 @@ async def question_count(
 ) -> QuestionCount:
     count = await ResolutionCenterService(db).question_count(user, workspace)
     return QuestionCount(count=count, workspace=workspace)
+
+
+@router.get("/api/me/resolution-center/question-counts")
+async def question_counts(
+    user: PersonalUser,
+    db: AsyncSession = Depends(get_db, scope="function"),
+) -> QuestionCounts:
+    return await ResolutionCenterService(db).question_counts(user)

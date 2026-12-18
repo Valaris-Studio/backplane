@@ -149,6 +149,11 @@ beforeEach(() => {
     http.get("/api/workspaces/acme/metrics/agents", () => HttpResponse.json({ agents: [] })),
     http.get("/api/workspaces/acme/executions", () => HttpResponse.json([])),
     http.get("/api/me/api-keys", () => HttpResponse.json([])),
+    // The panel's status sentence and "To answer" read these; nothing waits here.
+    http.get("/api/workspaces/acme/git-connections", () => HttpResponse.json([])),
+    http.get("/api/workspaces/acme/approvals", () => HttpResponse.json([])),
+    http.get("/api/me/resolution-center", () =>
+      HttpResponse.json({ checked_at: workspace.updated_at, approvals: { status: "complete", items: [] } })),
     http.get("/api/me/sessions", ({ request }) => {
       const params = new URL(request.url).searchParams;
       // Model the server's workspace filter. An accidental unscoped/slug query

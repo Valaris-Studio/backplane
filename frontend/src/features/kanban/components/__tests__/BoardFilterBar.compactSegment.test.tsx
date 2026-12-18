@@ -3,40 +3,11 @@
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders, screen, userEvent, within } from "@/test/test-utils";
-import type { CollectionViewControls, ViewMode } from "@/components/collection";
-import type { Card } from "@/types/kanban";
-import { BoardFilterBar } from "../BoardFilterBar";
-
-function makeControls(): CollectionViewControls<Card> {
-  return {
-    search: "",
-    setSearch: vi.fn(),
-    sortId: "manual",
-    setSortId: vi.fn(),
-    sortDirection: "asc",
-    setSortDirection: vi.fn(),
-    toggleSortDirection: vi.fn(),
-    filterValues: {},
-    setFilterValue: vi.fn(),
-    resetFilters: vi.fn(),
-    sorters: [],
-    filters: [],
-    activeFilterCount: 0,
-  };
-}
+import type { ViewMode } from "@/components/collection";
+import { BoardViewSwitch } from "../BoardFilterBar";
 
 function renderBar(viewMode: ViewMode, onViewModeChange = vi.fn()) {
-  renderWithProviders(
-    <BoardFilterBar
-      controls={makeControls()}
-      visibleCount={5}
-      totalCount={8}
-      labelOptions={[]}
-      assigneeOptions={[]}
-      viewMode={viewMode}
-      onViewModeChange={onViewModeChange}
-    />,
-  );
+  renderWithProviders(<BoardViewSwitch viewMode={viewMode} onViewModeChange={onViewModeChange} />);
   return onViewModeChange;
 }
 
@@ -44,7 +15,7 @@ beforeEach(() => {
   window.localStorage.clear();
 });
 
-describe("BoardFilterBar — Board / Compact / Table segmented control", () => {
+describe("BoardViewSwitch: Board / Compact / Table segmented control", () => {
   it("offers exactly three segments in grid → compact → list order", () => {
     renderBar("grid");
     const group = screen.getByRole("group", { name: /view mode/i });

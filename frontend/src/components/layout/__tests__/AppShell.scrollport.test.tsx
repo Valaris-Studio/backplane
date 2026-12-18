@@ -54,4 +54,24 @@ describe("AppShell main — window-scrolled, never a scrollport", () => {
     expect(main.className).toContain("flex-1");
     expect(main.className).not.toMatch(/overflow-(auto|scroll|hidden|x-|y-)/);
   });
+
+  // The full-width activity trend measures the page frame to break out of the
+  // centered, capped content, so main carries the marker and nothing between
+  // it and the page may clip horizontally.
+  it("marks main as the page frame, with no horizontal clip down to the page", () => {
+    renderWithProviders(
+      <Routes>
+        <Route element={<AppShell />}>
+          <Route index element={<div data-testid="page">page body</div>} />
+        </Route>
+      </Routes>,
+    );
+
+    const main = screen.getByRole("main");
+    expect(main).toHaveAttribute("data-page-frame");
+    expect(main.className).toContain("px-[var(--page-gutter)]");
+    for (let node = screen.getByTestId("page").parentElement; node && node !== main; node = node.parentElement) {
+      expect(node.className).not.toMatch(/overflow-(hidden|x-|clip)|\boverflow-auto\b/);
+    }
+  });
 });

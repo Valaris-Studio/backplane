@@ -2,19 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { Pause } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusLabel } from "@/components/signal";
+import { cn } from "@/lib/utils";
 
-/**
- * Status pill shown next to a runner's name when the backend reports
- * is_paused=true. Reads only from server state — never from local UI flags.
- */
+// Shown next to a runner's name when the backend reports is_paused=true; reads only server state.
+// A paused runner waits on a person to resume it, so it takes the waiting lamp.
 export function PausedBadge({ className }: { className?: string }) {
   const { t } = useTranslation();
   return (
-    <Badge variant="warning" className={className}>
-      <Pause className="h-3 w-3" />
+    <StatusLabel kind="waiting" className={cn("font-sans text-body", className)}>
       {t("agents.paused")}
-    </Badge>
+    </StatusLabel>
   );
 }

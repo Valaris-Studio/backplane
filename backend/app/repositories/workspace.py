@@ -155,6 +155,13 @@ class WorkspaceMemberRepository:
         )
         return list(result.scalars().all())
 
+    async def earliest_created_at_for_member(self, user_id: uuid.UUID) -> datetime | None:
+        return await self.db.scalar(
+            select(func.min(Workspace.created_at))
+            .join(WorkspaceMember, WorkspaceMember.workspace_id == Workspace.id)
+            .where(WorkspaceMember.user_id == user_id)
+        )
+
     async def lock_owner_memberships(self, workspace_id: uuid.UUID) -> None:
         """Row-lock the workspace's owner rows so a following count_owners can't
         go stale: under READ COMMITTED two concurrent demote/remove requests

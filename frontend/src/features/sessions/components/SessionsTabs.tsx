@@ -3,6 +3,7 @@
 
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { Figure } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import { useCompanionEnabled } from "../api/use-sessions";
 import { useCompanionDevices } from "../api/use-linked-sessions";
@@ -24,20 +25,20 @@ export function SessionsTabs() {
   ];
 
   return (
-    <nav aria-label={t("sessions.tabs.label")} className="flex gap-5 border-b border-border px-1">
+    <nav aria-label={t("sessions.tabs.label")} className="flex gap-6 border-b border-border">
       {tabs.map((tab) => (
         <Link
           key={tab.key}
           to={tab.href}
           aria-current={tab.current ? "page" : undefined}
           className={cn(
-            "-mb-px inline-flex items-center gap-2 border-b-2 py-2 text-[0.92rem] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-            tab.current ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
+            "-mb-px inline-flex min-h-[44px] items-center gap-2 border-b-2 text-body transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            tab.current ? "border-foreground font-bold text-foreground" : "border-transparent font-medium text-ink-2 hover:border-control hover:text-foreground",
           )}
         >
           {tab.label}
           {tab.count !== undefined ? (
-            <span className="rounded-full bg-secondary px-1.5 text-[0.75rem] font-bold tabular-nums text-muted-foreground">{tab.count}</span>
+            <Figure className="text-figure font-normal text-muted-foreground">{tab.count}</Figure>
           ) : null}
         </Link>
       ))}

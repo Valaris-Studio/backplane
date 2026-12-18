@@ -101,7 +101,7 @@ export function ChannelEditor({
       }
     >
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("channels.namePlaceholder")}</label>
+        <label className="text-body font-medium">{t("channels.namePlaceholder")}</label>
         <Input
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -109,11 +109,11 @@ export function ChannelEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="flex items-center gap-1.5 text-sm font-medium">
+        <label className="flex items-center gap-1.5 text-body font-medium">
           {t("channels.typePlaceholder")}
           <RichTooltip i18nKey="workspace.channels.type" side="right">
             <HelpCircle
-              aria-label={t("channels.typePlaceholder")}
+              aria-label={t("channels.typeHelp")}
               className="h-3.5 w-3.5 text-muted-foreground"
             />
           </RichTooltip>
@@ -125,14 +125,14 @@ export function ChannelEditor({
           <SelectContent>
             {CHANNEL_TYPES.map((type) => (
               <SelectItem key={type} value={type}>
-                {type}
+                {t(`channels.types.${type}`)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("channels.valuePlaceholder")}</label>
+        <label className="text-body font-medium">{t("channels.valuePlaceholder")}</label>
         <Input
           value={contactValue}
           onChange={(e) => setContactValue(e.target.value)}
@@ -140,7 +140,7 @@ export function ChannelEditor({
         />
       </div>
       <div className="space-y-2">
-        <label className="text-sm font-medium">{t("common.descriptionOptional")}</label>
+        <label className="text-body font-medium">{t("common.descriptionOptional")}</label>
         <Textarea
           value={description}
           onChange={(e) => setDescription(e.target.value)}

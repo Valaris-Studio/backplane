@@ -5,6 +5,8 @@ import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useParams } from "react-router-dom";
 import { AppShell } from "@/components/layout/AppShell";
+import { GlobalBar } from "@/components/layout/GlobalBar";
+import { MAIN_CONTENT_ID } from "@/components/layout/main-content-id";
 import { RouteFallback } from "@/components/layout/RouteFallback";
 import { useCompanionEnabled } from "@/features/sessions/api/use-sessions";
 import { SessionRealtimeOwner } from "@/features/sessions/components/SessionRealtimeOwner";
@@ -22,11 +24,12 @@ import { WorkspaceNotFoundPage } from "./WorkspaceNotFoundPage";
 // Same shape as SetupGate and BP-005's board-definition gate: resolve the
 // parent, then render exactly one of pending / not-found / children.
 //
-// It OWNS the AppShell rather than nesting inside it, for one reason: the
-// chrome must stay on screen through all three states (the operator keeps
-// navigation on the not-found page) while its workspace-scoped badges must NOT
-// query an unresolved slug. Owning the shell is what lets the resolution
-// context cover both the chrome and the page from a single decision point.
+// It OWNS the chrome rather than nesting inside it, so one decision point
+// picks it: pending and resolved pages get the workspace shell (whose
+// workspace-scoped badges read only a resolved slug); an address with no
+// workspace behind it (404, or 403 for someone who cannot see it) gets the
+// global bar, with no rail of links into a place that does not exist. The
+// socket provider likewise opens nothing for an address that never resolved.
 export function WorkspaceLayout() {
   const { slug } = useParams<{ slug: string }>();
   const { data, isError } = useWorkspace(slug);
@@ -57,15 +60,17 @@ export function WorkspaceLayout() {
       {slug && data && !isError && companionEnabled ? (
         <SessionRealtimeOwner key={slug} slug={slug} />
       ) : null}
-      <AppShell>
-        {unavailable ? (
-          <WorkspaceNotFoundPage />
-        ) : data ? (
-          <Outlet />
-        ) : (
-          <RouteFallback />
-        )}
-      </AppShell>
+      {unavailable ? (
+        <div className="min-h-screen bg-background">
+          <GlobalBar />
+          {/* Same side padding as the bar, so the heading lines up under the brand. */}
+          <main id={MAIN_CONTENT_ID} tabIndex={-1} className="w-full px-[16px] pb-[56px] pt-[28px] focus:outline-none md:px-[40px]">
+            <WorkspaceNotFoundPage />
+          </main>
+        </div>
+      ) : (
+        <AppShell>{data ? <Outlet /> : <RouteFallback />}</AppShell>
+      )}
     </WorkspaceResolvedProvider>
   );
 }

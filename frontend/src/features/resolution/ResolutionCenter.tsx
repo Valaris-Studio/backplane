@@ -1,15 +1,19 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, parsePath, useSearchParams } from "react-router-dom";
 import { ArrowLeft, RefreshCw } from "lucide-react";
-import { AccountMenu } from "@/components/layout/AccountMenu";
-import { BrandLogo } from "@/components/brand/BrandLogo";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
-import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { useReturnToOrigin } from "@/components/shared/ContextLink";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { usePanels, type Panels } from "@/components/layout/PanelLayout";
+import { GlobalBar } from "@/components/layout/GlobalBar";
+import { MAIN_CONTENT_ID } from "@/components/layout/main-content-id";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { TabNav } from "@/components/layout/TabNav";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCurrentUser } from "@/features/notifications/api/use-current-user";
 import { useWorkspaces } from "@/features/workspaces/api/use-workspaces";
 import { cn } from "@/lib/utils";
@@ -33,6 +37,13 @@ import { TrackMention } from "./TrackMention";
 
 export function ResolutionCenter() {
   const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const selected = params.get("question");
+  const panels = usePanels("decision");
+  const { reveal } = panels;
+  useLayoutEffect(() => {
+    if (selected) reveal(1);
+  }, [selected, reveal]);
   const identity = useCurrentUser(privateFreshness);
   const owner = accessLost(identity.error) ? undefined : identity.data?.id;
   const active = useSyncExternalStore(
@@ -40,40 +51,28 @@ export function ResolutionCenter() {
     pageAvailable,
   );
   return (
-    <div className="relative min-h-screen px-4 py-6 sm:px-8">
-      <div className="mx-auto max-w-4xl">
-        <header className="mb-8 flex items-center justify-between gap-3">
-          <Link to="/" aria-label={t("sessions.discovery.backHome")}>
-            <BrandLogo className="h-8 w-auto" />
-          </Link>
-          <div className="flex items-center gap-2">
-            <ThemeSwitcher />
-            <LanguageSwitcher />
-            <AccountMenu />
-          </div>
-        </header>
-        <main className="space-y-6">
-          <Link
-            to="/"
-            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary"
-          >
-            <ArrowLeft className="size-4" />
-            {t("sessions.discovery.backHome")}
-          </Link>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            {t("resolution.title")}
-          </h1>
-          {owner ? (
-            <OwnerDraftBoundary
-              key={owner}
-              owner={owner}
-              active={active && identity.isSuccess}
-            />
-          ) : (
-            <PageStatus loading={identity.isPending} error={identity.error} />
-          )}
-        </main>
-      </div>
+    <div className={cn("bg-background", selected && panels.isDesktop ? "flex h-dvh flex-col" : "min-h-screen")}>
+      <GlobalBar panelControls={selected && owner && active ? panels.controls : null} />
+      <main
+        id={MAIN_CONTENT_ID}
+        ref={panels.containerRef}
+        tabIndex={-1}
+        className={cn("min-w-0 focus:outline-none", selected
+          ? "flex min-h-0 flex-1 flex-col"
+          : "mx-auto grid w-full max-w-[1200px] grid-cols-1 content-start gap-[24px] px-[16px] pt-[30px] pb-[64px] sm:px-[40px]")}
+      >
+        <PageHeader title={t("resolution.title")} className={selected ? "sr-only" : undefined} />
+        {owner ? (
+          <OwnerDraftBoundary
+            key={owner}
+            panels={panels}
+            owner={owner}
+            active={active && identity.isSuccess}
+          />
+        ) : (
+          <PageStatus headingLevel={2} loading={identity.isPending} error={identity.error} onRetry={() => void identity.refetch()} retrying={identity.isFetching} />
+        )}
+      </main>
     </div>
   );
 }
@@ -94,30 +93,32 @@ function pageAvailable() {
 }
 
 function OwnerDraftBoundary({
+  panels,
   owner,
   active,
 }: {
   owner: string;
   active: boolean;
+  panels: Panels;
 }) {
   const { t } = useTranslation();
   const [drafts] = useState(() => new ResolutionDrafts());
   return (
     <ResolutionDraftContext.Provider value={drafts}>
       {active ? (
-        <AuthorizedCenter owner={owner} />
+        <AuthorizedCenter panels={panels} owner={owner} />
       ) : (
-        <p role="status">{t("resolution.unavailable")}</p>
+        <EmptyState title={t("resolution.unavailableTitle")} description={t("resolution.unavailable")} />
       )}
     </ResolutionDraftContext.Provider>
   );
 }
 
-function AuthorizedCenter({ owner }: { owner: string }) {
+function AuthorizedCenter({ owner, panels }: { owner: string; panels: Panels }) {
   const me = useCurrentUser(privateFreshness);
   if (!me.isSuccess || !me.isFetchedAfterMount || me.data.id !== owner)
-    return <PageStatus loading={!me.isError} error={me.error} />;
-  return <OwnerCenter key={me.data.id} owner={me.data.id} />;
+    return <PageStatus headingLevel={2} loading={!me.isError} error={me.error} onRetry={() => void me.refetch()} retrying={me.isFetching} />;
+  return <OwnerCenter panels={panels} key={me.data.id} owner={me.data.id} />;
 }
 
 type View = "pending" | "history" | "watches" | "approvals";
@@ -129,7 +130,7 @@ function centerSearch(view: View, scope: string) {
   return params.toString() ? "?" + params : "";
 }
 
-function OwnerCenter({ owner }: { owner: string }) {
+function OwnerCenter({ owner, panels }: { owner: string; panels: Panels }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
   const delivery = params.get("mention");
@@ -166,9 +167,18 @@ function OwnerCenter({ owner }: { owner: string }) {
       : [],
   );
   const visibleWorkspaces = new Set(workspaceNames.keys());
+  const sourceWorkspace = inventoryReady ? inventory.data.find(row => row.slug === selectedWorkspace) : undefined;
   const selectedVisible = !workspace || visibleWorkspaces.has(workspace);
+  const unavailableScope = t(inventoryLoading ? "common.loading" : "resolution.workspaceUnavailable");
   const refresh = useCenterRefresh(owner);
   const base = "/-/resolution-center";
+  const returnToList = useReturnToOrigin(href => {
+    const origin = parsePath(href);
+    const list = new URLSearchParams(origin.search);
+    return inventoryReady && selectedVisible && !!sourceWorkspace &&
+      origin.pathname === base && !list.has("question") && !list.has("mention") &&
+      (list.get("scope") ?? "") === workspace && (list.get("view") ?? "pending") === view;
+  });
   const sectionProps = { owner, workspace, visibleWorkspaces };
   const decisionProps = { owner, workspace, workspaceNames };
   const inDecisions = view === "pending" || view === "history";
@@ -192,66 +202,76 @@ function OwnerCenter({ owner }: { owner: string }) {
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-3">
-        <label className="min-w-40 text-sm font-medium">
-          {t("resolution.workspace")}
-          <select
-            className="mt-1 block w-full max-w-full rounded-md border border-border bg-background px-3 py-2"
-            value={workspace}
-            onChange={(e) => setParams(centerSearch(view, e.target.value))}
-          >
-            <option value="">{t("resolution.allWorkspaces")}</option>
-            {workspace && !selectedVisible && (
-              <option value={workspace} disabled>
-                {t(inventoryLoading ? "common.loading" : "resolution.workspaceUnavailable")}
-              </option>
-            )}
-            {inventoryReady &&
-              inventory.data.map((item) => (
-                <option key={item.id} value={item.slug}>
-                  {item.name}
-                </option>
-              ))}
-          </select>
-        </label>
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            void inventory.refetch();
-            void refresh();
-          }}
-        >
-          <RefreshCw aria-hidden className="size-4" />
-          {t("resolution.refresh")}
-        </Button>
-      </div>
-      <nav
-        aria-label={t("resolution.title")}
-        className="flex flex-wrap gap-x-5 border-b border-border"
-      >
-        {topLinks.map((link) => (
+      <div className={selectedQuestion ? "flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-[16px] py-[6px]" : "contents"}>
+        {selectedQuestion && (
           <Link
-            key={link.target}
-            to={base + centerSearch(link.target, workspace)}
-            aria-current={link.active ? "page" : undefined}
-            className={cn(
-              "-mb-px inline-flex items-center gap-1.5 border-b-2 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring",
-              link.active
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
+            to={base + centerSearch(inDecisions ? view : "pending", workspace)}
+            onClick={returnToList}
+            className="inline-flex min-h-[44px] items-center gap-2 justify-self-start rounded-sm text-body font-semibold text-ink-2 underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {link.label}
-            {link.target === "pending" && inventoryReady && selectedVisible && (
-              <DecisionBadge
-                workspace={workspace}
-                membership={[...visibleWorkspaces].sort()}
-              />
-            )}
+            <ArrowLeft aria-hidden className="size-4" />{" "}
+            {t("resolution.backToDecisions")}
           </Link>
-        ))}
-      </nav>
+        )}
+        <div className={cn("flex flex-wrap items-end gap-x-3 gap-y-2", selectedQuestion && "min-w-0 grow")}>
+          <div className="grid min-w-0 flex-1 gap-[6px] sm:max-w-xs">
+            <label htmlFor="resolution-scope" className={selectedQuestion ? "sr-only" : "text-small font-semibold text-ink-2"}>
+              {t("resolution.workspace")}
+            </label>
+            <Select
+              value={workspace}
+              onValueChange={(value) => setParams(centerSearch(view, value))}
+            >
+              <SelectTrigger id="resolution-scope" className="h-[36px]">
+                <SelectValue placeholder={t("resolution.allWorkspaces")}>
+                  {workspace ? (workspaceNames.get(workspace) ?? unavailableScope) : undefined}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="">{t("resolution.allWorkspaces")}</SelectItem>
+                {workspace && !selectedVisible && (
+                  <SelectItem value={workspace} disabled>
+                    {unavailableScope}
+                  </SelectItem>
+                )}
+                {inventoryReady &&
+                  inventory.data.map((item) => (
+                    <SelectItem key={item.id} value={item.slug}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => {
+              void inventory.refetch();
+              void refresh();
+            }}
+          >
+            <RefreshCw aria-hidden className="size-4" />
+            {t("resolution.refresh")}
+          </Button>
+        </div>
+        {/* One row that scrolls with a fade at 390px instead of wrapping under its rule. */}
+        <div className={selectedQuestion ? "min-w-0 max-w-full" : "contents"}>
+          <TabNav
+            label={t("resolution.title")}
+            basePath={base}
+            tabs={topLinks.map((link) => ({
+              key: link.target,
+              label: link.label,
+              to: base + centerSearch(link.target, workspace),
+              active: link.active,
+              badge:
+                link.target === "pending" && inventoryReady && selectedVisible ? (
+                  <DecisionBadge workspace={workspace} membership={[...visibleWorkspaces].sort()} />
+                ) : undefined,
+            }))}
+          />
+        </div>
+      </div>
       {Array.from(drafts.answers, ([id, draft]) =>
         (id !== selectedQuestion ||
           draft.workspace !== selectedWorkspace ||
@@ -267,33 +287,29 @@ function OwnerCenter({ owner }: { owner: string }) {
         ) : null,
       )}
       {selectedQuestion ? (
-        <section className="space-y-4" aria-label={t("decision.view")}>
-          <Link
-            to={base + centerSearch(inDecisions ? view : "pending", workspace)}
-            className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-          >
-            <ArrowLeft aria-hidden className="size-4" />{" "}
-            {t("resolution.backToDecisions")}
-          </Link>
+        <section className="min-h-0 flex-1" aria-label={t("decision.view")}>
           {selectedBoard !== undefined &&
-          selectedWorkspace &&
-          visibleWorkspaces.has(selectedWorkspace) ? (
+          sourceWorkspace ? (
             <DecisionDetail
-              key={JSON.stringify([
-                selectedWorkspace,
-                selectedBoard,
-                selectedQuestion,
-              ])}
+              panels={panels}
+              scope={workspace}
+              workspaceNames={workspaceNames}
+              history={view === "history"}
+              fromSent={params.get("queue") === "sent_questions"}
               owner={owner}
-              workspace={selectedWorkspace}
+              workspace={sourceWorkspace.slug}
+              workspaceId={sourceWorkspace.id}
               board={selectedBoard}
               id={selectedQuestion}
             />
           ) : (
             <PageStatus
+              headingLevel={2}
               loading={inventory.isPending}
               error={inventory.error}
               denied={inventoryReady}
+              onRetry={() => void inventory.refetch()}
+              retrying={inventory.isFetching}
             />
           )}
         </section>
@@ -312,16 +328,19 @@ function OwnerCenter({ owner }: { owner: string }) {
           )}
           {!inventoryReady || !selectedVisible ? (
             <PageStatus
+              headingLevel={2}
               error={inventory.error}
               denied={inventoryReady && !selectedVisible}
               loading={inventoryLoading}
+              onRetry={() => void inventory.refetch()}
+              retrying={inventory.isFetching}
             />
           ) : (
-            <div key={workspace} className="space-y-6">
+            <div key={workspace} className="grid min-w-0 gap-[32px]">
               {inDecisions ? (
                 <>
                   <nav
-                    className="flex gap-1"
+                    className="-mb-4 flex gap-0.5"
                     aria-label={t("resolution.decisions")}
                   >
                     {(["pending", "history"] as const).map((value) => (
@@ -330,10 +349,10 @@ function OwnerCenter({ owner }: { owner: string }) {
                         to={base + centerSearch(value, workspace)}
                         aria-current={view === value ? "page" : undefined}
                         className={cn(
-                          "rounded-md px-3 py-1.5 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-ring",
+                          "inline-flex h-[28px] items-center rounded-[var(--radius-cap)] px-[10px] text-small pointer-coarse:min-h-[44px] transition-colors duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                           view === value
-                            ? "bg-secondary text-secondary-foreground"
-                            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                            ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+                            : "font-medium text-ink-2 hover:bg-accent hover:text-foreground",
                         )}
                       >
                         {t(
@@ -354,7 +373,7 @@ function OwnerCenter({ owner }: { owner: string }) {
                     <>
                       <a
                         href="#sent_questions-title"
-                        className="sr-only focus:not-sr-only focus:text-primary focus:underline"
+                        className="sr-only rounded-sm text-body font-semibold underline decoration-control underline-offset-4 focus:not-sr-only focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       >
                         {t("resolution.skipToSent")}
                       </a>
@@ -373,7 +392,7 @@ function OwnerCenter({ owner }: { owner: string }) {
               ) : view === "watches" ? (
                 <PrivateWatches {...sectionProps} />
               ) : (
-                <SharedApprovals {...sectionProps} />
+                <SharedApprovals {...sectionProps} workspaceNames={workspaceNames} />
               )}
             </div>
           )}

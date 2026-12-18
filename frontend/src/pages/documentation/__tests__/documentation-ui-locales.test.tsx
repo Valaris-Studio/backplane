@@ -45,6 +45,7 @@ describe.each([
     groupTitle: "Introducción",
     sectionTitle: "Qué es Backplane",
     tocLabel: "Secciones de documentación",
+    startLink: /^Comienza aquí: Qué es Backplane/,
   },
   {
     locale: "pt-BR",
@@ -52,14 +53,17 @@ describe.each([
     groupTitle: "Introdução",
     sectionTitle: "O que é o Backplane",
     tocLabel: "Seções da documentação",
+    startLink: /^Comece aqui: O que é o Backplane/,
   },
 ] as const)("$locale documentation UI", (expected) => {
   it("localizes the shell, landing groups and stable section route", async () => {
     await i18n.changeLanguage(expected.locale);
     renderDocumentation("/workspace/documentation/what-backplane-is");
 
+    // On a section the paper's own title is the page heading; the shell names
+    // the documentation in the breadcrumb that leads back to its landing.
     expect(
-      screen.getByRole("heading", { name: expected.pageTitle }),
+      screen.getByRole("link", { name: expected.pageTitle }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("navigation", { name: expected.tocLabel }),
@@ -68,6 +72,18 @@ describe.each([
       screen.getByRole("heading", { level: 1, name: expected.sectionTitle }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(expected.groupTitle).length).toBeGreaterThan(0);
+  });
+
+  it("localizes the landing's page title and where to start", async () => {
+    await i18n.changeLanguage(expected.locale);
+    renderDocumentation("/workspace/documentation");
+
+    expect(
+      screen.getByRole("heading", { level: 1, name: expected.pageTitle }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: expected.startLink }),
+    ).toHaveAttribute("href", "/workspace/documentation/what-backplane-is");
   });
 });
 

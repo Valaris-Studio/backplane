@@ -5,19 +5,18 @@ import { useId, useState, type FormEvent } from "react";
 import { useParams } from "react-router-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Check, Kanban, Laptop, Lock, Monitor, MoreHorizontal, Pause, Play } from "lucide-react";
+import { Check, Kanban, Laptop, Monitor, MoreHorizontal, Pause, Play } from "lucide-react";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Badge } from "@/components/ui/badge";
+import { StatusLabel, type LampKind } from "@/components/signal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { isApiError } from "@/lib/api-error";
-import { formatDate } from "@/lib/format";
-import { formatRelative } from "@/lib/date-format";
+import { formatShortDate, formatWhen } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useBoards } from "@/features/kanban/api/use-boards";
 import { useWorkspace } from "@/features/workspaces/api/use-workspace";
@@ -40,7 +39,7 @@ import { tildeHome } from "../utils/presenter";
 import { AgentMark, harnessName } from "./AgentMark";
 import { CompanionGate } from "./CompanionGate";
 import { GetCompanion, GetCompanionLink } from "./GetCompanion";
-import { HidePromptsToggle } from "./HidePromptsToggle";
+import { SessionsHeadActions } from "./HidePromptsToggle";
 import { Segmented, Switch } from "./controls";
 import { CallContentText } from "./PromptText";
 import { LoadErrorState } from "./SessionStates";
@@ -63,12 +62,14 @@ export function deviceState(device: CompanionInstallation, now: number): DeviceS
   return "capturing";
 }
 
-const STATE_BADGE: Record<DeviceState, "success" | "info" | "secondary" | "outline"> = {
-  capturing: "success",
-  paused: "info",
-  disconnected: "secondary",
-  signedOut: "outline",
+// Only a capturing device is lit; a paused, silent or signed-out one is explained in words.
+const STATE_LAMP: Record<DeviceState, LampKind> = {
+  capturing: "live",
+  paused: "idle",
+  disconnected: "idle",
+  signedOut: "idle",
 };
+const AGENT_LAMP: Record<string, LampKind> = { capturing: "live", error: "failure" };
 
 export function DevicesPage() {
   const { t } = useTranslation();
@@ -76,13 +77,7 @@ export function DevicesPage() {
     <div className="flex flex-col gap-[var(--page-section-gap)]">
       <PageHeader
         title={t("sessions.title")}
-        description={
-          <span className="inline-flex items-center gap-1.5">
-            <Lock aria-hidden className="size-3.5 shrink-0" />
-            {t("sessions.description")}
-          </span>
-        }
-        actions={<HidePromptsToggle />}
+        actions={<SessionsHeadActions />}
       />
       <CompanionGate>
         <SessionsTabs />
@@ -105,7 +100,13 @@ function DevicesView() {
     filter: (event) => !!me && event.payload.owner_id === me.id,
   });
 
-  if (devices.isPending) return <Skeleton className="mt-4 h-56 w-full" aria-hidden />;
+  if (devices.isPending) {
+    return (
+      <SkeletonRegion label={t("sessions.devices.loading")} className="mt-[12px] grid gap-[12px]">
+        <Skeleton className="h-[172px] w-full" />
+      </SkeletonRegion>
+    );
+  }
   if (devices.isError) {
     return (
       <LoadErrorState
@@ -122,8 +123,8 @@ function DevicesView() {
   const ordered = [...devices.data].sort((a, b) => Number(!!a.revoked_at) - Number(!!b.revoked_at));
 
   return (
-    <div className="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="flex min-w-0 flex-col gap-4">
+    <div className="mt-4 grid items-start gap-x-[40px] gap-y-[24px] xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="flex min-w-0 flex-col gap-6">
         {ordered.length ? (
           ordered.map((device) => (
             <DevicePanel
@@ -137,14 +138,13 @@ function DevicesView() {
           ))
         ) : (
           <EmptyState
-            icon={Laptop}
             title={t("sessions.devices.empty.title")}
             description={t("sessions.devices.empty.body")}
             action={<GetCompanion />}
           />
         )}
       </div>
-      <aside className="flex flex-col gap-4">
+      <aside className="flex min-w-0 flex-col gap-6">
         <AddComputer />
         <LevelsTable />
       </aside>
@@ -168,14 +168,14 @@ function DevicePanel({ slug, device, state, workspaceId, workspaceName }: Device
   const facts = signedOut
     ? [
         ...(device.platform ? [platformName(device.platform)] : []),
-        t("sessions.devices.facts.signedOutOn", { date: formatDate(device.revoked_at ?? "", { month: "short", day: "numeric" }) }),
+        t("sessions.devices.facts.signedOutOn", { date: formatShortDate(device.revoked_at ?? "") }),
         t("sessions.devices.facts.sessionsStay"),
       ]
     : [
         ...(device.platform ? [platformName(device.platform)] : []),
         ...(device.status ? [t("sessions.devices.facts.version", { version: device.status.companion_version })] : []),
         device.last_seen_at
-          ? t("sessions.devices.facts.checkedIn", { when: formatRelative(device.last_seen_at) })
+          ? t("sessions.devices.facts.checkedIn", { when: formatWhen(device.last_seen_at) })
           : t("sessions.devices.facts.neverCheckedIn"),
         ...(device.status ? [t("sessions.devices.facts.queue", { count: device.status.queue.pending })] : []),
       ];
@@ -183,25 +183,22 @@ function DevicePanel({ slug, device, state, workspaceId, workspaceName }: Device
   return (
     <section
       aria-labelledby={headingId}
-      className={cn(
-        "overflow-hidden rounded-[var(--radius-cap)] border bg-[color:var(--color-surface-1)]",
-        signedOut ? "border-dashed border-border bg-transparent" : "border-border/70 shadow-panel",
-      )}
+      className={cn("min-w-0 border-t", signedOut ? "border-border text-ink-2" : "border-rule-strong")}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-2 px-[var(--card-padding)] py-3.5">
-        <span aria-hidden className="grid size-10 place-items-center rounded-[var(--radius-cap)] bg-[color:var(--color-surface-3)]">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-3.5 gap-y-2 py-3.5">
+        <span aria-hidden className="grid size-10 place-items-center rounded-[var(--radius-cap)] border border-control text-ink-2">
           <Icon className="size-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="flex flex-wrap items-center gap-2.5 font-sans text-[1.05rem] font-bold tracking-[-0.01em]">
+          <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-display text-[17px] leading-[23px] font-semibold">
             <span id={headingId}>
               <CallContentText text={device.name} />
             </span>
-            <Badge variant={STATE_BADGE[state]} className="px-2 py-0.5 text-[0.75rem] tracking-[0.1em]">
+            <StatusLabel kind={STATE_LAMP[state]} className="font-sans text-[12.5px] leading-[18px]">
               {t(`sessions.devices.states.${state}`)}
-            </Badge>
+            </StatusLabel>
           </h2>
-          <p className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[0.84rem] text-muted-foreground">
+          <p className="mt-0.5 flex flex-wrap gap-x-3.5 gap-y-0.5 text-[13.5px] text-ink-2">
             {facts.map((fact) => (
               <span key={fact}>{fact}</span>
             ))}
@@ -211,24 +208,18 @@ function DevicePanel({ slug, device, state, workspaceId, workspaceName }: Device
       </div>
 
       {!signedOut && device.status?.agents.length ? (
-        <ul className="flex flex-wrap gap-2 px-[var(--card-padding)] pb-3.5 sm:pl-[calc(var(--card-padding)+3.4rem)]">
+        <ul className="flex flex-wrap gap-x-5 gap-y-2 pb-3.5 sm:pl-[3.4rem]">
           {device.status.agents.map((agent) => (
             <li
               key={agent.harness}
               title={agent.state === "error" && agent.detail ? agent.detail : undefined}
-              className="inline-flex h-8 items-center gap-2 rounded-[var(--radius-cap)] border border-border bg-card py-0 pl-1 pr-2.5 text-[0.82rem] font-semibold"
+              className="inline-flex min-h-8 items-center gap-2 text-[13px] font-semibold"
             >
               <AgentMark harness={agent.harness} displayName={harnessName(agent.harness)} size="sm" decorative />
               {harnessName(agent.harness)}
-              <span
-                className={cn(
-                  "font-medium",
-                  agent.state === "capturing" ? "text-[color:var(--color-success-foreground)]" : "text-muted-foreground",
-                  agent.state === "error" && "text-[color:var(--color-error-ink)]",
-                )}
-              >
+              <StatusLabel kind={AGENT_LAMP[agent.state] ?? "idle"} className="text-[12.5px]">
                 {t(`sessions.devices.agentStates.${agent.state}`)}
-              </span>
+              </StatusLabel>
             </li>
           ))}
         </ul>
@@ -272,7 +263,7 @@ function DeviceActions({ slug, device, state }: { slug: string; device: Companio
           onSelect();
         }
       }}
-      className={destructive ? "text-[color:var(--color-error-ink)]" : undefined}
+      className={destructive ? "text-failure" : undefined}
     >
       {label}
     </DropdownMenuItem>
@@ -370,7 +361,7 @@ function RenameDialog({ device, onClose }: { device: CompanionInstallation; onCl
             <DialogTitle>{t("sessions.devices.actions.renameTitle")}</DialogTitle>
           </DialogHeader>
           <div className="space-y-2">
-            <label htmlFor={fieldId} className="text-sm font-medium">
+            <label htmlFor={fieldId} className="text-small font-semibold text-ink-2">
               {t("sessions.devices.actions.renameLabel")}
             </label>
             <Input id={fieldId} value={name} maxLength={200} autoFocus onChange={(event) => setName(event.target.value)} />
@@ -408,16 +399,16 @@ function FoldersSection({ device, slug, workspaceId, workspaceName }: FoldersSec
   if (!mappings.data) return null;
 
   return (
-    <div className="border-t border-border bg-[color:var(--color-surface-2)]">
-      <div className="flex flex-wrap items-baseline gap-x-3 px-[var(--card-padding)] pb-1 pt-3">
-        <h3 id={captionId} className="font-sans text-[0.92rem] font-bold tracking-normal">
+    <div className="border-t border-border sm:ml-[3.4rem]">
+      <div className="flex flex-wrap items-baseline gap-x-3 pb-1 pt-3">
+        <h3 id={captionId} className="font-display text-[15px] leading-5 font-semibold">
           {t("sessions.devices.folders.title", { workspace: workspaceName })}
         </h3>
         {device.policy?.auto_match_repos ? (
-          <span className="text-[0.8rem] text-muted-foreground">{t("sessions.devices.folders.autoMatch")}</span>
+          <span className="text-[13px] text-ink-2">{t("sessions.devices.folders.autoMatch")}</span>
         ) : null}
         {elsewhere > 0 ? (
-          <span className="text-[0.8rem] text-muted-foreground sm:ml-auto">
+          <span className="text-[13px] text-ink-2 sm:ml-auto">
             {t("sessions.devices.folders.otherWorkspaces", { count: elsewhere })}
           </span>
         ) : null}
@@ -435,7 +426,7 @@ function FoldersSection({ device, slug, workspaceId, workspaceName }: FoldersSec
         </ul>
       ) : here.length ? (
         <div className="overflow-x-auto">
-          <table aria-labelledby={captionId} className="w-full min-w-[40rem] border-collapse text-left text-[0.88rem]">
+          <table aria-labelledby={captionId} className="w-full min-w-[560px] border-collapse text-left text-small">
             <colgroup>
               <col className="w-[42%]" />
               <col />
@@ -443,11 +434,11 @@ function FoldersSection({ device, slug, workspaceId, workspaceName }: FoldersSec
               <col className="w-[4.5rem]" />
             </colgroup>
             <thead>
-              <tr className="text-[0.7rem] font-bold uppercase tracking-[0.08em] text-muted-foreground">
-                <th scope="col" className="px-[var(--card-padding)] py-1.5">{t("sessions.devices.folders.folder")}</th>
+              <tr className="border-b border-rule-strong text-xs font-semibold text-ink-2">
+                <th scope="col" className="py-1.5 pr-4">{t("sessions.devices.folders.folder")}</th>
                 <th scope="col" className="py-1.5 pr-4">{t("sessions.devices.folders.board")}</th>
                 <th scope="col" className="py-1.5 pr-4">{t("sessions.devices.folders.sent")}</th>
-                <th scope="col" className="py-1.5 pr-[var(--card-padding)]">{t("sessions.devices.folders.on")}</th>
+                <th scope="col" className="py-1.5">{t("sessions.devices.folders.on")}</th>
               </tr>
             </thead>
             <tbody>
@@ -463,7 +454,7 @@ function FoldersSection({ device, slug, workspaceId, workspaceName }: FoldersSec
           </table>
         </div>
       ) : (
-        <p className="px-[var(--card-padding)] pb-3 text-[0.85rem] text-muted-foreground">{t("sessions.devices.folders.none")}</p>
+        <p className="pb-3 text-[13.5px] text-ink-2">{t("sessions.devices.folders.none")}</p>
       )}
     </div>
   );
@@ -537,21 +528,21 @@ function BoardCell({ boardName }: { boardName?: string }) {
 function FolderRow(props: FolderProps) {
   const { folder, detail, level, toggle, fallback } = useFolder(props);
   return (
-    <tr className="border-t border-border/60 align-middle">
-      <td className="px-[var(--card-padding)] py-2">
-        <span className="block break-all font-mono text-[0.84rem] font-semibold" title={folder}>
+    <tr className="border-b border-border align-middle">
+      <td className="py-2 pr-4">
+        <span className="block break-all font-data text-[12.5px]" title={folder}>
           {folder}
         </span>
-        <small className="block text-[0.76rem] text-muted-foreground">{detail}</small>
+        <small className="block text-xs text-ink-2">{detail}</small>
       </td>
       <td className="py-2 pr-4">
         <BoardCell boardName={props.boardName} />
       </td>
       <td className="py-2 pr-4">
         {level}
-        {fallback ? <small className="mt-1 block max-w-[22rem] text-[0.76rem] leading-snug text-muted-foreground">{fallback}</small> : null}
+        {fallback ? <small className="mt-1 block max-w-[22rem] text-xs leading-snug text-ink-2">{fallback}</small> : null}
       </td>
-      <td className="py-2 pr-[var(--card-padding)]">{toggle}</td>
+      <td className="py-2">{toggle}</td>
     </tr>
   );
 }
@@ -559,19 +550,19 @@ function FolderRow(props: FolderProps) {
 function FolderCard(props: FolderProps) {
   const { folder, detail, level, toggle, fallback } = useFolder(props);
   return (
-    <li className="grid gap-2 border-t border-border/60 px-[var(--card-padding)] py-2.5">
+    <li className="grid gap-2 border-b border-border py-2.5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="block break-all font-mono text-[0.84rem] font-semibold">{folder}</span>
-          <small className="block text-[0.76rem] text-muted-foreground">{detail}</small>
+          <span className="block break-all font-data text-[12.5px]">{folder}</span>
+          <small className="block text-xs text-ink-2">{detail}</small>
         </div>
         {toggle}
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[0.85rem]">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-[13.5px]">
         <BoardCell boardName={props.boardName} />
         {level}
       </div>
-      {fallback ? <small className="text-[0.76rem] leading-snug text-muted-foreground">{fallback}</small> : null}
+      {fallback ? <small className="text-xs leading-snug text-ink-2">{fallback}</small> : null}
     </li>
   );
 }
@@ -581,7 +572,7 @@ function PolicyLine({ device }: { device: CompanionInstallation }) {
   const policy = device.policy;
   if (!policy) return null;
   return (
-    <p className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border px-[var(--card-padding)] py-2.5 text-[0.85rem] text-muted-foreground">
+    <p className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border py-2.5 text-[13.5px] text-ink-2 sm:ml-[3.4rem]">
       <span>
         {policy.retention_days
           ? t("sessions.devices.policy.retention", { count: policy.retention_days })
@@ -592,7 +583,7 @@ function PolicyLine({ device }: { device: CompanionInstallation }) {
           <Trans
             i18nKey="sessions.devices.policy.excludes"
             values={{ globs: policy.exclude_globs.join(", ") }}
-            components={{ globs: <span className="font-mono text-[0.8rem] font-semibold text-foreground" /> }}
+            components={{ globs: <span className="font-data text-xs text-foreground" /> }}
           />
         </span>
       ) : null}
@@ -603,14 +594,14 @@ function PolicyLine({ device }: { device: CompanionInstallation }) {
 function AddComputer() {
   const { t } = useTranslation();
   return (
-    <section className="rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-3.5 shadow-panel">
-      <h2 className="mb-2 text-[0.98rem] font-bold">{t("sessions.devices.addComputer.title")}</h2>
-      <ol className="grid list-decimal gap-1 pl-5 text-[0.86rem] leading-relaxed text-muted-foreground">
+    <section className="border-t border-border pt-3.5">
+      <h2 className="mb-2 font-display text-[15px] leading-5 font-semibold">{t("sessions.devices.addComputer.title")}</h2>
+      <ol className="grid list-decimal gap-1 pl-5 text-[13.5px] leading-relaxed text-ink-2">
         <li>{t("sessions.devices.addComputer.install")}</li>
         <li>{t("sessions.devices.addComputer.signIn")}</li>
         <li>{t("sessions.devices.addComputer.approve")}</li>
       </ol>
-      <p className="mt-2.5 text-[0.86rem]">
+      <p className="mt-2.5 text-[13.5px]">
         <GetCompanionLink />
       </p>
     </section>
@@ -631,9 +622,9 @@ const LEVEL_ROWS: { key: string; cells: Record<CaptureLevel, LevelCell> }[] = [
 function LevelCellView({ cell }: { cell: LevelCell }) {
   const { t } = useTranslation();
   if (cell === "sent") {
-    return <Check role="img" aria-label={t("sessions.devices.levels.sent")} className="mx-auto size-3.5 text-[color:var(--color-success-foreground)]" />;
+    return <Check role="img" aria-label={t("sessions.devices.levels.sent")} className="mx-auto size-3.5 text-foreground" />;
   }
-  if (cell === "size") return <span className="font-semibold text-muted-foreground">{t("sessions.devices.levels.sizeOnly")}</span>;
+  if (cell === "size") return <span className="font-semibold text-ink-2">{t("sessions.devices.levels.sizeOnly")}</span>;
   return (
     <>
       <span aria-hidden className="text-muted-foreground">
@@ -649,13 +640,13 @@ function LevelsTable() {
   const richCaptureEnabled = useRichCaptureEnabled();
   const captionId = useId();
   return (
-    <section className="rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-3.5 shadow-panel">
-      <h2 id={captionId} className="mb-2 text-[0.98rem] font-bold">
+    <section className="border-t border-border pt-3.5">
+      <h2 id={captionId} className="mb-2 font-display text-[15px] leading-5 font-semibold">
         {t("sessions.devices.levels.title")}
       </h2>
-      <table aria-labelledby={captionId} className="w-full border-collapse text-[0.8rem]">
+      <table aria-labelledby={captionId} className="block w-full overflow-x-auto border-collapse text-small">
         <thead>
-          <tr className="text-muted-foreground">
+          <tr className="border-b border-rule-strong text-ink-2">
             <th scope="col" className="py-1.5 text-left font-semibold">
               <span className="sr-only">{t("sessions.devices.levels.kind")}</span>
             </th>
@@ -668,7 +659,7 @@ function LevelsTable() {
         </thead>
         <tbody>
           {LEVEL_ROWS.map((row) => (
-            <tr key={row.key} className="border-t border-border/60">
+            <tr key={row.key} className="border-b border-border">
               <th scope="row" className="py-1.5 pr-2 text-left font-normal text-foreground">
                 {t(`sessions.devices.levels.${row.key}`)}
               </th>
@@ -681,9 +672,9 @@ function LevelsTable() {
           ))}
         </tbody>
       </table>
-      <p className="mt-2 text-[0.82rem] leading-snug text-muted-foreground">{t("sessions.devices.levels.footer")}</p>
+      <p className="mt-2 text-[13px] leading-snug text-ink-2">{t("sessions.devices.levels.footer")}</p>
       {richCaptureEnabled === false ? (
-        <p className="mt-1.5 text-[0.82rem] leading-snug text-muted-foreground">{t("sessions.devices.folders.richUnavailable")}</p>
+        <p className="mt-1.5 text-xs leading-snug text-muted-foreground">{t("sessions.devices.folders.richUnavailable")}</p>
       ) : null}
     </section>
   );

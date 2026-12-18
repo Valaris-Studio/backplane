@@ -212,6 +212,42 @@ describe("PipelineTreeView — keyboard navigation (card 5, AC1)", () => {
     expect(document.activeElement).toBe(pill("lcstep-work"));
   });
 
+  it("the focused node's own move and remove controls join the Tab order, so the keyboard can reach them", async () => {
+    const user = userEvent.setup();
+    renderTree();
+
+    pill(configNodeId())!.focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}");
+    expect(document.activeElement).toBe(pill("lcrole-coder"));
+
+    // Only the node holding the tab stop exposes its controls to Tab.
+    expect(document.querySelector('[data-move-down-for="lcrole-coder"]')).toHaveAttribute("tabindex", "0");
+    expect(document.querySelector('[data-remove-for="lcrole-coder"]')).toHaveAttribute("tabindex", "0");
+    expect(document.querySelector('[data-remove-for="lcrole-reviewer"]')).toHaveAttribute("tabindex", "-1");
+
+    // coder is the first role, so move-up is disabled and Tab skips it.
+    await user.tab();
+    expect(document.activeElement).toBe(document.querySelector('[data-move-down-for="lcrole-coder"]'));
+    await user.tab();
+    expect(document.activeElement).toBe(document.querySelector('[data-remove-for="lcrole-coder"]'));
+
+    await user.keyboard("{Enter}");
+    expect(screen.getByTestId("tree-remove-dialog")).toBeInTheDocument();
+  });
+
+  it("a property group's edit toggle is reachable by Tab while that group holds the tab stop", async () => {
+    const user = userEvent.setup();
+    renderTree();
+
+    const groupId = propertyGroupNodeId("lcrole-coder", "llm");
+    await user.click(pill(groupId)!);
+    const editToggle = document.querySelector(`[data-edit-for="${groupId}"]`);
+    expect(editToggle).toHaveAttribute("tabindex", "0");
+
+    await user.tab();
+    expect(document.activeElement).toBe(editToggle);
+  });
+
   it("focus survives a removal: the focused node id is pruned like expansion is", async () => {
     const user = userEvent.setup();
     const { rerender } = renderTree();

@@ -34,6 +34,9 @@ export function useCreateCardHotkey(enabled: boolean, onTrigger: () => void) {
     function handleKey(event: KeyboardEvent) {
       if (event.key !== CREATE_CARD_HOTKEY) return;
       if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      // Another handler claimed the key, an input method is mid-composition,
+      // or the key is held: none of these is a deliberate press of `n`.
+      if (event.defaultPrevented || event.isComposing || event.repeat) return;
       if (isTypingTarget(event.target) || hasOpenModal()) return;
       event.preventDefault();
       onTrigger();

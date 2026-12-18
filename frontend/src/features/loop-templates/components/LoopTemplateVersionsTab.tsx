@@ -4,10 +4,17 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, History, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import {
+  Figure,
+  Lamp,
+  Row,
+  RowList,
+  SectionHeading,
+  StatusLabel,
+} from "@/components/signal";
 import {
   Dialog,
   DialogContent,
@@ -17,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { LineDiff } from "@/components/shared/LineDiff";
-import { formatAbsolute } from "@/lib/date-format";
+import { TemplateWhen } from "./TemplateWhen";
 import { loopTemplateKeys } from "@/lib/query-keys";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import {
@@ -96,118 +103,132 @@ export function LoopTemplateVersionsTab({
 
   if (loading) {
     return (
-      <div className="space-y-2" data-testid="loop-template-versions-loading">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-16 w-full" />
-        <Skeleton className="h-16 w-full" />
-      </div>
+      <SkeletonRegion className="grid gap-[8px]">
+        <div data-testid="loop-template-versions-loading" className="grid gap-[8px]">
+          <Skeleton className="h-[24px] w-[12rem]" />
+          <Skeleton className="h-[52px] w-full" />
+          <Skeleton className="h-[52px] w-full" />
+        </div>
+      </SkeletonRegion>
     );
   }
 
   if (versionsQuery.isError) {
     return (
-      <p role="alert" className="text-destructive text-sm">
+      <p role="alert" className="text-body text-failure">
         {t("loopTemplates.versions.loadFailed")}
       </p>
     );
   }
 
   return (
-    <div className="space-y-6">
-      <header>
-        <h2 className="flex items-center gap-2 text-sm font-medium">
-          <History className="h-4 w-4" />
-          {t("loopTemplates.versions.title")}
-        </h2>
-        <p className="text-muted-foreground mt-1 text-xs">
+    <div className="grid gap-[32px]">
+      <section aria-labelledby="loop-template-versions-title" className="grid gap-[8px]">
+        <SectionHeading
+          id="loop-template-versions-title"
+          title={t("loopTemplates.versions.title")}
+          count={versions.length || undefined}
+        />
+        <p className="max-w-[70ch] text-small text-ink-2">
           {t("loopTemplates.versions.description")}
         </p>
-      </header>
 
-      {versions.length === 0 ? (
-        isSystem ? (
-          <p
-            data-testid="loop-template-versions-system"
-            className="text-muted-foreground rounded-md border border-dashed p-3 text-xs"
-          >
-            {t("loopTemplates.versions.systemEmpty")}
-          </p>
-        ) : (
-          <p
-            data-testid="loop-template-versions-empty"
-            className="text-muted-foreground rounded-md border border-dashed p-3 text-xs"
-          >
-            {t("loopTemplates.versions.empty")}
-          </p>
-        )
-      ) : (
-        <ul className="space-y-2">
-          {versions.map((entry) => (
-            <li
-              key={entry.version}
-              data-testid={`loop-template-version-${entry.version}`}
-              className="flex items-start justify-between gap-3 rounded-md border p-3"
+        {versions.length === 0 ? (
+          isSystem ? (
+            <p
+              data-testid="loop-template-versions-system"
+              className="py-[10px] text-body text-ink-2"
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm">
-                    {t("loopTemplates.versions.versionLabel", {
+              {t("loopTemplates.versions.systemEmpty")}
+            </p>
+          ) : (
+            <p
+              data-testid="loop-template-versions-empty"
+              className="py-[10px] text-body text-ink-2"
+            >
+              {t("loopTemplates.versions.empty")}
+            </p>
+          )
+        ) : (
+          <RowList aria-labelledby="loop-template-versions-title" className="border-t border-border">
+            {versions.map((entry) => (
+              <Row
+                key={entry.version}
+                data-testid={`loop-template-version-${entry.version}`}
+                className="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[18px] py-[10px]"
+              >
+                <div className="grid min-w-0 gap-y-[2px]">
+                  <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-[2px]">
+                    <Figure className="text-figure font-bold text-foreground">
+                      {t("loopTemplates.versions.versionLabel", {
+                        version: entry.version,
+                      })}
+                    </Figure>
+                    {entry.version === draftDetail?.version && (
+                      <span
+                        data-testid={`loop-template-version-current-${entry.version}`}
+                        className="text-small"
+                      >
+                        <StatusLabel kind="done">{t("loopTemplates.versions.current")}</StatusLabel>
+                      </span>
+                    )}
+                    <span className="text-small text-ink-2">
+                      <TemplateWhen
+                        at={entry.published_at}
+                        phrase={(when) => t("loopTemplates.versions.publishedAt", { when })}
+                      />
+                    </span>
+                  </div>
+                  <p className="break-words text-body text-foreground">
+                    {entry.note || (
+                      <span className="text-ink-2">
+                        {t("loopTemplates.versions.noteEmpty")}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                {canRestore && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    aria-label={t("loopTemplates.versions.restoreNamed", {
                       version: entry.version,
                     })}
-                  </span>
-                  {entry.version === draftDetail?.version && (
-                    <Badge
-                      variant="secondary"
-                      data-testid={`loop-template-version-current-${entry.version}`}
-                    >
-                      {t("loopTemplates.versions.current")}
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-muted-foreground mt-0.5 text-xs">
-                  {t("loopTemplates.versions.publishedAt", {
-                    when: formatAbsolute(entry.published_at),
-                  })}
-                </p>
-                <p className="mt-1 text-xs break-words">
-                  {entry.note || (
-                    <span className="text-muted-foreground italic">
-                      {t("loopTemplates.versions.noteEmpty")}
-                    </span>
-                  )}
-                </p>
-              </div>
+                    data-testid={`loop-template-version-restore-${entry.version}`}
+                    onClick={() => setPendingVersion(entry.version)}
+                  >
+                    <RotateCcw aria-hidden="true" />
+                    <span className="max-sm:sr-only">{t("loopTemplates.versions.restore")}</span>
+                  </Button>
+                )}
+              </Row>
+            ))}
+          </RowList>
+        )}
+      </section>
 
-              {canRestore && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  data-testid={`loop-template-version-restore-${entry.version}`}
-                  onClick={() => setPendingVersion(entry.version)}
-                >
-                  <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                  {t("loopTemplates.versions.restore")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <section className="space-y-3">
-        <div>
-          <h3 className="text-sm font-medium">
-            {t("loopTemplates.versions.compareTitle")}
-          </h3>
-          <p className="text-muted-foreground mt-1 text-xs">
+      <section aria-labelledby="loop-template-versions-compare" className="grid gap-[12px]">
+        <div className="grid gap-[8px]">
+          <SectionHeading
+            id="loop-template-versions-compare"
+            title={t("loopTemplates.versions.compareTitle")}
+          />
+          <p className="max-w-[70ch] text-small text-ink-2">
             {t("loopTemplates.versions.compareDescription")}
           </p>
         </div>
 
-        <div data-testid="loop-template-version-summary" className="flex flex-wrap gap-2">
+        <p
+          data-testid="loop-template-version-summary"
+          className="flex flex-wrap gap-x-[18px] gap-y-[4px] text-small"
+        >
           {summary.map(({ key, before, after }) => (
-            <Badge key={key} variant={before === after ? "outline" : "secondary"}>
+            <span
+              key={key}
+              className={before === after ? "text-ink-2" : "font-semibold text-foreground"}
+            >
               {t(
                 key === "slots"
                   ? "loopTemplates.versions.summarySlots"
@@ -216,19 +237,19 @@ export function LoopTemplateVersionsTab({
                     : "loopTemplates.versions.summaryTools",
                 { before, after },
               )}
-            </Badge>
+            </span>
           ))}
-        </div>
+        </p>
 
         {(["system_prompt", "loop_prompt"] as const).map((key) => (
-          <div key={key} className="space-y-1">
-            <h4 className="text-xs font-medium">
+          <div key={key} className="grid gap-[6px]">
+            <h3 className="text-small font-semibold text-ink-2">
               {t(
                 key === "system_prompt"
                   ? "loopTemplates.versions.systemPrompt"
                   : "loopTemplates.versions.loopPrompt",
               )}
-            </h4>
+            </h3>
             <LineDiff
               before={readPrompt(publishedContent, key)}
               after={readPrompt(draftContent, key)}
@@ -260,9 +281,9 @@ export function LoopTemplateVersionsTab({
           {draftDetail?.has_unpublished_changes && (
             <p
               data-testid="loop-template-version-restore-warning"
-              className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md p-2 text-sm"
+              className="flex items-start gap-[8px] text-body text-waiting"
             >
-              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <Lamp kind="waiting" className="mt-[5px]" />
               {t("loopTemplates.versions.restoreDiscardWarning")}
             </p>
           )}
@@ -271,8 +292,9 @@ export function LoopTemplateVersionsTab({
             <p
               role="alert"
               data-testid="loop-template-version-restore-error"
-              className="text-destructive text-sm"
+              className="flex items-start gap-[8px] text-body text-failure"
             >
+              <Lamp kind="failure" className="mt-[5px]" />
               {t("loopTemplates.versions.restoreFailed")}
             </p>
           )}

@@ -30,8 +30,9 @@ const COLUMN: Column = {
 };
 
 // Column reorder activates from the header only: the header (not the whole
-// column, not the card list) must carry the dnd-kit sortable handle, which
-// exposes aria-roledescription="sortable" via useSortable's attributes.
+// column, not the card list) carries the dnd-kit pointer listeners. It must
+// not take useSortable's button attributes: that made it a focusable button
+// wrapping the sort and menu buttons (audit: nested-interactive).
 describe("KanbanColumn — header drag handle", () => {
   it("exposes a sortable drag handle on the column header", () => {
     const { container } = renderWithProviders(
@@ -46,10 +47,13 @@ describe("KanbanColumn — header drag handle", () => {
       />,
     );
 
-    const handle = container.querySelector('[aria-roledescription="sortable"]');
+    const handle = container.querySelector("[data-column-drag-handle]");
     expect(handle).not.toBeNull();
     // The handle is the header region (it carries the column name), so
     // activation is header-scoped rather than swallowing card drags.
     expect(handle!.textContent).toContain("To Do");
+    expect(handle).not.toHaveAttribute("role");
+    expect(handle).not.toHaveAttribute("tabindex");
+    expect(container.querySelector('[aria-roledescription="sortable"]')).toBeNull();
   });
 });

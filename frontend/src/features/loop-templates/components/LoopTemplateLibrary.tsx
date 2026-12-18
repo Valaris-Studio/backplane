@@ -1,13 +1,11 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useId, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Archive, Copy, Plus, Repeat, Search } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Archive, Copy, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -16,11 +14,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/layout/EmptyState";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Figure,
+  Row,
+  RowList,
+  SectionHeading,
+  StatusLabel,
+  type LampKind,
+} from "@/components/signal";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
-import { formatRelative } from "@/lib/date-format";
 import {
   LOOP_TEMPLATE_SORTS,
   type LoopTemplateSort,
@@ -36,6 +41,7 @@ import {
   type DuplicateChoice,
 } from "./LoopTemplateDuplicateDialog";
 import { ArchiveTemplateDialog } from "./ArchiveTemplateDialog";
+import { TemplateWhen } from "./TemplateWhen";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
 
 // A new draft needs a slug and a name up front (the P1 create schema requires
@@ -48,106 +54,143 @@ function newDraftBody(untitled: string) {
   };
 }
 
-interface SummaryCardProps {
+type SectionKey = "system" | "workspace";
+
+// Never published reads as incomplete; published with a pending draft waits on
+// the person to publish it; anything else is settled.
+function templateState(template: LoopTemplateSummary): {
+  kind: LampKind;
+  labelKey: string;
+} {
+  if (template.is_draft) {
+    return { kind: "idle", labelKey: "loopTemplates.library.draft" };
+  }
+  if (template.has_unpublished_changes) {
+    return { kind: "waiting", labelKey: "loopTemplates.detail.unpublished" };
+  }
+  return { kind: "done", labelKey: "loopTemplates.library.published" };
+}
+
+// The row is drawn on its main target: the name's link stretches over the
+// facts, and the actions sit above that overlay, beside it rather than inside.
+const ROW_LINK =
+  "rounded-sm text-row font-semibold text-foreground after:absolute after:inset-0 after:content-[''] hover:underline hover:decoration-control hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+
+interface TemplateRowProps {
+  slug: string;
   template: LoopTemplateSummary;
   isAdmin: boolean;
-  onOpen: () => void;
   onDuplicate: () => void;
   onArchive: () => void;
 }
 
-function TemplateSummaryCard({
+function TemplateRow({
+  slug,
   template,
   isAdmin,
-  onOpen,
   onDuplicate,
   onArchive,
-}: SummaryCardProps) {
+}: TemplateRowProps) {
   const { t } = useTranslation();
   const { emoji, tagline } = template.profile ?? {};
+  const state = templateState(template);
 
   return (
-    <Card
-      data-testid={`loop-template-card-${template.id}`}
-      className="flex h-full flex-col transition-colors hover:border-primary/40"
+    <Row
+      data-testid={`loop-template-row-${template.id}`}
+      className="relative grid-cols-[minmax(0,1fr)_auto] items-center gap-x-[18px] py-[10px]"
     >
-      <CardContent className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-start gap-3">
-          <span aria-hidden className="text-2xl leading-none">
-            {emoji || "🔁"}
+      <div className="grid min-w-0 gap-y-[6px] xl:grid-cols-[minmax(0,1fr)_minmax(0,11rem)_3.5rem_6.5rem_minmax(0,10rem)] xl:items-center xl:gap-x-[18px]">
+        <div className="flex min-w-0 items-start gap-[10px]">
+          {/* The emoji is the template's own data; a template without one keeps the
+              empty slot so names still line up, and gets no glyph invented for it. */}
+          <span aria-hidden="true" className="w-[20px] shrink-0 text-center text-[16px] leading-[19px]">
+            {emoji}
           </span>
-          <div className="min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={onOpen}
-              className="text-left text-sm font-semibold hover:underline"
-            >
+          <div className="min-w-0">
+            <Link to={`/${slug}/runner/loops/${template.id}`} className={ROW_LINK}>
               {template.name}
-            </button>
+            </Link>
             {tagline && (
-              <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                {tagline}
-              </p>
+              <p className="mt-[2px] line-clamp-2 text-small text-ink-2">{tagline}</p>
             )}
           </div>
-          {template.is_draft && (
-            <Badge
-              variant="warning"
-              size="sm"
-              data-testid="loop-template-draft-badge"
-            >
-              {t("loopTemplates.library.draft")}
-            </Badge>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <Badge variant="outline" size="sm">
-            v{template.version}
-          </Badge>
-          <span>
-            {t("loopTemplates.library.boardsUsing", {
-              count: template.boards_using,
-            })}
+        <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[2px] pl-[30px] text-small text-ink-2 xl:contents">
+          <span
+            data-testid={template.is_draft ? "loop-template-draft-badge" : undefined}
+            className="text-small"
+          >
+            <StatusLabel kind={state.kind}>{t(state.labelKey)}</StatusLabel>
           </span>
-          {template.last_used_at && (
-            <span>
-              {t("loopTemplates.library.lastUsed", {
-                when: formatRelative(template.last_used_at),
-              })}
-            </span>
-          )}
+          <Figure className="text-figure text-foreground">
+            {t("loopTemplates.versions.versionLabel", { version: template.version })}
+          </Figure>
+          <span>
+            {t("loopTemplates.library.boardsUsing", { count: template.boards_using })}
+          </span>
+          <span>
+            {template.last_used_at ? (
+              <TemplateWhen
+                at={template.last_used_at}
+                phrase={(when) => t("loopTemplates.library.lastUsed", { when })}
+              />
+            ) : null}
+          </span>
         </div>
+      </div>
 
-        {isAdmin && (
-          <div className="mt-auto flex gap-2 pt-1">
+      {isAdmin && (
+        // A fixed width on wide screens keeps every row's fact columns aligned,
+        // whether or not the row offers Archive.
+        <div className="relative flex items-center justify-end gap-[6px] xl:w-[12.5rem]">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onDuplicate}
+            aria-label={t("loopTemplates.library.duplicateNamed", { name: template.name })}
+            data-testid={`loop-template-duplicate-${template.id}`}
+          >
+            <Copy aria-hidden="true" />
+            <span className="max-sm:sr-only">{t("loopTemplates.library.duplicate")}</span>
+          </Button>
+          {/* System templates are code-defined: there is no row to archive. */}
+          {!template.is_system && (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="sm"
-              onClick={onDuplicate}
-              data-testid={`loop-template-duplicate-${template.id}`}
+              onClick={onArchive}
+              aria-label={t("loopTemplates.library.archiveNamed", { name: template.name })}
+              data-testid={`loop-template-archive-${template.id}`}
             >
-              <Copy className="mr-1.5 h-3.5 w-3.5" />
-              {t("loopTemplates.library.duplicate")}
+              <Archive aria-hidden="true" />
+              <span className="max-sm:sr-only">{t("loopTemplates.library.archive")}</span>
             </Button>
-            {/* System templates are code-defined — there is no row to archive. */}
-            {!template.is_system && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={onArchive}
-                data-testid={`loop-template-archive-${template.id}`}
-              >
-                <Archive className="mr-1.5 h-3.5 w-3.5" />
-                {t("loopTemplates.library.archive")}
-              </Button>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </div>
+      )}
+    </Row>
+  );
+}
+
+function LibraryLoading() {
+  return (
+    <SkeletonRegion className="grid gap-y-[28px]">
+      {[0, 1].map((section) => (
+        <div key={section} className="grid">
+          <Skeleton className="mb-[10px] h-[24px] w-[12rem]" />
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="flex min-h-[56px] items-center gap-[18px] border-b border-border">
+              <Skeleton className="h-[16px] w-[40%]" />
+              <Skeleton className="ml-auto h-[14px] w-[20%]" />
+            </div>
+          ))}
+        </div>
+      ))}
+    </SkeletonRegion>
   );
 }
 
@@ -157,11 +200,12 @@ export function LoopTemplateLibrary() {
   const navigate = useNavigate();
   const { isAdmin } = useWorkspaceAdmin(slug);
 
+  const sortLabelId = useId();
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<LoopTemplateSort>("name");
   const debouncedSearch = useDebouncedValue(search);
 
-  const { data, isLoading } = useLoopTemplateList(slug, {
+  const { data, isLoading, isError, refetch, isFetching } = useLoopTemplateList(slug, {
     q: debouncedSearch || undefined,
     sort,
   });
@@ -179,6 +223,8 @@ export function LoopTemplateLibrary() {
   const templates = data?.templates ?? [];
   const system = templates.filter((tpl) => tpl.is_system);
   const mine = templates.filter((tpl) => !tpl.is_system);
+  const searchMatchedNothing =
+    !!debouncedSearch && !!data && templates.length === 0;
 
   function openTemplate(ref: string) {
     navigate(`/${slug}/runner/loops/${ref}`);
@@ -203,70 +249,130 @@ export function LoopTemplateLibrary() {
     });
   }
 
-  function renderSection(
-    key: "system" | "workspace",
-    rows: LoopTemplateSummary[],
-  ) {
+  function renderSection(key: SectionKey, rows: LoopTemplateSummary[]) {
+    const headingId = `loop-template-section-${key}-heading`;
     return (
       <section
         data-testid={`loop-template-section-${key}`}
-        className="space-y-3"
+        aria-labelledby={headingId}
+        className="grid"
       >
-        <h2 className="text-sm font-semibold">
-          {t(`loopTemplates.library.sections.${key}`)}
-        </h2>
+        <SectionHeading
+          id={headingId}
+          title={t(`loopTemplates.library.sections.${key}`)}
+          count={rows.length}
+        />
         {rows.length === 0 ? (
-          <div data-testid={`loop-template-empty-${key}`}>
-            <EmptyState
-              icon={Repeat}
-              title={t(`loopTemplates.library.empty.${key}.title`)}
-              description={t(`loopTemplates.library.empty.${key}.description`)}
-            />
+          <div
+            data-testid={`loop-template-empty-${key}`}
+            className="grid max-w-[60ch] gap-[2px] py-[14px] text-body"
+          >
+            <p className="font-semibold text-foreground">
+              {t(`loopTemplates.library.empty.${key}.title`)}
+            </p>
+            <p className="text-ink-2">
+              {t(`loopTemplates.library.empty.${key}.description`)}
+            </p>
           </div>
         ) : (
-          <div
-            data-testid={`loop-template-grid-${key}`}
-            className="grid grid-cols-1 gap-3 md:grid-cols-2"
+          <RowList
+            data-testid={`loop-template-list-${key}`}
+            aria-labelledby={headingId}
           >
             {rows.map((template) => (
-              <TemplateSummaryCard
+              <TemplateRow
                 key={template.id}
+                slug={slug}
                 template={template}
                 isAdmin={isAdmin}
-                onOpen={() => openTemplate(template.id)}
                 onDuplicate={() => setDuplicating(template)}
                 onArchive={() => setArchiving(template)}
               />
             ))}
-          </div>
+          </RowList>
         )}
       </section>
     );
   }
 
+  function renderBody() {
+    if (isLoading) return <LibraryLoading />;
+    if (isError && !data) {
+      return (
+        <div role="alert">
+          <EmptyState
+            className="py-[16px]"
+            title={t("loopTemplates.library.loadFailedTitle")}
+            description={t("loopTemplates.library.loadFailedHint")}
+            action={
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+              >
+                {t("loopTemplates.library.retry")}
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+    if (searchMatchedNothing) {
+      return (
+        <div data-testid="loop-template-no-match">
+          <EmptyState
+            className="py-[16px]"
+            title={t("loopTemplates.library.noMatch", { query: debouncedSearch })}
+            description={t("loopTemplates.library.noMatchHint")}
+            action={
+              <Button type="button" variant="outline" onClick={() => setSearch("")}>
+                {t("loopTemplates.library.clearSearch")}
+              </Button>
+            }
+          />
+        </div>
+      );
+    }
+    return (
+      <>
+        {renderSection("system", system)}
+        {renderSection("workspace", mine)}
+      </>
+    );
+  }
+
   return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[12rem] flex-1">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+    <div className="flex flex-col gap-[28px] pb-[24px]">
+      <div className="flex flex-wrap items-center gap-[8px]">
+        <div className="relative min-w-[12rem] max-w-[26rem] flex-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-[10px] top-1/2 size-[16px] -translate-y-1/2 text-muted-foreground"
+          />
           <Input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("loopTemplates.library.searchPlaceholder")}
             aria-label={t("loopTemplates.library.searchPlaceholder")}
             data-testid="loop-template-search"
-            className="pl-8"
+            className="pl-[34px]"
           />
         </div>
 
+        {/* Named "Sort by"; the Select primitive adds the order it shows after it. */}
+        <span id={sortLabelId} className="sr-only">
+          {t("loopTemplates.library.sortBy")}
+        </span>
         <Select
           value={sort}
           onValueChange={(value) => setSort(value as LoopTemplateSort)}
         >
           <SelectTrigger
             data-testid="loop-template-sort"
-            aria-label={t("loopTemplates.library.sortLabel")}
-            className="w-[11rem]"
+            aria-labelledby={sortLabelId}
+            className="w-[12rem]"
           >
             <SelectValue />
           </SelectTrigger>
@@ -285,8 +391,9 @@ export function LoopTemplateLibrary() {
             onClick={handleCreate}
             disabled={create.isPending}
             data-testid="loop-template-new"
+            className="sm:ml-auto"
           >
-            <Plus className="mr-1.5 h-4 w-4" />
+            <Plus aria-hidden="true" />
             {t("loopTemplates.library.newTemplate")}
           </Button>
         )}
@@ -296,7 +403,7 @@ export function LoopTemplateLibrary() {
         <p
           role="alert"
           data-testid="loop-template-duplicate-error"
-          className="text-sm text-destructive"
+          className="text-body text-failure"
         >
           {resolveApiErrorMessage(duplicate.error, t, i18n, {
             fallbackKey: "loopTemplates.library.duplicateFailed",
@@ -304,18 +411,7 @@ export function LoopTemplateLibrary() {
         </p>
       )}
 
-      {isLoading ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {[0, 1, 2, 3].map((index) => (
-            <Skeleton key={index} className="h-28 w-full" />
-          ))}
-        </div>
-      ) : (
-        <>
-          {renderSection("system", system)}
-          {renderSection("workspace", mine)}
-        </>
-      )}
+      {renderBody()}
 
       <LoopTemplateDuplicateDialog
         open={duplicating !== null}

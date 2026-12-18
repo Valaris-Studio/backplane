@@ -31,4 +31,17 @@ describe("ApiKeyList accessibility", () => {
       screen.getByRole("button", { name: /delete api key/i }),
     ).toBeInTheDocument();
   });
+
+  // The prefix opens a help panel, so it is a button named by what it shows,
+  // led by words that say what that is (ruling 29.2, case 3; 29.3).
+  it("names the prefix's help by the words for it and the prefix shown", async () => {
+    server.use(http.get("/api/me/api-keys", () => HttpResponse.json(KEYS)));
+
+    renderWithProviders(<ApiKeyList />);
+
+    const prefixHelp = await screen.findByRole("button", {
+      name: "Key prefix val_abcd...",
+    });
+    expect(prefixHelp).toHaveAttribute("aria-haspopup", "dialog");
+  });
 });

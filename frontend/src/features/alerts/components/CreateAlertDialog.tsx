@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Dialog,
@@ -41,6 +41,8 @@ const OPERATORS = [
   { value: "eq", label: "=" },
 ] as const;
 
+const FIELD_LABEL_STYLE = "text-small font-semibold text-foreground";
+
 interface CreateAlertDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -55,6 +57,7 @@ export function CreateAlertDialog({
   boardId,
 }: CreateAlertDialogProps) {
   const { t } = useTranslation();
+  const fieldId = useId();
   const createAlert = useCreateAlert(slug, boardId);
   const [name, setName] = useState("");
   const [metric, setMetric] = useState("");
@@ -93,25 +96,27 @@ export function CreateAlertDialog({
           <DialogDescription>{t("alerts.createDescription")}</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-sm font-medium text-foreground">
+        <form onSubmit={handleSubmit} className="grid gap-[14px]">
+          <div className="grid gap-[6px]">
+            <label htmlFor={`${fieldId}-name`} className={FIELD_LABEL_STYLE}>
               {t("alerts.name")}
             </label>
             <Input
+              id={`${fieldId}-name`}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder={t("alerts.namePlaceholder")}
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-3">
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+          <div className="grid gap-[12px] sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="grid gap-[6px]">
+              <span id={`${fieldId}-metric`} className={FIELD_LABEL_STYLE}>
                 {t("alerts.metric")}
-              </label>
+              </span>
               <Select value={metric} onValueChange={setMetric}>
-                <SelectTrigger className="text-xs">
+                {/* Named by its label; the Select primitive adds the value it shows after it. */}
+                <SelectTrigger aria-labelledby={`${fieldId}-metric`}>
                   <SelectValue placeholder={t("alerts.selectMetric")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -124,12 +129,12 @@ export function CreateAlertDialog({
               </Select>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <div className="grid gap-[6px]">
+              <span id={`${fieldId}-operator`} className={FIELD_LABEL_STYLE}>
                 {t("alerts.operator")}
-              </label>
+              </span>
               <Select value={operator} onValueChange={setOperator}>
-                <SelectTrigger className="text-xs">
+                <SelectTrigger aria-labelledby={`${fieldId}-operator`} className="font-data">
                   <SelectValue placeholder={t("alerts.selectOperator")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -142,11 +147,13 @@ export function CreateAlertDialog({
               </Select>
             </div>
 
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-foreground">
+            <div className="grid gap-[6px]">
+              <label htmlFor={`${fieldId}-value`} className={FIELD_LABEL_STYLE}>
                 {t("alerts.value")}
               </label>
               <Input
+                id={`${fieldId}-value`}
+                className="font-data"
                 type="number"
                 step="any"
                 value={value}

@@ -83,7 +83,7 @@ VALARIS_API_KEY=$VALARIS_API_KEY ./backplane-runner \
 
       <h2 id="rotate">Rotate and re-download together</h2>
       <p>
-        Rotate API Key from the runner detail when a key is lost or exposed.
+        Rotate API key from the runner detail when a key is lost or exposed.
         Copy the new value once, re-download the updated bundle, update every
         host that used the old key, and restart those processes with the new
         key. Test the new key before removing your secure recovery notes.

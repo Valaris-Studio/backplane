@@ -290,7 +290,7 @@ for (const locale of ["en", "es", "pt-BR"] as const) {
         const related = page.getByRole("link", { name: originalNoteTitle, exact: true });
         await expect(related).toHaveAttribute("href", noteHref);
         await related.click();
-        await expect(page.getByRole("dialog", { name: catalogs[locale].notes.editTitle, exact: true })).toBeVisible();
+        await expect(page.getByRole("dialog", { name: `${catalogs[locale].notes.reading.sheetLabel} ${originalNoteTitle}`, exact: true })).toBeVisible();
         await page.goBack();
         await expect(page.getByRole("heading", { name: session.title!, exact: true })).toBeVisible();
         await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });

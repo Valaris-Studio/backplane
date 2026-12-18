@@ -106,6 +106,10 @@ function mount(): Fixture {
     json("/api/workspaces/acme/metrics/agents", { agents: [] }),
     json("/api/workspaces/acme/executions", []),
     json("/api/me/api-keys", []),
+    // The panel's status sentence and "To answer" list read these; nothing here waits on anyone.
+    json("/api/workspaces/acme/git-connections", []),
+    json("/api/workspaces/acme/approvals", []),
+    json("/api/me/resolution-center", { checked_at: "2026-01-01T00:00:00Z" }),
     http.get("/api/me/sessions", ({ request }) => {
       const url = new URL(request.url), params = url.searchParams;
       const limit = Number(params.get("limit"));

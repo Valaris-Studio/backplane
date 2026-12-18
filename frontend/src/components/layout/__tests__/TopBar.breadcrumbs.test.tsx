@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, afterEach } from "vitest";
+import { Route, Routes } from "react-router-dom";
 import { renderWithProviders, screen } from "@/test/test-utils";
 import i18n from "@/i18n/config";
 
@@ -59,16 +60,21 @@ describe("TopBar breadcrumbs — known route segments are localized", () => {
     ).toBeInTheDocument();
   });
 
-  it("does not translate opaque id segments, only the known ones around them", async () => {
+  it("never shows an opaque id: an execution is named by its kind, and the segment with no page is skipped", async () => {
     await i18n.changeLanguage("es");
-    renderAt("/acme/runner/executions/7f3c1a90-0000-4000-8000-000000000001");
+    renderWithProviders(
+      <Routes>
+        <Route
+          path="/:slug/runner/executions/:executionId"
+          element={<TopBar isMobile={false} sidebarCollapsed={false} onToggleSidebar={() => {}} />}
+        />
+      </Routes>,
+      { routerProps: { initialEntries: ["/acme/runner/executions/7f3c1a90-0000-4000-8000-000000000001"] } },
+    );
 
-    // "executions" is deliberately absent from the map (no nav/tab vocabulary
-    // covers it), so it stays humanized path text alongside the raw id.
     expect(screen.getByRole("link", { name: "Runners" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "executions" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("link", { name: /7f3c1a90/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ejecución" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: /executions|ejecuciones/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/7f3c1a90/)).not.toBeInTheDocument();
   });
 });

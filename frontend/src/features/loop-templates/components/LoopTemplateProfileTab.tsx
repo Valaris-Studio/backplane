@@ -4,12 +4,10 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Pill } from "@/components/ui/pill";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
-import { Stat } from "@/components/ui/stat";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { Figure, Prose } from "@/components/signal";
+import { TemplateWhen } from "./TemplateWhen";
 import { useLoopTemplateProfile } from "../hooks/useLoopTemplateDetail";
 import { LoopTemplateProfileHeader } from "./LoopTemplateProfileHeader";
 import {
@@ -26,8 +24,12 @@ import type {
 // use me, what I need, my knobs, how I end/learn, and how I have DONE.
 //
 // Everything on this page is RELAYED from the endpoint. The frontend owns
-// layout and section LABELS only — no prose lives here, so a template that
+// layout and section LABELS only (no prose lives here), so a template that
 // rewrites its own profile needs no UI change.
+//
+// The written profile reads on the paper; the computed facts sit in its margin.
+// The layout answers to its container, not the viewport, because the board's
+// profile sheet mounts this same body in a narrow column.
 
 // Prose sections in the order the spec tells the story. `kind` decides the
 // renderer; there is no per-section component, so adding a section to the
@@ -45,135 +47,188 @@ const PROSE_SECTIONS: {
   { key: "how_i_learn", kind: "text" },
 ];
 
-function Section({
+const MACHINE_KEY = "font-data text-figure text-foreground";
+
+interface WrittenSection {
+  key: keyof LoopTemplateProfile;
+  kind: "text" | "list";
+  steps: string[];
+  text: string;
+}
+
+function writtenSections(profile: LoopTemplateProfile): WrittenSection[] {
+  return PROSE_SECTIONS.flatMap(({ key, kind }): WrittenSection[] => {
+    const value = profile[key];
+    // An unwritten section is HIDDEN, not rendered as a blank heading, and an
+    // empty array counts as unwritten, not as an empty list.
+    if (kind === "list") {
+      const steps = Array.isArray(value) ? value.map(String) : [];
+      return steps.length > 0 ? [{ key, kind, steps, text: "" }] : [];
+    }
+    const text = typeof value === "string" ? value.trim() : "";
+    return text ? [{ key, kind, steps: [], text }] : [];
+  });
+}
+
+// Splitting on a capture group keeps the delimiters' contents at the odd
+// indexes, so every odd part was written between backticks.
+const INLINE_CODE = /`([^`\n]+)`/;
+
+function WithInlineCode({ text }: { text: string }) {
+  return (
+    <>
+      {text.split(INLINE_CODE).map((part, index) =>
+        index % 2 === 1 ? <code key={index}>{part}</code> : part,
+      )}
+    </>
+  );
+}
+
+function WrittenProfile({ profile }: { profile: LoopTemplateProfile }) {
+  const { t } = useTranslation();
+  const sections = writtenSections(profile);
+
+  if (sections.length === 0) {
+    return (
+      <p
+        data-testid="loop-template-profile-unwritten"
+        className="text-body text-ink-2"
+      >
+        {t("loopTemplates.profile.unwritten")}
+      </p>
+    );
+  }
+
+  return (
+    <div className="grid gap-y-[28px]">
+      {sections.map(({ key, kind, steps, text }) => (
+        <section
+          key={key}
+          data-testid={`loop-template-profile-section-${key}`}
+          aria-labelledby={`loop-template-profile-${key}`}
+        >
+          <h2
+            id={`loop-template-profile-${key}`}
+            className="mb-[8px] font-display text-[20px]/[26px] font-semibold tracking-[-0.005em] text-foreground"
+          >
+            {t(`loopTemplates.profile.sections.${key}`)}
+          </h2>
+          <Prose>
+            {kind === "list" ? (
+              <ol>
+                {steps.map((step) => (
+                  <li key={step}>
+                    <WithInlineCode text={step} />
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="whitespace-pre-line">
+                <WithInlineCode text={text} />
+              </p>
+            )}
+          </Prose>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function MarginGroup({
   testId,
   title,
-  className,
   children,
 }: {
   testId: string;
   title: string;
-  /** Grid placement only — a section that spans both columns passes it here. */
-  className?: string;
   children: ReactNode;
 }) {
   return (
-    <Card data-testid={testId} className={className}>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm">{title}</CardTitle>
-      </CardHeader>
-      <CardContent className="text-sm text-muted-foreground">
-        {children}
-      </CardContent>
-    </Card>
+    <section data-testid={testId} className="min-w-0">
+      <h2 className="mb-[8px] font-sans text-[12.5px]/[18px] font-bold text-ink-2">{title}</h2>
+      {children}
+    </section>
   );
 }
 
-function ProseSections({ profile }: { profile: LoopTemplateProfile }) {
-  const { t } = useTranslation();
+function FactRows({ children }: { children: ReactNode }) {
+  return <dl className="grid">{children}</dl>;
+}
 
+function FactRow({
+  testId,
+  term,
+  children,
+}: {
+  testId?: string;
+  term: ReactNode;
+  children: ReactNode;
+}) {
   return (
-    <>
-      {PROSE_SECTIONS.map(({ key, kind }) => {
-        const value = profile[key];
-        // An unwritten section is HIDDEN, not rendered as a blank heading —
-        // and an empty array counts as unwritten, not as an empty list.
-        if (kind === "list") {
-          const steps = Array.isArray(value) ? value : [];
-          if (steps.length === 0) return null;
-          return (
-            <Section
-              key={key}
-              testId={`loop-template-profile-section-${key}`}
-              title={t(`loopTemplates.profile.sections.${key}`)}
-            >
-              <ol className="list-decimal space-y-1 pl-4">
-                {steps.map((step) => (
-                  <li key={step}>{step}</li>
-                ))}
-              </ol>
-            </Section>
-          );
-        }
-
-        const text = typeof value === "string" ? value.trim() : "";
-        if (!text) return null;
-        return (
-          <Section
-            key={key}
-            testId={`loop-template-profile-section-${key}`}
-            title={t(`loopTemplates.profile.sections.${key}`)}
-          >
-            <p className="whitespace-pre-line">{text}</p>
-          </Section>
-        );
-      })}
-    </>
+    <div
+      data-testid={testId}
+      className="flex min-h-[30px] items-baseline justify-between gap-[12px] border-b border-border py-[5px] text-small"
+    >
+      <dt className="min-w-0 text-ink-2">{term}</dt>
+      <dd className="shrink-0 text-right">{children}</dd>
+    </div>
   );
 }
 
 function TrackRecord({ profile }: { profile: LoopTemplateProfileRead }) {
   const { t } = useTranslation();
   const record = profile.track_record;
+  const title = t("loopTemplates.profile.sections.track_record");
 
   // "Has it ever run?" is ITERATIONS, not boards_using: a board can be bound
   // to a template that has never executed a single iteration.
   if (record.iterations === 0) {
     return (
-      <Section
-        testId="loop-template-track-record-empty"
-        className="md:col-span-2"
-        title={t("loopTemplates.profile.sections.track_record")}
-      >
-        <p>{t("loopTemplates.profile.trackRecord.empty")}</p>
-      </Section>
+      <MarginGroup testId="loop-template-track-record-empty" title={title}>
+        <p className="text-small text-ink-2">
+          {t("loopTemplates.profile.trackRecord.empty")}
+        </p>
+      </MarginGroup>
     );
   }
 
+  const outcomes = Object.entries(record.outcomes).filter(([, count]) => count > 0);
+
   return (
-    <Section
-      testId="loop-template-track-record"
-      className="md:col-span-2"
-      title={t("loopTemplates.profile.sections.track_record")}
-    >
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <Stat
-          label={t("loopTemplates.profile.trackRecord.iterations")}
-          value={record.iterations}
-        />
-        <Stat
-          label={t("loopTemplates.profile.trackRecord.boardsUsing")}
-          value={profile.boards_using}
-        />
-        <Stat
-          label={t("loopTemplates.profile.trackRecord.spend")}
-          value={record.spent_usd}
-        />
-        <Stat
-          label={t("loopTemplates.profile.trackRecord.selfTerminations")}
-          value={record.self_terminations}
-        />
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {Object.entries(record.outcomes)
-          .filter(([, count]) => count > 0)
-          .map(([outcome, count]) => (
-            <Pill key={outcome} tint="muted">
-              {t(`loopTemplates.profile.outcomes.${outcome}`, {
-                defaultValue: outcome,
-              })}
-              : {count}
-            </Pill>
-          ))}
-      </div>
+    <MarginGroup testId="loop-template-track-record" title={title}>
+      <FactRows>
+        <FactRow term={t("loopTemplates.profile.trackRecord.iterations")}>
+          <Figure className={MACHINE_KEY}>{record.iterations}</Figure>
+        </FactRow>
+        <FactRow term={t("loopTemplates.profile.trackRecord.boardsUsing")}>
+          <Figure className={MACHINE_KEY}>{profile.boards_using}</Figure>
+        </FactRow>
+        <FactRow term={t("loopTemplates.profile.trackRecord.spend")}>
+          <Figure className={MACHINE_KEY}>{record.spent_usd}</Figure>
+        </FactRow>
+        <FactRow term={t("loopTemplates.profile.trackRecord.selfTerminations")}>
+          <Figure className={MACHINE_KEY}>{record.self_terminations}</Figure>
+        </FactRow>
+        {outcomes.map(([outcome, count]) => (
+          <FactRow
+            key={outcome}
+            term={t(`loopTemplates.profile.outcomes.${outcome}`, {
+              defaultValue: outcome,
+            })}
+          >
+            <Figure className={MACHINE_KEY}>{count}</Figure>
+          </FactRow>
+        ))}
+      </FactRows>
       {record.last_used_at && (
-        <p className="mt-3 text-xs">
-          {t("loopTemplates.profile.trackRecord.lastUsed", {
-            when: formatDate(record.last_used_at),
-          })}
+        <p className="mt-[8px] text-small text-ink-2">
+          <TemplateWhen
+            at={record.last_used_at}
+            phrase={(when) => t("loopTemplates.profile.trackRecord.lastUsed", { when })}
+          />
         </p>
       )}
-    </Section>
+    </MarginGroup>
   );
 }
 
@@ -183,29 +238,28 @@ function Rails({ rails }: { rails: Record<string, unknown> }) {
   if (entries.length === 0) return null;
 
   return (
-    <Section
+    <MarginGroup
       testId="loop-template-rails"
       title={t("loopTemplates.profile.sections.rails")}
     >
-      <dl className="divide-y divide-border/60">
+      <FactRows>
         {entries.map(([rail, value]) => (
-          <div
+          <FactRow
             key={rail}
-            data-testid={`loop-template-rail-${rail}`}
-            className="flex items-center justify-between gap-3 py-2"
+            testId={`loop-template-rail-${rail}`}
+            term={
+              <RichTooltip i18nKey={`loopTemplates.rails.${rail}`} side="right">
+                <span className="cursor-help font-data text-figure text-foreground underline decoration-control decoration-dotted underline-offset-4">
+                  {rail}
+                </span>
+              </RichTooltip>
+            }
           >
-            {/* The tooltip PANEL content lands in p3-09; the trigger and the
-                key are this card's contract. */}
-            <RichTooltip i18nKey={`loopTemplates.rails.${rail}`} side="right">
-              <dt className="cursor-help font-mono text-xs text-foreground underline decoration-dotted underline-offset-4">
-                {rail}
-              </dt>
-            </RichTooltip>
-            <dd className="font-mono text-xs tabular-nums">{String(value)}</dd>
-          </div>
+            <Figure className={MACHINE_KEY}>{String(value)}</Figure>
+          </FactRow>
         ))}
-      </dl>
-    </Section>
+      </FactRows>
+    </MarginGroup>
   );
 }
 
@@ -215,34 +269,36 @@ function Tools({ tools }: { tools: string[] }) {
   const grouped = groupTools(tools);
 
   return (
-    <Section
+    <MarginGroup
       testId="loop-template-tools"
       title={t("loopTemplates.profile.sections.tools")}
     >
-      <div className="space-y-3">
+      <div className="grid gap-y-[10px]">
         {TOOL_GROUP_ORDER.filter((group) => grouped[group].length > 0).map(
           (group: ToolGroup) => (
             <div key={group} data-testid={`loop-template-tool-group-${group}`}>
-              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-foreground">
+              <p className="text-small font-semibold text-foreground">
                 {t(`loopTemplates.profile.toolGroups.${group}`)}
               </p>
-              <div className="flex flex-wrap gap-1.5">
+              <ul role="list" className="mt-[2px] flex flex-wrap gap-x-[12px] gap-y-[2px]">
                 {grouped[group].map((tool) => (
-                  <Pill
-                    key={tool}
-                    tint={group === "offSwitch" ? "warning" : "muted"}
-                    className="font-mono normal-case tracking-normal"
-                  >
+                  <li key={tool} className={MACHINE_KEY}>
                     {tool}
-                  </Pill>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           ),
         )}
       </div>
-    </Section>
+    </MarginGroup>
   );
+}
+
+function contractValueText(value: unknown): string {
+  if (Array.isArray(value)) return value.map(contractValueText).join(", ");
+  if (value !== null && typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
 
 function SetupContract({ contract }: { contract: Record<string, unknown> }) {
@@ -251,21 +307,31 @@ function SetupContract({ contract }: { contract: Record<string, unknown> }) {
   if (entries.length === 0) return null;
 
   return (
-    <Section
+    <MarginGroup
       testId="loop-template-setup-contract"
       title={t("loopTemplates.profile.sections.setup_contract")}
     >
-      <dl className="space-y-2">
-        {entries.map(([requirement, value]) => (
-          <div key={requirement} className="flex flex-wrap gap-2 text-xs">
-            <dt className="font-mono text-foreground">{requirement}</dt>
-            <dd className="font-mono">
-              {Array.isArray(value) ? value.join(", ") : String(value)}
-            </dd>
-          </div>
-        ))}
+      <dl className="grid gap-y-[6px]">
+        {entries.map(([requirement, value]) => {
+          const shown = contractValueText(value);
+          return (
+            <div key={requirement} className="grid">
+              <dt className={MACHINE_KEY}>{requirement}</dt>
+              {/* A requirement reads as a machine value; a note someone wrote reads as text. */}
+              <dd
+                className={
+                  /\s/.test(shown) && !Array.isArray(value)
+                    ? "text-small text-ink-2"
+                    : "font-data text-figure text-ink-2"
+                }
+              >
+                {shown}
+              </dd>
+            </div>
+          );
+        })}
       </dl>
-    </Section>
+    </MarginGroup>
   );
 }
 
@@ -284,18 +350,19 @@ export function LoopTemplateProfileTab({
 
   if (isLoading || !profile) {
     return (
-      <div className="space-y-3" data-testid="loop-template-profile-loading">
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-24 w-full" />
-        ))}
-      </div>
+      <SkeletonRegion className="grid gap-[12px]">
+        <div data-testid="loop-template-profile-loading" className="grid gap-[12px]">
+          <Skeleton className="h-[40px] w-[20rem] max-w-full" />
+          <Skeleton className="h-[220px] w-full max-w-[700px]" />
+        </div>
+      </SkeletonRegion>
     );
   }
 
   const stored = profile.profile ?? {};
 
   return (
-    <div className="space-y-3">
+    <div className="@container grid gap-y-[20px]">
       {/* Identity comes from the DRAFT (editable, live); every section below
           is RELAYED from the profile endpoint, which computes rails, tools,
           the setup contract and the track record the draft never carries. */}
@@ -305,38 +372,42 @@ export function LoopTemplateProfileTab({
         tags={stored.tags ?? []}
       />
 
-      {/* A profile PAGE, not a stack: the sections pair up from md: onward so
-          the story reads in two columns instead of one long scroll. Sections
-          that own a full row opt in with `md:col-span-2`. */}
       <div
         data-testid="loop-template-profile-sections"
-        className="grid grid-cols-1 items-start gap-3 md:grid-cols-2"
+        className="grid items-start gap-x-[56px] gap-y-[32px] @min-[56rem]:grid-cols-[minmax(0,700px)_minmax(0,280px)]"
       >
-        <ProseSections profile={stored} />
-        <Rails rails={profile.rails_defaults} />
-        <Tools tools={profile.tools} />
-        <SetupContract contract={profile.setup_contract} />
+        <article className="min-w-0 rounded-[var(--radius-cap)] bg-paper px-[20px] pt-[28px] pb-[32px] text-foreground shadow-[0_1px_0_var(--color-paper-rule)] @min-[34rem]:px-[40px] @min-[34rem]:pt-[36px] @min-[34rem]:pb-[40px]">
+          <WrittenProfile profile={stored} />
+        </article>
 
-        {profile.slots.length > 0 && (
-          <Section
-            testId="loop-template-slots"
-            title={t("loopTemplates.profile.sections.slots")}
-          >
-            <p data-testid="loop-template-slot-count">
-              {t("loopTemplates.profile.slotCount", {
-                count: profile.slots.length,
-              })}{" "}
-              <Link
-                className="underline underline-offset-4"
-                to={`/${slug}/runner/loops/${templateRef}/slots`}
-              >
-                {t("loopTemplates.profile.viewSlots")}
-              </Link>
-            </p>
-          </Section>
-        )}
+        <aside
+          aria-label={t("loopTemplates.profile.factsLabel")}
+          className="grid min-w-0 content-start gap-y-[28px] @min-[56rem]:pt-[8px]"
+        >
+          <TrackRecord profile={profile} />
+          <Rails rails={profile.rails_defaults} />
+          <Tools tools={profile.tools} />
+          <SetupContract contract={profile.setup_contract} />
 
-        <TrackRecord profile={profile} />
+          {profile.slots.length > 0 && (
+            <MarginGroup
+              testId="loop-template-slots"
+              title={t("loopTemplates.profile.sections.slots")}
+            >
+              <p data-testid="loop-template-slot-count" className="text-small text-ink-2">
+                {t("loopTemplates.profile.slotCount", {
+                  count: profile.slots.length,
+                })}{" "}
+                <Link
+                  className="rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  to={`/${slug}/runner/loops/${templateRef}/slots`}
+                >
+                  {t("loopTemplates.profile.viewSlots")}
+                </Link>
+              </p>
+            </MarginGroup>
+          )}
+        </aside>
       </div>
     </div>
   );

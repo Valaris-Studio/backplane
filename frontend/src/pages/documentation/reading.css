@@ -1,0 +1,170 @@
+/* Copyright (c) 2026 Valaris Studio
+   SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The reading voice for documentation sections: prose in the prose face at a
+   reading measure, headings in the display voice, code in the mono stack,
+   tables on rules.
+
+   These are defaults, not overrides. They live in the components layer, which
+   every Tailwind utility outranks whatever its specificity, so a class a
+   section or a documentation component sets on an element always wins. The
+   interactive explorer marks its root with data-doc-ui and keeps its own type. */
+
+@layer components {
+  .doc-reading {
+    font-family: var(--font-prose);
+    font-size: var(--text-prose);
+    line-height: var(--text-prose--line-height);
+    font-optical-sizing: auto;
+    color: var(--color-foreground);
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  .doc-reading > :first-child {
+    margin-top: 0;
+  }
+
+  .doc-reading > :where(p) {
+    max-width: 68ch;
+    margin: 0 0 16px;
+  }
+
+  .doc-reading > :where(h2, h3, h4) {
+    font-family: var(--font-display);
+    font-weight: 600;
+    color: var(--color-foreground);
+    text-wrap: balance;
+    scroll-margin-top: calc(var(--topbar-height) + 24px);
+  }
+
+  .doc-reading > :where(h2) {
+    margin: 40px 0 10px;
+    font-size: 20px;
+    line-height: 26px;
+    letter-spacing: -0.005em;
+  }
+
+  .doc-reading > :where(h3) {
+    margin: 28px 0 8px;
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  .doc-reading > :where(h4) {
+    margin: 22px 0 6px;
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .doc-reading > :where(ul, ol) {
+    max-width: 68ch;
+    margin: 0 0 16px;
+    padding-left: 1.4em;
+  }
+
+  .doc-reading > :where(ul) {
+    list-style: disc;
+  }
+
+  .doc-reading > :where(ol) {
+    list-style: decimal;
+  }
+
+  .doc-reading :where(li):not([data-doc-ui] *) {
+    margin-bottom: 6px;
+  }
+
+  .doc-reading :where(li > p):not([data-doc-ui] *) {
+    margin-bottom: 4px;
+  }
+
+  .doc-reading :where(li):not([data-doc-ui] *)::marker {
+    color: var(--color-muted-foreground);
+  }
+
+  .doc-reading :where(strong, b):not([data-doc-ui] *) {
+    font-weight: 600;
+  }
+
+  .doc-reading :where(a):not([data-doc-ui] *) {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--color-control);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+    transition: text-decoration-color 150ms var(--ease-out-expo);
+  }
+
+  .doc-reading :where(a:hover):not([data-doc-ui] *) {
+    text-decoration-color: currentColor;
+  }
+
+  /* Inline code: tinted from the ink so it reads on the paper in both themes. */
+  .doc-reading :where(code):not([data-doc-ui] *) {
+    padding: 0.12em 0.35em;
+    border-radius: var(--radius-cap);
+    background-color: color-mix(in oklab, var(--color-foreground) 7%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+  }
+
+  .doc-reading :where(pre code):not([data-doc-ui] *) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  /* Tables are data, not prose: the UI face, fine row rules, the control
+     boundary under the header row, no cell boxes. */
+  .doc-reading :where(table):not([data-doc-ui] *) {
+    width: 100%;
+    margin: 10px 0 18px;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    font-weight: 500;
+  }
+
+  .doc-reading :where(th, td):not([data-doc-ui] *) {
+    padding: 10px 12px 10px 0;
+    border-bottom: 1px solid var(--color-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .doc-reading :where(th):not([data-doc-ui] *) {
+    padding-top: 0;
+    padding-bottom: 8px;
+    border-bottom-color: var(--color-control);
+    color: var(--color-ink-2);
+    font-size: var(--text-fine);
+    line-height: var(--text-fine--line-height);
+    font-weight: 600;
+  }
+
+  /* A long unbroken value (a URL, a default) would otherwise set its column's
+     minimum width and push the descriptions out of the scroller. `anywhere`
+     (unlike break-word) lowers that minimum. The first column holds the names
+     a reader scans for, so they stay whole. */
+  .doc-reading :where(td code):not([data-doc-ui] *) {
+    font-size: 0.86em;
+    overflow-wrap: anywhere;
+  }
+
+  .doc-reading :where(td:first-child code):not([data-doc-ui] *) {
+    overflow-wrap: normal;
+  }
+
+  .doc-reading > :where(hr) {
+    margin: 28px 0;
+    border: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .doc-reading :where(img):not([data-doc-ui] *) {
+    max-width: 100%;
+    height: auto;
+  }
+}

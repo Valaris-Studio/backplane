@@ -93,6 +93,7 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "OAuth",
   "Slack", // webhook destination products
   "Teams",
+  "WhatsApp", // contact channel product
   "Kanban",
   "Codex CLI", // third-party agent names in the remote MCP wizard
   "Claude Code",
@@ -130,6 +131,8 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "{{count}} prompt", // "Prompt" is kept in English above
   "{{count}} prompts",
   "Companion {{version}}", // product name plus a version number
+  "Runner {{runner}}: {{state}}, {{roles}}", // "Runner" kept above; the rest are placeholders
+  "Runners (experimental).", // "Runners" kept above; "experimental" is spelled the same in Spanish
 
   // Cognates — the Spanish word is spelled identically.
   "Alias",
@@ -142,6 +145,7 @@ const IDENTICAL_BY_DESIGN_VALUES = new Set([
   "Personal",
   "Plan",
   "Roles",
+  "{{count}} roles", // plural of "Roles" above, the same word in Spanish
   "v{{version}} · {{count}} roles",
   "Sensor",
   "Terminal",

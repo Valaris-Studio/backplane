@@ -1,35 +1,13 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
-import {
-  Activity,
-  AlertCircle,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  Clock,
-  DollarSign,
-  ExternalLink,
-  Loader2,
-  PauseCircle,
-  RefreshCw,
-  SquareStack,
-  XCircle,
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Link, useSearchParams } from "react-router-dom";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { cn } from "@/lib/utils";
-import { formatDuration, formatNumber, formatUsd } from "@/lib/format";
-import { formatAbsolute } from "@/lib/date-format";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { formatDuration, formatExactDateTime, formatUsd, formatWhen } from "@/lib/format";
 import {
   Select,
   SelectContent,
@@ -38,33 +16,49 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/layout/EmptyState";
+import { Figure, Row, RowList, SectionHeading, StatusLabel, type LampKind } from "@/components/signal";
 import { EntityLink } from "@/components/shared/EntityLink";
 import { CardRefs } from "./ExecutionInsights";
 import { useExecutions } from "../hooks/useAgentMetrics";
 import { usePipelineConfig } from "../hooks/usePipelineConfig";
-import { useRunnerBasePath } from "../hooks/useRunnerBasePath";
 import type { AgentMetric, ExecutionSummary } from "../api/agents";
 
 interface ExecutionTimelineProps {
   slug: string;
   agents: AgentMetric[];
   defaultAgentId?: string;
+  /** One level under the title of the page this timeline sits on. */
+  headingLevel?: "h2" | "h3";
 }
 
-const STATUS_CONFIG = {
-  completed: { icon: CheckCircle2, variant: "success" as const, color: "text-[color:var(--color-success-foreground)]" },
-  failed: { icon: XCircle, variant: "destructive" as const, color: "text-destructive" },
-  running: { icon: Loader2, variant: "info" as const, color: "text-[color:var(--color-info-foreground)]" },
-  started: { icon: Clock, variant: "default" as const, color: "text-primary" },
-  aborted: { icon: AlertCircle, variant: "warning" as const, color: "text-[color:var(--color-warning-foreground)]" },
-  skipped: { icon: PauseCircle, variant: "warning" as const, color: "text-[color:var(--color-warning-foreground)]" },
-} as const;
+// Only what is running (live) and what failed take a state color; aborted and skipped
+// executions never finished their work, which reads as an incomplete ring.
+const STATUS_LAMP: Record<ExecutionSummary["status"], LampKind> = {
+  completed: "done",
+  failed: "failure",
+  running: "live",
+  started: "live",
+  aborted: "idle",
+  skipped: "idle",
+};
 
+// `inflight` is the backend's virtual started-or-running status: the same set the console's
+// "in progress" figure counts, so its status sentence can link straight to this list. It is a
+// filter, not a status the API returns, so its label lives outside `agents.executionStatus`.
+const STATUS_FILTERS = ["inflight", "completed", "failed", "running", "started", "aborted"] as const;
+type StatusFilter = (typeof STATUS_FILTERS)[number];
 
-function formatCost(usd: number): string {
-  return formatUsd(usd);
+function isStatusFilter(value: string | null): value is StatusFilter {
+  return value !== null && (STATUS_FILTERS as readonly string[]).includes(value);
 }
+
+function statusFilterLabelKey(status: StatusFilter) {
+  return status === "inflight" ? "agents.executionFilter.inflight" : `agents.executionStatus.${status}`;
+}
+
+// Secondary controls sit above the row's stretched link so they stay their own targets.
+const ABOVE_ROW_LINK = "relative z-10";
+const DETAIL_CAPTION_CLASSES = "mb-1 text-xs font-semibold text-ink-2";
 
 function agentNameById(agents: AgentMetric[], agentId: string): string {
   return agents.find((a) => a.agent_id === agentId)?.name ?? agentId.slice(0, 8);
@@ -83,184 +77,178 @@ function hasExpandableContent(execution: ExecutionSummary): boolean {
 function ExecutionRow({
   execution,
   agents,
-  roleColors,
   slug,
 }: {
   execution: ExecutionSummary;
   agents: AgentMetric[];
-  roleColors: Record<string, string>;
   slug: string;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { executionDetail } = useRunnerBasePath();
   const [expanded, setExpanded] = useState(false);
-  const config = STATUS_CONFIG[execution.status];
-  const StatusIcon = config.icon;
+  const detailsId = useId();
   const expandable = hasExpandableContent(execution);
+  const detailPath = `/${slug}/runner/executions/${execution.id}`;
 
   return (
-    <div className="rounded-[min(var(--radius-cap),calc(var(--radius-lg)-0.15rem))] border border-border/50 bg-[color:var(--color-surface-1)]/60 transition-colors duration-150 hover:border-border/80 hover:bg-muted/30">
-      <button
-        type="button"
-        className="flex w-full items-start gap-3 px-4 py-3 text-left"
-        onClick={() => expandable && setExpanded(!expanded)}
-        aria-expanded={expandable ? expanded : undefined}
-        aria-label={expandable ? t(expanded ? "agents.collapseDetails" : "agents.expandDetails") : undefined}
-      >
-        <div className={`mt-0.5 flex-shrink-0 ${config.color}`}>
-          <StatusIcon className={`h-4 w-4 ${execution.status === "running" ? "animate-spin" : ""}`} />
-        </div>
-
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium text-foreground">
-              {execution.action}
-            </span>
+    <Row className="relative">
+      <div className="grid gap-1 py-2.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <Link
+            to={detailPath}
+            className="text-row font-semibold text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring"
+          >
+            {execution.action}
+          </Link>
+          <span className={ABOVE_ROW_LINK}>
             <RichTooltip i18nKey="execution.status" side="top">
-              <Badge variant={config.variant}>
+              <StatusLabel kind={STATUS_LAMP[execution.status]} className="text-small">
                 {t(`agents.executionStatus.${execution.status}`)}
-              </Badge>
+              </StatusLabel>
             </RichTooltip>
-            {execution.role && (
+          </span>
+          {execution.role && (
+            <span className={ABOVE_ROW_LINK}>
               <RichTooltip i18nKey="execution.role" side="top">
-                <Badge
-                  variant="outline"
-                  className={cn("text-[0.6rem]", roleColors[execution.role])}
-                >
+                <span className="font-data text-xs text-ink-2">
                   {t(`teams.roles.${execution.role}`, { defaultValue: execution.role })}
-                </Badge>
+                </span>
               </RichTooltip>
-            )}
-            {execution.parent_execution_id && (
+            </span>
+          )}
+          {execution.parent_execution_id && (
+            <span className={`${ABOVE_ROW_LINK} flex items-center gap-1 text-xs text-ink-2`}>
+              <RefreshCw className="h-3 w-3" aria-hidden />
+              {t("agents.retryOf")}{" "}
+              {/* The link is the tip's trigger, so the chip stays one tab stop. */}
               <RichTooltip i18nKey="execution.parentExecution" side="top">
-                <span className="flex items-center gap-1 text-[0.65rem] text-muted-foreground/80">
-                  <RefreshCw className="h-3 w-3" />
-                  {t("agents.retryOf")}{" "}
-                  <EntityLink
-                    type="execution"
-                    id={execution.parent_execution_id}
-                    slug={slug}
-                    className="text-primary hover:underline"
-                  >
-                    {execution.parent_execution_id.slice(0, 8)}
-                  </EntityLink>
-                </span>
-              </RichTooltip>
-            )}
-            {execution.ship_warnings?.length ? (
-              <RichTooltip i18nKey="execution.shipWarnings" side="top">
-                <Badge
-                  variant="outline"
-                  className="gap-1 border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                <EntityLink
+                  type="execution"
+                  id={execution.parent_execution_id}
+                  slug={slug}
+                  className="font-data text-foreground underline decoration-control underline-offset-4 hover:decoration-foreground"
                 >
-                  <AlertTriangle className="h-3 w-3" />
+                  {execution.parent_execution_id.slice(0, 8)}
+                </EntityLink>
+              </RichTooltip>
+            </span>
+          )}
+          {execution.ship_warnings?.length ? (
+            <span className={ABOVE_ROW_LINK}>
+              <RichTooltip i18nKey="execution.shipWarnings" side="top">
+                <StatusLabel kind="waiting" className="text-small">
                   {t("agents.shipWarningsCount", { count: execution.ship_warnings.length })}
-                </Badge>
+                </StatusLabel>
               </RichTooltip>
-            ) : null}
+            </span>
+          ) : null}
+          <span className="ml-auto flex items-center gap-2">
             {execution.cost_usd != null && (
-              <span className="ml-auto flex items-center gap-1 text-[0.65rem] text-muted-foreground/80">
-                <DollarSign className="h-3 w-3" />
-                {formatCost(execution.cost_usd)}
-              </span>
+              <Figure className="text-figure text-ink-2">{formatUsd(execution.cost_usd)}</Figure>
             )}
-          </div>
-
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {agentNameById(agents, execution.agent_id)}
-            {" \u2014 "}
-            {execution.input_summary}
-          </p>
-
-          <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[0.65rem] text-muted-foreground/80">
-            <span>{formatAbsolute(execution.started_at)}</span>
-            {execution.duration_seconds != null && (
-              <span>{formatDuration(execution.duration_seconds)}</span>
+            {expandable && (
+              <button
+                type="button"
+                className={`${ABOVE_ROW_LINK} inline-grid size-[44px] place-items-center rounded-sm text-ink-2 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:size-[32px]`}
+                onClick={() => setExpanded((value) => !value)}
+                aria-expanded={expanded}
+                aria-controls={detailsId}
+                aria-label={t(expanded ? "agents.hideExecutionDetails" : "agents.showExecutionDetails", {
+                  name: execution.action,
+                })}
+              >
+                <ChevronDown
+                  aria-hidden
+                  className={`h-4 w-4 transition-transform duration-200 ease-out ${expanded ? "" : "-rotate-90"}`}
+                />
+              </button>
             )}
-            {execution.tool_calls_count > 0 && (
-              <span>
-                {execution.tool_calls_count} {t("agents.toolCalls")}
-              </span>
-            )}
-            {execution.tokens_used != null && (
-              <span>
-                {formatNumber(execution.tokens_used)} {t("agents.tokens")}
-              </span>
-            )}
-            {execution.prompt_slug && (
-              <span data-testid="execution-prompt-slot">
-                {t("agents.executionPrompt")}:{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono">
-                  {execution.prompt_slug}
-                </code>
-              </span>
-            )}
-            {execution.provider && (
-              <span data-testid="execution-provider-slot">
-                {t("agents.executionProvider")}:{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono">
-                  {execution.provider}
-                </code>
-              </span>
-            )}
-            {execution.model && (
-              <span data-testid="execution-model-slot">
-                {t("agents.executionModel")}:{" "}
-                <code className="rounded bg-muted px-1 py-0.5 font-mono">
-                  {execution.model}
-                </code>
-              </span>
-            )}
-            {execution.cards_affected?.length ? (
-              <RichTooltip i18nKey="execution.cardsAffected" side="top">
-                <span className="flex items-center gap-1">
-                  <SquareStack className="h-3 w-3" />
-                  {execution.cards_affected.length}
-                </span>
-              </RichTooltip>
-            ) : null}
-          </div>
+          </span>
         </div>
 
-        {expandable && (
-          <ChevronDown
-            className={`mt-1 h-3.5 w-3.5 flex-shrink-0 text-muted-foreground transition-transform duration-200 ${expanded ? "" : "-rotate-90"}`}
-          />
-        )}
-      </button>
+        <p className="text-small text-ink-2">
+          <span className="font-medium text-foreground">{agentNameById(agents, execution.agent_id)}</span>
+          {execution.input_summary ? <>: {execution.input_summary}</> : null}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs text-ink-2">
+          <time
+            dateTime={execution.started_at}
+            title={formatExactDateTime(execution.started_at)}
+            className={`${ABOVE_ROW_LINK} tabular-nums`}
+          >
+            <span>{formatWhen(execution.started_at)}</span>
+            <span className="sr-only">{formatExactDateTime(execution.started_at)}</span>
+          </time>
+          {execution.duration_seconds != null && (
+            <Figure>{formatDuration(execution.duration_seconds)}</Figure>
+          )}
+          {execution.tool_calls_count > 0 && (
+            <span>
+              <Figure className="text-foreground">{execution.tool_calls_count}</Figure> {t("agents.toolCalls")}
+            </span>
+          )}
+          {execution.tokens_used != null && (
+            <span>
+              <Figure className="text-foreground">{execution.tokens_used}</Figure> {t("agents.tokens")}
+            </span>
+          )}
+          {execution.prompt_slug && (
+            <span data-testid="execution-prompt-slot">
+              {t("agents.executionPrompt")}:{" "}
+              <code className="font-mono text-foreground">{execution.prompt_slug}</code>
+            </span>
+          )}
+          {execution.provider && (
+            <span data-testid="execution-provider-slot">
+              {t("agents.executionProvider")}:{" "}
+              <code className="font-mono text-foreground">{execution.provider}</code>
+            </span>
+          )}
+          {execution.model && (
+            <span data-testid="execution-model-slot">
+              {t("agents.executionModel")}:{" "}
+              <code className="font-mono text-foreground">{execution.model}</code>
+            </span>
+          )}
+          {execution.cards_affected?.length ? (
+            <span className={ABOVE_ROW_LINK}>
+              <RichTooltip i18nKey="execution.cardsAffected" side="top">
+                <span>
+                  <Figure className="text-foreground">{execution.cards_affected.length}</Figure>{" "}
+                  {t("agents.cardsAffectedCount", { count: execution.cards_affected.length })}
+                </span>
+              </RichTooltip>
+            </span>
+          ) : null}
+        </div>
+      </div>
 
       {expanded && (
-        <div className="border-t border-border/40 px-4 py-3 space-y-3">
+        <div id={detailsId} className={`${ABOVE_ROW_LINK} space-y-3 border-t border-border pb-3 pt-3`}>
           {execution.error_message && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
-              <p className="mb-1 text-[0.65rem] font-semibold uppercase tracking-wider text-destructive">
-                {t("agents.errorDetails")}
+            <div>
+              <p className={DETAIL_CAPTION_CLASSES}>
+                <StatusLabel kind="failure">{t("agents.errorDetails")}</StatusLabel>
               </p>
-              <p className="whitespace-pre-wrap text-xs text-destructive/90">
-                {execution.error_message}
-              </p>
+              <p className="whitespace-pre-wrap text-small text-foreground">{execution.error_message}</p>
             </div>
           )}
 
           {execution.output_summary && (
             <div>
-              <p className="mb-1 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("agents.outputSummary")}
-              </p>
-              <p className="whitespace-pre-wrap text-xs text-muted-foreground/90 leading-relaxed">
+              <p className={DETAIL_CAPTION_CLASSES}>{t("agents.outputSummary")}</p>
+              <p className="whitespace-pre-wrap text-small leading-relaxed text-foreground">
                 {execution.output_summary}
               </p>
             </div>
           )}
 
           {execution.ship_warnings?.length ? (
-            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2">
-              <p className="mb-1 flex items-center gap-1 text-[0.65rem] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-                <AlertTriangle className="h-3 w-3" />
-                {t("agents.shipWarnings")}
+            <div>
+              <p className={DETAIL_CAPTION_CLASSES}>
+                <StatusLabel kind="waiting">{t("agents.shipWarnings")}</StatusLabel>
               </p>
-              <ul className="list-disc space-y-1 pl-4 text-xs text-amber-700/90 dark:text-amber-300/90">
+              <ul className="list-disc space-y-1 pl-4 text-small text-foreground">
                 {execution.ship_warnings.map((warning, idx) => (
                   <li key={idx} className="whitespace-pre-wrap">
                     {warning}
@@ -272,9 +260,7 @@ function ExecutionRow({
 
           {execution.cards_affected?.length ? (
             <div>
-              <p className="mb-1.5 text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
-                {t("agents.cardsAffected")}
-              </p>
+              <p className={DETAIL_CAPTION_CLASSES}>{t("agents.cardsAffected")}</p>
               <div className="flex flex-wrap items-center gap-1.5">
                 <CardRefs
                   cardIds={execution.cards_affected}
@@ -286,35 +272,45 @@ function ExecutionRow({
           ) : null}
 
           {execution.cost_usd != null && (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <DollarSign className="h-3.5 w-3.5" />
-              <span className="font-semibold uppercase tracking-wider text-[0.65rem]">
-                {t("agents.costLabel")}:
-              </span>
-              <span>{formatCost(execution.cost_usd)}</span>
-            </div>
+            <p className="text-small text-ink-2">
+              {t("agents.costLabel")}: <Figure className="text-foreground">{formatUsd(execution.cost_usd)}</Figure>
+            </p>
           )}
 
-          <button
-            type="button"
-            className="flex items-center gap-1.5 text-xs text-primary hover:underline"
-            onClick={() => navigate(executionDetail(execution.id))}
+          <Link
+            to={detailPath}
+            className="inline-flex min-h-[44px] items-center rounded-sm text-small font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            <ExternalLink className="h-3 w-3" />
             {t("executions.viewDetails")}
-          </button>
+          </Link>
         </div>
       )}
-    </div>
+    </Row>
   );
 }
 
-export function ExecutionTimeline({ slug, agents, defaultAgentId }: ExecutionTimelineProps) {
+export function ExecutionTimeline({ slug, agents, defaultAgentId, headingLevel = "h2" }: ExecutionTimelineProps) {
   const { t } = useTranslation();
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const statusParam = searchParams.get("status");
+  const statusFilter: StatusFilter | "all" = isStatusFilter(statusParam) ? statusParam : "all";
   const [agentFilter, setAgentFilter] = useState(defaultAgentId ?? "all");
   const [roleFilter, setRoleFilter] = useState("all");
-  const { roles: FILTERABLE_ROLES, roleColorMap: ROLE_COLORS } = usePipelineConfig(slug);
+  const { roles: FILTERABLE_ROLES } = usePipelineConfig(slug);
+
+  // The status filter lives in the address so a status sentence clause can open this list already
+  // filtered to exactly the executions it counts.
+  function setStatusFilter(value: string) {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (value === "all") next.delete("status");
+        else next.set("status", value);
+        return next;
+      },
+      { replace: true },
+    );
+  }
 
   const filters = {
     ...(statusFilter !== "all" && { status: statusFilter }),
@@ -329,35 +325,38 @@ export function ExecutionTimeline({ slug, agents, defaultAgentId }: ExecutionTim
   const filteredExecutions = roleFilter === "all"
     ? executions
     : executions?.filter((e) => e.role === roleFilter);
+  const filtersActive = statusFilter !== "all" || agentFilter !== (defaultAgentId ?? "all") || roleFilter !== "all";
 
-  if (isLoading) {
-    return <Skeleton className="h-64 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />;
+  function clearFilters() {
+    setStatusFilter("all");
+    setAgentFilter(defaultAgentId ?? "all");
+    setRoleFilter("all");
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-lg">
-            {t("agents.executionTimeline")}
-          </CardTitle>
+    <section aria-labelledby="execution-timeline-title" className="space-y-1">
+      <SectionHeading
+        as={headingLevel}
+        id="execution-timeline-title"
+        title={t("agents.executionTimeline")}
+        actions={
           <div className="flex flex-wrap gap-2">
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="h-8 w-36 text-xs">
+              <SelectTrigger className="h-[36px] w-auto min-w-40 gap-2 text-small" aria-label={t("agents.executionFilterField.status")}>
                 <SelectValue placeholder={t("agents.allStatuses")} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{t("agents.allStatuses")}</SelectItem>
-                <SelectItem value="completed">{t("agents.executionStatus.completed")}</SelectItem>
-                <SelectItem value="failed">{t("agents.executionStatus.failed")}</SelectItem>
-                <SelectItem value="running">{t("agents.executionStatus.running")}</SelectItem>
-                <SelectItem value="started">{t("agents.executionStatus.started")}</SelectItem>
-                <SelectItem value="aborted">{t("agents.executionStatus.aborted")}</SelectItem>
+                {STATUS_FILTERS.map((status) => (
+                  <SelectItem key={status} value={status}>
+                    {t(statusFilterLabelKey(status))}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 
             <Select value={agentFilter} onValueChange={setAgentFilter}>
-              <SelectTrigger className="h-8 w-40 text-xs">
+              <SelectTrigger className="h-[36px] w-auto min-w-40 gap-2 text-small" aria-label={t("agents.executionFilterField.runner")}>
                 <SelectValue placeholder={t("agents.allAgents")} />
               </SelectTrigger>
               <SelectContent>
@@ -371,7 +370,7 @@ export function ExecutionTimeline({ slug, agents, defaultAgentId }: ExecutionTim
             </Select>
 
             <Select value={roleFilter} onValueChange={setRoleFilter}>
-              <SelectTrigger className="h-8 w-40 text-xs">
+              <SelectTrigger className="h-[36px] w-auto min-w-40 gap-2 text-small" aria-label={t("agents.executionFilterField.role")}>
                 <SelectValue placeholder={t("agents.allRoles")} />
               </SelectTrigger>
               <SelectContent>
@@ -384,29 +383,38 @@ export function ExecutionTimeline({ slug, agents, defaultAgentId }: ExecutionTim
               </SelectContent>
             </Select>
           </div>
+        }
+      />
+      {isLoading ? (
+        <div aria-busy="true" className="grid">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="space-y-2 border-b border-border py-3">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-3 w-2/3" />
+            </div>
+          ))}
         </div>
-      </CardHeader>
-      <CardContent>
-        {!filteredExecutions?.length ? (
-          <EmptyState
-            icon={Activity}
-            title={t("agents.executionTimeline")}
-            description={t("agents.noExecutions")}
-          />
-        ) : (
-          <div className="space-y-2">
-            {filteredExecutions.map((execution) => (
-              <ExecutionRow
-                key={execution.id}
-                execution={execution}
-                agents={agents}
-                roleColors={ROLE_COLORS}
-                slug={slug}
-              />
-            ))}
-          </div>
-        )}
-      </CardContent>
-    </Card>
+      ) : !filteredExecutions?.length ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
+          <p className="text-small text-ink-2">{t("agents.noExecutions")}</p>
+          {filtersActive && (
+            <Button variant="outline" size="sm" onClick={clearFilters}>
+              {t("agents.clearExecutionFilters")}
+            </Button>
+          )}
+        </div>
+      ) : (
+        <RowList role="list">
+          {filteredExecutions.map((execution) => (
+            <ExecutionRow
+              key={execution.id}
+              execution={execution}
+              agents={agents}
+              slug={slug}
+            />
+          ))}
+        </RowList>
+      )}
+    </section>
   );
 }

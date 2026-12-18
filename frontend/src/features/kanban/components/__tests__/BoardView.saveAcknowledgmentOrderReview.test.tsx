@@ -298,7 +298,7 @@ describe("real query acknowledgment ordering", () => {
       expect(JSON.parse(submitted)).toEqual(JSON.parse(canonicalDescription));
       expect(submitted).not.toBe(canonicalDescription);
       editDescription(submitted);
-      await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+      await user.click(await screen.findByRole("button", { name: "Edit properties" }));
       await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
       await user.click(await screen.findByRole("option", { name: "Queued" }));
       await act(async () => { await fixture.router.navigate(boardPath); });

@@ -5,21 +5,21 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
-// The shared "tag chip" shape used across list views (members, git repos,
-// channels). Tint is supplied either via a named `tint` variant or by passing
-// a bespoke `className` (e.g. data-color tokens that don't fit a fixed enum).
+// The shared tag shape used across list views (members, git repos, channels):
+// a quiet word inside a fine boundary. A state tint colours the word with the
+// state's ink; a bespoke `className` still overrides (e.g. data-color tokens).
 const pillVariants = cva(
-  "inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-[0.68rem] font-semibold uppercase tracking-[0.14em]",
+  "inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-border px-1.5 py-px text-fine font-medium leading-tight",
   {
     variants: {
       tint: {
-        none: "",
-        primary: "bg-primary/14 text-primary",
-        muted: "bg-muted text-muted-foreground",
-        secondary: "bg-secondary text-secondary-foreground",
-        info: "bg-info/16 text-[color:var(--color-info-foreground)]",
-        success: "bg-success/16 text-[color:var(--color-success-foreground)]",
-        warning: "bg-warning/24 text-[color:var(--color-warning-foreground)]",
+        none: "text-ink-2",
+        primary: "font-semibold text-primary",
+        muted: "text-muted-foreground",
+        secondary: "text-ink-2",
+        info: "font-semibold text-info",
+        success: "font-semibold text-live",
+        warning: "font-semibold text-waiting",
       },
     },
     defaultVariants: {

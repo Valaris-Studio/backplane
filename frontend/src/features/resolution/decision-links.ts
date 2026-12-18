@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import type { Decision } from "./api";
+import type { Decision, QuestionSection } from "./api";
 
 export function resolutionCenterLink(
   workspace?: string,
@@ -29,7 +29,7 @@ export function decisionRowBoard(item: Decision) {
   return board === null && item.source_type !== "note" ? undefined : board;
 }
 
-function sourcePath(slug: string, board: string | null) {
+export function sourcePath(slug: string, board: string | null) {
   const space = encodeURIComponent(slug);
   return board === null
     ? space
@@ -46,11 +46,14 @@ export function decisionLink(
   board: string | null,
   id: string,
   context = new URLSearchParams({ scope: slug }),
+  origin?: QuestionSection,
 ) {
   const params = new URLSearchParams({ workspace: slug });
   if (board === null) params.set("source_scope", "workspace");
   else params.set("board", board);
   params.set("question", id);
+  // An agent can ask its own user. Both their inbox and sent lists can contain that row.
+  if (origin === "sent_questions") params.set("queue", origin);
   for (const key of ["scope", "view"]) {
     const value = context.get(key);
     if (value) params.set(key, value);

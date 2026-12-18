@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
+import { renderWithProviders, screen, waitFor, within } from "@/test/test-utils";
 import { BackendStartingGate } from "./BackendStartingGate";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
@@ -66,6 +66,22 @@ describe("BackendStartingGate", () => {
       expect(screen.getByTestId("backend-starting")).toBeInTheDocument();
     });
     expect(screen.queryByTestId("app-content")).not.toBeInTheDocument();
+  });
+
+  it("says in words that it keeps checking and carries on by itself", async () => {
+    mockAuthModes(() => Promise.reject(new ApiError("Service Unavailable", 503)));
+
+    renderWithProviders(
+      <BackendStartingGate>
+        <div data-testid="app-content">app</div>
+      </BackendStartingGate>,
+    );
+
+    const waiting = await screen.findByTestId("backend-starting");
+    expect(
+      within(waiting).getByRole("heading", { name: /backend is starting/i }),
+    ).toBeInTheDocument();
+    expect(waiting).toHaveTextContent(/checks again every few seconds/i);
   });
 
   it.each([

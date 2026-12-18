@@ -134,6 +134,23 @@ describe("groupActivityStream", () => {
     expect(churn?.kind === "event" && churn.activity.summary).toContain("reserved");
   });
 
+  // Design review, history: linking a repository is not a state change. Only a card has
+  // a lifecycle; creating or removing anything else is an ordinary event.
+  it("keeps the state-change mark for a card's lifecycle, not for other entities", () => {
+    const activities = [
+      act({ entity_type: "git_repo", entity_id: "repo-1", action: "created", summary: "linked git repo 'calidad'" }),
+      act({ entity_type: "note", entity_id: "note-1", action: "deleted", summary: "deleted note 'Retro'" }),
+      act({ entity_type: "column", entity_id: "col-1", action: "created", summary: "created column 'Hecho'" }),
+      act({ entity_type: "agent", entity_id: "agent-1", action: "deleted", summary: "permanently deleted runner 'x'" }),
+      act({ action: "created", summary: "created card 'C3a'" }),
+    ];
+    const items = groupActivityStream(activities);
+    const transitions = items.filter((i) => i.kind === "event" && i.isStateTransition);
+
+    expect(transitions).toHaveLength(1);
+    expect(transitions[0]!.kind === "event" && transitions[0]!.activity.entity_type).toBe("card");
+  });
+
   it("preserves overall newest-first ordering of items", () => {
     const activities = [
       act({ action: "moved", summary: "moved card 'C3a' to 'Hecho'", created_at: "2026-06-26T15:04:00Z" }),

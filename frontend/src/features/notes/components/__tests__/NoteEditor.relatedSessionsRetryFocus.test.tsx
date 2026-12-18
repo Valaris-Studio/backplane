@@ -172,7 +172,7 @@ function setup() {
   function EditorRoute() {
     const navigate = useNavigate();
     const [params] = useSearchParams();
-    return <main><h1>Notes origin</h1><NoteEditor note={state.note} slug={SLUG} boardId={BOARD} open={params.get("note") === NOTE_ID}
+    return <main><h1>Notes origin</h1><NoteEditor initialMode="edit" note={state.note} slug={SLUG} boardId={BOARD} open={params.get("note") === NOTE_ID}
       onOpenChange={(open) => { if (!open) void navigate(`/${SLUG}/boards/${BOARD}/notes`); }} /></main>;
   }
   const rendered = renderBrowserNavigationRouter([

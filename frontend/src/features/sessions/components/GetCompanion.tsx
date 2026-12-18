@@ -10,7 +10,7 @@ import { COMPANION_RELEASE } from "@/lib/companion-release";
 import { useDocsBasePath } from "@/pages/documentation/use-docs-base-path";
 
 const EXTERNAL_LINK = { target: "_blank", rel: "noopener noreferrer" } as const;
-const SECONDARY_LINK = "inline-flex items-center gap-1 font-medium text-primary hover:underline";
+const SECONDARY_LINK = "inline-flex items-center gap-1 font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground";
 
 function browsesFromMac(): boolean {
   return /Macintosh|Mac OS X/.test(window.navigator.userAgent);
@@ -59,13 +59,14 @@ export function GetCompanion({ compact = false, onTake }: GetCompanionProps) {
   }
 
   return (
-    <div className="flex flex-col items-center gap-2.5" data-testid="get-companion">
-      {onMac ? null : <p className="max-w-sm text-sm text-muted-foreground">{t("sessions.getCompanion.macOnly")}</p>}
+    // Left-aligned under the empty state's heading and sentence (comp 09): one alignment.
+    <div className="flex flex-col items-start gap-[10px]" data-testid="get-companion">
+      {onMac ? null : <p className="max-w-[44ch] text-body text-ink-2">{t("sessions.getCompanion.macOnly")}</p>}
       {primary}
-      <p className="text-xs text-muted-foreground">
+      <p className="text-fine text-ink-2">
         {t("sessions.getCompanion.requirements", { version: COMPANION_RELEASE.version })}
       </p>
-      <p className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs">
+      <p className="flex flex-wrap items-center gap-x-[16px] gap-y-[4px] text-small">
         {onMac ? (
           <a href={COMPANION_RELEASE.sourceUrl} {...EXTERNAL_LINK} onClick={onTake} className={SECONDARY_LINK}>
             {t("sessions.getCompanion.otherPlatforms")}
@@ -92,15 +93,15 @@ export function NoActiveComputerNotice() {
     <div
       role="status"
       aria-labelledby={titleId}
-      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-3 shadow-panel"
+      className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-y border-border py-3"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <Laptop aria-hidden className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-        <p className="text-sm">
+        <Laptop aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-2" />
+        <p className="text-body">
           <span id={titleId} className="block font-semibold text-foreground">
             {t("sessions.noComputer.title")}
           </span>
-          <span className="block text-muted-foreground">{t("sessions.noComputer.body")}</span>
+          <span className="block text-ink-2">{t("sessions.noComputer.body")}</span>
         </p>
       </div>
       <GetCompanion compact />

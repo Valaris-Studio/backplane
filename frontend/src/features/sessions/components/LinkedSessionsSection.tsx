@@ -9,7 +9,7 @@ import { ArrowRight, AudioWaveform, Eye, Lock, Pencil } from "lucide-react";
 import { ContextLink } from "@/components/shared/ContextLink";
 import { Button } from "@/components/ui/button";
 import { useWorkspaces } from "@/features/workspaces/api/use-workspaces";
-import { formatDate } from "@/lib/format";
+import { formatShortDate } from "@/lib/format";
 import { isApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { useReturnNavigation } from "@/providers/ReturnNavigationProvider";
@@ -23,6 +23,7 @@ import { formatClock, formatTokens, formatUsd, formatWallTime, isLive } from "..
 import { AgentMark } from "./AgentMark";
 import { PromptText } from "./PromptText";
 import { SessionStateBadge } from "./SessionStateBadge";
+import { LinePlaceholders } from "./SessionStates";
 import { useSessionTitle, WithheldTitleGlyph } from "./SessionTitle";
 
 type EntityKind = "card" | "note";
@@ -222,7 +223,7 @@ function LinkedSessions({ kind, entityId, slug, boardId, list, retry, hasDevices
       }}>
       <div className="flex items-center gap-2">
         <AudioWaveform aria-hidden className="size-4 text-muted-foreground" />
-        <h3 id={headingId} ref={heading} tabIndex={-1} className="rounded-[var(--radius-cap)] text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <h3 id={headingId} ref={heading} tabIndex={-1} className="rounded-[var(--radius-cap)] text-body font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {t(kind === "card" ? "sessions.linked.cardTitle" : "sessions.linked.noteTitle")}
         </h3>
         <Link
@@ -235,7 +236,7 @@ function LinkedSessions({ kind, entityId, slug, boardId, list, retry, hasDevices
       </div>
 
       {list.isPending && !retry.held ? (
-        <p role="status" className="text-xs text-muted-foreground">{t("common.loading")}</p>
+        <LinePlaceholders label={t("sessions.loading")} />
       ) : denied || failed ? (
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
           <p>{t(denied ? "sessions.discovery.accessLost" : "sessions.linked.loadError")}</p>
@@ -335,7 +336,7 @@ function sessionSpan(item: LinkedSessionRead, t: (key: string, options?: Record<
   const sameDay = start.toDateString() === new Date().toDateString();
   const startLabel = sameDay
     ? formatClock(session.started_at)
-    : `${formatDate(start, { month: "short", day: "numeric" })}, ${formatClock(session.started_at)}`;
+    : `${formatShortDate(start)}, ${formatClock(session.started_at)}`;
   if (isLive(session)) return t("sessions.linked.spanLive", { start: startLabel });
   return `${startLabel} – ${formatClock(session.last_event_at)}`;
 }
@@ -377,7 +378,7 @@ function LinkedRow({ item, parentListed, kind, entityId, originWorkspaceId }: {
     ? { workspace_id: originWorkspaceId, entity_type: kind, entity_id: entityId, relation } : undefined;
 
   if (workspace.status !== "available") {
-    return <li className="flex flex-wrap items-center gap-2 border-t border-border/65 py-2 text-sm text-muted-foreground first:border-t-0">
+    return <li className="flex flex-wrap items-center gap-2 border-t border-border/65 py-2 text-body text-muted-foreground first:border-t-0">
       <span>{t(workspace.status === "loading" ? "sessions.linked.loadingWorkspace"
         : workspace.status === "error" ? "sessions.linked.workspaceError" : "sessions.linked.workspaceUnavailable")}</span>
       {workspace.status === "error" ? <Button variant="ghost" size="sm" className="max-sm:min-h-[44px]" onClick={() => void workspace.refetch()}>
@@ -389,7 +390,7 @@ function LinkedRow({ item, parentListed, kind, entityId, originWorkspaceId }: {
   return (
     <li
       className={cn(
-        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/65 py-2 text-sm first:border-t-0",
+        "grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 border-t border-border/65 py-2 text-body first:border-t-0",
         parentListed && "pl-6",
       )}
     >

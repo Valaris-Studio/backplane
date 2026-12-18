@@ -45,10 +45,17 @@ export function ownerSessionListScope(params: OwnerSessionListQuery, owner: stri
   return `owner-sessions:${owner}:${JSON.stringify(params)}`;
 }
 
+// Only a state change or a removal changes what these stores read. The cache also reports
+// "added" and observer events, and those fire while another component renders the query, where
+// notifying would update this reader in the middle of that render.
+function changesState(event: { type: string }) {
+  return event.type === "updated" || event.type === "removed";
+}
+
 export function useOwnerSessionWorkspaceInventory() {
   const client = useQueryClient();
   const subscribe = useCallback((changed: () => void) => client.getQueryCache().subscribe((event) => {
-    if (event.query.queryKey.length === 1 && event.query.queryKey[0] === workspaceKeys.all[0]) changed();
+    if (changesState(event) && event.query.queryKey.length === 1 && event.query.queryKey[0] === workspaceKeys.all[0]) changed();
   }), [client]);
   const readInventory = useCallback(() => client.getQueryState<Workspace[]>(workspaceKeys.all), [client]);
   // Dashboard consumes the same inventory authority as Home without starting
@@ -59,7 +66,7 @@ export function useOwnerSessionWorkspaceInventory() {
 function useOwnerScope() {
   const client = useQueryClient();
   const subscribe = useCallback((changed: () => void) => client.getQueryCache().subscribe((event) => {
-    if (event.query.queryKey[0] === meKeys.me()[0]) changed();
+    if (changesState(event) && event.query.queryKey[0] === meKeys.me()[0]) changed();
   }), [client]);
   const readOwner = useCallback(() => {
     const me = client.getQueryState<CurrentUser>(meKeys.me());

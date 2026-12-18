@@ -18,11 +18,16 @@ const TOKEN_PATTERN =
 const SLOT_NAME = /^<<([A-Z][A-Z0-9_]*)>>$/;
 const RUNNER_NAME = /^\{\{-?\s*\.([A-Za-z_][A-Za-z0-9_]*)\s*-?\}\}$/;
 
+// Syntax kinds, not states: known variables take a cool series tint (runner, also heavier)
+// or the ink step (slot). Only an unknown variable is a problem, so only it takes the
+// failure tint, plus a wavy underline that says so without colour.
+const UNKNOWN_TOKEN =
+  "bg-failure-soft text-failure-soft-foreground underline decoration-wavy decoration-failure decoration-1 underline-offset-2";
 const KIND_CLASS: Record<PromptTokenKind, string> = {
-  runner: "bg-primary/15 text-primary",
-  slot: "bg-muted text-foreground",
-  "unknown-slot": "bg-destructive/15 text-destructive",
-  "unknown-runner": "bg-destructive/15 text-destructive",
+  runner: "bg-series-1/15 font-semibold text-foreground",
+  slot: "bg-surface-2 text-foreground",
+  "unknown-slot": UNKNOWN_TOKEN,
+  "unknown-runner": UNKNOWN_TOKEN,
 };
 
 type Segment = { text: string; kind: PromptTokenKind | null };
@@ -88,7 +93,7 @@ export function PromptHighlightPreview({
   return (
     <pre
       className={cn(
-        "overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--radius-sm)] border border-border/70 bg-surface-1/40 p-3 font-mono text-xs text-foreground",
+        "overflow-x-auto whitespace-pre-wrap break-words rounded-[var(--radius-sm)] border border-border bg-surface-1 p-3 font-mono text-xs text-foreground",
         className,
       )}
     >

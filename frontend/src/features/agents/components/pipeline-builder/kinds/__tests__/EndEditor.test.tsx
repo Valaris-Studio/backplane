@@ -8,9 +8,11 @@ import { EndEditor } from "../EndEditor";
 describe("EndEditor", () => {
   it("renders the end-step description", () => {
     renderWithProviders(<EndEditor params={{}} onChange={vi.fn()} />);
-    expect(
-      screen.getByText(/terminal|end|stop|walk should stop/i),
-    ).toBeInTheDocument();
+    // The visible description, not the help icon's sr-only "Help: End".
+    const visible = screen
+      .getAllByText(/terminal|end|stop|walk should stop/i)
+      .filter((el) => !el.classList.contains("sr-only"));
+    expect(visible).toHaveLength(1);
   });
 
   it("does not nest block content inside a <p> (RichTooltip renders a div)", () => {

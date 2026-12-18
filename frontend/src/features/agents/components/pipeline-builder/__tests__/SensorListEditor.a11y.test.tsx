@@ -25,4 +25,18 @@ describe("SensorListEditor accessibility", () => {
     expect(screen.getByLabelText(/on pass/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/on fail/i)).toBeInTheDocument();
   });
+
+  it("names each sensor's remove control after the sensor", () => {
+    renderWithProviders(
+      <SensorListEditor
+        sensors={SENSORS}
+        onChange={vi.fn()}
+        catalog={[]}
+        fieldPath="stages[0].sensors"
+        errorsByPath={new Map()}
+      />,
+    );
+
+    expect(screen.getByRole("button", { name: "Remove sensor go-test" })).toBeInTheDocument();
+  });
 });

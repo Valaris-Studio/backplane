@@ -46,8 +46,8 @@ export function SessionSearch({ value, onChange }: SessionSearchProps) {
   }, []);
 
   return (
-    <label className="relative flex h-9 w-full min-w-0 items-center sm:w-[19rem]">
-      <Search aria-hidden className="pointer-events-none absolute left-2.5 size-4 text-muted-foreground" />
+    <label className="relative flex w-full min-w-0 items-center sm:w-[266px]">
+      <Search aria-hidden className="pointer-events-none absolute left-[10px] size-[16px] text-muted-foreground" />
       <input
         ref={input}
         type="search"
@@ -62,12 +62,12 @@ export function SessionSearch({ value, onChange }: SessionSearchProps) {
           setDraft("");
           onChange("");
         }}
-        className="h-9 w-full rounded-[var(--radius-cap)] border border-border bg-card pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
+        className="h-[36px] w-full rounded-[var(--radius-cap)] border border-control bg-card pl-[34px] pr-[32px] text-body text-foreground pointer-coarse:min-h-[44px] placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden"
       />
       {draft ? null : (
         <kbd
           aria-hidden
-          className="pointer-events-none absolute right-2 rounded-[var(--radius-cap)] border border-border px-1.5 text-[0.72rem] font-semibold text-muted-foreground"
+          className="pointer-events-none absolute right-[8px] rounded-[var(--radius-cap)] border border-border px-[5px] font-data text-fine text-muted-foreground"
         >
           /
         </kbd>

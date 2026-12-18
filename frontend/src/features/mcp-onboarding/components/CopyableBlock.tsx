@@ -4,15 +4,15 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Check, Copy } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { copyTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
+import { Notice } from "@/features/auth/components/Notice";
 
-// The TerminalPromptBlock look (chrome bar + copy affordance + monospace body)
-// for multi-line content. Unlike CopyableField, the copy button's accessible
-// name is caller-supplied, because a wizard step shows several blocks and
-// "Copy" alone would leave them indistinguishable in a screen reader's button
-// list.
+// A command or configuration to hand to an agent: its label on a fine rule,
+// the copy action beside it, the text in the mono stack below. The copy
+// button's accessible name is caller-supplied, because a wizard step shows
+// several blocks and "Copy" alone would leave them indistinguishable in a
+// screen reader's button list; the visible word says what just happened.
 export function CopyableBlock({
   label,
   value,
@@ -43,35 +43,28 @@ export function CopyableBlock({
   };
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-surface-2)] shadow-soft",
-        className,
-      )}
-    >
-      <div className="flex items-center justify-between gap-3 border-b border-border/60 px-3 py-2">
-        <span className="text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-          {label}
-        </span>
-        <Button
-          variant="ghost"
-          size="icon"
+    <div className={cn("min-w-0", className)}>
+      <div className="flex items-center justify-between gap-3 border-b border-border pb-1">
+        <span className="min-w-0 text-small font-semibold text-ink-2">{label}</span>
+        <button
+          type="button"
           onClick={copy}
-          className="h-7 w-7 shrink-0"
           aria-label={copyLabel}
+          className="inline-flex h-[30px] shrink-0 items-center gap-1.5 rounded-sm px-2 text-small font-semibold text-ink-2 transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5"
         >
-          {copied ? (
-            <Check className="h-3.5 w-3.5 text-success motion-safe:animate-pop-in" />
-          ) : (
-            <Copy className="h-3.5 w-3.5" />
-          )}
-        </Button>
+          {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
+          <span aria-hidden>{copied ? t("mcpOnboarding.copied") : t("common.copy")}</span>
+        </button>
+        {/* A bare live region, not role="status": a step's own status region stays the only one. */}
+        <span aria-live="polite" className="sr-only">
+          {copied ? t("mcpOnboarding.copied") : ""}
+        </span>
       </div>
-      {copyFailed ? <p role="alert" className="px-3 py-2 text-sm text-destructive">{t("mcpOnboarding.copyFailed")}</p> : null}
+      {copyFailed ? <Notice className="mt-2">{t("mcpOnboarding.copyFailed")}</Notice> : null}
       <pre
         tabIndex={0}
         data-testid={testid}
-        className="max-h-64 overflow-auto whitespace-pre-wrap break-words bg-[color:var(--color-muted)] px-4 py-3 font-mono text-[0.78rem] leading-[1.6] text-foreground"
+        className="mt-2 max-h-64 overflow-auto rounded-sm bg-surface-1 px-3.5 py-3 font-mono text-figure leading-[1.6] break-words whitespace-pre-wrap text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {value}
       </pre>

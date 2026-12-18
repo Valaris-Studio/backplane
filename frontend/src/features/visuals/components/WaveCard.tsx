@@ -10,15 +10,11 @@ import type { GradientWavesProps } from "./GradientWaves";
 // Tuning knobs forwarded to the underlying waves — `className` is the card's own.
 type WaveTuning = Omit<GradientWavesProps, "className">;
 
-// Defaults tuned for the thin footer band (h-1/4) every WaveCard uses. The SVG
-// paints with `slice`, which crops to the viewBox's vertical CENTRE — so frame
-// it on the TOP crest line (crests at y≈480–520 → centre 500) and ride only
-// that one band. Without this the default crop centres on the bands' solid
-// floor, filling the strip as a flat-topped block that "snaps" at a hard edge,
-// and the dot rides lower crests off the bottom of the strip. This is the
-// single place that framing lives, so every surface gets it.
+// Framing for the thin footer band (h-1/4) every WaveCard uses. The SVG paints with `slice`,
+// which crops to the viewBox's vertical centre, so frame it on the top crest line (crests at
+// y≈480–520, centre 500); otherwise the crop centres on the bands' solid floor and the strip
+// reads as a flat-topped block with a hard edge.
 const FOOTER_VIEWBOX = "0 360 1400 280";
-const FOOTER_RIDE_BANDS = 1;
 
 export interface WaveCardProps
   extends React.HTMLAttributes<HTMLDivElement>,
@@ -37,9 +33,7 @@ export interface WaveCardProps
  * The platform's standard "card with a waves-on-hover background." This is the
  * SINGLE place the effect is wired: hover/focus state, the relative +
  * overflow-hidden clip, the lazy WaveBackground layer, and the above-the-waves
- * content slot. Every card surface (workspaces, boards, notes, channels, …)
- * composes this, so tuning the animation here — or in GradientWaves — updates
- * all of them at once.
+ * content slot. The bands it reveals are still; the reveal itself is the only change.
  *
  * It listens for pointer/focus on the card root rather than the clickable
  * wrapper, so it behaves identically whether the consumer wraps it in a
@@ -52,10 +46,7 @@ export const WaveCard = forwardRef<HTMLDivElement, WaveCardProps>(
       children,
       className,
       contentClassName,
-      speed,
-      dot,
       viewBox,
-      rideBands,
       hue,
       onPointerEnter,
       onPointerLeave,
@@ -101,10 +92,7 @@ export const WaveCard = forwardRef<HTMLDivElement, WaveCardProps>(
         <WaveBackground
           active={waved}
           className="absolute inset-x-0 bottom-0 z-0 h-1/4"
-          speed={speed}
-          dot={dot}
           viewBox={viewBox ?? FOOTER_VIEWBOX}
-          rideBands={rideBands ?? FOOTER_RIDE_BANDS}
           hue={hue}
         />
         <div

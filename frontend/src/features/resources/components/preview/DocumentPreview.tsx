@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import DOMPurify from "dompurify";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { PreviewLoading } from "./PreviewLoading";
 
 interface DocumentPreviewProps {
   data: ArrayBuffer;
@@ -45,14 +46,18 @@ export function DocumentPreview({ data }: DocumentPreviewProps) {
   }, [data]);
 
   if (state.status === "converting") {
-    return <Skeleton className="h-[40vh] w-full" />;
+    return <PreviewLoading />;
   }
 
   if (state.status === "failed") {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        {t("resources.officeParseFailed")}
-      </p>
+      <EmptyState
+        variant="error"
+        headingLevel={3}
+        className="p-4"
+        title={t("resources.officeParseFailedTitle")}
+        description={t("resources.officeParseFailed")}
+      />
     );
   }
 

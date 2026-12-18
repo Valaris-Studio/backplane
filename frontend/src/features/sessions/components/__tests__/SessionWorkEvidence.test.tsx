@@ -288,11 +288,13 @@ describe("Session work evidence", () => {
     const links = deferred<Response>();
     server.use(http.get(`${ROOT}/links`, () => links.promise));
     renderDetail();
-    expect(await screen.findByText("Loading linked work…")).toBeInTheDocument();
+    // Pending links hold placeholders in a busy region (its sentence follows after two seconds).
+    const panel = (await screen.findByRole("region", { name: "Linked work" }));
+    expect(panel.querySelector("[aria-busy='true']")).not.toBeNull();
     expect(screen.queryByText("No card or note links have been recorded for this session.")).not.toBeInTheDocument();
     await act(async () => links.resolve(HttpResponse.json({ items: [] })));
     expect(await screen.findByText("No card or note links have been recorded for this session.")).toBeInTheDocument();
-    expect(screen.queryByText("Loading linked work…")).not.toBeInTheDocument();
+    expect(panel.querySelector("[aria-busy='true']")).toBeNull();
   });
 
   it("offers recovery for failed link and evidence reads without claiming no evidence exists", async () => {
@@ -303,14 +305,14 @@ describe("Session work evidence", () => {
     expect(await screen.findByText("Linked work could not be loaded.")).toBeInTheDocument();
     expect(screen.queryByText("No card or note links have been recorded for this session.")).not.toBeInTheDocument();
     state.linksStatus = 200;
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     state.callsStatus = 503;
     const evidence = await inspect(user);
     expect(await within(evidence).findByText("Evidence could not be refreshed.")).toBeInTheDocument();
     expect(within(evidence).queryByText("No matching captured calls are loaded.")).not.toBeInTheDocument();
     expect(callNames(evidence)).toEqual([]);
     state.callsStatus = 200;
-    await user.click(within(evidence).getByRole("button", { name: "Retry" }));
+    await user.click(within(evidence).getByRole("button", { name: "Try again" }));
     expect(await within(evidence).findByText("2 matching calls loaded")).toBeInTheDocument();
   });
 

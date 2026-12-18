@@ -9,9 +9,9 @@ const t = i18n.t.bind(i18n) as typeof i18n.t;
 
 describe("statusLabel", () => {
   it.each([
-    ["todo", "To Do"],
-    ["in_progress", "In Progress"],
-    ["in_review", "In Review"],
+    ["todo", "To do"],
+    ["in_progress", "In progress"],
+    ["in_review", "In review"],
     ["done", "Done"],
     ["blocked", "Blocked"],
   ])("translates the catalogued enum status %s", (status, expected) => {

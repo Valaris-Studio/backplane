@@ -1,24 +1,35 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { useEffect, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useIsMutating, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { api } from "@/lib/api";
 import { ApiError } from "@/lib/api-error";
 import { resolutionKeys } from "@/lib/query-keys";
+import { Lamp, playPlaneArrival, Prose, ReadingPage } from "@/components/signal";
+import { PanelLayout, type Panels } from "@/components/layout/PanelLayout";
+import { DecisionQueue } from "./DecisionQueue";
+import { DecisionReference, useDecisionReference } from "./DecisionReference";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { decisionRowBoard } from "./decision-links";
 import { PageStatus } from "./CenterPage";
-import { accessLost, useResolutionDrafts } from "./drafts";
+import { DecisionStatus } from "./DecisionStatus";
+import { accessLost, useAnswerSnapshot, useResolutionDrafts } from "./drafts";
 import {
   agentAttribution,
   decisionPath,
   decisionOrigin,
-  outcomeAttribution,
   privateFreshness,
   type Decision,
+  type QuestionSection,
 } from "./api";
+
+const SOURCE_LINK =
+  "rounded-sm underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+// A reply is prose a person writes, so it is written in the reading voice it will be read in.
+const WRITING_FIELD = "min-h-[112px] bg-background font-prose text-prose font-normal";
 
 type DecisionLocation = {
   owner: string;
@@ -55,7 +66,7 @@ function useDecisionDetail({ owner, workspace, board, id }: DecisionLocation) {
       draft.board === board &&
       (accessLost(detail.error) || detail.data?.outcome)
     ) {
-      drafts.answers.delete(id);
+      drafts.setAnswer(id, undefined);
     }
   }, [detail.error, detail.data?.outcome, drafts, workspace, board, id]);
   return detail;
@@ -68,12 +79,82 @@ export function DecisionDraftAccess(location: DecisionLocation) {
   return null;
 }
 
-export function DecisionDetail(location: DecisionLocation) {
+export function DecisionDetail({
+  panels,
+  scope,
+  history,
+  fromSent,
+  workspaceId,
+  workspaceNames,
+  ...location
+}: DecisionLocation & {
+  panels: Panels;
+  scope: string;
+  history: boolean;
+  fromSent: boolean;
+  workspaceId: string;
+  workspaceNames: ReadonlyMap<string, string>;
+}) {
   const detail = useDecisionDetail(location);
-  return detail.isSuccess && detail.isFetchedAfterMount ? (
-    <DecisionRow owner={location.owner} item={detail.data} />
-  ) : (
-    <PageStatus loading={detail.isPending} error={detail.error} />
+  const item = detail.isSuccess && detail.isFetchedAfterMount ? detail.data : undefined;
+  const source = useDecisionReference(location.owner, workspaceId, location.board, item);
+  const drafts = useResolutionDrafts();
+  const denied = source.data === null;
+  useEffect(() => {
+    if (denied) drafts.setAnswer(location.id, undefined);
+  }, [denied, drafts, location.id]);
+
+  // Only the section is retained while the next private detail loads. The
+  // queue keeps its own authorization and its focused row through the change.
+  const [previousSection, rememberSection] = useState<QuestionSection>();
+  let section = previousSection;
+  if (item) {
+    if (history && item.outcome) section = "question_history";
+    else if (item.sender_id === location.owner && (fromSent || item.responder_id !== location.owner))
+      section = "sent_questions";
+    else section = item.board_frozen && !item.outcome ? "paused_questions" : "questions";
+  }
+  useEffect(() => { rememberSection(section); }, [section]);
+  if (!section || detail.isError || denied) {
+    return (
+      <div className="p-[24px]">
+        <PageStatus
+          headingLevel={2}
+          loading={detail.isPending}
+          denied={denied}
+          error={detail.error}
+          onRetry={() => void detail.refetch()}
+          retrying={detail.isFetching}
+        />
+      </div>
+    );
+  }
+  const reference = item && <DecisionReference item={item} board={location.board} panels={panels} source={source} />;
+  return (
+    <PanelLayout panels={panels}>
+      {[
+        <DecisionQueue
+          key={JSON.stringify([scope, section])}
+          owner={location.owner}
+          workspace={scope}
+          section={section}
+          workspaceNames={workspaceNames}
+          selection={{ id: location.id, mobile: !panels.isDesktop, onSelect: () => panels.reveal(1) }}
+        />,
+        item ? (
+          <div className="min-h-full bg-paper">
+            <AuthorizedDecision
+              key={item.id}
+              owner={location.owner}
+              item={item}
+              board={location.board}
+              inlineReference={!panels.isDesktop ? reference : null}
+            />
+          </div>
+        ) : <PageStatus loading />,
+        panels.isDesktop ? reference : null,
+      ]}
+    </PanelLayout>
   );
 }
 
@@ -85,7 +166,7 @@ export function DecisionRow({
   item: Decision;
 }) {
   const board = decisionRowBoard(item);
-  if (board === undefined) return <PageStatus loading={false} />;
+  if (board === undefined) return <PageStatus headingLevel={2} loading={false} />;
   return <AuthorizedDecision owner={owner} item={item} board={board} />;
 }
 
@@ -93,33 +174,43 @@ function AuthorizedDecision({
   owner,
   item,
   board,
+  inlineReference,
 }: {
   owner: string;
   item: Decision;
   board: string | null;
+  inlineReference?: ReactNode;
 }) {
   const { t } = useTranslation();
   const drafts = useResolutionDrafts();
   const requester = owner === item.sender_id;
-  const [resolving, setResolving] = useState(
-    () => !!drafts.answers.get(item.id)?.requesterNote,
-  );
-  const [text, setText] = useState(
-    () => drafts.answers.get(item.id)?.text ?? "",
-  );
+  const statusRef = useRef<HTMLDivElement>(null);
+  // The person's own answer earns the plane, but it lands only once the refetched status says the
+  // new outcome; an outcome that arrives without an answer from here never flies.
+  const arrivalAwaited = useRef(false);
+  useEffect(() => {
+    if (!arrivalAwaited.current || !item.outcome) return;
+    arrivalAwaited.current = false;
+    if (statusRef.current) playPlaneArrival(statusRef.current);
+  }, [item.outcome]);
+  const draft = useAnswerSnapshot(answers => answers.get(item.id));
+  const hasDrafts = useAnswerSnapshot(answers => answers.size > 0);
+  const [resolving, setResolving] = useState(() => !!draft?.requesterNote);
+  const text = draft?.text ?? "";
   function editText(value: string) {
-    if (value)
-      drafts.answers.set(item.id, {
-        workspace: item.workspace,
-        board,
-        text: value,
-        requesterNote: requester,
-      });
-    else drafts.answers.delete(item.id);
-    setText(value);
+    drafts.setAnswer(item.id, value ? {
+      workspace: item.workspace,
+      board,
+      text: value,
+      requesterNote: requester,
+    } : undefined);
   }
   const client = useQueryClient();
+  // Selecting another row unmounts this editor while its POST can still be pending.
+  const mutationKey = resolutionKeys.decision(owner, item.workspace, board, item.id);
+  const pending = useIsMutating({ mutationKey, exact: true }) > 0;
   const respond = useMutation({
+    mutationKey,
     gcTime: 0,
     mutationFn: async (outcome: "answered" | "declined" | "resolved") => {
       const path = decisionPath(item.workspace, board) + "/" + item.id;
@@ -133,6 +224,7 @@ function AuthorizedDecision({
     onSuccess: () => {
       editText("");
       setResolving(false);
+      arrivalAwaited.current = true;
     },
     onError: (error) => {
       if (accessLost(error)) editText("");
@@ -140,88 +232,99 @@ function AuthorizedDecision({
     onSettled: () =>
       client.invalidateQueries({ queryKey: resolutionKeys.owner(owner) }),
   });
+  function submit(outcome: "answered" | "declined" | "resolved") {
+    if (!client.isMutating({ mutationKey, exact: true })) respond.mutate(outcome);
+  }
+  const closingText =
+    item.outcome === "resolved" ? item.resolution_note : item.answer;
   return (
-    <article className="grid gap-2 rounded-lg border p-3">
-      <p className="whitespace-pre-wrap [overflow-wrap:anywhere] font-medium">
-        {item.question}
-      </p>
-      <p className="text-sm text-muted-foreground">
+    <ReadingPage className={inlineReference === undefined ? "justify-start" : "[&>article]:rounded-none [&>article]:shadow-none"}>
+      <p className="text-small text-ink-2 [overflow-wrap:anywhere]">
         {agentAttribution(item, owner, t) ??
           t("decision.fromTo", {
             from: item.sender_name,
             to: item.responder_name,
           })}{" "}
         ·{" "}
-        <Link className="underline" to={decisionOrigin(item, board)}>
+        <Link
+          className={SOURCE_LINK}
+          to={decisionOrigin(item, board)}
+          target={hasDrafts ? "_blank" : undefined}
+          rel="noreferrer"
+          title={hasDrafts ? t("resolutionPanels.original") : undefined}
+        >
           {item.source_title || t("decision.openSource")}
         </Link>
       </p>
+      <Prose className="mt-4">
+        <p aria-live="polite" className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+          {item.question}
+        </p>
+      </Prose>
+      <div ref={statusRef} className="mt-[16px] text-small">
+        <DecisionStatus item={item} owner={owner} />
+      </div>
+      {inlineReference}
       {item.outcome ? (
-        <>
-          <p>{outcomeAttribution(item, t)}</p>
-          {(item.resolution_note || item.answer) && (
+        closingText && (
+          <Prose className="mt-3 border-l border-control pl-[18px] text-ink-2">
             <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-              {item.outcome === "resolved" ? item.resolution_note : item.answer}
+              {closingText}
             </p>
-          )}
-        </>
-      ) : item.board_frozen ? (
-        <p>{t("decision.frozen")}</p>
-      ) : owner === item.responder_id ? (
-        <>
-          <label className="grid gap-1">
+          </Prose>
+        )
+      ) : item.board_frozen ? null : owner === item.responder_id ? (
+        <div className="mt-5 grid gap-3 border-t border-paper-rule pt-5">
+          <label className="grid gap-[6px] text-small font-semibold text-ink-2">
             {t("decision.yourAnswer")}
-            <textarea
-              className="rounded-md border bg-background p-2"
+            <Textarea
+              className={WRITING_FIELD}
               maxLength={10000}
               value={text}
+              disabled={pending}
               onChange={(e) => editText(e.target.value)}
             />
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button
-              size="sm"
-              disabled={!text.trim() || respond.isPending}
-              onClick={() => respond.mutate("answered")}
+              disabled={!text.trim() || pending}
+              onClick={() => submit("answered")}
             >
               {t("decision.answer")}
             </Button>
             <Button
-              size="sm"
               variant="outline"
-              disabled={respond.isPending}
-              onClick={() => respond.mutate("declined")}
+              disabled={pending}
+              onClick={() => submit("declined")}
             >
               {t("decision.decline")}
             </Button>
           </div>
-          {respond.isError && <p role="alert">{t("resolution.unavailable")}</p>}
-        </>
+          {respond.isError && <RespondFailure />}
+        </div>
       ) : requester && item.can_resolve ? (
         resolving ? (
-          <>
-            <label className="grid gap-1">
+          <div className="mt-5 grid gap-3 border-t border-paper-rule pt-5">
+            <label className="grid gap-[6px] text-small font-semibold text-ink-2">
               {t("decision.resolutionNote")}
-              <textarea
-                className="rounded-md border bg-background p-2"
+              <Textarea
+                className={WRITING_FIELD}
                 maxLength={10000}
                 value={text}
-                disabled={respond.isPending}
+                disabled={pending}
                 onChange={(e) => editText(e.target.value)}
               />
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
-                size="sm"
-                disabled={respond.isPending}
-                onClick={() => respond.mutate("resolved")}
+                disabled={pending}
+                onClick={() => submit("resolved")}
               >
                 {t("decision.markResolved")}
               </Button>
               <Button
-                size="sm"
                 variant="outline"
-                disabled={respond.isPending}
+                disabled={pending}
                 onClick={() => {
                   editText("");
                   setResolving(false);
@@ -230,26 +333,29 @@ function AuthorizedDecision({
                 {t("common.cancel")}
               </Button>
             </div>
-            {respond.isError && (
-              <p role="alert">{t("resolution.unavailable")}</p>
-            )}
-          </>
+            {respond.isError && <RespondFailure />}
+          </div>
         ) : (
-          <>
-            <p>{t("decision.pending")}</p>
-            <Button
-              size="sm"
-              variant="outline"
-              className="justify-self-start"
-              onClick={() => setResolving(true)}
-            >
-              {t("decision.resolveRequest")}
-            </Button>
-          </>
+          <Button
+            variant="outline"
+            className="mt-4 justify-self-start"
+            disabled={pending}
+            onClick={() => setResolving(true)}
+          >
+            {t("decision.resolveRequest")}
+          </Button>
         )
-      ) : (
-        <p>{t("decision.pending")}</p>
-      )}
-    </article>
+      ) : null}
+    </ReadingPage>
+  );
+}
+
+function RespondFailure() {
+  const { t } = useTranslation();
+  return (
+    <p role="alert" className="flex items-center gap-[8px] text-body text-failure">
+      <Lamp kind="failure" />
+      {t("resolution.unavailable")}
+    </p>
   );
 }

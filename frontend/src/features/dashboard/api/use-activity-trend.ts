@@ -3,7 +3,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
-import { dashboardKeys } from "@/lib/query-keys";
+import { dashboardKeys, personalActivityTrendKeys } from "@/lib/query-keys";
 import { useDomainSync } from "@/hooks/useDomainSync";
 import type { ActivityTrendRead } from "@/types/dashboard";
 
@@ -54,6 +54,33 @@ export function useActivityTrend(
     refetchOnMount: "always",
     // The panel has its own error state with a retry button; silent retries
     // would only delay it.
+    retry: false,
+  });
+}
+
+interface PersonalActivityTrendParams {
+  days: number;
+  enabled?: boolean;
+}
+
+// No workspace socket is open outside a workspace, so nothing pushes activity
+// here: the trend is read again on every mount instead.
+export function usePersonalActivityTrend({
+  days,
+  enabled = true,
+}: PersonalActivityTrendParams) {
+  return useQuery({
+    queryKey: personalActivityTrendKeys.range(days),
+    queryFn: async () => {
+      const { data } = await api.get<ActivityTrendRead>("/me/activity-trend", {
+        params: { days, tz: browserTimeZone() },
+      });
+      return data;
+    },
+    enabled,
+    placeholderData: keepPreviousData,
+    staleTime: STALE_TIME_MS,
+    refetchOnMount: "always",
     retry: false,
   });
 }

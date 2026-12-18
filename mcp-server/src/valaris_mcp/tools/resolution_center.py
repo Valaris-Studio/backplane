@@ -168,6 +168,16 @@ async def request_decision(
     except httpx.HTTPStatusError as error:
         refusal = api_error_payload(error)
         hint = RESPONDER_REFUSAL_HINTS.get(refusal.get("error_code"))
+        if (
+            error.response.status_code == 429
+            and refusal.get("error_code") == "decision_limit_reached"
+        ):
+            hint = (
+                "Nothing was sent or queued. A temporary delivery limit is shared across projects. "
+                "Keep the draft privately if your client supports it. Do not automatically retry "
+                "or switch channels. Only retry later with explicit user approval. For the same "
+                "request, reuse the original client_request_id and identical content."
+            )
         if hint is None:
             raise
         refusal["_hint"] = hint

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { Info } from "lucide-react";
+import { HelpIcon } from "./HelpIcon";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 
@@ -27,7 +27,7 @@ export function FieldCheckbox({
   tooltipKey,
 }: FieldCheckboxProps) {
   return (
-    <div className="flex items-start gap-1.5">
+    <div className="flex items-start gap-[6px]">
       <Checkbox
         id={id}
         checked={checked}
@@ -38,7 +38,7 @@ export function FieldCheckbox({
       />
       {tooltipKey && (
         <RichTooltip i18nKey={tooltipKey} side="top">
-          <Info className="mt-1 h-3 w-3 text-muted-foreground/70" aria-hidden />
+          <HelpIcon topic={label} className="mt-[3px]" />
         </RichTooltip>
       )}
     </div>

@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
-import { boardPath, cardA, cardB, cardHref, cardNames, installCardNavigationFixture, originalCards, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
+import { boardPath, cardA, cardB, cardHref, cardNames, cardSheetName, installCardNavigationFixture, originalCards, type CardNavigationFixture } from "./fixtures/uxc-card-navigation-review";
 
 test.skip(process.env.BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE !== "1", "Set BACKPLANE_E2E_UXC_CARD_NAVIGATION_FIXTURE=1 for synthetic built-AppShell qualification");
 test.use({ storageState: { cookies: [], origins: [] }, reducedMotion: "reduce", serviceWorkers: "block" });
@@ -17,7 +17,7 @@ const manifestBytes = manifestPath ? readFileSync(manifestPath) : null;
 const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head?: string; source_manifest?: string; files: Record<string, string> } : null;
 const states = new Map<Page, { fixture: CardNavigationFixture; before: ReturnType<typeof hashes>; observations: unknown[] }>();
 
-function editor(page: Page) { return page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true }); }
+function editor(page: Page) { return page.getByRole("dialog", { name: cardSheetName(), includeHidden: true }); }
 function body(page: Page) { return editor(page).locator('[contenteditable="true"]'); }
 function prompt(page: Page) { return page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true }); }
 function closeCard(page: Page) { return editor(page).getByRole("button", { name: en.common.close, exact: true }); }

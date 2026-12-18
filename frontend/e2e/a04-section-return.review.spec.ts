@@ -32,7 +32,8 @@ const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as {
 type Run = { state: A04Fixture; statusA: 200 | 403; beforeInputs: ReturnType<typeof hashes>;
   beforeSource: ReturnType<typeof hashes>; observations: unknown[] };
 const runs = new Map<Page, Run>();
-const editor = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true });
+const editor = (page: Page, id: string) => page.getByRole("dialog", { name: sectionCardTitle(id), exact: true });
+const tab = (page: Page, id: string, name: string) => editor(page, id).getByRole("tab", { name, exact: true });
 const section = (page: Page) => page.getByRole("region", { name: en.sessions.linked.cardTitle, exact: true });
 const entry = (page: Page) => page.evaluate(() => ({ key: history.state?.key, idx: history.state?.idx }));
 const currentHref = (page: Page) => { const url = new URL(page.url()); return url.pathname + url.search + url.hash; };
@@ -45,20 +46,23 @@ async function settled(state: A04Fixture) {
   expect(state.requests.filter((request) => !["GET", "HEAD"].includes(request.method))).toEqual([]);
   expect(privateBodyReads(state)).toEqual([]);
 }
-async function ready(page: Page, state: A04Fixture, id: string) {
+async function ready(page: Page, state: A04Fixture, id: string, active = en.cards.sheet.card) {
   await expect.poll(() => currentHref(page)).toBe(sectionCardHref(id));
-  await expect(editor(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(sectionCardTitle(id));
+  await expect(editor(page, id).getByRole("textbox", { name: en.cards.titleLabel, exact: true })).toHaveValue(sectionCardTitle(id));
+  await expect(tab(page, id, active)).toHaveAttribute("aria-selected", "true");
   // A real lazy editor has its own readiness boundary, independent of the
   // title field and HTTP completion. The action uses its actual rendered link.
-  await expect(editor(page).getByRole("link", { name: cardLinkLabel(otherCard(id)), exact: true }))
+  await expect(editor(page, id).getByRole("link", {
+    name: cardLinkLabel(otherCard(id)), exact: true, includeHidden: active === en.cards.sheet.related,
+  }))
     .toHaveAttribute("href", sectionCardHref(otherCard(id)));
-  await expect(editor(page).getByRole("button", { name: en.common.save, exact: true })).toBeDisabled();
+  await expect(editor(page, id).getByRole("button", { name: en.common.save, exact: true })).toBeDisabled();
   await settled(state);
   expect(state.requests.some((request) => request.path === sectionCardApi(id) && request.status === 200)).toBe(true);
 }
 async function requestSection(page: Page, state: A04Fixture, id: string, copy: string) {
   const beforeURL = currentHref(page), beforeEntry = await entry(page);
-  await editor(page).getByRole("button", { name: en.sessions.linked.cardTitle, exact: true }).click();
+  await editor(page, id).getByRole("button", { name: en.sessions.linked.cardTitle, exact: true }).click();
   await expect(section(page)).toHaveCount(1);
   await expect(section(page).getByRole("heading", { name: en.sessions.linked.cardTitle, exact: true })).toBeFocused();
   await expect(section(page).getByText(copy, { exact: true })).toBeVisible();
@@ -67,7 +71,8 @@ async function requestSection(page: Page, state: A04Fixture, id: string, copy: s
   expect(relatedRequests(state).some((request) => request.path === sectionCardApi(id) + "/sessions")).toBe(true);
 }
 async function followCard(page: Page, state: A04Fixture, id: string) {
-  const link = editor(page).getByRole("link", { name: cardLinkLabel(id), exact: true });
+  await tab(page, otherCard(id), en.cards.sheet.card).click();
+  const link = editor(page, otherCard(id)).getByRole("link", { name: cardLinkLabel(id), exact: true });
   await expect(link).toHaveAttribute("href", sectionCardHref(id));
   // Real pointer dispatch, TipTap and CardDetailSheet's capture handler;
   // no DOM insertion, synthetic router navigation or private state injection.
@@ -166,7 +171,7 @@ for (const statusA of [200, 403] as const) {
     await expect(section(page)).toHaveCount(0);
     const expectedA = statusA === 403 ? en.sessions.discovery.accessLost : en.sessions.linked.noneCard;
     await requestSection(page, state, firstCardId, expectedA);
-    const originEntry = await entry(page), sheetHandle = await editor(page).elementHandle();
+    const originEntry = await entry(page), sheetHandle = await editor(page, firstCardId).elementHandle();
     await observe(page, "a-requested");
     await followCard(page, state, secondCardId);
     await expect(section(page)).toHaveCount(0);
@@ -180,25 +185,28 @@ for (const statusA of [200, 403] as const) {
     const survival = await page.evaluate(({ sheet, sentinel }) => ({ sheetConnected: sheet?.isConnected ?? false,
       sentinelConnected: sentinel?.isConnected ?? false }), { sheet: sheetHandle, sentinel: bSentinel });
     runs.get(page)!.observations.push({ phase: "back-mounted-dom-observation", ...survival });
-    // Still a mandatory failing assertion. Soft collection lets this same
-    // baseline continue to the independent fresh-entry isolation control.
+    // Following the description link leaves the Card tab selected. Reopen
+    // Related without the session jump, which would itself request the section.
+    await tab(page, firstCardId, en.cards.sheet.related).click();
     await expect.soft(section(page).getByText(expectedA, { exact: true }),
       "Back must restore A's requested current explanation").toBeVisible();
     expect.soft(await section(page).count()).toBe(1);
     await observe(page, "back-a-explanation");
     await page.goForward();
     await expect.poll(() => entry(page)).toEqual(bEntry);
-    await ready(page, state, secondCardId);
+    await ready(page, state, secondCardId, en.cards.sheet.related);
     await expect(section(page).getByText(en.sessions.linked.noneCard, { exact: true })).toBeVisible();
     await followCard(page, state, firstCardId);
     const freshA = await entry(page);
     expect(freshA.key).not.toBe(originEntry.key); expect(freshA.key).not.toBe(bEntry.key);
+    await tab(page, firstCardId, en.cards.sheet.related).click();
     await settled(state);
     await expect(section(page)).toHaveCount(0);
     await privateStateAbsent(page); await observe(page, "fresh-a-quiet");
     await page.goBack();
     await expect.poll(() => entry(page)).toEqual(bEntry);
     await ready(page, state, secondCardId);
+    await tab(page, secondCardId, en.cards.sheet.related).click();
     await expect(section(page)).toHaveCount(1);
     await expect(section(page).getByText(en.sessions.linked.noneCard, { exact: true })).toBeVisible();
     await privateStateAbsent(page); await settled(state); await observe(page, "back-b-requested");

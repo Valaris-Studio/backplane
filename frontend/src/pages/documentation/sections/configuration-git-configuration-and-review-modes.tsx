@@ -82,7 +82,7 @@ class GitRepo(Base, UUIDMixin, TimestampMixin):
         against the repository URL before it can be inserted into a clone URL.
       </p>
       <p>
-        Connections are managed under Git Connections in Workspace Settings.
+        Connections are managed under Git Connections in Workspace settings.
         Workspace administrators add, verify, and remove them; other members
         see the provider, the account, and the connection health, but never
         the token.
@@ -133,7 +133,7 @@ class GitRepo(Base, UUIDMixin, TimestampMixin):
         alt="Workspace integrations and board repository configuration"
         caption="Credentials belong to the workspace; repositories bind to a matching provider credential on the board."
         description={[
-          "Workspace Settings shows connected forge accounts with provider, account, authentication kind, verification state, and a Verify action.",
+          "Workspace settings shows connected forge accounts with provider, account, authentication kind, verification state, and a Verify action.",
           "The Add access token dialog offers GitHub, GitLab, and Gitea; Gitea requires a base URL.",
           "The board Git dialog lets the operator choose github, gitlab, gitea, bitbucket, or other as repository metadata.",
           "When matching connections exist, the repository can be bound to one account.",

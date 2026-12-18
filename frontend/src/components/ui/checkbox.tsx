@@ -31,12 +31,12 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
       <label
         htmlFor={inputId}
         className={cn(
-          "flex cursor-pointer items-start gap-2.5 text-sm",
+          "flex cursor-pointer items-start gap-2.5 text-body pointer-coarse:min-h-[44px] pointer-coarse:items-center",
           disabled && "cursor-not-allowed opacity-60",
           className,
         )}
       >
-        <span className="relative mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center">
+        <span className="relative mt-0.5 inline-flex size-[16px] shrink-0 items-center justify-center">
           <input
             ref={ref}
             id={inputId}
@@ -51,21 +51,19 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
           <span
             aria-hidden
             className={cn(
-              "h-4 w-4 rounded-sm border transition-colors",
-              checked
-                ? "border-primary bg-primary"
-                : "border-input bg-[color:var(--color-surface-1)]",
+              "size-[16px] rounded-[var(--radius-sm)] border transition-colors duration-150",
+              checked ? "border-primary bg-primary" : "border-control bg-card",
               "peer-focus-visible:ring-2 peer-focus-visible:ring-ring/70 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background",
             )}
           />
           {checked && (
-            <Check className="absolute h-3 w-3 text-primary-foreground" aria-hidden />
+            <Check className="absolute size-[12px] text-primary-foreground" aria-hidden />
           )}
         </span>
         <span className="space-y-0.5">
           <span className="font-medium text-foreground">{label}</span>
           {description && (
-            <span id={descriptionId} className="block text-xs text-muted-foreground">
+            <span id={descriptionId} className="block text-small text-muted-foreground">
               {description}
             </span>
           )}

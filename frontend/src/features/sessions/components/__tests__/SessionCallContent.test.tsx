@@ -344,7 +344,9 @@ describe("Exact captured content from a timeline call", () => {
     const user = userEvent.setup();
     renderDetail();
     const panel = await inspect(user);
-    expect(within(panel).getByRole("status")).toHaveTextContent(/loading/i);
+    // Pending metadata holds placeholders in a busy region (its sentence follows after two seconds).
+    expect(panel.querySelector("[aria-busy='true']")).not.toBeNull();
+    expect(within(panel).getByRole("status")).toBeInTheDocument();
     expect(within(panel).queryByText("No captured content is currently linked to this call.")).not.toBeInTheDocument();
     await act(async () => held.resolve(contentPage([])));
     expect(await within(panel).findByText("No captured content is currently linked to this call.")).toBeInTheDocument();

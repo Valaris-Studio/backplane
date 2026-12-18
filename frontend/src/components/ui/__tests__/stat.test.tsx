@@ -5,6 +5,8 @@ import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Stat } from "../stat";
 
+// No hero-metric tile: a compact figure with its label inline after it, the way the totals
+// line reads. The value goes through Figure, which picks the face from the content.
 describe("Stat", () => {
   it("renders label and value", () => {
     render(<Stat label="Cost" value="$1.23" />);
@@ -17,19 +19,38 @@ describe("Stat", () => {
     expect(screen.getByText("4096")).toBeInTheDocument();
   });
 
-  it("uses text-lg for the sm size (default)", () => {
-    render(<Stat label="Cost" value="$1" />);
-    expect(screen.getByText("$1")).toHaveClass("text-lg");
+  it("sets an integer in the data face, inline before its label", () => {
+    const { container } = render(<Stat label="Runs" value={12} />);
+    const figure = screen.getByText("12");
+    const label = screen.getByText("Runs");
+
+    expect(figure).toHaveAttribute("data-figure-face", "data");
+    expect(figure).toHaveClass("font-data");
+    expect(container.firstElementChild).toHaveClass("inline-flex", "items-baseline");
+    expect(container.firstElementChild).not.toHaveClass("text-center");
+    expect(figure.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("uses text-2xl for the md size", () => {
-    render(<Stat label="Cost" value="$1" size="md" />);
-    expect(screen.getByText("$1")).toHaveClass("text-2xl");
-  });
+  it.each(["0,1169 US$", "$0.1169", "US$ 0,1169", "0,0000 US$"])(
+    "sets the cost %s in the interface face, as one number",
+    (cost) => {
+      render(<Stat label="Cost" value={cost} />);
+      const figure = screen.getByText(cost);
 
-  it("uses text-3xl for the lg size", () => {
-    render(<Stat label="Cost" value="$1" size="lg" />);
-    expect(screen.getByText("$1")).toHaveClass("text-3xl");
+      expect(figure).toHaveAttribute("data-figure-face", "ui");
+      expect(figure).not.toHaveClass("font-data");
+      expect(figure.className).not.toMatch(/tracking-/);
+      expect(figure.childNodes).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    [undefined, "text-figure"],
+    ["md", "text-[15px]/[20px]"],
+    ["lg", "text-section"],
+  ] as const)("keeps size %s compact (%s), never a hero figure", (size, expected) => {
+    render(<Stat label="Cost" value="$1" size={size} />);
+    expect(screen.getByText("$1")).toHaveClass(expected);
   });
 
   it("renders an optional icon", () => {

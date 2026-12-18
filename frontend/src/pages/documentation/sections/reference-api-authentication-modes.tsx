@@ -243,8 +243,9 @@ Accept: application/json`}
         yet), and can generate a temporary password for any member of that
         workspace — shown exactly once, and it clears an active lockout. That
         temporary password is the recovery path: there is no SMTP dependency
-        and no email-based reset. Everyone can change their own password from
-        the sidebar, which requires the current password.
+        and no email-based reset. To change your own password, open
+        the Account menu in the top bar and choose Change password.
+        Enter your current password.
       </p>
       <DangerZone title="Anyone who manages a workspace can create accounts">
         Instance-level authority is deliberately derived from workspace roles —

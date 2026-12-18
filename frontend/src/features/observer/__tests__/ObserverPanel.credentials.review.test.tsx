@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import type { WebSocketEvent } from "@/lib/websocket";
 import { WebSocketContext } from "@/providers/WebSocketProvider";
 import { stubReducedMotion } from "@/test/test-utils";
@@ -21,7 +22,11 @@ const context = {
   },
 };
 function CaptureContext({ children }: { children: ReactNode }) {
-  return <WebSocketContext.Provider value={context}>{children}</WebSocketContext.Provider>;
+  return (
+    <MemoryRouter>
+      <WebSocketContext.Provider value={context}>{children}</WebSocketContext.Provider>
+    </MemoryRouter>
+  );
 }
 beforeEach(() => { listeners.clear(); stubReducedMotion(true); });
 afterEach(() => { cleanup(); listeners.clear(); stubReducedMotion(false); });

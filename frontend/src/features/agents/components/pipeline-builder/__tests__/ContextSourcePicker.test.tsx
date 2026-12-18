@@ -211,6 +211,28 @@ describe("ContextSourcePicker", () => {
     expect(screen.queryByText(/\(no filter\)/i)).not.toBeInTheDocument();
   });
 
+  it("names every filter field after its label, and each select also by its current value", () => {
+    const value: ContextSourceEntry[] = [
+      { kind: "sibling_cards" },
+      { kind: "board_snapshot" },
+      { kind: "linked_cards" },
+      { kind: "execution_history" },
+      { kind: "card_activity" },
+      { kind: "pipeline_expectations" },
+    ];
+    renderWithProviders(<ContextSourcePicker value={value} onChange={vi.fn()} />);
+
+    expect(screen.getByRole("button", { name: "Column type Any column type" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Column slug" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Label" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Priority Any priority" })).toBeInTheDocument();
+    expect(screen.getByRole("spinbutton", { name: /Max cards per column/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Direction Any direction" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Status Any status" })).toBeInTheDocument();
+    expect(screen.getAllByRole("spinbutton", { name: "Limit (1-50)" })).toHaveLength(4);
+    expect(screen.getByRole("button", { name: "Scope Current role (default)" })).toBeInTheDocument();
+  });
+
   it("roundtrips a pipeline_expectations scope through onChange", async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

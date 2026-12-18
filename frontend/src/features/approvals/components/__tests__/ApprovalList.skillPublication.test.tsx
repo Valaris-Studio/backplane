@@ -141,7 +141,7 @@ describe("ApprovalList — skill_publication category", () => {
     await user.click(await screen.findByText("Decide"));
 
     await waitFor(() => {
-      expect(screen.getByText("Decide on Approval")).toBeInTheDocument();
+      expect(screen.getByText("Decide on approval")).toBeInTheDocument();
     });
 
     // getByText targets the inner <button> text node, so the click lands on

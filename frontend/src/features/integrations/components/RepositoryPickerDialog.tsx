@@ -11,11 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import { formatDate } from "@/lib/format";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import { useConnectionRepositories } from "../api/use-git-connections";
 import type { GitConnectionRepository } from "@/types/git";
 
@@ -25,10 +25,6 @@ interface RepositoryPickerDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelect: (repo: GitConnectionRepository) => void;
-}
-
-function formatUpdatedAt(iso: string): string {
-  return formatDate(iso);
 }
 
 export function RepositoryPickerDialog({
@@ -83,34 +79,42 @@ export function RepositoryPickerDialog({
           />
         </div>
 
-        <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1">
+        <div className="max-h-[60vh] overflow-y-auto border-t border-border pr-1">
           {reposQuery.isLoading ? (
-            <div className="space-y-2">
+            <SkeletonRegion label={t("integrations.repositoriesLoading")}>
               {Array.from({ length: 5 }).map((_, i) => (
-                <Skeleton key={i} className="h-14 rounded-[var(--radius-md)]" />
+                <div key={i} className="space-y-2 border-b border-border py-3">
+                  <Skeleton className="h-4 w-48" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
               ))}
-            </div>
+            </SkeletonRegion>
           ) : reposQuery.isError ? (
-            <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-              {t("common.loadError")}
-            </p>
+            <EmptyState
+              variant="error"
+              headingLevel={3}
+              title={t("integrations.repositoriesLoadErrorTitle")}
+              description={t("integrations.loadError")}
+              onRetry={() => void reposQuery.refetch()}
+              retrying={reposQuery.isFetching}
+              className="py-4"
+            />
           ) : filteredEverythingOut ? (
-            <p
-              data-testid={
-                hasMore
-                  ? "repo-picker-no-matches-more"
-                  : "repo-picker-no-matches"
-              }
-              className="px-2 py-6 text-center text-sm text-muted-foreground"
-            >
-              {hasMore
-                ? t("integrations.noMatchesLoadMore")
-                : t("integrations.noMatches")}
-            </p>
+            <div data-testid={hasMore ? "repo-picker-no-matches-more" : "repo-picker-no-matches"}>
+              <EmptyState
+                headingLevel={3}
+                title={t("integrations.noMatches")}
+                description={hasMore ? t("integrations.noMatchesLoadMore") : t("integrations.noMatchesHint")}
+                className="py-4"
+              />
+            </div>
           ) : repos.length === 0 ? (
-            <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-              {t("integrations.repositoriesEmpty")}
-            </p>
+            <EmptyState
+              headingLevel={3}
+              title={t("integrations.repositoriesEmpty")}
+              description={t("integrations.repositoriesEmptyHint")}
+              className="py-4"
+            />
           ) : (
             repos.map((repo) => (
               <button
@@ -118,26 +122,29 @@ export function RepositoryPickerDialog({
                 data-testid="repo-picker-item"
                 type="button"
                 onClick={() => handleSelect(repo)}
-                className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-accent"
+                className="flex min-h-[44px] w-full items-center justify-between gap-3 border-b border-border px-2 py-2.5 text-left transition-colors duration-150 ease-out hover:bg-surface-1 focus-visible:bg-surface-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-semibold text-foreground">
+                  <div className="flex items-center gap-2.5">
+                    <span className="truncate text-row font-semibold text-foreground">
                       {repo.full_name}
                     </span>
                     {repo.private ? (
-                      <Badge variant="outline">
-                        <Lock className="h-3 w-3" />
+                      <span className="inline-flex shrink-0 items-center gap-1 text-small text-ink-2">
+                        <Lock aria-hidden className="size-3" />
                         {t("integrations.private")}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <GitBranch className="h-3 w-3" />
+                  <div className="mt-1 flex items-center gap-3 text-small text-muted-foreground">
+                    <span className="inline-flex items-center gap-1 font-data text-figure">
+                      <GitBranch aria-hidden className="size-3" />
                       {repo.default_branch}
                     </span>
-                    <span>{formatUpdatedAt(repo.updated_at)}</span>
+                    <time dateTime={repo.updated_at} title={formatExactDateTime(repo.updated_at)}>
+                      <span>{formatWhen(repo.updated_at)}</span>
+                      <span className="sr-only"> ({formatExactDateTime(repo.updated_at)})</span>
+                    </time>
                   </div>
                 </div>
               </button>
@@ -146,7 +153,7 @@ export function RepositoryPickerDialog({
         </div>
 
         {hasMore ? (
-          <div className="flex justify-center border-t border-border/70 pt-4">
+          <div className="flex justify-center pt-4">
             <Button
               variant="outline"
               onClick={() => reposQuery.fetchNextPage()}

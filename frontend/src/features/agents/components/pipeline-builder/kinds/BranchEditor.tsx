@@ -19,7 +19,7 @@ export function BranchEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div>
         <FieldLabel htmlFor={id("expression")} tooltipKey="pipelineBranchExpression">
           {t("pipelineBuilder.lifecycle.kinds.branch.params.expression.label")}
@@ -30,7 +30,7 @@ export function BranchEditor({
           disabled={disabled}
           placeholder={t("pipelineBuilder.lifecycle.kinds.branch.params.expression.placeholder")}
           onChange={(e) => patch({ expression: e.target.value })}
-          className="h-9 text-xs"
+          className="font-mono"
         />
       </div>
       <JsonField

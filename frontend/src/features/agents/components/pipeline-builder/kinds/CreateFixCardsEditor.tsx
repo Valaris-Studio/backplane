@@ -42,7 +42,7 @@ export function CreateFixCardsEditor({
   const base = "pipelineBuilder.lifecycle.kinds.create_fix_cards.params";
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div>
         <FieldLabel htmlFor={columnId} tooltipKey="pipelineCreateFixCardsToColumnType">
           {t(`${base}.to_column_type.label`)}
@@ -56,7 +56,7 @@ export function CreateFixCardsEditor({
             })
           }
         >
-          <SelectTrigger id={columnId} className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={columnId} disabled={disabled}>
             <SelectValue>
               {params.to_column_type
                 ? t(`${base}.to_column_type.options.${params.to_column_type}`)
@@ -82,9 +82,7 @@ export function CreateFixCardsEditor({
           value={(params.labels ?? []).join(", ")}
           disabled={disabled}
           placeholder={t(`${base}.labels.placeholder`)}
-          onChange={(e) => onChange({ ...params, labels: parseLabels(e.target.value) })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => onChange({ ...params, labels: parseLabels(e.target.value) })}        />
       </div>
 
       <div>
@@ -100,7 +98,7 @@ export function CreateFixCardsEditor({
             })
           }
         >
-          <SelectTrigger id={priorityId} className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={priorityId} disabled={disabled}>
             <SelectValue>
               {params.priority ? t(`${base}.priority.options.${params.priority}`) : ""}
             </SelectValue>

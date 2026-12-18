@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.models.activity import Activity, ActivityAction, ActivityEntityType
+from app.models.workspace import WorkspaceMember
 
 
 _TREND_GROUPING = (
@@ -18,6 +19,14 @@ _TREND_GROUPING = (
     Activity.agent_id,
     Activity.principal_key,
 )
+
+
+def _in_a_workspace_of(user_id: uuid.UUID):
+    # Membership is read in the same statement as the activity rows, so a
+    # membership that ends never leaves a stale list behind.
+    return Activity.workspace_id.in_(
+        select(WorkspaceMember.workspace_id).where(WorkspaceMember.user_id == user_id)
+    )
 
 
 class ActivityRepository:
@@ -108,22 +117,28 @@ class ActivityRepository:
     ) -> list[
         tuple[str, ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
     ]:
-        local_day = self._local_day(Activity.created_at, day_offset_minutes).label("local_day")
-        stmt = (
-            select(local_day, *_TREND_GROUPING, func.count(Activity.id))
-            .where(Activity.workspace_id == workspace_id)
-            .where(Activity.created_at >= window_start_utc)
-            .where(Activity.created_at < window_end_utc)
-            # By label name: repeating the expression would bind the offset a
-            # second time, and Postgres does not see two parameters as one
-            # grouped expression.
-            .group_by("local_day", *_TREND_GROUPING)
-        )
+        scope = [Activity.workspace_id == workspace_id]
         if board_id is not None:
-            stmt = stmt.where(Activity.board_id == board_id)
-        result = await self.db.execute(stmt)
-        # Postgres yields a date, SQLite a string.
-        return [(str(row[0]), *row[1:]) for row in result.all()]
+            scope.append(Activity.board_id == board_id)
+        return await self._trend_counts(
+            scope, window_start_utc, window_end_utc, day_offset_minutes
+        )
+
+    async def member_trend_counts(
+        self,
+        user_id: uuid.UUID,
+        window_start_utc: datetime,
+        window_end_utc: datetime,
+        day_offset_minutes: int,
+    ) -> list[
+        tuple[str, ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
+    ]:
+        return await self._trend_counts(
+            [_in_a_workspace_of(user_id)],
+            window_start_utc,
+            window_end_utc,
+            day_offset_minutes,
+        )
 
     async def trend_totals(
         self,
@@ -134,15 +149,44 @@ class ActivityRepository:
     ) -> list[
         tuple[ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
     ]:
+        scope = [Activity.workspace_id == workspace_id]
+        if board_id is not None:
+            scope.append(Activity.board_id == board_id)
+        return await self._trend_totals(scope, start_utc, end_utc)
+
+    async def member_trend_totals(
+        self, user_id: uuid.UUID, start_utc: datetime, end_utc: datetime
+    ) -> list[
+        tuple[ActivityEntityType, ActivityAction, uuid.UUID, uuid.UUID | None, str | None, int]
+    ]:
+        return await self._trend_totals([_in_a_workspace_of(user_id)], start_utc, end_utc)
+
+    async def _trend_counts(
+        self, scope, window_start_utc: datetime, window_end_utc: datetime, day_offset_minutes: int
+    ):
+        local_day = self._local_day(Activity.created_at, day_offset_minutes).label("local_day")
+        stmt = (
+            select(local_day, *_TREND_GROUPING, func.count(Activity.id))
+            .where(*scope)
+            .where(Activity.created_at >= window_start_utc)
+            .where(Activity.created_at < window_end_utc)
+            # By label name: repeating the expression would bind the offset a
+            # second time, and Postgres does not see two parameters as one
+            # grouped expression.
+            .group_by("local_day", *_TREND_GROUPING)
+        )
+        result = await self.db.execute(stmt)
+        # Postgres yields a date, SQLite a string.
+        return [(str(row[0]), *row[1:]) for row in result.all()]
+
+    async def _trend_totals(self, scope, start_utc: datetime, end_utc: datetime):
         stmt = (
             select(*_TREND_GROUPING, func.count(Activity.id))
-            .where(Activity.workspace_id == workspace_id)
+            .where(*scope)
             .where(Activity.created_at >= start_utc)
             .where(Activity.created_at < end_utc)
             .group_by(*_TREND_GROUPING)
         )
-        if board_id is not None:
-            stmt = stmt.where(Activity.board_id == board_id)
         result = await self.db.execute(stmt)
         return [tuple(row) for row in result.all()]
 

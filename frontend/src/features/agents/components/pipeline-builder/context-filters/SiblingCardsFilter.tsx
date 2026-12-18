@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,6 +15,7 @@ import {
   SIBLING_COLUMN_TYPES,
   SIBLING_PRIORITIES,
 } from "../../../lib/contextSourceCatalog";
+import { FieldLabel } from "../kinds/FieldLabel";
 
 // Wire shape: `{ filter: { column_type?, column?, label?, priority?, limit? } }`.
 // Backend treats omitted/empty fields as "no filter on this dimension".
@@ -51,6 +53,8 @@ function patch(
 
 export function SiblingCardsFilter({ value, onChange, id }: Props) {
   const { t } = useTranslation();
+  const rootId = useId();
+  const fieldId = (name: string) => `${rootId}-${name}`;
   const colTypeValue =
     value.column_type === undefined || value.column_type === ""
       ? ANY_SENTINEL
@@ -61,18 +65,21 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
       : value.priority;
 
   return (
-    <div className="grid gap-2 sm:grid-cols-2" data-testid={id}>
+    <div className="grid gap-[10px] sm:grid-cols-2" data-testid={id}>
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel id={fieldId("columnType-label")}>
           {t("pipelineBuilder.llm.contextSources.filter.siblingCards.columnType")}
-        </label>
+        </FieldLabel>
         <Select
           value={colTypeValue}
           onValueChange={(v) =>
             onChange(patch(value, "column_type", v === ANY_SENTINEL ? undefined : v))
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger
+            id={fieldId("columnType")}
+            aria-labelledby={`${fieldId("columnType-label")} ${fieldId("columnType")}`}
+          >
             <SelectValue>
               {value.column_type ||
                 t(
@@ -96,10 +103,11 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={fieldId("column")}>
           {t("pipelineBuilder.llm.contextSources.filter.siblingCards.column")}
-        </label>
+        </FieldLabel>
         <Input
+          id={fieldId("column")}
           value={value.column ?? ""}
           onChange={(e) =>
             onChange(patch(value, "column", e.target.value || undefined))
@@ -107,15 +115,15 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
           placeholder={t(
             "pipelineBuilder.llm.contextSources.filter.siblingCards.columnPlaceholder",
           )}
-          className="h-8 text-xs"
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={fieldId("label")}>
           {t("pipelineBuilder.llm.contextSources.filter.siblingCards.label")}
-        </label>
+        </FieldLabel>
         <Input
+          id={fieldId("label")}
           value={value.label ?? ""}
           onChange={(e) =>
             onChange(patch(value, "label", e.target.value || undefined))
@@ -123,21 +131,23 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
           placeholder={t(
             "pipelineBuilder.llm.contextSources.filter.siblingCards.labelPlaceholder",
           )}
-          className="h-8 text-xs"
         />
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel id={fieldId("priority-label")}>
           {t("pipelineBuilder.llm.contextSources.filter.siblingCards.priority")}
-        </label>
+        </FieldLabel>
         <Select
           value={priorityValue}
           onValueChange={(v) =>
             onChange(patch(value, "priority", v === ANY_SENTINEL ? undefined : v))
           }
         >
-          <SelectTrigger className="h-8 text-xs">
+          <SelectTrigger
+            id={fieldId("priority")}
+            aria-labelledby={`${fieldId("priority-label")} ${fieldId("priority")}`}
+          >
             <SelectValue>
               {value.priority ||
                 t(
@@ -161,10 +171,11 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
       </div>
 
       <div>
-        <label className="mb-1 block text-[0.6rem] font-medium uppercase tracking-wider text-muted-foreground">
+        <FieldLabel htmlFor={fieldId("limit")}>
           {t("pipelineBuilder.llm.contextSources.filter.siblingCards.limit")}
-        </label>
+        </FieldLabel>
         <Input
+          id={fieldId("limit")}
           type="number"
           min={1}
           max={50}
@@ -179,7 +190,7 @@ export function SiblingCardsFilter({ value, onChange, id }: Props) {
             onChange(patch(value, "limit", Number.isFinite(n) ? n : undefined));
           }}
           placeholder="10"
-          className="h-8 text-xs"
+          className="font-data"
         />
       </div>
     </div>

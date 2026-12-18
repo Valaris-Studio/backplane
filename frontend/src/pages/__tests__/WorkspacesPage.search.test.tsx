@@ -83,7 +83,7 @@ describe("WorkspacesPage — search", () => {
     expect(screen.getByText(/no workspaces yet/i)).toBeInTheDocument();
   });
 
-  it("reorders the grid when a sort mode is chosen", async () => {
+  it("reorders the directory when a sort mode is chosen", async () => {
     window.localStorage.clear();
     useWorkspacesMock.mockReturnValue({
       data: [
@@ -95,14 +95,13 @@ describe("WorkspacesPage — search", () => {
     const user = userEvent.setup();
     renderWithProviders(<WorkspacesPage />);
 
-    // Match the dropdown trigger exactly ("Sort workspaces"), not the asc/desc
-    // direction toggle whose label also contains "sort".
-    await user.click(screen.getByRole("button", { name: /sort workspaces/i }));
+    // The dropdown trigger is named by the order it shows ("Sort by: Activity").
+    await user.click(screen.getByRole("button", { name: /^sort by:/i }));
     await user.click(screen.getByRole("menuitemradio", { name: /name/i }));
 
-    const cards = screen.getAllByRole("button", { name: /zeta|alpha/i });
+    const rows = screen.getAllByRole("link", { name: /zeta|alpha/i });
     // Name A–Z puts Alpha before Zeta regardless of activity order.
-    expect(cards[0]).toHaveAccessibleName(/alpha/i);
-    expect(cards[1]).toHaveAccessibleName(/zeta/i);
+    expect(rows[0]).toHaveAccessibleName(/alpha/i);
+    expect(rows[1]).toHaveAccessibleName(/zeta/i);
   });
 });

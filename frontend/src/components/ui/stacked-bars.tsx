@@ -53,20 +53,19 @@ interface StackedBarsProps {
   ticks: StackedBarsTick[];
   linkLabel: string;
   className?: string;
+  /** Height of the plot area; 140px, 168px from sm up unless overridden. */
+  plotClassName?: string;
   /** Centred over the plot, e.g. a "nothing matches" notice. */
   children?: React.ReactNode;
 }
 
-const ENTRANCE_SECONDS = 0.32;
-const ENTRANCE_STAGGER_SECONDS = 0.008;
-const ENTRANCE_STAGGER_CAP_SECONDS = 0.24;
 // Up to this many bars each one can afford a broader column.
 const BROAD_BAR_BUCKET_LIMIT = 14;
 // Past this many bars a slot is narrower than its label, so the last label
 // hangs from the right edge instead of centring and spilling out of the plot.
 const CENTRED_LAST_LABEL_BUCKET_LIMIT = 7;
 const PARTIAL_HATCH =
-  "repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklab, var(--color-card) 55%, transparent) 3px 5px)";
+  "repeating-linear-gradient(135deg, transparent 0 3px, color-mix(in oklab, var(--color-background) 55%, transparent) 3px 5px)";
 
 const NAVIGATION_KEYS = ["ArrowLeft", "ArrowRight", "Home", "End"] as const;
 type NavigationKey = (typeof NAVIGATION_KEYS)[number];
@@ -91,6 +90,7 @@ export function StackedBars({
   ticks,
   linkLabel,
   className,
+  plotClassName,
   children,
 }: StackedBarsProps) {
   const reducedMotion = useReducedMotion();
@@ -194,7 +194,7 @@ export function StackedBars({
       onBlur={handleBlur}
     >
       <div className="relative">
-        <div className="relative h-[140px] sm:h-[168px]">
+        <div className={cn("relative h-[140px] sm:h-[168px]", plotClassName)}>
           {ticks.map((tick) => (
             <div
               key={tick.value}
@@ -205,7 +205,7 @@ export function StackedBars({
               )}
               style={{ bottom: `${(tick.value / max) * 100}%` }}
             >
-              <span className="absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap text-[0.68rem] leading-none tabular-nums text-muted-foreground">
+              <span className="absolute right-full mr-2 -translate-y-1/2 whitespace-nowrap font-data text-fine leading-none text-muted-foreground">
                 {tick.label}
               </span>
             </div>
@@ -216,7 +216,7 @@ export function StackedBars({
             role="group"
             aria-label={label}
             tabIndex={0}
-            className="absolute inset-0 flex rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
+            className="absolute inset-0 flex rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             {buckets.map((bucket, index) => {
               if (bucket.inactive) {
@@ -268,14 +268,6 @@ export function StackedBars({
                       bucket={bucket}
                       heightPercent={(total / max) * 100}
                       wide={broadBars}
-                      entranceDelay={
-                        reducedMotion
-                          ? null
-                          : Math.min(
-                              index * ENTRANCE_STAGGER_SECONDS,
-                              ENTRANCE_STAGGER_CAP_SECONDS,
-                            )
-                      }
                     />
                   ) : (
                     bucket.quiet && (
@@ -297,13 +289,13 @@ export function StackedBars({
           )}
         </div>
 
-        <div aria-hidden="true" className="mt-1.5 flex h-4">
+        <div aria-hidden="true" className="mt-1.5 flex h-[16px]">
           {buckets.map((bucket, index) => (
             <div key={bucket.id} className="relative min-w-0 flex-1">
               {bucket.axisLabel !== undefined && (
                 <span
                   className={cn(
-                    "absolute top-0 whitespace-nowrap text-[0.68rem] leading-4 text-muted-foreground",
+                    "absolute top-0 whitespace-nowrap text-fine text-muted-foreground",
                     lastLabelHangsRight && index === lastIndex
                       ? "right-0"
                       : "left-1/2 -translate-x-1/2",
@@ -325,7 +317,7 @@ export function StackedBars({
             className={cn(
               // As a strip it spans the card, back out over the tick gutter.
               "-ml-[var(--tick-gutter)] mt-3 readout-floats:ml-0",
-              "rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-1)] px-3 py-2.5 text-xs text-popover-foreground",
+              "rounded-[var(--radius-cap)] border border-border bg-[color:var(--color-surface-1)] px-3 py-2.5 text-small text-popover-foreground",
               "readout-floats:absolute readout-floats:top-0 readout-floats:z-10 readout-floats:mt-0 readout-floats:w-max readout-floats:min-w-[11.5rem] readout-floats:max-w-[min(17rem,calc(50%-1.5rem))] readout-floats:bg-popover readout-floats:shadow-panel",
               !pinned && "readout-floats:pointer-events-none",
             )}
@@ -346,7 +338,7 @@ export function StackedBars({
           >
             <p className="flex items-baseline justify-between gap-4 font-semibold text-foreground">
               <span>{activeBucket.heading}</span>{" "}
-              <span className="tabular-nums">{activeBucket.totalLabel}</span>
+              <span className="font-data">{activeBucket.totalLabel}</span>
             </p>
             {readoutRows.length > 0 && (
               <ul className="mt-1.5 space-y-0.5">
@@ -358,14 +350,14 @@ export function StackedBars({
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span
                         aria-hidden="true"
-                        className="h-[3px] w-2.5 shrink-0 rounded-full forced-colors:border forced-colors:border-[CanvasText]"
+                        className="h-[3px] w-[10px] shrink-0 rounded-full forced-colors:border forced-colors:border-[CanvasText]"
                         style={{ backgroundColor: segment.color }}
                       />
                       <span className="max-w-[220px] truncate">
                         {segment.label}
                       </span>
                     </span>{" "}
-                    <span className="font-semibold tabular-nums text-foreground">
+                    <span className="font-data font-bold text-foreground">
                       {formatNumber(segment.value)}
                     </span>
                   </li>
@@ -380,7 +372,7 @@ export function StackedBars({
                 className="mt-2 inline-flex items-center gap-1 rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {linkLabel}
-                <ArrowRight aria-hidden="true" className="size-3.5" />
+                <ArrowRight aria-hidden="true" className="size-[14px]" />
               </ContextLink>
             )}
           </motion.div>
@@ -398,18 +390,16 @@ interface BarStackProps {
   bucket: StackedBarsBucket;
   heightPercent: number;
   wide: boolean;
-  /** Seconds before this bar grows in; null renders it in place. */
-  entranceDelay: number | null;
 }
 
-function BarStack({ bucket, heightPercent, wide, entranceDelay }: BarStackProps) {
-  const animated = entranceDelay !== null;
+// Bars render in place at their real height: nothing grows in, so the chart
+// never shows a figure the summary above it does not.
+function BarStack({ bucket, heightPercent, wide }: BarStackProps) {
   const className = cn(
     // column-reverse: the first segment sits on the baseline and segments that
     // hit their 2px floor overflow upward, never below the axis.
     "flex flex-col-reverse gap-px @[16px]:gap-0.5",
     wide ? "w-[min(2.75rem,68%)]" : "w-[min(1.75rem,68%)]",
-    animated && "transition-[height] duration-150 ease-out",
   );
   const segments = bucket.segments
     .filter((segment) => segment.value > 0)
@@ -417,10 +407,7 @@ function BarStack({ bucket, heightPercent, wide, entranceDelay }: BarStackProps)
       <i
         key={segment.key}
         data-series={segment.key}
-        className={cn(
-          "block min-h-[2px] basis-0 last:rounded-t-[2px] forced-colors:border forced-colors:border-[CanvasText]",
-          animated && "transition-[flex-grow] duration-150 ease-out",
-        )}
+        className="block min-h-[2px] basis-0 last:rounded-t-[2px] forced-colors:border forced-colors:border-[CanvasText]"
         style={{
           flexGrow: segment.value,
           backgroundColor: segment.color,
@@ -429,26 +416,9 @@ function BarStack({ bucket, heightPercent, wide, entranceDelay }: BarStackProps)
       />
     ));
 
-  if (!animated) {
-    return (
-      <div className={className} style={{ height: `${heightPercent}%` }}>
-        {segments}
-      </div>
-    );
-  }
   return (
-    <motion.div
-      className={className}
-      style={{ height: `${heightPercent}%`, originY: 1 }}
-      initial={{ scaleY: 0 }}
-      animate={{ scaleY: 1 }}
-      transition={{
-        duration: ENTRANCE_SECONDS,
-        ease: "easeOut",
-        delay: entranceDelay,
-      }}
-    >
+    <div className={className} style={{ height: `${heightPercent}%` }}>
       {segments}
-    </motion.div>
+    </div>
   );
 }

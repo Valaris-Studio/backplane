@@ -24,7 +24,14 @@ describe("PageHeader — slim variant", () => {
     expect(screen.queryByText("Section")).not.toBeInTheDocument();
   });
 
-  it("keeps description and eyebrow in the default variant", () => {
+  it("keeps a status sentence on the slim line, so no figure is lost", () => {
+    renderWithProviders(
+      <PageHeader slim title="Definition" status={<span>1 decision pending</span>} />,
+    );
+    expect(screen.getByText("1 decision pending")).toBeInTheDocument();
+  });
+
+  it("keeps the description but not the eyebrow in the default variant", () => {
     renderWithProviders(
       <PageHeader
         eyebrow="Section"
@@ -34,6 +41,6 @@ describe("PageHeader — slim variant", () => {
     );
     expect(screen.getByText("Project Definition")).toBeInTheDocument();
     expect(screen.getByText(/define project scope/i)).toBeInTheDocument();
-    expect(screen.getByText("Section")).toBeInTheDocument();
+    expect(screen.queryByText("Section")).not.toBeInTheDocument();
   });
 });

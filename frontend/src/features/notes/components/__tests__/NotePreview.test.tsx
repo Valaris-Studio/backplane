@@ -34,7 +34,7 @@ function makeSummary(overrides: Partial<NoteSummary> = {}): NoteSummary {
 describe("note list items render the server preview", () => {
   it("NoteCard shows `preview` — the body never reaches the list", () => {
     renderWithProviders(
-      <NoteCard note={makeSummary()} authorName="Ada" onClick={() => {}} />,
+      <NoteCard note={makeSummary()} href="/acme/notes?note=n1" authorName="Ada" onOpen={() => {}} />,
     );
     expect(
       screen.getByText("Server-rendered plain text snippet"),
@@ -45,8 +45,9 @@ describe("note list items render the server preview", () => {
     renderWithProviders(
       <NoteCard
         note={makeSummary({ preview: "" })}
+        href="/acme/notes?note=n1"
         authorName="Ada"
-        onClick={() => {}}
+        onOpen={() => {}}
       />,
     );
     expect(screen.getByText(/content \(optional\)/i)).toBeInTheDocument();
@@ -54,7 +55,7 @@ describe("note list items render the server preview", () => {
 
   it("NoteRow shows `preview`", () => {
     renderWithProviders(
-      <NoteRow note={makeSummary()} authorName="Ada" onClick={() => {}} />,
+      <NoteRow note={makeSummary()} href="/acme/notes?note=n1" authorName="Ada" onOpen={() => {}} />,
     );
     expect(
       screen.getByText("Server-rendered plain text snippet"),
@@ -65,10 +66,11 @@ describe("note list items render the server preview", () => {
     const { container } = renderWithProviders(
       <NoteRow
         note={makeSummary({ preview: "" })}
+        href="/acme/notes?note=n1"
         authorName="Ada"
-        onClick={() => {}}
+        onOpen={() => {}}
       />,
     );
-    expect(container.querySelectorAll(".truncate.text-xs").length).toBe(0);
+    expect(container.querySelectorAll("[data-note-preview]").length).toBe(0);
   });
 });

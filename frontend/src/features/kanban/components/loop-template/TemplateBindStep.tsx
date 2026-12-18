@@ -256,11 +256,11 @@ export function TemplateBindStep({
   return (
     <div className="space-y-5" data-testid="board-loop-panel-bind">
       <section className="space-y-2">
-        <h3 className="text-sm font-medium">
+        <h3 className="text-small font-medium">
           {t("boardLoop.templates.bind.fitTitle")}
         </h3>
         {fitQuery.isLoading ? (
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-small">
             {t("boardLoop.templates.bind.fitLoading")}
           </p>
         ) : (
@@ -277,7 +277,7 @@ export function TemplateBindStep({
                   className="flex items-center justify-between gap-3 rounded-md border p-2"
                 >
                   <span className="flex min-w-0 flex-col">
-                    <span className="flex items-center gap-2 text-sm">
+                    <span className="flex items-center gap-2 text-small">
                       <Badge variant={STATUS_VARIANT[check.status]}>
                         {t(`boardLoop.templates.bind.status.${check.status}`)}
                       </Badge>
@@ -341,7 +341,7 @@ export function TemplateBindStep({
       </section>
 
       <section className="space-y-3">
-        <h3 className="text-sm font-medium">
+        <h3 className="text-small font-medium">
           {t("boardLoop.templates.bind.slotsTitle")}
         </h3>
         {slots.map((slot) => (
@@ -357,11 +357,11 @@ export function TemplateBindStep({
         ))}
       </section>
 
-      {proposedFit.isFetching && <p role="status" className="text-sm text-muted-foreground">{t("completionPolicy.fitPending")}</p>}
-      {(proposedFit.isError || detailQuery.isError || fitQuery.isError) && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{t("completionPolicy.fitFailed")}</p><Button type="button" variant="outline" size="sm" onClick={() => { void detailQuery.refetch(); void fitQuery.refetch(); void proposedFit.refetch(); }}>{t("completionPolicy.reload")}</Button></div>}
-      {proposalBlocked && <p role="status" className="text-sm text-destructive">{t("completionPolicy.fitBlocked")}</p>}
-      {(proposedFit.data?.preview.findings ?? []).map((finding, index) => <p className="text-sm text-destructive" key={`${finding.code}-${index}`}>{finding.message}</p>)}
-      {proposedChecks.some((check) => check.status === "warn") && <p className="text-sm text-muted-foreground">{t("completionPolicy.fitWarnings")}</p>}
+      {proposedFit.isFetching && <p role="status" className="text-small text-muted-foreground">{t("completionPolicy.fitPending")}</p>}
+      {(proposedFit.isError || detailQuery.isError || fitQuery.isError) && <div role="alert" className="space-y-2 text-small text-destructive"><p>{t("completionPolicy.fitFailed")}</p><Button type="button" variant="outline" size="sm" onClick={() => { void detailQuery.refetch(); void fitQuery.refetch(); void proposedFit.refetch(); }}>{t("completionPolicy.reload")}</Button></div>}
+      {proposalBlocked && <p role="status" className="text-small text-destructive">{t("completionPolicy.fitBlocked")}</p>}
+      {(proposedFit.data?.preview.findings ?? []).map((finding, index) => <p className="text-small text-destructive" key={`${finding.code}-${index}`}>{finding.message}</p>)}
+      {proposedChecks.some((check) => check.status === "warn") && <p className="text-small text-muted-foreground">{t("completionPolicy.fitWarnings")}</p>}
       {showEnforcedConflict ? (
         <div
           data-testid="board-loop-enforced-gate-warning"
@@ -428,13 +428,13 @@ function SlotField({
         aria-label={slot.label}
         data-testid={`slot-variant-${slot.name}`}
       >
-        <legend className="text-sm font-medium">{slot.label}</legend>
+        <legend className="text-small font-medium">{slot.label}</legend>
         {slot.help ? (
           <p className="text-muted-foreground text-xs">{slot.help}</p>
         ) : null}
         <div className="flex flex-wrap gap-3">
           {slot.variants.map((variant) => (
-            <label key={variant.id} className="flex items-center gap-1 text-sm">
+            <label key={variant.id} className="flex items-center gap-1 text-small">
               <input
                 type="radio"
                 name={id}
@@ -476,7 +476,7 @@ function SlotField({
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        className="border-input bg-background h-9 w-full rounded-md border px-3 text-sm"
+        className="border-input bg-background h-9 w-full rounded-md border px-3 text-small"
       >
         <option value="">{t("boardLoop.templates.bind.choose")}</option>
         {slot.enum_values.map((option) => (
@@ -498,7 +498,7 @@ function SlotField({
     <div className="space-y-1">
       <label
         htmlFor={id}
-        className="flex items-center gap-2 text-sm font-medium"
+        className="flex items-center gap-2 text-small font-medium"
       >
         {slot.label}
         {slot.required ? (

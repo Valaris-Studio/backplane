@@ -66,7 +66,7 @@ describe("NoteEditor — shared EditorSheet layout (pinned actions)", () => {
 
   it("renders the title field and the action buttons", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     expect(screen.getByDisplayValue("My workspace note")).toBeInTheDocument();
     expect(saveButtons().length).toBeGreaterThanOrEqual(1);
@@ -75,7 +75,7 @@ describe("NoteEditor — shared EditorSheet layout (pinned actions)", () => {
 
   it("shows Save and Export exactly once — the redundant header copies are gone", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     expect(saveButtons()).toHaveLength(1);
     expect(exportButtons()).toHaveLength(1);
@@ -83,7 +83,7 @@ describe("NoteEditor — shared EditorSheet layout (pinned actions)", () => {
 
   it("hides the self-explanatory 'Edit note' heading (kept sr-only as the name)", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     // The heading survives only for screen readers — never as a visible band.
     // Match by text + selector: the GSAP enter animation leaves the sheet
@@ -94,7 +94,7 @@ describe("NoteEditor — shared EditorSheet layout (pinned actions)", () => {
 
   it("pins the action bar in a shrink-0 footer that is NOT inside the scrolling body", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     // The footer Save (last in DOM order) must live in a shrink-0 region that is
     // a sibling of the scrolling body — never nested inside it (the legacy layout
@@ -113,7 +113,7 @@ describe("NoteEditor — shared EditorSheet layout (pinned actions)", () => {
     // visibility, which the layout test above covers).
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     const titleInput = screen.getByDisplayValue("My workspace note");
     await user.type(titleInput, "!");

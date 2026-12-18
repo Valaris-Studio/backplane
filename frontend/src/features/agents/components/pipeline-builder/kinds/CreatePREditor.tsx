@@ -19,12 +19,12 @@ export function CreatePREditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-[12px]">
       <div
         role="note"
-        className="flex items-start gap-2 rounded-md border border-muted bg-muted/30 p-2 text-xs text-muted-foreground"
+        className="flex max-w-[68ch] items-start gap-[8px] text-small text-ink-2"
       >
-        <Info className="mt-0.5 h-3.5 w-3.5" aria-hidden />
+        <Info className="mt-[2px] size-[14px] shrink-0" aria-hidden />
         <span>{t("pipelineBuilder.lifecycle.kinds.create_pr.templateReservedNote")}</span>
       </div>
       <div>
@@ -38,9 +38,7 @@ export function CreatePREditor({
           placeholder={t(
             "pipelineBuilder.lifecycle.kinds.create_pr.params.title_from.placeholder",
           )}
-          onChange={(e) => patch({ title_from: e.target.value })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => patch({ title_from: e.target.value })}        />
       </div>
       <div>
         <FieldLabel htmlFor={id("bodyFrom")} tooltipKey="pipelineCreatePrBodyFrom">
@@ -53,9 +51,7 @@ export function CreatePREditor({
           placeholder={t(
             "pipelineBuilder.lifecycle.kinds.create_pr.params.body_from.placeholder",
           )}
-          onChange={(e) => patch({ body_from: e.target.value })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => patch({ body_from: e.target.value })}        />
       </div>
     </div>
   );

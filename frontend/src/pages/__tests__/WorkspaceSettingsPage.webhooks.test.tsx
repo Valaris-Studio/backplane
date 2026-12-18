@@ -35,7 +35,8 @@ describe("webhooks in workspace settings", () => {
     server.use(http.get(endpoint, requested));
     openSettings(role);
     await waitFor(() => expect(requested).toHaveBeenCalled());
-    expect(screen.getByRole("heading", {name: /webhooks/i})).toBeVisible();
+    // The section's own heading; its empty state below has a heading of its own.
+    expect(screen.getByRole("heading", {level: 2, name: /^webhooks$/i})).toBeVisible();
   });
 
   it("preserves a draft on a transient membership error and closes it on an access denial", async () => {

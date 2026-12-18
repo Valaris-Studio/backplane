@@ -262,8 +262,10 @@ it("preserves nested folder, query and filters across preview close, Back, and r
   await findResourceAction("wanted.txt");
   expect(fixture.router.state.location.search).toBe(returnSearch);
   expect(screen.getByPlaceholderText("Search files...")).toHaveValue("wanted");
-  expect(screen.getByRole("button", { name: /Type: Files/i })).toBeVisible();
-  expect(screen.getByRole("button", { name: /Tags: important/i })).toBeVisible();
+  // Anchored: each active-filter chip's remove button now names its filter too ("Remove filter Type: Files").
+  expect(screen.getByRole("button", { name: /^Type: Files/i })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Tags: important/i })).toBeVisible();
+  expect(screen.getByRole("button", { name: /^Remove filter Type: Files$/i })).toBeVisible();
   await waitFor(() => expect(resourceAction("wanted.txt")).toHaveFocus());
   expect(fixture.unexpected).toEqual([]);
 });
@@ -274,7 +276,8 @@ it.each([false, true])("a late detail response cannot replace the new target or 
   expect(fixture.receipts.filter((request) => ["body", "sign"].includes(request.kind))).toEqual([]);
   if (denied) fixture.detailStatus.set("target-b", 403);
   await act(async () => { await fixture.router.navigate(`${fixture.path}?resource=target-b`); });
-  if (denied) expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable|access|permission|not found/i);
+  // Lost access is the quiet no-access shape (ENCARGO 28): a heading, why, and Retry.
+  if (denied) expect(await screen.findByRole("heading", { level: 3, name: "You can't open this resource" })).toBeInTheDocument();
   else expect(await screen.findByText("Exact authorized body target-b")).toBeVisible();
   fixture.release();
   await waitFor(() => expect(fixture.heldCompleted()).toBe(true));
@@ -306,7 +309,7 @@ it.each([403, 404])("removes a formerly available preview when current metadata 
   if (status === 403) fixture.denyScope();
   else { fixture.resources.delete("target-a"); fixture.detailStatus.set("target-a", 404); }
   act(() => { fixture.emit("target-a", "activity.resource.deleted"); });
-  expect(await screen.findByRole("alert")).toHaveTextContent(/unavailable|access|permission|not found/i);
+  expect(await screen.findByRole("heading", { level: 3, name: "You can't open this resource" })).toBeInTheDocument();
   expect(screen.queryByText("Exact authorized body target-a")).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
   expect(fixture.unexpected).toEqual([]);

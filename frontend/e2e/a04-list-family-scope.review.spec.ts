@@ -221,7 +221,7 @@ test("A04 Codex family change drops a held history-probe failure without another
   await expect(retry).toBeFocused();
   await observe(page, "history-probe-retry-held");
 
-  const codex = main.getByRole("button", { name: en.sessions.filters.agentToggle.replace("{{agent}}", "Codex"), exact: true });
+  const codex = main.getByRole("button", { name: `Codex ${en.sessions.filters.onlyThisAgent}`, exact: true });
   await codex.click();
   await expect(codex).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => new URL(page.url()).searchParams.get("agent")).toBe("codex");

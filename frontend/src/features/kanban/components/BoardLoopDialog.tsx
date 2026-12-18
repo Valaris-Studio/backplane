@@ -48,9 +48,10 @@ import { useGitRepos } from "@/features/git/api/use-git-repos";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { isApiError } from "@/lib/api-error";
 import {
-  formatDateTime,
   formatDuration,
+  formatExactDateTime,
   formatNumber,
+  formatWhen,
 } from "@/lib/format";
 import {
   BOARD_LOOP_DEFAULTS,
@@ -709,15 +710,15 @@ export function BoardLoopDialog({
             </div>
 
             {isAdmin && policy.current.isSuccess && <LandingPolicyEditor slug={slug} boardId={board.id} value={policy.value} loopConfig={policy.loopConfig} onChange={policy.onChange} onApply={() => void handleSave()} hideApply disabled={saveLoop.isPending || policy.isPending} />}
-            {policy.current.isError && <div role="status" className="space-y-2 text-sm text-destructive"><p>{t("completionPolicy.previewFailed")}</p><Button type="button" size="sm" variant="outline" onClick={() => void policy.current.refetch()}>{t("completionPolicy.reload")}</Button></div>}
-            {policy.error && <p role="alert" className="text-sm text-destructive">{t("completionPolicy.saveFailed")}</p>}
+            {policy.current.isError && <div role="status" className="space-y-2 text-small text-destructive"><p>{t("completionPolicy.previewFailed")}</p><Button type="button" size="sm" variant="outline" onClick={() => void policy.current.refetch()}>{t("completionPolicy.reload")}</Button></div>}
+            {policy.error && <p role="alert" className="text-small text-destructive">{t("completionPolicy.saveFailed")}</p>}
             {policy.explicit && <p className="text-xs text-muted-foreground">{t("completionPolicy.legacyGateHint")}</p>}
             <div className="space-y-4">
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor={fid("template")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.template.label")}
                   </label>
@@ -813,7 +814,7 @@ export function BoardLoopDialog({
               <div className="space-y-2">
                 <label
                   htmlFor={fid("system-prompt")}
-                  className="text-sm font-medium"
+                  className="text-small font-medium"
                 >
                   {t("boardLoop.systemPromptLabel")}
                 </label>
@@ -840,7 +841,7 @@ export function BoardLoopDialog({
               <div className="space-y-2">
                 <label
                   htmlFor={fid("loop-prompt")}
-                  className="text-sm font-medium"
+                  className="text-small font-medium"
                 >
                   {t("boardLoop.loopPromptLabel")}
                 </label>
@@ -872,7 +873,7 @@ export function BoardLoopDialog({
                 <div className="space-y-2">
                   <label
                     htmlFor={fid("provider")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.providerLabel")}
                   </label>
@@ -885,7 +886,7 @@ export function BoardLoopDialog({
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor={fid("model")} className="text-sm font-medium">
+                  <label htmlFor={fid("model")} className="text-small font-medium">
                     {t("boardLoop.modelLabel")}
                   </label>
                   <Select
@@ -937,7 +938,7 @@ export function BoardLoopDialog({
               <div className="space-y-2">
                 {/* ToolPicker doesn't take a label-bound input; the label is
                   visual-only (LlmEditor's as="span" idiom). */}
-                <span className="text-sm font-medium">
+                <span className="text-small font-medium">
                   {t("boardLoop.toolsLabel")}
                 </span>
                 <p className="text-xs text-muted-foreground">
@@ -997,7 +998,7 @@ export function BoardLoopDialog({
                 <div className="space-y-1.5">
                   <label
                     htmlFor={fid("completion-label")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.completionQueryLabel")}
                   </label>
@@ -1014,7 +1015,7 @@ export function BoardLoopDialog({
                 <div className="space-y-1.5">
                   <label
                     htmlFor={fid("starvation-policy")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.starvationPolicyLabel")}
                   </label>
@@ -1044,7 +1045,7 @@ export function BoardLoopDialog({
                 <div className="space-y-1.5">
                   <label
                     htmlFor={fid("loop-landing")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.loopLandingLabel")}
                   </label>
@@ -1073,7 +1074,7 @@ export function BoardLoopDialog({
                 <div className="space-y-1.5">
                   <label
                     htmlFor={fid("merge-gate")}
-                    className="text-sm font-medium"
+                    className="text-small font-medium"
                   >
                     {t("boardLoop.mergeGateLabel")}
                   </label>
@@ -1119,7 +1120,7 @@ export function BoardLoopDialog({
 
             <section className="space-y-2 border-t border-border/70 pt-4">
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-medium">
+                <h3 className="text-small font-medium">
                   {t("boardLoop.iterationsTitle")}
                 </h3>
                 {/* type="button": this section lives inside the config <form>,
@@ -1205,7 +1206,7 @@ export function BoardLoopDialog({
               data-testid="loop-stop-history"
               className="space-y-2 border-t border-border/70 pt-4"
             >
-              <h3 className="text-sm font-medium">
+              <h3 className="text-small font-medium">
                 {t("boardLoop.stopHistory.title")}
               </h3>
               <p className="text-xs text-muted-foreground">
@@ -1245,7 +1246,7 @@ export function BoardLoopDialog({
           </div>
 
           <DialogFooter className="shrink-0 flex-col gap-2 border-t border-border/70 pt-4 sm:flex-col sm:items-end">
-            {hasNewerConfig && <div role="status" className="space-y-2 text-sm"><p>{t("boardLoop.configChanged")}</p><Button type="button" variant="outline" disabled={loopQuery.isFetching || saveLoop.isPending} onClick={() => setRebaseRequested(true)}>{t("boardLoop.reloadKeepEdits")}</Button></div>}
+            {hasNewerConfig && <div role="status" className="space-y-2 text-small"><p>{t("boardLoop.configChanged")}</p><Button type="button" variant="outline" disabled={loopQuery.isFetching || saveLoop.isPending} onClick={() => setRebaseRequested(true)}>{t("boardLoop.reloadKeepEdits")}</Button></div>}
             <FieldError messages={findings.map(formatFinding)} />
             <div className="flex items-center gap-2">
               <Button
@@ -1326,7 +1327,9 @@ function LoopTransitionRow({ transition }: { transition: LoopTransition }) {
               ? t("boardLoop.stopHistory.stopped")
               : t("boardLoop.stopHistory.started")}
           </span>
-          <span>{formatDateTime(transition.occurred_at)}</span>
+          <time dateTime={transition.occurred_at} title={formatExactDateTime(transition.occurred_at)}>
+            {formatWhen(transition.occurred_at)}
+          </time>
           <span className="inline-flex items-center gap-1">
             <SourceIcon aria-hidden className="h-3 w-3" />
             {actor}
@@ -1368,7 +1371,9 @@ function IterationRow({ execution }: { execution: ExecutionSummary }) {
       />
       <div className="min-w-0 flex-1 space-y-0.5">
         <div className="flex flex-wrap items-center gap-x-2 text-muted-foreground">
-          <span>{formatDateTime(execution.started_at)}</span>
+          <time dateTime={execution.started_at} title={formatExactDateTime(execution.started_at)}>
+            {formatWhen(execution.started_at)}
+          </time>
           {execution.duration_seconds != null && (
             <span>{formatDuration(execution.duration_seconds)}</span>
           )}

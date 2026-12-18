@@ -65,7 +65,7 @@ function FilterOptionList({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("collection.searchPlaceholder")}
             aria-label={t("collection.searchPlaceholder")}
-            className="h-8 text-xs"
+            className="h-[30px] text-small"
             data-testid="filter-multi-select-search"
           />
         </div>
@@ -75,7 +75,7 @@ function FilterOptionList({
         data-testid="filter-multi-select-options"
       >
         {filtered.length === 0 ? (
-          <div className="px-3 py-2 text-xs text-muted-foreground">
+          <div className="px-3 py-2 text-small text-muted-foreground">
             {t("collection.noResults")}
           </div>
         ) : (
@@ -96,11 +96,11 @@ function FilterOptionList({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "flex h-4 w-4 items-center justify-center rounded-sm border border-border/70",
+                    "flex size-[16px] items-center justify-center rounded-[var(--radius-sm)] border border-control",
                     selected && "border-primary bg-primary text-primary-foreground",
                   )}
                 >
-                  {selected ? <Check className="h-3 w-3" /> : null}
+                  {selected ? <Check className="size-[12px]" /> : null}
                 </span>
                 <span className="truncate">{opt.label}</span>
               </DropdownMenuItem>
@@ -133,22 +133,22 @@ export function FilterMultiSelect({
     <DropdownMenu>
       <DropdownMenuTrigger
         className={cn(
-          "inline-flex h-8 items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 text-xs font-medium text-foreground hover:bg-accent",
-          active && "border-primary/40 bg-primary/10 text-primary",
+          "inline-flex h-[28px] items-center gap-1.5 rounded-[var(--radius-cap)] border border-control px-2.5 text-[12.5px] pointer-coarse:h-[44px] hover:bg-accent hover:text-accent-foreground",
+          active ? "bg-surface-1 font-bold text-foreground" : "font-medium text-ink-2",
         )}
       >
         <span>{label}</span>
         {active ? (
-          <span className="rounded-full bg-primary/20 px-1.5 text-[0.65rem] leading-4 text-primary">
+          <span className="font-data text-figure text-ink-2">
             {value.length}
           </span>
         ) : null}
-        <ChevronDown className="h-3.5 w-3.5" />
+        <ChevronDown className="size-[14px]" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-[14rem]">
         <DropdownMenuLabel>{label}</DropdownMenuLabel>
         {options.length === 0 ? (
-          <div className="px-3 py-2 text-xs text-muted-foreground">
+          <div className="px-3 py-2 text-small text-muted-foreground">
             {t("collection.noOptions")}
           </div>
         ) : (

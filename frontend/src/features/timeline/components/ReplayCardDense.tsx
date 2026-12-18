@@ -90,7 +90,7 @@ export function ReplayCardDense({ card, selected, onClick, reducedMotion, spotli
             borderColor: `color-mix(in oklab, ${typeTint} 65%, var(--color-border))`,
           }}
           className={cn(
-            "relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-[calc(var(--radius-sm))] border shadow-soft transition-[box-shadow,filter] duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+            "relative h-9 w-9 shrink-0 cursor-pointer overflow-hidden rounded-[calc(var(--radius-sm))] border transition-[box-shadow,filter] duration-150 hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
             legacy && "border-dashed",
           )}
         >
@@ -109,36 +109,36 @@ export function ReplayCardDense({ card, selected, onClick, reducedMotion, spotli
         <p className="font-semibold leading-snug text-foreground">{title}</p>
         <div className="flex flex-wrap gap-1.5">
           {typeLabel ? (
-            <span className="rounded px-1.5 py-0.5 text-[0.65rem] font-medium" style={{ backgroundColor: `color-mix(in oklab, ${typeTint} 18%, transparent)` }}>
+            <span className="rounded px-1.5 py-0.5 text-xs font-medium" style={{ backgroundColor: `color-mix(in oklab, ${typeTint} 18%, transparent)` }}>
               {typeLabel}
             </span>
           ) : null}
           {priorityLabel ? (
-            <span className="inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-[0.65rem]">
+            <span className="inline-flex items-center gap-1 rounded border border-border/70 px-1.5 py-0.5 text-xs">
               <span aria-hidden className="h-1.5 w-1.5 rounded-full" style={{ background: priorityTint }} />
               {priorityLabel}
             </span>
           ) : null}
         </div>
         {snapshot.status ? (
-          <dl className="flex items-start justify-between gap-3 text-[0.7rem]">
+          <dl className="flex items-start justify-between gap-3 text-xs">
             <dt className="text-muted-foreground">{t("timeline.detail.status")}</dt>
             <dd className="text-right">{snapshot.status}</dd>
           </dl>
         ) : null}
         {participants.length > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-[0.65rem] font-medium text-muted-foreground">{t("timeline.detail.participants")}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("timeline.detail.participants")}</p>
             <ul className="space-y-1.5">
               {participants.map((participant) => (
                 <li key={`${participant.agent_id ?? participant.user_id}:${participant.role}`} className="flex items-center gap-2">
-                  <Avatar className="h-6 w-6">
+                  <Avatar className="size-[24px]">
                     {participant.avatar_url ? <AvatarImage src={participant.avatar_url} alt="" /> : null}
-                    <AvatarFallback className="text-[0.55rem]">{initials(participant.name)}</AvatarFallback>
+                    <AvatarFallback className="text-fine leading-none">{initials(participant.name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="text-[0.7rem] font-medium">{participant.name}</p>
-                    {participant.role ? <p className="text-[0.65rem] text-muted-foreground">{humanizeRole(participant.role, t)}</p> : null}
+                    <p className="text-xs font-medium">{participant.name}</p>
+                    {participant.role ? <p className="text-xs text-muted-foreground">{humanizeRole(participant.role, t)}</p> : null}
                   </div>
                 </li>
               ))}
@@ -147,17 +147,17 @@ export function ReplayCardDense({ card, selected, onClick, reducedMotion, spotli
         ) : null}
         {labels.length > 0 ? (
           <div className="space-y-1.5">
-            <p className="text-[0.65rem] font-medium text-muted-foreground">{t("timeline.detail.labels")}</p>
+            <p className="text-xs font-medium text-muted-foreground">{t("timeline.detail.labels")}</p>
             <div className="flex flex-wrap gap-1">
-              {labels.map((label) => <span key={label} className="rounded bg-muted px-1.5 py-0.5 text-[0.65rem]">{label}</span>)}
+              {labels.map((label) => <span key={label} className="rounded bg-muted px-1.5 py-0.5 text-xs">{label}</span>)}
             </div>
           </div>
         ) : null}
         {actor && (actor.name || actor.role) ? (
           <div className="border-t border-border/70 pt-2">
-            <p className="text-[0.65rem] font-medium text-muted-foreground">{t("timeline.dense.currentActor")}</p>
-            <p className="mt-1 text-[0.7rem] font-medium">{actor.name}</p>
-            {actor.role ? <p className="text-[0.65rem] text-muted-foreground">{humanizeRole(actor.role, t)}</p> : null}
+            <p className="text-xs font-medium text-muted-foreground">{t("timeline.dense.currentActor")}</p>
+            <p className="mt-1 text-xs font-medium">{actor.name}</p>
+            {actor.role ? <p className="text-xs text-muted-foreground">{humanizeRole(actor.role, t)}</p> : null}
           </div>
         ) : null}
       </TooltipContent>

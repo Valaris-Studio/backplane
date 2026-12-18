@@ -187,7 +187,7 @@ const canonicalDescription = "{\"type\": \"doc\", \"content\": [{\"type\": \"par
 const remoteDescription = JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Later remote description" }] }] });
 
 async function chooseMoveAndSave(fixture: Fixture, user: ReturnType<typeof userEvent.setup>) {
-  await user.click(await screen.findByRole("button", { name: "Properties and participants" }));
+  await user.click(await screen.findByRole("button", { name: "Edit properties" }));
   await user.click(document.querySelector<HTMLButtonElement>('button[id$="-column"]')!);
   await user.click(await screen.findByRole("option", { name: "Queued" }));
   await act(async () => { await fixture.router.navigate(boardPath); });

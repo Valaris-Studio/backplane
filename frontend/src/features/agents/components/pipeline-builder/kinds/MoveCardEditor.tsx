@@ -36,7 +36,7 @@ export function MoveCardEditor({
           onChange({ ...params, to_column_type: (v || undefined) as ColumnType | undefined })
         }
       >
-        <SelectTrigger id={id} className="h-9 text-xs" disabled={disabled}>
+        <SelectTrigger id={id} disabled={disabled}>
           <SelectValue>
             {params.to_column_type
               ? t(

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderWithProviders, screen, userEvent, waitFor, stubReducedMotion } from "@/test/test-utils";
+import { act, renderWithProviders, screen, userEvent, waitFor, within, stubReducedMotion } from "@/test/test-utils";
 import { server, http, HttpResponse } from "@/test/msw-server";
 import { toast } from "sonner";
 import { ResourceList } from "../ResourceList";
@@ -42,10 +42,13 @@ describe("resource recovery", () => {
       : HttpResponse.json({ download_url: "/resource-body" })),
     http.get("/resource-body", () => HttpResponse.text("Recovered preview")));
     await openPreview();
-    expect(await screen.findByRole("alert")).toHaveTextContent(/preview.*notes.txt/i);
+    const failure = await screen.findByRole("alert");
+    expect(failure).toHaveTextContent(/preview.*notes.txt/i);
+    // The shared error shape inside the sheet: an h3 under the sheet's title.
+    expect(within(failure).getByRole("heading", { level: 3, name: "Could not preview notes.txt" })).toBeInTheDocument();
     expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
     failed = false;
-    await userEvent.setup().click(screen.getByRole("button", { name: /retry/i }));
+    await userEvent.setup().click(screen.getByRole("button", { name: /try again/i }));
     expect(await screen.findByText("Recovered preview")).toBeInTheDocument();
   });
 
@@ -92,7 +95,7 @@ it.each(["/renewed-body", "/expired-body"])("renews an expired preview URL befor
   http.get("/renewed-body", () => HttpResponse.text("Renewed content")));
   await openPreview();
   expect(await screen.findByRole("alert")).toHaveTextContent(/preview/i);
-  await userEvent.setup().click(screen.getByRole("button", { name: /retry/i }));
+  await userEvent.setup().click(screen.getByRole("button", { name: /try again/i }));
   expect(await screen.findByText("Renewed content")).toBeInTheDocument();
   expect(signCalls).toBe(2);
 });

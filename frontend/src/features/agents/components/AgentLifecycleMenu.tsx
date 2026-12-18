@@ -73,15 +73,13 @@ export function AgentLifecycleMenu({
   const updateAgent = useUpdateAgent(slug);
 
   return (
-    // Row-level onClick navigates to the runner detail; the menu is inside that
-    // row, so every interaction here has to stop bubbling or opening the menu
-    // would navigate away from the table.
-    <span onClick={(e) => e.stopPropagation()}>
+    // The runner row's link is stretched under the whole row; the menu sits above it.
+    <span className="relative z-10 inline-flex">
       <DropdownMenu>
         <DropdownMenuTrigger
-          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex size-[36px] items-center justify-center rounded-sm text-ink-2 hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           title={t("agents.lifecycle.menuLabel")}
-          aria-label={t("a11y.agents.runnerActions")}
+          aria-label={t("a11y.agents.runnerActionsNamed", { name })}
         >
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>

@@ -7,6 +7,7 @@ import type { Activity } from "@/types/activity";
 import {
   ACTIVITY_MESSAGE_KEYS,
   resolveActivityMessage,
+  resolveActivityMessageParts,
 } from "../resolve-activity-message";
 import activityMessageContract from "../../activity-message-contract.json";
 
@@ -522,7 +523,9 @@ describe("resolveActivityMessage", () => {
     ).toBe("movió 'Launch' de 'Desconocida' a 'Review'");
   });
 
-  it("formats field token arrays without translating their contents", async () => {
+  // Design review finding 11: raw field names ("pinned", "description") and role keys
+  // ("admin") must not sit inside a Spanish or Portuguese sentence.
+  it("names the changed fields in the reader's language", async () => {
     await i18n.changeLanguage("pt-BR");
 
     expect(
@@ -536,7 +539,68 @@ describe("resolveActivityMessage", () => {
         }),
         i18n.t.bind(i18n),
       ),
-    ).toBe("atualizou 'Launch' (description, due_date)");
+    ).toBe("atualizou 'Launch' (descrição e prazo)");
+  });
+
+  it("counts a field it has no name for as other fields, never in English", async () => {
+    await i18n.changeLanguage("es");
+    const t = i18n.t.bind(i18n);
+
+    expect(
+      resolveActivityMessage(
+        activity({
+          entity_type: "note",
+          message_key: "activity.note.updated",
+          message_params: { note_title: "Retro", fields: ["pinned", "future_flag"] },
+        }),
+        t,
+      ),
+    ).toBe("actualizó la nota 'Retro' (fijada y otros campos)");
+    expect(
+      resolveActivityMessage(
+        activity({
+          entity_type: "board",
+          message_key: "activity.board.updated",
+          message_params: { board_name: "Plataforma", fields: ["future_flag"] },
+        }),
+        t,
+      ),
+    ).toBe("actualizó el tablero 'Plataforma' (otros campos)");
+  });
+
+  it("names workspace and card roles in the reader's language", async () => {
+    await i18n.changeLanguage("es");
+    const t = i18n.t.bind(i18n);
+
+    expect(
+      resolveActivityMessage(
+        activity({
+          entity_type: "member",
+          message_key: "activity.member.added",
+          message_params: { member_email: "tomas@estudio.test", role: "admin" },
+        }),
+        t,
+      ),
+    ).toBe("agregó a tomas@estudio.test con el rol administrador");
+    expect(
+      resolveActivityMessage(
+        activity({
+          entity_type: "member",
+          message_key: "activity.member.role_changed",
+          message_params: { member_email: "tomas@estudio.test", role: "admin", previous_role: "member" },
+        }),
+        t,
+      ),
+    ).toBe("cambió el rol de tomas@estudio.test de miembro a administrador");
+    expect(
+      resolveActivityMessage(
+        activity({
+          message_key: "activity.card.participant_added",
+          message_params: { card_title: "Launch", participant_email: "ana@estudio.test", role: "hero" },
+        }),
+        t,
+      ),
+    ).toBe("agregó a ana@estudio.test a 'Launch' con el rol responsable principal");
   });
 
   it("falls back exactly to summary for legacy records", () => {
@@ -635,4 +699,58 @@ describe("dependency activity rows name the target card, not its id", () => {
       expect(value).not.toContain("{{depends_on_card_id}}");
     },
   );
+});
+
+// Comp 01 sets the object of an activity line in weight, without quotes.
+describe("resolveActivityMessageParts", () => {
+  it("returns the sentence with each quoted name as an object part, quotes dropped", async () => {
+    await i18n.changeLanguage("es");
+
+    const { parts, localized } = resolveActivityMessageParts(activity(), i18n.t.bind(i18n));
+
+    expect(localized).toBe(true);
+    expect(parts).toEqual([
+      { text: "movió " },
+      { text: "Launch", object: "card_title" },
+      { text: " de " },
+      { text: "Backlog", object: "from_column_name" },
+      { text: " a " },
+      { text: "Review", object: "to_column_name" },
+    ]);
+  });
+
+  it("keeps a name that holds an apostrophe whole", async () => {
+    await i18n.changeLanguage("en");
+
+    const { parts } = resolveActivityMessageParts(
+      activity({ message_key: "activity.card.created", message_params: { card_title: "Don't ship 'beta'" } }),
+      i18n.t.bind(i18n),
+    );
+
+    expect(parts).toEqual([{ text: "created card " }, { text: "Don't ship 'beta'", object: "card_title" }]);
+  });
+
+  it("leaves unquoted values as plain text", async () => {
+    await i18n.changeLanguage("es");
+
+    const { parts } = resolveActivityMessageParts(
+      activity({
+        entity_type: "member",
+        message_key: "activity.member.added",
+        message_params: { member_email: "tomas@estudio.test", role: "admin" },
+      }),
+      i18n.t.bind(i18n),
+    );
+
+    expect(parts.map((part) => part.text).join("")).toBe("agregó a tomas@estudio.test con el rol administrador");
+    expect(parts.some((part) => part.object)).toBe(false);
+  });
+
+  it("returns the backend's own text as is, marked as not localized", () => {
+    const summary = "skill commit-message-conventions activated from catalog";
+
+    expect(
+      resolveActivityMessageParts(activity({ message_key: null, message_params: null, summary }), i18n.t.bind(i18n)),
+    ).toEqual({ parts: [{ text: summary }], localized: false });
+  });
 });

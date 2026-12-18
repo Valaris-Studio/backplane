@@ -1,16 +1,16 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { gsap } from "gsap";
-import { AlertTriangle, Bot, Calendar, Check, Flag, Hash, Link2, Lock, MoreVertical, PauseCircle, Trash2 } from "lucide-react";
+import { Bot, Check, Ellipsis, Hash, Info, Link2, Lock, Trash2 } from "lucide-react";
+import { Lamp, StatusLabel } from "@/components/signal";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RichTooltip } from "@/components/ui/rich-tooltip";
 import {
   Dialog,
   DialogContent,
@@ -27,35 +27,35 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
-import { Marquee } from "@/components/ui/marquee";
-import { useDeleteCard, useUpdateCard } from "../api/use-cards";
-import { useDependencyHighlight } from "../hooks/use-dependency-highlight";
-import {
-  CARD_TYPE_TEXT,
-  CARD_TYPE_TINT,
-  PRIORITY_TEXT,
-  PRIORITY_TINT,
-} from "../utils/card-visuals";
-import { priorityLabel } from "../utils/priority-label";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useCardHasSkippedExecution } from "@/features/agents/hooks/useAgentMetrics";
-import { buildCardLink } from "../utils/card-link";
-import { extractPlainText } from "@/lib/text-utils";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatExactDateTime, formatShortDate, formatWhen } from "@/lib/format";
+import { extractPlainText } from "@/lib/text-utils";
 import { cn } from "@/lib/utils";
-import type { Card as CardType, Priority } from "@/types/kanban";
+import type { Card as CardType, CardParticipant, ColumnType, Priority } from "@/types/kanban";
+import { useDeleteCard, useUpdateCard } from "../api/use-cards";
+import { useBoardCardActions } from "../hooks/board-card-actions";
+import { useDependencyHighlight } from "../hooks/use-dependency-highlight";
+import { buildCardLink } from "../utils/card-link";
+import { isCardOverdue, parseDueDate } from "../utils/card-signals";
+import { keepFocusWhenCardLeaves } from "../utils/focus-after-removal";
+import { priorityLabel } from "../utils/priority-label";
+import { CardDependencyWords, CardPriorityLabel, CardTypeLabel } from "./CardFacets";
 
 const PRIORITY_OPTIONS: Priority[] = ["urgent", "high", "medium", "low"];
 
-// Priorities quiet enough to say nothing: on a dense board a dot per card is
-// noise, so only medium and above earn one. Silence is information — a calm
-// board should look calm.
+// Compact rows keep only medium and above: on a dense board a glyph per card
+// is noise, and a calm board should look calm.
 const SILENT_PRIORITIES: Priority[] = ["none", "low"];
 
+// The stuck-loop park label: the scheduler skips the card until a person removes it.
+const NEEDS_ADVISOR = "needs-advisor";
+
+// Long enough to recognise the card from a hover, short enough for a tooltip.
+const DESCRIPTION_HINT_CHARS = 280;
+
 // Compact rows carry the same signals as the full card, but each glyph costs
-// vertical space it doesn't have — so nothing renders unless it's active.
+// vertical space it doesn't have, so nothing renders unless it's active.
 export type CardDensity = "comfortable" | "compact";
 
 interface Props {
@@ -67,14 +67,32 @@ interface Props {
   // a drag from activating.
   isFrozen?: boolean;
   // A rendering variant, NOT a separate component: keeping it inside the card
-  // means `useSortable`, the memo boundary and the stagger contract are shared
-  // by both densities. A string literal keeps the prop memo-stable.
+  // means `useSortable` and the memo boundary are shared by both densities. A
+  // string literal keeps the prop memo-stable.
   density?: CardDensity;
+  // The type of the column the card sits in: a blocked card in an active
+  // column is a failure, and a card in a done column is never overdue.
+  columnType?: ColumnType | null;
+  // The card the sheet has open.
+  isOpen?: boolean;
 }
 
-function isOverdue(dueDate: string | null | undefined): boolean {
-  if (!dueDate) return false;
-  return new Date(dueDate) < new Date(new Date().toDateString());
+// The stretched title link: its ::after covers the whole card, so the card is
+// one link to open, and the menu and execution link sit above it (z-10).
+const TITLE_LINK =
+  "outline-none after:absolute after:inset-0 after:rounded-[inherit] after:content-[''] focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring";
+
+function initialsOf(name: string): string {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase()
+    .slice(0, 2);
+}
+
+function isPlainActivation(event: MouseEvent<HTMLAnchorElement>): boolean {
+  return event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
 }
 
 function KanbanCardImpl({
@@ -83,70 +101,442 @@ function KanbanCardImpl({
   onClick,
   isFrozen = false,
   density = "comfortable",
+  columnType = null,
+  isOpen = false,
 }: Props) {
   const { t } = useTranslation();
   const { slug = "" } = useParams();
   const hasSkipped = useCardHasSkippedExecution(slug, card.id);
-  const deleteCard = useDeleteCard(slug, boardId);
-  const updateCard = useUpdateCard(slug, boardId);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [linkCopied, setLinkCopied] = useState(false);
-  const [idCopied, setIdCopied] = useState(false);
-  const reducedMotion = useReducedMotion();
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const wasDragging = useRef(false);
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-    isSorting,
-  } = useSortable({
+  const { listeners, setNodeRef, transform, transition, isDragging, isSorting } = useSortable({
     id: card.id,
     data: { type: "card", ...card },
     disabled: isFrozen,
   });
-
-  useEffect(() => {
-    const element = cardRef.current;
-    if (!element || reducedMotion) return;
-
-    if (isDragging) {
-      wasDragging.current = true;
-      return;
-    }
-
-    if (wasDragging.current) {
-      wasDragging.current = false;
-      const tween = gsap.fromTo(
-        element,
-        { boxShadow: "0 24px 40px -28px color-mix(in oklab, var(--color-brand-900) 48%, transparent)" },
-        {
-          boxShadow: "var(--shadow-soft)",
-          duration: 0.26,
-          ease: "back.out(1.4)",
-        },
-      );
-      return () => { tween.kill(); };
-    }
-  }, [isDragging, reducedMotion]);
+  const { highlightedIds, setHoveredCard } = useDependencyHighlight();
+  const isLinkHighlighted = highlightedIds.has(card.id);
+  const hasDependencies = (card.depends_on_count ?? 0) > 0 || (card.blocks_count ?? 0) > 0;
+  const isAgentActive = (card.agent_presence ?? "none") === "active";
+  const overdue = isCardOverdue(card, columnType === "done");
+  const href = buildCardLink({ slug, boardId, cardId: card.id });
 
   const style = {
     transform: CSS.Translate.toString(transform) ?? undefined,
     transition: isDragging ? "none" : transition,
   };
 
-  function setRefs(node: HTMLDivElement | null) {
-    cardRef.current = node;
-    setNodeRef(node);
+  function openFromClick(event: MouseEvent<HTMLAnchorElement>) {
+    if (!isPlainActivation(event)) return;
+    event.preventDefault();
+    onClick();
   }
 
-  function stopDragHandlers(e: React.PointerEvent | React.MouseEvent) {
-    e.stopPropagation();
+  function openFromKey(event: KeyboardEvent<HTMLAnchorElement>) {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onClick();
   }
+
+  const titleLinkProps = {
+    href,
+    "data-card-title-link": true,
+    // Native link dragging would fight the card's own pointer drag.
+    draggable: false,
+    onClick: openFromClick,
+    onKeyDown: openFromKey,
+    // Compact cuts the title to one line, so its hover shows the whole title;
+    // the comfortable card shows the title in full and hints the description.
+    title:
+      density === "compact"
+        ? card.title
+        : card.description
+          ? extractPlainText(card.description, DESCRIPTION_HINT_CHARS) || undefined
+          : undefined,
+  };
+
+  const rootProps = {
+    ref: setNodeRef,
+    style,
+    "data-card-root": true,
+    "data-card-id": card.id,
+    "data-agent-active": isAgentActive ? "true" : undefined,
+    "data-overdue": overdue ? "true" : undefined,
+    "data-open": isOpen ? "true" : undefined,
+    // dnd-kit withholds the pointer listeners from a disabled draggable.
+    "data-drag-disabled": listeners ? undefined : "true",
+    ...listeners,
+    onMouseEnter: () => setHoveredCard(card.id, hasDependencies),
+    onMouseLeave: () => setHoveredCard(null, false),
+  };
+
+  const surface = cn(
+    "relative rounded-[4px] bg-card ring-1 ring-inset ring-border",
+    isFrozen ? "cursor-default" : "cursor-grab active:cursor-grabbing",
+    // A board-wide drag displaces every sibling each frame; transitioning
+    // their rings then would repaint every card per frame.
+    isSorting ? "transition-none" : "transition-[box-shadow,opacity] duration-150 ease-out",
+    "hover:ring-control",
+    isDragging && "z-50 opacity-0",
+    // Cards linked to the hovered one: a boundary, not a hue.
+    isLinkHighlighted && "ring-control",
+    isOpen && "ring-2 ring-primary",
+  );
+
+  const menu = (
+    <CardMenu
+      card={card}
+      boardId={boardId}
+      slug={slug}
+      isFrozen={isFrozen}
+      onRequestDelete={() => setConfirmDelete(true)}
+    />
+  );
+
+  const deleteDialog = (
+    <DeleteCardDialog
+      card={card}
+      boardId={boardId}
+      slug={slug}
+      open={confirmDelete}
+      onOpenChange={setConfirmDelete}
+    />
+  );
+
+  if (density === "compact") {
+    return (
+      <>
+        <div
+          {...rootProps}
+          data-density="compact"
+          className={cn(surface, "flex h-[32px] items-center gap-[8px] pl-[8px] pr-[4px] text-xs")}
+        >
+          <CompactTypeGlyph card={card} />
+          {SILENT_PRIORITIES.includes(card.priority) ? null : (
+            <span
+              data-compact-priority
+              role="img"
+              aria-label={priorityLabel(t, card.priority)}
+              className="inline-flex shrink-0"
+            >
+              <CardPriorityLabel priority={card.priority} className="[&>span]:sr-only" />
+            </span>
+          )}
+          <a {...titleLinkProps} className={cn(TITLE_LINK, "min-w-0 flex-1 truncate font-semibold text-foreground")}>
+            {card.title}
+          </a>
+          <span className="relative z-10 flex shrink-0 items-center gap-[6px]">
+            {isAgentActive ? <ExecutionLink card={card} slug={slug} compact /> : null}
+            {card.has_pending_approval ? (
+              <span data-compact-approval role="img" aria-label={t("kanban.board.card.approvalPending")}>
+                <Lamp kind="waiting" />
+              </span>
+            ) : null}
+            {card.dependency_status === "blocked" ? (
+              <Lock
+                data-compact-dependency
+                role="img"
+                aria-label={t("kanban.dependencies.chipAriaBlocked", { count: card.depends_on_count ?? 0 })}
+                className="size-[14px] text-ink-2"
+              />
+            ) : null}
+            {card.due_date ? (
+              <span
+                data-compact-due
+                className={cn(
+                  "inline-flex items-center gap-[4px] tabular-nums",
+                  overdue ? "font-semibold text-failure" : "text-muted-foreground",
+                )}
+              >
+                {overdue ? <Lamp kind="overdue" /> : null}
+                {formatShortDate(parseDueDate(card.due_date))}
+              </span>
+            ) : null}
+            <CompactParticipants participants={card.participants ?? []} />
+            {menu}
+          </span>
+        </div>
+        {deleteDialog}
+      </>
+    );
+  }
+
+  const labels = (card.labels ?? []).filter((label) => label !== NEEDS_ADVISOR);
+  const needsAdvisor = (card.labels ?? []).includes(NEEDS_ADVISOR);
+  const hero = card.participants?.find((p) => p.role === "hero");
+  const otherParticipants = (card.participants?.length ?? 0) - (hero ? 1 : 0);
+  const hasDependencyWords =
+    card.dependency_status === "blocked" ||
+    (card.dependency_status === "unblocked" && (card.depends_on_count ?? 0) > 0) ||
+    (card.blocks_count ?? 0) > 0;
+
+  const stateItems = [
+    (card.agent_presence ?? "none") !== "none" ? <AgentPresenceWords key="agent" card={card} slug={slug} /> : null,
+    card.has_pending_approval ? (
+      <StatusLabel key="approval" kind="waiting" className="text-xs">
+        {t("kanban.board.card.approvalPending")}
+      </StatusLabel>
+    ) : null,
+    hasSkipped ? (
+      <span key="skipped" className="inline-flex items-center gap-[2px]">
+        <StatusLabel kind="waiting" className="text-xs">
+          {t("kanban.board.card.skipped")}
+        </StatusLabel>
+        {/* Above the stretched title link, and not a drag handle: the
+            explanation (with its way to the prompt configuration) opens here. */}
+        <span className="relative z-10 inline-flex" onPointerDown={stopDragStart}>
+          <RichTooltip i18nKey="kanban.skippedExecution" side="top">
+            <span className="inline-grid size-[20px] place-items-center text-ink-2 pointer-coarse:size-[44px]">
+              <Info aria-hidden className="size-[14px]" />
+              <span className="sr-only">{t("kanban.board.card.skippedHelp")}</span>
+            </span>
+          </RichTooltip>
+        </span>
+      </span>
+    ) : null,
+    needsAdvisor ? (
+      <span key="advisor" data-testid="needs-advisor-pill">
+        <StatusLabel kind="waiting" className="text-xs">
+          {NEEDS_ADVISOR}
+        </StatusLabel>
+      </span>
+    ) : null,
+    hasDependencyWords ? (
+      <CardDependencyWords key="dependencies" card={card} inActiveColumn={columnType === "active"} />
+    ) : null,
+    card.due_date ? <DueWords key="due" dueDate={card.due_date} overdue={overdue} /> : null,
+  ].filter((item) => item !== null);
+  const showStateLine = stateItems.length > 0;
+
+  return (
+    <>
+      <article {...rootProps} className={cn(surface, "grid gap-[3px] px-[10px] pb-[8px] pt-[7px]")}>
+        <div className="flex h-[20px] items-center gap-[12px] text-xs font-medium text-ink-2">
+          <CardTypeLabel type={card.card_type} />
+          <CardPriorityLabel priority={card.priority} />
+          <span className="relative z-10 -mr-[4px] ml-auto flex">{menu}</span>
+        </div>
+        <a
+          {...titleLinkProps}
+          className={cn(TITLE_LINK, "text-[13.5px] font-semibold leading-[18px] text-foreground [overflow-wrap:anywhere]")}
+        >
+          {card.title}
+        </a>
+        {showStateLine ? (
+          <div data-card-state className="flex flex-wrap items-center gap-x-[12px] gap-y-[2px] text-xs">
+            {stateItems}
+          </div>
+        ) : null}
+        {labels.length > 0 || hero ? (
+          <div className="flex min-h-[18px] items-end gap-[8px]">
+            <span className="min-w-0 flex-1 text-xs leading-[16px] text-muted-foreground [overflow-wrap:anywhere]">
+              {labels.join(" · ")}
+            </span>
+            {hero ? <HeroAvatar hero={hero} others={otherParticipants} /> : null}
+          </div>
+        ) : null}
+      </article>
+      {deleteDialog}
+    </>
+  );
+}
+
+// The memoization boundary that keeps a drag cheap: dnd-kit's DndContext and
+// SortableContext values change on EVERY pointer move, so without this every
+// mounted card re-renders per frame and the cost scales with board size. Its
+// correctness rests entirely on prop identity: `card` comes straight from the
+// query cache (new object only when the card actually changed) and `onClick`
+// must be a stable per-card callback (see KanbanColumn's handler map). An
+// inline arrow at any callsite silently disables it.
+export const KanbanCard = memo(KanbanCardImpl);
+
+function CompactTypeGlyph({ card }: { card: CardType }) {
+  const { t } = useTranslation();
+  return (
+    <span
+      data-compact-type
+      role="img"
+      aria-label={t(`cards.types.${card.card_type}`, { defaultValue: card.card_type })}
+      className="inline-flex shrink-0 text-ink-2"
+    >
+      <CardTypeLabel type={card.card_type} className="[&>span]:sr-only" />
+    </span>
+  );
+}
+
+function DueWords({ dueDate, overdue }: { dueDate: string; overdue: boolean }) {
+  const { t } = useTranslation();
+  const date = formatShortDate(parseDueDate(dueDate));
+  if (overdue) {
+    return (
+      <StatusLabel kind="overdue" className="text-xs">
+        {t("kanban.board.card.overdueSince", { date })}
+      </StatusLabel>
+    );
+  }
+  return <span className="text-xs text-muted-foreground">{t("kanban.board.card.dueOn", { date })}</span>;
+}
+
+function HeroAvatar({ hero, others }: { hero: CardParticipant; others: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex shrink-0 items-center gap-[4px]" title={t("kanban.board.card.lead", { name: hero.user.name })}>
+      <Avatar className="h-[24px] w-[24px]">
+        {hero.user.avatar_url ? <AvatarImage src={hero.user.avatar_url} alt={hero.user.name} /> : null}
+        <AvatarFallback className="text-xs font-bold">{initialsOf(hero.user.name)}</AvatarFallback>
+      </Avatar>
+      {others > 0 ? (
+        <span className="font-data text-xs text-muted-foreground">
+          {t("kanban.board.card.moreParticipants", { count: others })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+// One avatar carries "who holds this"; everyone else collapses into +N.
+function CompactParticipants({ participants }: { participants: CardParticipant[] }) {
+  const holder = participants.find((p) => p.role === "hero") ?? participants[0];
+  if (!holder) return null;
+  const overflow = participants.length - 1;
+  return (
+    <span className="flex shrink-0 items-center gap-[4px]">
+      <Avatar data-compact-avatar className="h-[20px] w-[20px]" title={holder.user.name}>
+        {holder.user.avatar_url ? <AvatarImage src={holder.user.avatar_url} alt={holder.user.name} /> : null}
+        {/* One initial: two would need type below the 12px floor at this size. */}
+        <AvatarFallback className="text-fine font-bold">{initialsOf(holder.user.name).slice(0, 1)}</AvatarFallback>
+      </Avatar>
+      {overflow > 0 ? <span className="font-data text-xs text-muted-foreground">+{overflow}</span> : null}
+    </span>
+  );
+}
+
+// Runner presence in words. State is derived server-side (see backend
+// `attach_agent_presence`); the card only chooses how to say it.
+function AgentPresenceWords({ card, slug }: { card: CardType; slug: string }) {
+  const { t } = useTranslation();
+  const presence = card.agent_presence ?? "none";
+  if (presence === "none") return null;
+  if (presence === "active") return <ExecutionLink card={card} slug={slug} />;
+  if (presence === "suspended") {
+    return (
+      <StatusLabel kind="waiting" className="text-xs">
+        {t("kanban.board.card.agentSuspended")}
+      </StatusLabel>
+    );
+  }
+  const words =
+    presence === "touched"
+      ? t("kanban.board.card.agentTouched", {
+          when: card.last_agent_activity_at ? formatWhen(card.last_agent_activity_at) : "",
+        }).trim()
+      : t("kanban.board.card.agentEligible");
+  return (
+    <span
+      data-agent-presence={presence}
+      className="inline-flex items-center gap-[6px] text-xs text-muted-foreground"
+      title={card.last_agent_activity_at ? formatExactDateTime(card.last_agent_activity_at) : undefined}
+    >
+      <Bot aria-hidden className="size-[14px] shrink-0" />
+      {words}
+    </span>
+  );
+}
+
+function ExecutionLink({ card, slug, compact = false }: { card: CardType; slug: string; compact?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <RichTooltip i18nKey="kanban.runnerBadge.active" side="top" avoidCollisions className="z-10">
+      <Link
+        to={
+          card.active_execution_id
+            ? `/${slug}/runner/executions/${card.active_execution_id}`
+            : `/${slug}/runner/overview`
+        }
+        aria-label={compact ? t("cards.agentPresence.activeAria") : undefined}
+        onClick={(event) => event.stopPropagation()}
+        onPointerDown={(event) => event.stopPropagation()}
+        className="relative z-10 inline-flex rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {compact ? (
+          <Lamp kind="live" />
+        ) : (
+          <StatusLabel kind="live" className="text-xs underline-offset-4 hover:underline">
+            {t("kanban.board.card.executing")}
+          </StatusLabel>
+        )}
+      </Link>
+    </RichTooltip>
+  );
+}
+
+function stopDragStart(event: PointerEvent | MouseEvent) {
+  event.stopPropagation();
+}
+
+function CardMenu({
+  card,
+  boardId,
+  slug,
+  isFrozen,
+  onRequestDelete,
+}: {
+  card: CardType;
+  boardId: string;
+  slug: string;
+  isFrozen: boolean;
+  onRequestDelete: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    // Keeps a press on the menu from starting a card drag.
+    <span onPointerDown={stopDragStart} onMouseDown={stopDragStart} className="inline-flex">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={t("kanban.board.card.actionsFor", { title: card.title })}
+          // 44px on touch at every density: on a phone this menu is one of the
+          // two ways to move a card to another column.
+          className="inline-grid size-[24px] place-items-center rounded-[2px] text-ink-2 hover:bg-accent hover:text-foreground pointer-coarse:size-[44px]"
+        >
+          <Ellipsis aria-hidden className="size-[16px]" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          {/* Its own component so the menu's t() calls and the column list
+              run only while the menu is open. */}
+          <CardMenuBody
+            card={card}
+            boardId={boardId}
+            slug={slug}
+            isFrozen={isFrozen}
+            onRequestDelete={onRequestDelete}
+          />
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </span>
+  );
+}
+
+function CardMenuBody({
+  card,
+  boardId,
+  slug,
+  isFrozen,
+  onRequestDelete,
+}: {
+  card: CardType;
+  boardId: string;
+  slug: string;
+  isFrozen: boolean;
+  onRequestDelete: () => void;
+}) {
+  const { t } = useTranslation();
+  const updateCard = useUpdateCard(slug, boardId);
+  const boardActions = useBoardCardActions();
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [idCopied, setIdCopied] = useState(false);
+  const columns = boardActions
+    ? [...boardActions.columns].sort((a, b) => a.position - b.position)
+    : [];
 
   function copyCardLink() {
     const url = `${window.location.origin}${buildCardLink({ slug, boardId, cardId: card.id })}`;
@@ -165,387 +555,114 @@ function KanbanCardImpl({
     });
   }
 
-  // A runner is executing a pipeline stage against this card RIGHT NOW
-  // (agent_presence='active', backed by an in-flight execution bound to the
-  // card). Surfaced on the card body — not just the robot icon — so the card
-  // being worked stands out in a dense column.
-  const isAgentActive = (card.agent_presence ?? "none") === "active";
-
-  const dependencyStatus = card.dependency_status ?? "ready";
-  const hasDependencies =
-    (card.depends_on_count ?? 0) > 0 || (card.blocks_count ?? 0) > 0;
-
-  const { highlightedIds, setHoveredCard } = useDependencyHighlight();
-  const isLinkHighlighted = highlightedIds.has(card.id);
-
-  const descriptionText =
-    density === "compact" || !card.description
-      ? ""
-      : extractPlainText(card.description);
-
-  if (density === "compact") {
-    return (
-      <div
-        ref={setRefs}
-        style={style}
-        data-card-root
-        data-density="compact"
-        data-agent-active={isAgentActive ? "true" : undefined}
-        data-overdue={isOverdue(card.due_date) ? "true" : undefined}
-        {...attributes}
-        {...listeners}
-        title={card.title}
-        className={cn(
-          "group relative flex h-8 cursor-grab items-center gap-2 overflow-hidden rounded-[min(var(--radius-cap),var(--radius-md))] border border-border/75 bg-card/92 pr-2 shadow-soft hover:border-primary/25 active:cursor-grabbing",
-          isSorting
-            ? "transition-none"
-            : "transition-[box-shadow,border-color,background-color,opacity] duration-200",
-          isDragging && "z-50 opacity-0",
-          isAgentActive && "border-primary/60 shadow-[0_0_0_1px_var(--color-primary)]",
-          // Urgency is the only whole-row tint, so it stays the loudest signal
-          // on a dense board.
-          isOverdue(card.due_date) &&
-            "bg-[color:color-mix(in_oklab,var(--color-destructive)_8%,var(--color-card))]",
-          isLinkHighlighted && "border-primary/70",
-        )}
-        onClick={onClick}
-        onMouseEnter={() => setHoveredCard(card.id, hasDependencies)}
-        onMouseLeave={() => setHoveredCard(null, false)}
-      >
-        <span
-          aria-hidden
-          data-compact-type-bar
-          className="h-full w-[3px] shrink-0"
-          style={{
-            background: `color-mix(in oklab, ${CARD_TYPE_TINT[card.card_type]} 80%, transparent)`,
-          }}
-        />
-
-        {SILENT_PRIORITIES.includes(card.priority) ? null : (
-          <span
-            aria-hidden
-            data-compact-priority-dot
-            title={priorityLabel(t, card.priority)}
-            className="h-1.5 w-1.5 shrink-0 rounded-full"
-            style={{ background: PRIORITY_TINT[card.priority] }}
-          />
-        )}
-
-        <span className="min-w-0 flex-1 truncate text-xs font-medium leading-none text-foreground">
-          {card.title}
-        </span>
-
-        <span className="flex shrink-0 items-center gap-1.5">
-          {isAgentActive ? (
-            <Link
-              to={
-                card.active_execution_id
-                  ? `/${slug}/runner/executions/${card.active_execution_id}`
-                  : `/${slug}/runner/overview`
-              }
-              aria-label={t("cards.agentPresence.activeAria")}
-              onClick={(e) => e.stopPropagation()}
-              className="inline-flex items-center"
-            >
-              <Bot className="h-3 w-3 animate-pulse text-primary" />
-            </Link>
-          ) : null}
-          {card.has_pending_approval ? (
-            <AlertTriangle
-              data-compact-approval
-              aria-label={t("cards.awaitingApproval")}
-              className="h-3 w-3 text-[color:var(--color-warning)]"
-            />
-          ) : null}
-          {dependencyStatus === "blocked" ? (
-            <Lock
-              data-compact-dependency
-              aria-label={t("kanban.dependencies.chipAriaBlocked", {
-                count: card.depends_on_count ?? 0,
-              })}
-              className="h-3 w-3 text-[color:var(--color-warning)]"
-            />
-          ) : null}
-          {card.due_date ? (
-            <span
-              data-compact-due
-              className={cn(
-                "text-[0.65rem] tabular-nums text-muted-foreground",
-                isOverdue(card.due_date) && "text-destructive",
-              )}
-            >
-              {formatDate(card.due_date, { month: "short", day: "numeric" })}
-            </span>
-          ) : null}
-          <CompactParticipants card={card} />
-        </span>
-      </div>
-    );
-  }
-
   return (
     <>
-    <div
-      ref={setRefs}
-      style={style}
-      data-card-root
-      data-agent-active={isAgentActive ? "true" : undefined}
-      {...attributes}
-      {...listeners}
-      className={cn(
-        "group relative cursor-grab overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] border border-border/75 bg-card/92 pt-7 pb-4 px-4 shadow-soft hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-panel active:cursor-grabbing",
-        // Paint-heavy properties (box-shadow, border-color, background-color)
-        // transition at rest and on hover, but a board-wide drag displaces
-        // every sibling card every frame — transitioning them then costs a
-        // full repaint per card per frame. `isSorting` is the board-wide drag
-        // signal (not just this card's), so the whole column drops to
-        // untransitioned transforms for the duration and snaps back after.
-        isSorting
-          ? "transition-none"
-          : "transition-[transform,box-shadow,border-color,background-color,opacity] duration-200",
-        isDragging && "z-50 opacity-0",
-        // Actively-worked: a primary ring + soft glow so the card a runner is
-        // executing against reads at a glance. Ring (not border-width) keeps the
-        // box size stable; the tint is subtle so it doesn't fight card content.
-        isAgentActive &&
-          "border-primary/60 shadow-[0_0_0_1px_var(--color-primary),0_8px_24px_-12px_color-mix(in_oklab,var(--color-primary)_55%,transparent)] bg-[color:color-mix(in_oklab,var(--color-primary)_5%,var(--color-card))]",
-        // Subtle left-edge accent when this card is waiting on others.
-        // Spec: "blocked" only — unblocked cards do NOT get the accent.
-        dependencyStatus === "blocked" && "border-l-2 border-l-[color:var(--color-warning)]",
-        // Highlight every card linked to the one currently hovered (the hover
-        // source resolves the link set; see use-dependency-highlight). Border
-        // COLOR only — no ring/offset: a ring paints an outset outline that
-        // reads as the card growing/shifting. Border width stays 1px so the box
-        // never changes size.
-        isLinkHighlighted && "border-primary/70",
-      )}
-      onClick={onClick}
-      onMouseEnter={() => setHoveredCard(card.id, hasDependencies)}
-      onMouseLeave={() => setHoveredCard(null, false)}
-    >
-      {/* Top-left: card type tag. Direct child of the card so `absolute`
-          anchors to the card's `relative` box. (Wrapping in RichTooltip
-          breaks this — RichTooltip's own `relative inline-flex` wrapper
-          becomes the offset parent and the corner falls into the layout
-          flow, pushing the title aside.) Color + uppercase text are
-          self-evident; tooltip omitted by design. */}
-      <span
-        aria-label={t(`cards.types.${card.card_type}`)}
-        title={t(`cards.types.${card.card_type}`)}
-        className={cn(
-          "pointer-events-none absolute left-0 top-0 z-[1] select-none rounded-tl-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em]",
-          CARD_TYPE_TEXT[card.card_type],
-        )}
-        style={{
-          background: `linear-gradient(135deg, color-mix(in oklab, ${CARD_TYPE_TINT[card.card_type]} 22%, transparent) 0%, color-mix(in oklab, ${CARD_TYPE_TINT[card.card_type]} 14%, transparent) 55%, transparent 100%)`,
-        }}
-      >
-        {t(`cards.types.${card.card_type}`)}
-      </span>
+      <DropdownMenuItem onClick={copyCardLink} closeOnClick={false}>
+        {linkCopied ? <Check aria-hidden className="size-[16px] text-live" /> : <Link2 aria-hidden className="size-[16px]" />}
+        {linkCopied ? t("cards.actions.linkCopied") : t("cards.actions.copyLink")}
+      </DropdownMenuItem>
+      <DropdownMenuItem onClick={copyCardId} closeOnClick={false}>
+        {idCopied ? <Check aria-hidden className="size-[16px] text-live" /> : <Hash aria-hidden className="size-[16px]" />}
+        {idCopied ? t("cards.actions.idCopied") : t("cards.actions.copyId")}
+      </DropdownMenuItem>
 
-      {/* Top-right: priority tag, mirror of the type corner. */}
-      <span
-        aria-label={priorityLabel(t, card.priority)}
-        title={priorityLabel(t, card.priority)}
-        className={cn(
-          "pointer-events-none absolute right-0 top-0 z-[1] select-none rounded-tr-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em]",
-          PRIORITY_TEXT[card.priority],
-        )}
-        style={{
-          background: `linear-gradient(225deg, color-mix(in oklab, ${PRIORITY_TINT[card.priority]} 22%, transparent) 0%, color-mix(in oklab, ${PRIORITY_TINT[card.priority]} 14%, transparent) 55%, transparent 100%)`,
-        }}
-      >
-        {priorityLabel(t, card.priority)}
-      </span>
-
-      {/* Kebab menu — absolute so it doesn't disturb the existing flex layout.
-          Offset below the priority corner tag (top-0, ~1.75rem tall) so the two
-          never overlap when the menu fades in on hover. Stops drag/click
-          propagation so the card neither drags nor opens the detail sheet when
-          the menu is interacted with. */}
-      <div
-        className="absolute right-2 top-9 z-10 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100"
-        onPointerDown={stopDragHandlers}
-        onMouseDown={stopDragHandlers}
-        onClick={stopDragHandlers}
-      >
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            aria-label={t("cards.actions.more")}
-            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-          >
-            <MoreVertical className="h-4 w-4" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            {/* Body lives in its own component so its ~10 t()/priorityLabel
-                calls and the PRIORITY_OPTIONS map run only when the menu is
-                actually open — DropdownMenuContent returns null when closed,
-                but inline JSX would still be built on every card render. */}
-            <CardMenuBody
-              card={card}
-              linkCopied={linkCopied}
-              idCopied={idCopied}
-              onCopyLink={copyCardLink}
-              onCopyId={copyCardId}
-              onChangePriority={(priority) =>
-                updateCard.mutate({ cardId: card.id, priority })
-              }
-              onRequestDelete={() => {
-                setDeleteError(null);
-                setConfirmDelete(true);
-              }}
-            />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="space-y-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0 space-y-2">
-            {card.has_pending_approval ? (
-              <Badge variant="warning" className="gap-1">
-                <AlertTriangle className="h-3 w-3" />
-                {t("cards.awaitingApproval")}
-              </Badge>
-            ) : null}
-
-            <p className="text-sm font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">
-              {card.title}
-            </p>
-
-            {descriptionText ? (
-              <Marquee
-                text={descriptionText}
-                revealOnHover
-                fadeFrom="from-card/92"
-              />
-            ) : null}
-
-            {(card.due_date || dependencyStatus !== "ready" || (card.labels && card.labels.length > 0)) ? (
-              <div className="space-y-2">
-                {(card.due_date || dependencyStatus !== "ready") ? (
-                  <div className="flex flex-wrap items-center gap-2">
-                    {card.due_date ? (
-                      <RichTooltip i18nKey="kanban.dueDate" side="top">
-                        <span
-                          className={cn(
-                            "inline-flex items-center gap-1 text-xs text-muted-foreground",
-                            new Date(card.due_date) < new Date(new Date().toDateString()) && "text-destructive",
-                          )}
-                        >
-                          <Calendar className="h-3 w-3" />
-                          {formatDate(card.due_date)}
-                        </span>
-                      </RichTooltip>
-                    ) : null}
-                    {dependencyStatus !== "ready" ? (
-                      <DependencyChip card={card} />
-                    ) : null}
-                  </div>
-                ) : null}
-                {card.labels && card.labels.length > 0 ? (
-                  // RichTooltip's `inline-flex` wrapper breaks `flex-wrap` here
-                  // (children can't wrap because the wrapper shrinks to the
-                  // unwrapped width). Each label has its own text already; the
-                  // generic "what are labels" tooltip wasn't carrying its weight.
-                  <div className="flex flex-wrap gap-1">
-                    {card.labels.map((label) =>
-                      // Stuck-loop park label — warning treatment so it never
-                      // blends in with ordinary muted pills.
-                      label === "needs-advisor" ? (
-                        <span
-                          key={label}
-                          data-testid="needs-advisor-pill"
-                          className="rounded-full border border-warning/30 bg-warning/5 px-2 py-0.5 text-[0.65rem] text-warning"
-                        >
-                          {label}
-                        </span>
-                      ) : (
-                        <span
-                          key={label}
-                          className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] text-muted-foreground"
-                        >
-                          {label}
-                        </span>
-                      ),
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          {(() => {
-            const hero = card.participants?.find((p) => p.role === "hero");
-            const otherCount = (card.participants?.length ?? 0) - (hero ? 1 : 0);
-            const presence = card.agent_presence ?? "none";
-            const presenceVisible = presence !== "none";
-            if (!hero && !presenceVisible && !hasSkipped) return null;
+      {boardActions && columns.length > 1 ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuLabel>{t("kanban.board.card.moveTo")}</DropdownMenuLabel>
+          {/* A frozen board moves nothing: say so instead of offering
+              destinations that would do nothing. */}
+          {isFrozen ? (
+            <p className="px-[10px] pb-[6px] text-small text-muted-foreground">{t("kanban.frozen.actionDisabled")}</p>
+          ) : columns.map((column) => {
+            const isCurrent = column.id === card.column_id;
             return (
-              // Reserve the kebab's slot permanently (mr-7) so the cluster
-              // never shifts when the kebab fades in on hover. Animating the
-              // margin on hover moved the avatars and made the card feel like it
-              // resized; a constant gap keeps the layout perfectly stable.
-              <div className="flex items-center gap-1.5 mr-7">
-                {hasSkipped && (
-                  <RichTooltip i18nKey="kanban.skippedExecution" side="top">
-                    <PauseCircle className="h-3.5 w-3.5 text-[color:var(--color-warning)]" />
-                  </RichTooltip>
-                )}
-                {presenceVisible && (
-                  <AgentPresenceIndicator card={card} slug={slug} />
-                )}
-                {hero ? (
-                  <>
-                    <Avatar className="h-8 w-8">
-                      {hero.user.avatar_url ? (
-                        <AvatarImage src={hero.user.avatar_url} alt={hero.user.name} />
-                      ) : null}
-                      <AvatarFallback>
-                        {hero.user.name
-                          .split(" ")
-                          .map((part) => part[0])
-                          .join("")
-                          .toUpperCase()
-                          .slice(0, 2)}
-                      </AvatarFallback>
-                    </Avatar>
-                    {otherCount > 0 ? (
-                      <span className="text-xs text-muted-foreground">+{otherCount}</span>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
+              <DropdownMenuItem
+                key={column.id}
+                aria-disabled={isCurrent || undefined}
+                onClick={() => {
+                  if (!isCurrent) boardActions.moveCardToColumn(card, column.id);
+                }}
+                className={cn(isCurrent && "font-semibold text-muted-foreground")}
+              >
+                {isCurrent ? t("kanban.board.card.currentColumn", { name: column.name }) : column.name}
+              </DropdownMenuItem>
             );
-          })()}
-        </div>
-      </div>
-    </div>
+          })}
+        </>
+      ) : null}
 
-    <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>{t("cards.actions.changePriority")}</DropdownMenuLabel>
+      {PRIORITY_OPTIONS.map((priority) => (
+        <DropdownMenuItem
+          key={priority}
+          onClick={() => {
+            if (priority !== card.priority) updateCard.mutate({ cardId: card.id, priority });
+          }}
+          className={cn(priority === card.priority && "font-semibold")}
+        >
+          {/* In a list of choices weight means "selected", so urgent goes unweighted here. */}
+          <CardPriorityLabel priority={priority} emphasizeUrgent={false} />
+          {priority === card.priority ? <Check aria-hidden className="ml-auto size-[16px] text-muted-foreground" /> : null}
+        </DropdownMenuItem>
+      ))}
+
+      <DropdownMenuSeparator />
+      <DropdownMenuItem onClick={onRequestDelete} className="text-failure focus-visible:text-failure">
+        <Trash2 aria-hidden className="size-[16px]" />
+        {t("cards.actions.delete")}
+      </DropdownMenuItem>
+    </>
+  );
+}
+
+function DeleteCardDialog({
+  card,
+  boardId,
+  slug,
+  open,
+  onOpenChange,
+}: {
+  card: CardType;
+  boardId: string;
+  slug: string;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  const deleteCard = useDeleteCard(slug, boardId);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) setDeleteError(null);
+        onOpenChange(next);
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("cards.delete.confirmTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("cards.delete.confirmBody", { title: card.title })}
-          </DialogDescription>
+          <DialogDescription>{t("cards.delete.confirmBody", { title: card.title })}</DialogDescription>
         </DialogHeader>
         {deleteError ? (
-          <p role="alert" className="text-sm text-destructive">{deleteError}</p>
+          <p role="alert" className="text-small text-failure">
+            {deleteError}
+          </p>
         ) : null}
         <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() => setConfirmDelete(false)}
-            disabled={deleteCard.isPending}
-          >
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={deleteCard.isPending}>
             {t("common.cancel")}
           </Button>
           <Button
             variant="destructive"
             onClick={() => {
               setDeleteError(null);
+              keepFocusWhenCardLeaves(card.id);
               deleteCard.mutate(card.id, {
-                onSuccess: () => setConfirmDelete(false),
+                onSuccess: () => onOpenChange(false),
                 onError: () => setDeleteError(t("cards.delete.error")),
               });
             }}
@@ -556,255 +673,5 @@ function KanbanCardImpl({
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    </>
-  );
-}
-
-// One avatar carries "who holds this"; everyone else collapses into +N. The
-// hero comes first when there is one, matching the comfortable card's cluster.
-function CompactParticipants({ card }: { card: CardType }) {
-  const participants = card.participants ?? [];
-  const holder = participants.find((p) => p.role === "hero") ?? participants[0];
-  if (!holder) return null;
-  const overflow = participants.length - 1;
-
-  return (
-    <span className="flex shrink-0 items-center gap-1">
-      <Avatar data-compact-avatar className="h-4 w-4" title={holder.user.name}>
-        {holder.user.avatar_url ? (
-          <AvatarImage src={holder.user.avatar_url} alt={holder.user.name} />
-        ) : null}
-        <AvatarFallback className="text-[0.5rem]">
-          {holder.user.name
-            .split(" ")
-            .map((part) => part[0])
-            .join("")
-            .toUpperCase()
-            .slice(0, 2)}
-        </AvatarFallback>
-      </Avatar>
-      {overflow > 0 ? (
-        <span className="text-[0.6rem] tabular-nums text-muted-foreground">
-          +{overflow}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function CardMenuBody({
-  card,
-  linkCopied,
-  idCopied,
-  onCopyLink,
-  onCopyId,
-  onChangePriority,
-  onRequestDelete,
-}: {
-  card: CardType;
-  linkCopied: boolean;
-  idCopied: boolean;
-  onCopyLink: () => void;
-  onCopyId: () => void;
-  onChangePriority: (priority: Priority) => void;
-  onRequestDelete: () => void;
-}) {
-  const { t } = useTranslation();
-  return (
-    <>
-      <DropdownMenuItem onClick={onCopyLink} closeOnClick={false}>
-        {linkCopied ? (
-          <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-        ) : (
-          <Link2 className="mr-2 h-4 w-4" />
-        )}
-        {linkCopied ? t("cards.actions.linkCopied") : t("cards.actions.copyLink")}
-      </DropdownMenuItem>
-      <DropdownMenuItem onClick={onCopyId} closeOnClick={false}>
-        {idCopied ? (
-          <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-        ) : (
-          <Hash className="mr-2 h-4 w-4" />
-        )}
-        {idCopied ? t("cards.actions.idCopied") : t("cards.actions.copyId")}
-      </DropdownMenuItem>
-
-      <DropdownMenuSeparator />
-      <DropdownMenuLabel>
-        <span className="inline-flex items-center gap-1.5">
-          <Flag className="h-3 w-3" />
-          {t("cards.actions.changePriority")}
-        </span>
-      </DropdownMenuLabel>
-      {PRIORITY_OPTIONS.map((priority) => (
-        <DropdownMenuItem
-          key={priority}
-          onClick={() => {
-            if (priority !== card.priority) onChangePriority(priority);
-          }}
-          className={cn(priority === card.priority && "bg-accent/60")}
-        >
-          <span
-            aria-hidden
-            className="mr-2 h-2.5 w-2.5 rounded-full"
-            style={{ background: PRIORITY_TINT[priority] }}
-          />
-          {priorityLabel(t, priority)}
-          {priority === card.priority ? (
-            <Check className="ml-auto h-4 w-4 text-muted-foreground" />
-          ) : null}
-        </DropdownMenuItem>
-      ))}
-
-      <DropdownMenuSeparator />
-      <DropdownMenuItem
-        onClick={onRequestDelete}
-        className="text-destructive focus:text-destructive"
-      >
-        <Trash2 className="mr-2 h-4 w-4" />
-        {t("cards.actions.delete")}
-      </DropdownMenuItem>
-    </>
-  );
-}
-
-// The memoization boundary that keeps a drag cheap: dnd-kit's DndContext and
-// SortableContext values change on EVERY pointer move, so without this every
-// mounted card re-renders per frame and the cost scales with board size. Its
-// correctness rests entirely on prop identity — `card` comes straight from the
-// query cache (new object only when the card actually changed) and `onClick`
-// must be a stable per-card callback (see KanbanColumn's handler map). An
-// inline arrow at any callsite silently disables it.
-// `useSortable` lives INSIDE the card, so cards whose own sortable state
-// changes still re-render and displacement animation is unaffected.
-export const KanbanCard = memo(KanbanCardImpl);
-
-// Board-view dependency chip. Counts + status come inline on CardRead
-// (see backend `attach_dependency_counts`) so this renders without any
-// per-card fetch. Hidden when `dependency_status === "ready"`. The full
-// bidirectional list (titles, links, removal) lives in CardDetailSheet.
-function DependencyChip({ card }: { card: CardType }) {
-  const { t } = useTranslation();
-  const status = card.dependency_status ?? "ready";
-  if (status === "ready") return null;
-
-  const depsCount = card.depends_on_count ?? 0;
-  const blocksCount = card.blocks_count ?? 0;
-
-  const counterParts: string[] = [];
-  if (depsCount > 0) counterParts.push(`↓${depsCount}`);
-  if (blocksCount > 0) counterParts.push(`↑${blocksCount}`);
-  const counter = counterParts.join(" / ");
-
-  const isBlocked = status === "blocked";
-  const tooltipKey = isBlocked
-    ? "kanban.dependencies.stateBlocked"
-    : "kanban.dependencies.stateUnblocked";
-  const ariaKey = isBlocked
-    ? "kanban.dependencies.chipAriaBlocked"
-    : "kanban.dependencies.chipAriaUnblocked";
-
-  return (
-    <RichTooltip i18nKey={tooltipKey} side="top">
-      <span
-        role="status"
-        aria-label={t(ariaKey, { count: depsCount })}
-        className={cn(
-          "inline-flex h-5 items-center gap-1 rounded-full px-1.5 text-[0.65rem] font-medium",
-          isBlocked
-            ? "border border-[color:var(--color-warning)]/30 bg-warning/15 text-[color:var(--color-warning-foreground)]"
-            : "bg-success/10 text-[color:var(--color-success)]",
-        )}
-      >
-        {isBlocked ? (
-          <Lock className="h-3 w-3" aria-hidden />
-        ) : (
-          <Link2 className="h-3 w-3" aria-hidden />
-        )}
-        <span>{counter}</span>
-      </span>
-    </RichTooltip>
-  );
-}
-
-// Presence-aware robot indicator. State is derived server-side (see backend
-// `attach_agent_presence`) so the frontend only chooses the visual treatment.
-// - eligible: muted robot, "A runner can work this card" tooltip.
-// - touched: muted robot with a small dot overlay + relative timestamp.
-// - active:  pulsing primary-tinted robot, links to execution detail.
-function AgentPresenceIndicator({
-  card,
-  slug,
-}: {
-  card: CardType;
-  slug: string;
-}) {
-  const { t } = useTranslation();
-  const presence = card.agent_presence ?? "none";
-  if (presence === "none") return null;
-
-  if (presence === "active") {
-    const href = card.active_execution_id
-      ? `/${slug}/runner/executions/${card.active_execution_id}`
-      : `/${slug}/runner/overview`;
-    return (
-      <RichTooltip i18nKey="kanban.runnerBadge.active" side="top">
-        <Link
-          to={href}
-          aria-label={t("cards.agentPresence.activeAria")}
-          onClick={(e) => e.stopPropagation()}
-          className="inline-flex items-center"
-        >
-          <Bot className="h-3.5 w-3.5 animate-pulse text-primary" />
-          <span className="sr-only">{t("cards.agentPresence.active")}</span>
-        </Link>
-      </RichTooltip>
-    );
-  }
-
-  if (presence === "touched") {
-    const when = card.last_agent_activity_at
-      ? formatDateTime(card.last_agent_activity_at)
-      : "";
-    return (
-      <RichTooltip
-        i18nKey="kanban.runnerBadge.touched"
-        summary={t("ui.tooltips.kanban.runnerBadge.touched.summary", { when })}
-        side="top"
-      >
-        <span className="relative inline-flex">
-          <Bot className="h-3.5 w-3.5 text-muted-foreground" />
-          <span
-            aria-hidden
-            className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-muted-foreground/70 ring-1 ring-background"
-          />
-        </span>
-      </RichTooltip>
-    );
-  }
-
-  if (presence === "suspended") {
-    // Parked mid-implementation (budget ceiling). Amber-tinted robot with a
-    // pause overlay — distinct from the grey `touched` dot and the pulsing
-    // primary `active`. Reads as "paused, not working" at a glance.
-    return (
-      <RichTooltip i18nKey="kanban.runnerBadge.suspended" side="top">
-        <span className="relative inline-flex">
-          <Bot className="h-3.5 w-3.5 text-amber-600 dark:text-amber-500" />
-          <PauseCircle
-            aria-hidden
-            className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-background text-amber-600 dark:text-amber-500"
-          />
-          <span className="sr-only">{t("cards.agentPresence.suspended")}</span>
-        </span>
-      </RichTooltip>
-    );
-  }
-
-  // eligible
-  return (
-    <RichTooltip i18nKey="kanban.runnerBadge.eligible" side="top">
-      <Bot className="h-3.5 w-3.5 text-muted-foreground/70" />
-    </RichTooltip>
   );
 }

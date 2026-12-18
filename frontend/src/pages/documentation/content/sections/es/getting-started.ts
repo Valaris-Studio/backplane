@@ -3,8 +3,8 @@
 
 export const ES_GETTING_STARTED = {
   "creating-your-first-workspace": {
-    "After login, the root route shows the workspace picker. It lists every workspace your account can access and offers Create workspace. The global language switcher currently offers English, Spanish, and Brazilian Portuguese.":
-      "Después de iniciar sesión, la ruta raíz muestra el selector de espacios de trabajo. Enumera todos los espacios a los que puede acceder tu cuenta y ofrece la acción Crear espacio de trabajo. El selector global de idioma incluye actualmente inglés, español y portugués de Brasil.",
+    "After login, the Workspaces page lists every workspace you can access. If the list is empty, choose Create workspace. Otherwise, use the plus button (New workspace) beside the heading. Select a workspace name to enter, its pending question count to open the Resolution center for that workspace, or the rest of the row to preview its summary. The language switcher offers English, Spanish, and Brazilian Portuguese.":
+      "Al iniciar sesión, la página Espacios muestra los espacios a los que tienes acceso. Si la lista está vacía, elige Crear espacio. Si ya tienes espacios, usa el botón con el signo más (Nuevo espacio) junto al título. Selecciona el nombre de un espacio para entrar, el número de preguntas pendientes para abrir el Centro de resolución de ese espacio o el resto de la fila para ver el resumen. El selector de idioma ofrece inglés, español y portugués de Brasil.",
     "Name and slug": "Nombre y slug",
     "The create dialog asks for a human-readable name and a URL slug. Keep the slug short, lowercase, and hyphenated because it appears in routes such as /acme-ops/boards, /acme-ops/runner, and /acme-ops/settings.":
       "El diálogo de creación solicita un nombre legible y un slug para la URL. Mantén el slug breve, en minúsculas y separado con guiones porque aparece en rutas como /acme-ops/boards, /acme-ops/runner y /acme-ops/settings.",
@@ -28,8 +28,8 @@ export const ES_GETTING_STARTED = {
     "A board is the project surface where people and runners coordinate. It contains typed columns and cards, plus definitions, resources, notes, history, timeline replay, git integration, and alerts.":
       "Un tablero es la superficie del proyecto donde se coordinan personas y runners. Contiene columnas tipadas y tarjetas, además de definiciones, recursos, notas, historial, reproducción de la línea de tiempo, integración con git y alertas.",
     "Create the board": "Crea el tablero",
-    "Open /{slug}/boards and choose Create board. The current dialog asks for a name and an optional description; it does not ask for board tags. After creation, Backplane opens the kanban view.":
-      "Abre /{slug}/boards y elige Crear tablero. El diálogo actual solicita un nombre y una descripción opcional; no solicita tags del tablero. Después de crearlo, Backplane abre la vista kanban.",
+    "Open /{slug}/boards and choose New board. The current dialog asks for a name and an optional description; it does not ask for board tags. After creation, Backplane opens the kanban view.":
+      "Abre /{slug}/boards y elige Nuevo tablero. El diálogo actual solicita un nombre y una descripción opcional; no solicita tags del tablero. Después de crearlo, Backplane abre la vista kanban.",
     "A new board is not empty. It receives four default columns: To Do with type backlog, In Progress with type active, Blocked with type blocked, and Done with type done. You may rename or reconfigure them later, but pipeline discovery reads column type rather than the visible title.":
       "Un tablero nuevo no está vacío. Recibe cuatro columnas predeterminadas: Por hacer, de tipo backlog; En curso, de tipo active; Bloqueado, de tipo blocked; y Completado, de tipo done. Puedes renombrarlas o reconfigurarlas después, pero el descubrimiento del pipeline lee el tipo de columna y no el título visible.",
     "The board header exposes eight tabs: kanban, definitions, resources, notes, history, timeline, git, and alerts. Timeline is a replay and inspection surface; history is the activity record.":
@@ -133,8 +133,8 @@ export const ES_GETTING_STARTED = {
     "Project .mcp.json or desktop MCP block": "Archivo .mcp.json del proyecto o bloque MCP de escritorio",
     "VALARIS_API_URL is the Backplane origin without a trailing /api. The client appends API paths itself. Production Compose on the same machine is http://localhost:8080; direct backend development is commonly http://localhost:8000.":
       "VALARIS_API_URL es el origen de Backplane sin /api al final. El cliente añade por sí mismo las rutas de la API. Compose de producción en la misma máquina usa http://localhost:8080; el desarrollo directo del backend suele usar http://localhost:8000.",
-    "VALARIS_API_KEY is a personal vlr_ key sent as Authorization: Bearer on every request. Create it from the account menu under API Keys; the plaintext is shown once.":
-      "VALARIS_API_KEY es una clave personal con prefijo vlr_ que se envía como Authorization: Bearer en cada solicitud. Créala en Claves de API dentro del menú de la cuenta; el valor en texto plano se muestra una sola vez.",
+    "VALARIS_API_KEY is a personal vlr_ key sent as Authorization: Bearer on every request. Create it from the account menu under API keys; the plaintext is shown once.":
+      "VALARIS_API_KEY es una clave personal con prefijo vlr_ que se envía como Authorization: Bearer en cada solicitud. Créala en Claves API dentro del menú de la cuenta; el valor en texto plano se muestra una sola vez.",
     "Treat the client configuration as a secret": "Trata la configuración del cliente como un secreto",
     "A literal API key in JSON grants the same workspace access as its owner. Keep the file out of git, restrict filesystem access, and rotate the key if it is copied into logs or shared material.":
       "Una API key literal dentro de JSON concede el mismo acceso a espacios de trabajo que tiene su titular. Mantén el archivo fuera de git, restringe el acceso en el sistema de archivos y rota la clave si se copia en logs o material compartido.",
@@ -167,15 +167,15 @@ export const ES_GETTING_STARTED = {
       "Fija una versión",
     "From 0.10.5, backplane-mcp sends its version with every request, so Backplane knows which version runs behind each API key. Nothing updates on its own: Backplane tells you and your agent, and you choose when to update. When the server behind one of your personal keys is older than the recommended version:":
       "Desde la 0.10.5, backplane-mcp envía su versión en cada solicitud, así que Backplane sabe qué versión hay detrás de cada clave API. Nada se actualiza solo: Backplane te avisa a ti y a tu agente, y tú decides cuándo actualizar. Cuando el servidor que usa una de tus claves personales es más antiguo que la versión recomendada:",
-    "API Keys, in the account menu, shows the version next to the key, marked Update available, with a Copy message for your agent button. Paste that message into your agent. It sets the recommended version in the definition that launches the server and leaves environment variables, toolsets and allowlists as they are. The update state shows only when the key's server reported in the last 30 days.":
+    "API keys, in the account menu, shows the version next to the key, marked Update available, with a Copy message for your agent button. Paste that message into your agent. It sets the recommended version in the definition that launches the server and leaves environment variables, toolsets and allowlists as they are. The update state shows only when the key's server reported in the last 30 days.":
       "Claves API, en el menú de la cuenta, muestra la versión junto a la clave, marcada como Actualización disponible, con el botón Copiar mensaje para tu agente. Pega ese mensaje en tu agente: fija la versión recomendada en la definición que inicia el servidor y deja como están las variables de entorno, los toolsets y las allowlists. El estado de actualización solo aparece si el servidor de la clave se comunicó con Backplane en los últimos 30 días.",
-    "You get one notification per key and recommended version. It opens your API Keys.":
+    "You get one notification per key and recommended version. It opens your API keys.":
       "Recibes una notificación por clave y versión recomendada. Al abrirla, ves tus Claves API.",
     "whoami returns an mcp_update block. Once per session, one tool result carries an extra line that starts with [Backplane MCP update].":
       "whoami devuelve un bloque mcp_update. Una vez por sesión, un resultado de herramienta trae una línea más que empieza con [Backplane MCP update].",
     "get_server_info reports update with the status available, current or unknown.":
       "get_server_info informa de update con el estado available, current o unknown.",
-    "After the change, restart or reconnect the MCP server and start a new session. get_server_info then shows the new version. A server older than 0.10.5 cannot report its version, so API Keys says the server is older than 0.10.5. Runner keys and keys created by Companion get no notice: the runner and Companion choose the version they launch.":
+    "After the change, restart or reconnect the MCP server and start a new session. get_server_info then shows the new version. A server older than 0.10.5 cannot report its version, so API keys says the server is older than 0.10.5. Runner keys and keys created by Companion get no notice: the runner and Companion choose the version they launch.":
       "Después del cambio, reinicia o vuelve a conectar el servidor MCP y abre una sesión nueva. get_server_info mostrará entonces la nueva versión. Un servidor anterior a la 0.10.5 no puede informar de su versión, así que Claves API indica que es anterior a la 0.10.5. Las claves de runner y las que crea Companion no reciben avisos: el runner y Companion eligen la versión que inician.",
   },
   "capturing-sessions-with-companion": {
@@ -259,8 +259,8 @@ export const ES_GETTING_STARTED = {
     "On success, the runner authenticates, resolves its identity, downloads the platform pipeline, connects its event channel, and starts the work loop. The Runners tab should then report it connected.":
       "Si funciona, el runner se autentica, resuelve su identidad, descarga el pipeline de la plataforma, conecta su canal de eventos e inicia el ciclo de trabajo. La pestaña Runners debe mostrarlo entonces como conectado.",
     "Rotate and re-download together": "Rota y vuelve a descargar en conjunto",
-    "Rotate API Key from the runner detail when a key is lost or exposed. Copy the new value once, re-download the updated bundle, update every host that used the old key, and restart those processes with the new key. Test the new key before removing your secure recovery notes.":
-      "Usa Rotar API key desde el detalle del runner cuando una clave se pierda o quede expuesta. Copia una vez el valor nuevo, vuelve a descargar el paquete actualizado, actualiza todos los hosts que usaban la clave anterior y reinicia esos procesos con la clave nueva. Prueba la nueva clave antes de eliminar tus notas seguras de recuperación.",
+    "Rotate API key from the runner detail when a key is lost or exposed. Copy the new value once, re-download the updated bundle, update every host that used the old key, and restart those processes with the new key. Test the new key before removing your secure recovery notes.":
+      "Usa Rotar clave API desde el detalle del runner cuando una clave se pierda o quede expuesta. Copia una vez el valor nuevo, vuelve a descargar el paquete actualizado, actualiza todos los hosts que usaban la clave anterior y reinicia esos procesos con la clave nueva. Prueba la nueva clave antes de eliminar tus notas seguras de recuperación.",
     "Run doctor before the first work loop": "Ejecuta doctor antes del primer ciclo de trabajo",
     "The next page uses -doctor with the explicit config filename. That read-only preflight catches missing CLIs, credentials, MCP config, repository access, scope, and backend connectivity before a card is claimed.":
       "La página siguiente usa -doctor con el nombre explícito del archivo de configuración. Esa comprobación de solo lectura detecta CLIs, credenciales, configuración MCP, acceso al repositorio, alcance o conectividad con el backend que falten antes de asumir una tarjeta.",

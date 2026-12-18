@@ -91,7 +91,7 @@ export function TimelineHistoryOverview({ slug, boardId, generation, overview, w
     <section aria-label={t("timeline.history.overview")} className="space-y-2 border-b border-border pb-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-baseline gap-2">
-          <h2 className="text-sm font-medium">{t("timeline.history.overview")}</h2>
+          <h2 className="text-body font-semibold">{t("timeline.history.overview")}</h2>
           <span className="text-xs tabular-nums text-muted-foreground">{t("timeline.history.total", { total: formatNumber(BigInt(overview.event_count)) })}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -110,9 +110,9 @@ export function TimelineHistoryOverview({ slug, boardId, generation, overview, w
             const height = Math.max(4, Number(BigInt(bucket.count) * 1000n / peak) / 10);
             return <button key={index} type="button" disabled={!bucket.first_seq || busy} onClick={() => { if (period === "all") { setDate(bucket.start_at.slice(0, 10)); onSelect({ at_seq: bucket.first_seq! }); } else onSelect({ at_time: new Date(clippedStart).toISOString() }); }}
               aria-label={t("timeline.history.bucket", { start: labelDate(bucket.start_at), end: labelDate(bucket.end_at), total: formatNumber(BigInt(bucket.count)) })}
-              className="absolute inset-y-0 border-r border-background/50 hover:bg-primary/10 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+              className="absolute inset-y-0 border-r border-background/50 hover:bg-surface-2 focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
               style={{ left: `${left}%`, width: `${width}%` }}>
-              <span aria-hidden className="absolute inset-x-0 bottom-0 bg-primary/55" style={{ height: `${height}%` }} />
+              <span aria-hidden className="absolute inset-x-0 bottom-0 bg-share-review" style={{ height: `${height}%` }} />
             </button>;
           })}
         </div>

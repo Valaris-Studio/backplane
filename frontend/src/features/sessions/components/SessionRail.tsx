@@ -18,6 +18,7 @@ import { isUsageOnly } from "../utils/group-sessions";
 import { AgentMark } from "./AgentMark";
 import { PromptText } from "./PromptText";
 import { SessionStateBadge } from "./SessionStateBadge";
+import { LinePlaceholders } from "./SessionStates";
 
 interface PanelProps {
   icon: typeof Coins;
@@ -33,16 +34,16 @@ function RailPanel({ icon: Icon, title, aside, children, className }: PanelProps
     <section
       aria-labelledby={headingId}
       className={cn(
-        "rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-3.5 shadow-panel",
+        "border-t border-border pt-3.5 pb-1",
         className,
       )}
     >
       <div className="mb-2.5 flex items-center gap-2">
-        <Icon aria-hidden className="size-4 text-muted-foreground" />
-        <h3 id={headingId} className="text-[0.95rem] font-bold">
+        <Icon aria-hidden className="size-4 text-ink-2" />
+        <h3 id={headingId} className="font-display text-[15px] leading-5 font-semibold text-foreground">
           {title}
         </h3>
-        {aside ? <span className="ml-auto text-[0.8rem] font-medium text-muted-foreground">{aside}</span> : null}
+        {aside ? <span className="ml-auto text-[13px] font-medium text-ink-2">{aside}</span> : null}
       </div>
       {children}
     </section>
@@ -72,12 +73,12 @@ export function CostPanel({ slug, session, loadUsage = true }: { slug: string; s
   return (
     <RailPanel icon={Coins} title={t("sessions.rail.cost.title")} aside={t(`sessions.rail.cost.auth.${session.auth_kind}`)}>
       {session.cost_usd === null ? (
-        <p className="text-sm text-muted-foreground">{t("sessions.rail.cost.none")}</p>
+        <p className="text-body text-muted-foreground">{t("sessions.rail.cost.none")}</p>
       ) : (
         <>
           <p className="flex items-baseline gap-2">
-            <span className="font-display text-[1.6rem] font-bold tabular-nums tracking-[-0.03em]">{formatUsd(session.cost_usd)}</span>
-            <span className="text-[0.85rem] text-muted-foreground">
+            <span className="font-data text-xl font-bold text-foreground">{formatUsd(session.cost_usd)}</span>
+            <span className="text-[13.5px] text-ink-2">
               {t(session.cost_basis === "spend" ? "sessions.cost.spend" : "sessions.cost.apiEquivalent")}
             </span>
             {!session.cost_complete ? (
@@ -86,11 +87,11 @@ export function CostPanel({ slug, session, loadUsage = true }: { slug: string; s
               </span>
             ) : null}
           </p>
-          <p className="mt-1 text-[0.8rem] leading-snug text-muted-foreground">{explanation}</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-2">{explanation}</p>
         </>
       )}
       {usage.data?.items.length ? (
-        <table className="mt-3 w-full border-collapse text-[0.82rem]" title={t("sessions.rail.cost.priceTable", { version: usage.data.price_table_version })}>
+        <table className="mt-3 w-full border-collapse text-xs" title={t("sessions.rail.cost.priceTable", { version: usage.data.price_table_version })}>
           <thead>
             <tr className="border-b border-border text-left text-muted-foreground">
               <th scope="col" className="py-1.5 font-semibold">{t("sessions.rail.cost.model")}</th>
@@ -110,7 +111,7 @@ export function CostPanel({ slug, session, loadUsage = true }: { slug: string; s
                     formatUsd(row.cost_usd)
                   )}
                   {row.cost_source === "estimated" ? (
-                    <span className="ml-1 rounded-[var(--radius-cap)] border border-border px-1 text-[0.75rem] font-bold text-muted-foreground" title={t("sessions.cost.estimatedHint")}>
+                    <span className="ml-1 cursor-help font-sans text-xs text-ink-2 underline decoration-control decoration-dotted underline-offset-2" title={t("sessions.cost.estimatedHint")}>
                       {t("sessions.cost.estimated")}
                     </span>
                   ) : null}
@@ -134,15 +135,16 @@ export function TokensPanel({ session }: { session: AgentSession }) {
   const { t } = useTranslation();
   const total = sessionTotalTokens(session);
   const parts: TokenPart[] = [
-    { key: "cacheRead", value: session.cache_read_tokens, color: "color-mix(in oklab, var(--color-primary) 42%, var(--color-surface-3))" },
-    { key: "input", value: session.input_tokens, color: "var(--color-primary)" },
-    { key: "cacheWrite", value: session.cache_creation_tokens, color: "var(--color-data-3)" },
+    // An ink ramp, light to dark: token kinds are not states, so none of them takes a hue.
+    { key: "cacheRead", value: session.cache_read_tokens, color: "var(--color-share-done)" },
+    { key: "input", value: session.input_tokens, color: "var(--color-share-backlog)" },
+    { key: "cacheWrite", value: session.cache_creation_tokens, color: "var(--color-share-review)" },
     { key: "output", value: session.output_tokens, color: "var(--color-foreground)" },
   ];
   const summary = parts.map((part) => `${t(`sessions.rail.tokens.${part.key}`)} ${formatTokens(part.value)}`).join(", ");
 
   return (
-    <RailPanel icon={Cpu} title={t("sessions.rail.tokens.title")} aside={<span className="tabular-nums">{formatTokens(total)}</span>}>
+    <RailPanel icon={Cpu} title={t("sessions.rail.tokens.title")} aside={<span className="font-data text-xs">{formatTokens(total)}</span>}>
       {total > 0 ? (
         <div role="img" aria-label={t("sessions.rail.tokens.barLabel", { summary })} className="mb-2.5 flex h-2 gap-0.5 overflow-hidden rounded-[var(--radius-cap)]">
           {parts
@@ -152,12 +154,12 @@ export function TokensPanel({ session }: { session: AgentSession }) {
             ))}
         </div>
       ) : null}
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[0.8rem] text-muted-foreground">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px] text-ink-2">
         {parts.map((part) => (
           <div key={part.key} className="flex items-center gap-1.5">
             <span aria-hidden className="size-2 shrink-0 rounded-[1px]" style={{ backgroundColor: part.color }} />
             <dt>{t(`sessions.rail.tokens.${part.key}`)}</dt>
-            <dd className="ml-auto font-semibold tabular-nums text-foreground">{formatTokens(part.value)}</dd>
+            <dd className="ml-auto font-data text-xs text-foreground">{formatTokens(part.value)}</dd>
           </div>
         ))}
         {session.reasoning_tokens > 0 ? (
@@ -165,7 +167,7 @@ export function TokensPanel({ session }: { session: AgentSession }) {
             <dt>
               {t("sessions.rail.tokens.reasoning")} <span className="opacity-75">({t("sessions.rail.tokens.reasoningHint")})</span>
             </dt>
-            <dd className="ml-auto font-semibold tabular-nums text-foreground">{formatTokens(session.reasoning_tokens)}</dd>
+            <dd className="ml-auto font-data text-xs text-foreground">{formatTokens(session.reasoning_tokens)}</dd>
           </div>
         ) : null}
       </dl>
@@ -179,13 +181,13 @@ export function LinkedWorkPanel({ slug, session, onInspect }: { slug: string; se
   const items = links.data?.items ?? [];
   return (
     <RailPanel icon={Link2} title={t("sessions.rail.linked.title")} aside={links.isSuccess ? <span className="tabular-nums">{items.length}</span> : undefined}>
-      {links.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.evidence.linksLoading")}</p> : links.isError ? (
-        <div className="grid justify-items-start gap-2 text-sm text-muted-foreground">
+      {links.isPending ? <LinePlaceholders label={t("sessions.evidence.linksLoading")} /> : links.isError ? (
+        <div className="grid justify-items-start gap-2 text-body text-muted-foreground">
           <p role="alert">{t("sessions.evidence.linksError")}</p>
           <Button variant="outline" size="sm" className="max-sm:min-h-[44px]" onClick={() => void links.refetch()} disabled={links.isFetching}>{t("sessions.work.retry")}</Button>
         </div>
       ) : !items.length ? (
-        <p className="text-[0.85rem] text-muted-foreground">{t("sessions.rail.linked.none")}</p>
+        <p className="text-xs text-muted-foreground">{t("sessions.rail.linked.none")}</p>
       ) : (
         <ul className="grid gap-2.5">
           {items.map((link) => (
@@ -211,21 +213,21 @@ function LinkedWorkRow({ sessionId, link, onInspect }: { sessionId: string; link
   ];
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 gap-y-0.5 text-[0.88rem]">
-      <Icon aria-hidden className={cn("mt-0.5 size-4", link.relation === "changed" ? "text-primary" : "text-muted-foreground")} />
+      <Icon aria-hidden className={cn("mt-0.5 size-4", link.relation === "changed" ? "text-foreground" : "text-ink-2")} />
       {target.status === "available" ? (
         <ContextLink
           id={`linked-work-${sessionId}-${link.workspace_id}-${link.entity_type}-${link.entity_id}-${link.relation}`}
           to={target.href}
-          className="min-w-0 break-words rounded-[var(--radius-cap)] font-semibold text-[color:color-mix(in_oklab,var(--color-primary)_70%,var(--color-foreground))] underline-offset-[0.18em] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-w-0 break-words rounded-[var(--radius-cap)] font-semibold text-foreground decoration-control underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {target.title}
         </ContextLink>
       ) : (
-        <p role={target.status === "loading" ? "status" : undefined} className="text-sm text-muted-foreground">
+        <p role={target.status === "loading" ? "status" : undefined} className="text-body text-muted-foreground">
           {t(target.status === "loading" ? "sessions.work.loadingTitle" : target.status === "error" ? "sessions.work.loadError" : "sessions.work.unavailable")}
         </p>
       )}
-      <small className="col-start-2 text-[0.78rem] text-muted-foreground">{facts.join(" · ")}</small>
+      <small className="col-start-2 text-xs text-muted-foreground">{facts.join(" · ")}</small>
       {target.status === "available" && onInspect ? (
         <Button variant="ghost" size="sm" className="col-start-2 mt-1 justify-self-start max-sm:min-h-[44px]" aria-label={t("sessions.evidence.inspectLabel", { relation: t(`sessions.work.${link.relation}`), title: target.title })}
           onClick={() => onInspect({ workspace_id: link.workspace_id, entity_type: link.entity_type, entity_id: link.entity_id, relation: link.relation })}>
@@ -264,11 +266,11 @@ export function CapturePanel({ session }: { session: AgentSession }) {
             {LEVELS.map((step, index) => (
               <span
                 key={step}
-                className={cn("h-1.5 rounded-[1px]", index <= LEVELS.indexOf(level) ? "bg-foreground" : "bg-[color:var(--color-surface-3)]")}
+                className={cn("h-1.5 rounded-[1px]", index <= LEVELS.indexOf(level) ? "bg-foreground" : "bg-surface-3")}
               />
             ))}
           </div>
-          <ul className="grid gap-1 text-[0.82rem]">
+          <ul className="grid gap-1 text-xs">
             <li className="flex items-start gap-2">
               <Info aria-hidden className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
               {t(`sessions.rail.captured.sent.${level}`)}
@@ -280,11 +282,11 @@ export function CapturePanel({ session }: { session: AgentSession }) {
           </ul>
         </>
       ) : (
-        <p className="text-[0.85rem] text-muted-foreground">
+        <p className="text-xs text-muted-foreground">
           {t("sessions.rail.captured.legacy")}
         </p>
       )}
-      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[0.85rem]">
+      <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
         <dt className="text-muted-foreground">{t("sessions.rail.captured.coverage")}</dt>
         <dd className="text-right font-semibold">{coverage}</dd>
         {session.cwd ? (
@@ -293,7 +295,7 @@ export function CapturePanel({ session }: { session: AgentSession }) {
             {/* The bound folder and the path inside it; an older row's device
                 path shrinks to its last folder, with no hover either. */}
             <dd
-              className="truncate text-right font-mono text-[0.8rem] font-semibold"
+              className="truncate text-right font-data text-xs"
               title={isDevicePath(session.cwd) ? undefined : session.cwd}
             >
               {displayCwd(session.cwd)}
@@ -314,7 +316,7 @@ export function SubagentsPanel({ slug, session }: { slug: string; session: Agent
     <RailPanel icon={GitFork} title={t("sessions.rail.subagents.title")} aside={<span className="tabular-nums">{items.length}</span>}>
       <ul className="grid gap-2">
         {items.map((child) => (
-          <li key={child.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-[0.85rem]">
+          <li key={child.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 text-xs">
             <AgentMark harness={child.harness} displayName={child.harness_display_name} size="sm" />
             <Link
               to={`/${slug}/sessions/${child.id}`}

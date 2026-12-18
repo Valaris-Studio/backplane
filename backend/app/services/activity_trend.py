@@ -5,7 +5,7 @@ import itertools
 import re
 import uuid
 from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
@@ -14,17 +14,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.exceptions import ResourceNotFoundError
 from app.models.activity import ActivityAction, ActivityEntityType
+from app.models.user import User
 from app.models.workspace import Workspace
 from app.repositories.activity import ActivityRepository
 from app.repositories.agents.agent import AgentRepository
 from app.repositories.kanban.board import BoardRepository
 from app.repositories.user import UserRepository
+from app.repositories.workspace import WorkspaceMemberRepository
 from app.schemas.activity import (
     ActivityTrendActor,
     ActivityTrendFamily,
     ActivityTrendPrevious,
     ActivityTrendRead,
 )
+from app.services.personal_briefing import require_personal_connection
 from app.utils import utcnow
 
 # Stack and legend order; cell family indexes point into this tuple.
@@ -225,6 +228,53 @@ class ActivityTrendService:
         if board_id is not None:
             await self._require_board_in_workspace(board_id, workspace.id)
 
+        return await self._build_trend(
+            days=days,
+            tz=tz,
+            scope_created_at=workspace.created_at,
+            counts_in=lambda segment: self.activity_repo.trend_counts(
+                workspace.id,
+                segment.start_utc,
+                segment.end_utc,
+                segment.offset_minutes,
+                board_id,
+            ),
+            totals_between=lambda start_utc, end_utc: self.activity_repo.trend_totals(
+                workspace.id, start_utc, end_utc, board_id
+            ),
+        )
+
+    async def get_member_trend(
+        self, user: User, *, days: int, tz: str | None
+    ) -> ActivityTrendRead:
+        """Every workspace the user belongs to, as one trend."""
+        # It adds up the person's whole reach: a runner key or a delegated
+        # grant stands for less than that.
+        require_personal_connection()
+        return await self._build_trend(
+            days=days,
+            tz=tz,
+            scope_created_at=await WorkspaceMemberRepository(
+                self.db
+            ).earliest_created_at_for_member(user.id),
+            counts_in=lambda segment: self.activity_repo.member_trend_counts(
+                user.id, segment.start_utc, segment.end_utc, segment.offset_minutes
+            ),
+            totals_between=lambda start_utc, end_utc: self.activity_repo.member_trend_totals(
+                user.id, start_utc, end_utc
+            ),
+        )
+
+    async def _build_trend(
+        self,
+        *,
+        days: int,
+        tz: str | None,
+        # Naive UTC; None when the scope holds no workspace yet.
+        scope_created_at: datetime | None,
+        counts_in: Callable[[LocalDaySegment], Awaitable[list[tuple]]],
+        totals_between: Callable[[datetime, datetime], Awaitable[list[tuple]]],
+    ) -> ActivityTrendRead:
         zone = resolve_timezone(tz)
         now_local = utcnow().replace(tzinfo=UTC).astimezone(zone)
         today = now_local.date()
@@ -237,13 +287,7 @@ class ActivityTrendService:
 
         counts_by_day_family_actor: Counter[tuple[int, int, str]] = Counter()
         for segment in segments:
-            rows = await self.activity_repo.trend_counts(
-                workspace.id,
-                segment.start_utc,
-                segment.end_utc,
-                segment.offset_minutes,
-                board_id,
-            )
+            rows = await counts_in(segment)
             for iso_day, entity_type, action, actor_id, agent_id, principal_key, count in rows:
                 # The segment's offset is wrong for the hours after a clock
                 # change on its last day; those rows were selected by this
@@ -261,11 +305,8 @@ class ActivityTrendService:
 
         previous_by_family_actor: Counter[tuple[int, str]] = Counter()
         for entity_type, action, actor_id, agent_id, principal_key, count in (
-            await self.activity_repo.trend_totals(
-                workspace.id,
-                _utc_of_local_midnight(previous_first_day, zone),
-                previous_end_utc,
-                board_id,
+            await totals_between(
+                _utc_of_local_midnight(previous_first_day, zone), previous_end_utc
             )
         ):
             previous_by_family_actor[
@@ -318,7 +359,9 @@ class ActivityTrendService:
             timezone=zone.key,
             days=[first_day + timedelta(days=index) for index in range(days)],
             workspace_created_on=(
-                workspace.created_at.replace(tzinfo=UTC).astimezone(zone).date()
+                scope_created_at.replace(tzinfo=UTC).astimezone(zone).date()
+                if scope_created_at is not None
+                else today
             ),
             families=[ActivityTrendFamily(key=key) for key in FAMILY_KEYS],
             actors=actors,

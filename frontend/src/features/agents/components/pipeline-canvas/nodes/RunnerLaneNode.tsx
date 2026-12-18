@@ -2,81 +2,83 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { motion } from "motion/react";
 import { type NodeProps } from "@xyflow/react";
 import { Pencil, Rocket } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
+import { Figure, StatusLabel } from "@/components/signal";
 import type { RunnerLaneNodeData } from "../canvasTypes";
 import { useCanvasActions } from "../CanvasActionsContext";
+import { LANE_ICON_BUTTON } from "./canvasNodeStyles";
 
-// A runner swimlane: a labeled bounding box whose child role nodes are placed
-// inside by the layout engine (we render the frame + header only). The body is
-// transparent/dashed so the child role cards show through the group.
+// A runner swimlane: a labeled frame whose child role nodes are placed inside by
+// the layout engine (we render the frame + header only). The header is exactly
+// LANE_HEADER_H (44px) tall so the children never overlap it.
 export function RunnerLaneNode({ data }: NodeProps) {
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
   const { onLaunchRunner, onEditRoles } = useCanvasActions();
   const d = data as RunnerLaneNodeData;
 
-  const alive = d.liveness === "alive";
-  const livenessLabel = alive
-    ? t("pipelineGraph.canvas.liveness.alive")
-    : t("pipelineGraph.canvas.liveness.offline");
+  const state = d.working
+    ? { kind: "live" as const, word: t("pipelineGraph.canvas.inFlight") }
+    : d.liveness === "alive"
+      ? { kind: "idle" as const, word: t("pipelineGraph.canvas.liveness.alive") }
+      : { kind: "idle" as const, word: t("pipelineGraph.canvas.liveness.offline") };
+
+  const roles = t("pipelineGraph.canvas.roleCount", { count: d.roleCount });
 
   return (
-    <div className="relative h-full w-full rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-dashed border-border/70 bg-card/20">
-      {/* Breathing ring while the runner is actively working (reduced-motion off). */}
-      {d.working && !reducedMotion ? (
-        <motion.span
-          aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-[inherit] ring-2 ring-[color:var(--color-info)]/40"
-          initial={{ opacity: 0.25 }}
-          animate={{ opacity: [0.25, 0.7, 0.25] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
-        />
-      ) : null}
-
-      <div className="flex h-11 items-center gap-2 rounded-t-[inherit] border-b border-border/60 bg-card/70 px-3">
+    <div
+      role="group"
+      aria-label={t("pipelineGraph.canvas.laneLabel", { runner: d.agentName, state: state.word, roles })}
+      // A group on a quiet surface step: its role cards carry the only boundary.
+      className="h-full w-full rounded-[var(--radius-cap)] bg-surface-1"
+    >
+      {/* Name over state, so each gets the full width; the layout widens the
+          lane for a long name instead of letting it truncate. */}
+      <div className="flex h-[44px] items-center gap-[8px] px-[10px]">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <span
+            className="truncate text-[13.5px] leading-[18px] font-semibold text-foreground"
+            title={d.agentName}
+          >
+            {d.agentName}
+          </span>
+          <StatusLabel kind={state.kind} className="min-w-0 text-fine [&>span:last-child]:truncate">
+            {state.word}
+          </StatusLabel>
+        </div>
         <span
-          aria-label={livenessLabel}
-          className={cn(
-            "h-2 w-2 shrink-0 rounded-full",
-            alive ? "bg-[color:var(--color-success)]" : "bg-muted-foreground/50",
-            alive && !reducedMotion ? "animate-pulse" : null,
-          )}
-        />
-        <span className="truncate font-mono text-sm font-semibold text-card-foreground">
-          {d.agentName}
+          className="shrink-0 text-figure text-ink-2"
+          title={roles}
+        >
+          <span aria-hidden="true">
+            <Figure className="text-figure">{d.roleCount}</Figure>
+          </span>
+          <span className="sr-only">{roles}</span>
         </span>
-        <Badge variant="outline" className="shrink-0 px-1.5 py-0 text-[0.6rem] normal-case tracking-normal">
-          {d.roleCount}
-        </Badge>
         {d.claimsAllRoles ? (
-          <Badge variant="info" className="shrink-0 px-1.5 py-0 text-[0.55rem] normal-case tracking-normal">
+          <span className="shrink-0 rounded-[var(--radius-cap)] border border-border px-[5px] text-fine text-ink-2">
             {t("pipelineGraph.canvas.anyRole")}
-          </Badge>
+          </span>
         ) : null}
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-[2px]">
           <button
             type="button"
-            aria-label={t("pipelineGraph.canvas.editRoles")}
+            aria-label={t("pipelineGraph.canvas.editRolesNamed", { runner: d.agentName })}
             title={t("pipelineGraph.canvas.editRoles")}
             onClick={() => onEditRoles?.(d.agentId)}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className={LANE_ICON_BUTTON}
           >
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil aria-hidden />
           </button>
           <button
             type="button"
-            aria-label={t("pipelineGraph.canvas.launchRunner")}
+            aria-label={t("pipelineGraph.canvas.launchRunnerNamed", { runner: d.agentName })}
             title={t("pipelineGraph.canvas.launchRunner")}
             onClick={() => onLaunchRunner?.(d.agentId)}
-            className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+            className={LANE_ICON_BUTTON}
           >
-            <Rocket className="h-3.5 w-3.5" />
+            <Rocket aria-hidden />
           </button>
         </div>
       </div>

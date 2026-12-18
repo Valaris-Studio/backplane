@@ -18,9 +18,9 @@ export function OperatingWebhooksAndExternalNotifications() {
         service that processes Backplane events.
       </p>
 
-      <h2 id="management">Set up a destination in Workspace Settings</h2>
+      <h2 id="management">Set up a destination in Workspace settings</h2>
       <p>
-        Workspace owners and admins can manage webhooks in Workspace Settings,
+        Workspace owners and admins can manage webhooks in Workspace settings,
         through the REST API, or through MCP. Existing API keys use the permissions
         of their workspace identity.
       </p>

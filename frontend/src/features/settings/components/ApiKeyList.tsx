@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, Key, Trash2 } from "lucide-react";
+import { Check, Copy, Trash2 } from "lucide-react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { isReleaseVersion } from "@/features/mcp-onboarding/agent-handoff";
 import { composeMcpUpdatePrompt } from "@/features/mcp-onboarding/mcp-update-handoff";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { formatDate } from "@/lib/format";
+import { formatExactDateTime, formatShortDate } from "@/lib/format";
 import type { ApiKey, McpUpdateNotice } from "@/types/api-key";
 import { useApiKeys, useDeleteApiKey } from "../api/use-api-keys";
 
@@ -30,42 +32,52 @@ export function ApiKeyList() {
 
   if (isLoading) {
     return (
-      <div className="space-y-3">
+      <SkeletonRegion label={t("settings.keysLoading")} className="border-t border-border">
         {[1, 2].map((i) => (
-          <div
-            key={i}
-            className="h-14 animate-pulse rounded-[var(--radius-md)] bg-muted/50"
-          />
+          <div key={i} className="space-y-2 border-b border-border py-3">
+            <Skeleton className="h-4 w-36" />
+            <Skeleton className="h-3 w-48" />
+          </div>
         ))}
-      </div>
+      </SkeletonRegion>
     );
   }
 
   if (!keys?.length) {
     return (
-      <div className="flex flex-col items-center gap-2 py-8 text-muted-foreground">
-        <Key className="h-8 w-8" />
-        <p className="text-sm">{t("settings.noKeys")}</p>
-      </div>
+      <EmptyState
+        headingLevel={3}
+        title={t("settings.noKeys")}
+        description={t("settings.noKeysHint")}
+        className="py-4"
+      />
     );
   }
 
   return (
-    <div className="space-y-2">
+    <ul role="list" className="border-t border-border">
       {keys.map((key) => (
-        <div
+        <li
           key={key.id}
           data-testid="api-key-row"
-          className="flex items-center justify-between gap-4 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-4 py-3"
+          className="flex min-h-[44px] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-border py-2.5"
         >
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{key.name}</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="truncate text-row font-semibold">{key.name}</p>
+            <p className="text-small text-muted-foreground">
               <RichTooltip i18nKey="settings.apiKeys.prefix" side="top">
-                <code className="font-mono">{key.key_prefix}...</code>
+                {/* Opens the help panel, so it is a button: the hidden words
+                    say what the prefix it shows is. */}
+                <code className="font-data text-figure text-ink-2">
+                  <span className="sr-only">{t("settings.keyPrefix")}</span>{" "}
+                  {key.key_prefix}...
+                </code>
               </RichTooltip>
               {" · "}
-              {formatDate(key.created_at)}
+              <time dateTime={key.created_at} title={formatExactDateTime(key.created_at)}>
+                <span>{formatShortDate(key.created_at)}</span>
+                <span className="sr-only"> ({formatExactDateTime(key.created_at)})</span>
+              </time>
               <McpServerVersion apiKey={key} />
             </p>
             {key.mcp_update ? (
@@ -75,7 +87,7 @@ export function ApiKeyList() {
           <div className="shrink-0">
             {confirmId === key.id ? (
               <div className="flex items-center gap-2">
-                <span className="text-xs text-destructive">
+                <span className="text-small text-failure">
                   {t("settings.revokeConfirm")}
                 </span>
                 <Button
@@ -99,16 +111,16 @@ export function ApiKeyList() {
                 variant="ghost"
                 size="icon"
                 onClick={() => setConfirmId(key.id)}
-                className="text-muted-foreground hover:text-destructive"
+                className="text-ink-2 hover:text-failure"
                 aria-label={t("a11y.settings.deleteApiKey")}
               >
                 <Trash2 className="h-4 w-4" />
               </Button>
             )}
           </div>
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 

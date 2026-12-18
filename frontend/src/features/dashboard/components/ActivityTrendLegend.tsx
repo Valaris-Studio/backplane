@@ -3,7 +3,7 @@
 
 import { useTranslation } from "react-i18next";
 import { Bot } from "lucide-react";
-import { formatNumber } from "@/lib/format";
+import { Figure } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import type { TrendSeries } from "../utils/activity-trend-model";
 import { seriesColor, type TrendText } from "../utils/activity-trend-text";
@@ -28,7 +28,7 @@ export function ActivityTrendLegend({
     <div
       role="group"
       aria-label={t("dashboard.activityTrend.legendLabel")}
-      className="-mx-1.5 flex flex-wrap gap-x-1 gap-y-0.5"
+      className="-mx-[6px] mt-[12px] flex flex-wrap gap-x-[8px] gap-y-[2px]"
     >
       {series.map((entry) => {
         const name = text.entryName(entry);
@@ -40,17 +40,14 @@ export function ActivityTrendLegend({
             onClick={(event) =>
               event.ctrlKey || event.metaKey ? onToggle(entry) : onIsolate(entry)
             }
-            className={cn(
-              "inline-flex max-w-full items-center gap-1.5 rounded-[var(--radius-cap)] px-1.5 py-1 text-xs transition-[background-color,opacity] duration-150 hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/70",
-              !entry.visible && "opacity-55 hover:opacity-100",
-            )}
+            className="inline-flex min-h-[30px] max-w-full items-center gap-[6px] rounded-[var(--radius-cap)] px-[6px] text-small text-ink-2 max-md:min-h-[44px] pointer-coarse:min-h-[44px] transition-colors duration-150 ease-out hover:bg-surface-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
               aria-hidden="true"
               className={cn(
-                "size-2.5 shrink-0 rounded-[2px] forced-colors:border forced-colors:border-[CanvasText]",
+                "h-[8px] w-[12px] shrink-0 forced-colors:border forced-colors:border-[CanvasText]",
                 // A hidden series keeps its place as a hollow swatch.
-                !entry.visible && "border-[1.5px] border-muted-foreground",
+                !entry.visible && "border-[1.5px] border-control",
               )}
               style={
                 entry.visible
@@ -62,19 +59,17 @@ export function ActivityTrendLegend({
               <>
                 <Bot
                   aria-hidden="true"
-                  className="size-3.5 shrink-0 text-muted-foreground"
+                  className="size-[14px] shrink-0 text-muted-foreground"
                 />
                 <span className="sr-only">
                   {t("dashboard.activityTrend.agentBadge")}
                 </span>{" "}
               </>
             )}
-            <span title={name} className="max-w-[180px] truncate text-foreground">
+            <span title={name} className="max-w-[180px] truncate">
               {name}
             </span>{" "}
-            <span className="font-semibold tabular-nums text-foreground">
-              {formatNumber(entry.total)}
-            </span>
+            <Figure className="text-figure text-foreground">{entry.total}</Figure>
           </button>
         );
       })}

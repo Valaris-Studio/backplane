@@ -3,35 +3,37 @@
 
 import { useTranslation } from "react-i18next";
 import { type NodeProps } from "@xyflow/react";
-import { AlertTriangle } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Figure, StatusLabel } from "@/components/signal";
 import type { UnboundLaneNodeData } from "../canvasTypes";
 
-// The lane for configured-but-unbound roles: same group-box behavior as a runner
-// lane (children placed inside by the layout engine) but styled in warning tones
-// to flag that no runner claims these roles.
+// The lane for configured-but-unbound roles: same frame as a runner lane
+// (children placed inside by the layout engine). No runner claims these roles,
+// which waits on a person, so the header says it with the waiting lamp and words.
 export function UnboundLaneNode({ data }: NodeProps) {
   const { t } = useTranslation();
   const d = data as UnboundLaneNodeData;
 
   return (
-    <div className="relative h-full w-full rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-dashed border-[color:var(--color-warning)]/60 bg-[color:var(--color-warning)]/[0.06]">
-      <div className="flex h-11 items-center gap-2 rounded-t-[inherit] border-b border-[color:var(--color-warning)]/40 bg-[color:var(--color-warning)]/10 px-3">
-        <AlertTriangle className="h-4 w-4 shrink-0 text-[color:var(--color-warning)]" aria-hidden />
+    <div
+      role="group"
+      aria-label={t("pipelineGraph.canvas.unboundLaneLabel", {
+        roles: t("pipelineGraph.canvas.roleCount", { count: d.roleCount }),
+      })}
+      // A group on a quiet surface step: its role cards carry the only boundary.
+      className="h-full w-full rounded-[var(--radius-cap)] bg-surface-1"
+    >
+      <div className="flex h-[44px] items-center gap-[10px] px-[12px]">
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-semibold text-[color:var(--color-warning-foreground)]">
+          <StatusLabel kind="waiting" className="min-w-0 text-small">
             {t("pipelineGraph.canvas.unboundRoles")}
-          </span>
-          <span className="truncate text-[0.65rem] text-muted-foreground">
+          </StatusLabel>
+          <span className="truncate text-fine text-ink-2">
             {t("pipelineGraph.canvas.unboundRolesHint")}
           </span>
         </div>
-        <Badge
-          variant="warning"
-          className="ml-auto shrink-0 px-1.5 py-0 text-[0.6rem] normal-case tracking-normal"
-        >
-          {d.roleCount}
-        </Badge>
+        <span className="ml-auto shrink-0 text-ink-2">
+          <Figure className="text-figure font-bold text-foreground">{d.roleCount}</Figure>
+        </span>
       </div>
     </div>
   );

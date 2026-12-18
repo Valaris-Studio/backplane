@@ -2,15 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { renderWithProviders } from "@/test/test-utils";
+import { renderWithProviders, screen } from "@/test/test-utils";
 import i18n from "@/i18n/config";
 import type { AgentMetric } from "../../api/agents";
+import { RunnerConsoleOverview } from "../RunnerConsoleOverview";
 
-// The console overview's headline figures (runners, success rate, avg
-// duration, tokens, cost) must count up through CountUp like the dashboard
-// tiles do — same guarantees: React renders the FINAL value (static under
-// reduced motion / SSR) and refetches tween from the displayed value instead
-// of re-zeroing.
+// The headline figures used to be five counting tiles. They now read as one
+// still totals line (nothing animates on data), each figure linked to the tab
+// that owns it, in the data voice and without thousands separators.
 const agents = [
   {
     agent_id: "a1",
@@ -24,12 +23,13 @@ const agents = [
     health_config_errors: [],
   },
 ] as unknown as AgentMetric[];
+let shownAgents = agents;
 
 vi.mock("@/features/agents/hooks/useAgentMetrics", async (importOriginal) => {
   const actual = await importOriginal<object>();
   return {
     ...actual,
-    useAgentMetrics: () => ({ data: agents, isLoading: false }),
+    useAgentMetrics: () => ({ data: shownAgents, isLoading: false }),
     useExecutions: () => ({ data: [], isLoading: false }),
     useExecutionAnalytics: () => ({ data: null, isLoading: false }),
   };
@@ -42,74 +42,72 @@ vi.mock("@/features/approvals/hooks/useApprovals", async (importOriginal) => {
   };
 });
 
-import { RunnerConsoleOverview } from "../RunnerConsoleOverview";
-
-// Reduced motion → CountUp renders final values with no tween, which keeps
-// this test deterministic AND asserts the static fallback contract.
-function stubMatchMedia(matches: boolean) {
-  window.matchMedia = ((query: string) => ({
-    matches,
-    media: query,
-    onchange: null,
-    addListener: () => {},
-    removeListener: () => {},
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    dispatchEvent: () => false,
-  })) as typeof window.matchMedia;
-}
-
 beforeEach(async () => {
-  stubMatchMedia(true);
   await i18n.changeLanguage("en");
 });
 afterEach(async () => {
-  stubMatchMedia(false);
+  shownAgents = agents;
   await i18n.changeLanguage("en");
 });
 
-describe("RunnerConsoleOverview — headline metric count-up wiring", () => {
-  it("renders all five headline figures through CountUp at full precision", () => {
-    const { container } = renderWithProviders(
-      <RunnerConsoleOverview slug="acme" />,
-      { routerProps: { initialEntries: ["/acme/runner/overview"] } },
-    );
+function renderOverview() {
+  return renderWithProviders(<RunnerConsoleOverview slug="acme" />, {
+    routerProps: { initialEntries: ["/acme/runner/overview"] },
+  });
+}
 
-    const countUpTexts = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    ).map((el) => el.textContent);
+describe("RunnerConsoleOverview totals line", () => {
+  it("states every cumulative figure once, naming its window in words", () => {
+    renderOverview();
 
-    // 1 runner, 30/40 → 75.0%, 12.3s avg, 4,567 tokens, $1.50 — units/prefixes
-    // stay outside the tweened span.
-    expect(countUpTexts).toEqual(
-      expect.arrayContaining(["1", "75.0", "12.3", "4,567", "1.50"]),
-    );
-
-    const successRate = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    ).find((element) => element.textContent === "75.0");
-    const totalCost = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    ).find((element) => element.textContent === "1.50");
-
-    expect(successRate?.parentElement?.textContent).toBe("75.0%");
-    expect(totalCost?.parentElement?.textContent).toBe("$1.50");
+    expect(screen.getByRole("link", { name: "1 runner" })).toHaveAttribute("href", "/acme/runner/runners");
+    const totals = screen.getByRole("link", { name: "1 runner" }).closest("p")!;
+    expect(totals).toHaveTextContent("40 executions to date");
+    expect(totals).toHaveTextContent("75.0% succeeded to date");
+    expect(totals).toHaveTextContent("10 failed to date");
+    expect(totals).toHaveTextContent("12.3s average duration to date");
+    expect(totals).toHaveTextContent("4567 tokens to date");
+    expect(totals).toHaveTextContent("$1.50 total cost to date");
   });
 
-  it("keeps pt-BR currency and percentage affixes outside the animated digits", async () => {
+  it("links to the failed executions without a figure, since that list is not windowed", () => {
+    renderOverview();
+
+    const link = screen.getByRole("link", { name: "View failed executions" });
+    expect(link).toHaveAttribute("href", "/acme/runner/activity?status=failed");
+    expect(link.textContent).not.toMatch(/\d/);
+    expect(screen.queryByRole("link", { name: /executions to date/ })).toBeNull();
+  });
+
+  it("draws no counting tiles", () => {
+    const { container } = renderOverview();
+
+    expect(container.querySelector('[data-slot="count-up"]')).toBeNull();
+  });
+
+  it("names runners reporting config errors as a failure that leads to the Runners tab", () => {
+    shownAgents = [
+      ...agents,
+      {
+        ...agents[0],
+        agent_id: "a2",
+        health_config_errors: [{ code: "missing_prompt", message: "A role has no prompt" }],
+      },
+    ] as unknown as AgentMetric[];
+    renderOverview();
+
+    const notice = screen.getByRole("link", { name: /1 runner reporting config errors/ });
+    expect(notice).toHaveAttribute("href", "/acme/runner/runners");
+    expect(notice.querySelector('[data-status="failure"]')).not.toBeNull();
+  });
+
+  it("formats rates and money for the reader's locale", async () => {
     await i18n.changeLanguage("pt-BR");
-    const { container } = renderWithProviders(
-      <RunnerConsoleOverview slug="acme" />,
-      { routerProps: { initialEntries: ["/acme/runner/overview"] } },
-    );
+    renderOverview();
 
-    const countUps = Array.from(
-      container.querySelectorAll('[data-slot="count-up"]'),
-    );
-    const successRate = countUps.find((element) => element.textContent === "75,0");
-    const totalCost = countUps.find((element) => element.textContent === "1,50");
-
-    expect(successRate?.parentElement?.textContent).toBe("75,0%");
-    expect(totalCost?.parentElement?.textContent).toBe("US$\u00a01,50");
+    const totals = screen.getByRole("link", { name: /^1 runner/ }).closest("p")!;
+    expect(totals).toHaveTextContent(/75,0%/);
+    // Intl separates the pt-BR currency symbol from the figure with a no-break space.
+    expect(totals).toHaveTextContent(/US\$\s1,50/);
   });
 });

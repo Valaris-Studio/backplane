@@ -3,7 +3,7 @@
 
 import { beforeAll, describe, it, expect, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { renderWithProviders, screen } from "@/test/test-utils";
+import { renderWithProviders, screen, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { RunnerPipelineTab } from "../RunnerPipelineTab";
 
@@ -121,5 +121,21 @@ describe("RunnerPipelineTab — tree view", () => {
     const graphToggle = await screen.findByRole("button", { name: /graph/i });
     expect(graphToggle).toHaveAttribute("aria-pressed", "true");
     expect(document.querySelector('[data-node-kind="role"]')).toBeNull();
+  });
+
+  it("groups the view choice under one name and keys the legend to the lamps the canvas draws", async () => {
+    mockConfig();
+    renderWithProviders(<RunnerPipelineTab slug={SLUG} />, {
+      routerProps: { initialEntries: [`/${SLUG}/runner/pipeline`] },
+    });
+
+    const views = await screen.findByRole("group", { name: /pipeline view/i });
+    expect(within(views).getByRole("button", { name: /graph/i })).toBeInTheDocument();
+    expect(within(views).getByRole("button", { name: /advanced/i })).toBeInTheDocument();
+
+    const legend = screen.getByRole("list", { name: /legend/i });
+    const entry = (name: RegExp) => within(legend).getByText(name).closest("li");
+    expect(entry(/dead-end/i)!.querySelector("[data-lamp]")).toHaveAttribute("data-lamp", "failure");
+    expect(entry(/no on_failure fallback/i)!.querySelector("[data-lamp]")).toHaveAttribute("data-lamp", "waiting");
   });
 });

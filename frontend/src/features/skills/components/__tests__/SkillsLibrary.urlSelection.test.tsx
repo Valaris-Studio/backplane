@@ -258,7 +258,7 @@ describe("SkillsLibrary URL selection: back to the list", () => {
     await screen.findByRole("button", { name: "Back to skills" });
     const workspace = await findSection("workspace", 2);
     await user.click(
-      within(workspace).getByRole("option", { name: /Release Checklist/ }),
+      within(workspace).getByRole("button", { name: /Release Checklist/ }),
     );
 
     await waitFor(() => {

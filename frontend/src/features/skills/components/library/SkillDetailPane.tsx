@@ -4,10 +4,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/components/ui/badge";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Lamp, Prose, StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { MarkdownPreview } from "@/features/resources/components/preview/MarkdownPreview";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import {
   useApprovals,
   useDecideApproval,
@@ -39,8 +40,8 @@ import { SkillOriginBadge } from "./SkillOriginMark";
 import { UseSkillPanel } from "./UseSkillPanel";
 
 const SKILL_ENTRY_FILE = "SKILL.md";
-const WARNING_STRIP_CLASS =
-  "rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200";
+// A notice is a lamp beside its words; the colour stays on the lamp so the sentence keeps body contrast.
+const NOTICE_CLASS = "flex items-start gap-2.5 text-body leading-6 text-ink-2";
 // Roughly the origin block's own height, so it does not push the page down
 // when the skill's read arrives.
 const ORIGIN_PLACEHOLDER_CLASS = "h-[8.5rem] w-full";
@@ -176,30 +177,30 @@ export function SkillDetailPane({
 
   return (
     <>
-      <div className="space-y-1">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
             <h2
               tabIndex={-1}
-              className="break-words text-lg font-semibold text-foreground outline-none"
+              className="font-display text-[22px] leading-[28px] font-semibold tracking-[-0.01em] break-words text-balance text-foreground outline-none"
             >
               {skill.name}
             </h2>
             <SkillOriginBadge origin={skill.origin} />
             {skill.archived_at && (
-              <Badge variant="outline">
+              <StatusLabel kind="idle" className="text-small">
                 {t("skills.archive.archivedBadge")}
-              </Badge>
+              </StatusLabel>
             )}
             {hasToolsets(skill) &&
               skill.toolsets.map((toolsetId) => (
-                <Badge
+                <span
                   key={toolsetId}
-                  variant="secondary"
                   data-testid="skill-toolset-chip"
+                  className="font-data text-figure text-ink-2"
                 >
                   {toolsetId}
-                </Badge>
+                </span>
               ))}
           </div>
           {canWriteSkills && (
@@ -239,37 +240,46 @@ export function SkillDetailPane({
           )}
         </div>
         {draftSourceQuery.isError && (
-          <p className="text-sm text-destructive">
+          <p className="text-body text-failure">
             {resolveApiErrorMessage(draftSourceQuery.error, t, i18n)}
           </p>
         )}
-        <p className="text-sm text-muted-foreground">{skill.description}</p>
+        <p className="max-w-[65ch] text-body text-ink-2">{skill.description}</p>
       </div>
 
       {lintWarnings.length > 0 && (
         <p
           role="status"
           data-testid="skill-lint-warnings"
-          className={WARNING_STRIP_CLASS}
+          className={NOTICE_CLASS}
         >
-          {t("skills.detail.lintWarnings", {
-            tools: lintWarnings.join(", "),
-          })}
+          <Lamp kind="waiting" className="mt-[0.45em]" />
+          <span>
+            {t("skills.detail.lintWarnings", {
+              tools: lintWarnings.join(", "),
+            })}
+          </span>
         </p>
       )}
 
       {pendingProposal && (
-        <div role="status" className={"space-y-2 " + WARNING_STRIP_CLASS}>
-          <p>
-            {t(
-              canWriteSkills
-                ? "skills.proposal.pendingBanner"
-                : "skills.proposal.pendingBannerNoRights",
-              { version: pendingProposal.action_payload.version },
-            )}
+        <div
+          role="status"
+          className="space-y-3 rounded-sm bg-surface-1 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--color-control)]"
+        >
+          <p className={NOTICE_CLASS}>
+            <Lamp kind="waiting" className="mt-[0.45em]" />
+            <span className="text-foreground">
+              {t(
+                canWriteSkills
+                  ? "skills.proposal.pendingBanner"
+                  : "skills.proposal.pendingBannerNoRights",
+                { version: pendingProposal.action_payload.version },
+              )}
+            </span>
           </p>
           {canWriteSkills && (
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 pl-[1.4rem]">
               <Button
                 type="button"
                 size="sm"
@@ -293,8 +303,9 @@ export function SkillDetailPane({
       )}
 
       {isUnpublished && (
-        <p role="status" className={WARNING_STRIP_CLASS}>
-          {t("skills.detail.notPublished")}
+        <p role="status" className={NOTICE_CLASS}>
+          <Lamp kind="idle" className="mt-[0.45em]" />
+          <span>{t("skills.detail.notPublished")}</span>
         </p>
       )}
 
@@ -327,7 +338,7 @@ export function SkillDetailPane({
       />
 
       {isUnpublished && shownVersion && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {t("skills.detail.showingVersion", {
             version: shownVersion.version,
             status: t(`skills.status.${shownVersion.status}`).toLocaleLowerCase(
@@ -338,9 +349,21 @@ export function SkillDetailPane({
       )}
 
       {versionQuery.isLoading || (isUnpublished && detailQuery.isLoading) ? (
-        <Skeleton className="h-32 w-full" />
+        <SkeletonRegion
+          label={t("skills.detail.loading")}
+          className="space-y-3 rounded-sm bg-paper px-5 py-6 sm:px-8"
+        >
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-4 w-full" />
+          <Skeleton className="h-4 w-2/3" />
+        </SkeletonRegion>
       ) : shownMarkdown !== undefined ? (
-        <MarkdownPreview content={shownMarkdown} />
+        // What a person wrote for agents reads in the prose voice, on paper.
+        <div className="rounded-sm bg-paper px-5 py-6 shadow-[0_1px_0_var(--color-paper-rule)] sm:px-8 sm:py-7">
+          <Prose>
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{shownMarkdown}</ReactMarkdown>
+          </Prose>
+        </div>
       ) : null}
 
       {/* The .zip of the version agents receive is in the Use panel; a

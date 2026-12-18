@@ -3,9 +3,11 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefCallback } from "react";
 import { useTranslation } from "react-i18next";
-import { Layers, RotateCw } from "lucide-react";
+import { Layers } from "lucide-react";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { StatusLabel } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import type { AgentSession, CallFilter, SessionCallItem, SessionWorkLink } from "@/types/agent-session";
 import { useSessionReaderActive } from "../api/use-session-contents";
 import { useSessionCalls, useSessionLinks } from "../api/use-sessions";
@@ -15,6 +17,7 @@ import { formatClock, formatWallTime, isLive } from "../utils/format";
 import { buildTimeline, mergeCallPages, runToolCounts, type TimelineEntry, type TimelineTurn } from "../utils/timeline";
 import { CallRow } from "./CallRow";
 import { Segmented } from "./controls";
+import { LinePlaceholders } from "./SessionStates";
 import { PromptText } from "./PromptText";
 import { SubagentRow } from "./SubagentRow";
 import { WithheldChip } from "./WithheldChip";
@@ -58,9 +61,9 @@ export function SessionTimeline({ slug, session, headingHidden = false, selected
     const link = links.isSuccess ? links.data.items.find((candidate) => sameWorkRelationship(candidate, selectedWork)) : undefined;
     const frame = { headingId, headingRef, onReturn, onReadContent };
     if (!link) return <EvidenceFrame {...frame} title={t("sessions.evidence.heading")}>
-      {links.isPending ? <p role="status" className="text-sm text-muted-foreground">{t("sessions.evidence.loading")}</p> : links.isError ? (
+      {links.isPending ? <LinePlaceholders label={t("sessions.evidence.loading")} /> : links.isError ? (
         <EvidenceError onRetry={() => void links.refetch()} retrying={links.isFetching} />
-      ) : <p className="text-sm text-muted-foreground">{t("sessions.evidence.missing")}</p>}
+      ) : <EmptyState headingLevel={3} title={t("sessions.evidence.missingTitle")} description={t("sessions.evidence.missing")} />}
     </EvidenceFrame>;
     return <WorkEvidence {...frame} slug={slug} sessionId={session.id} link={link} calls={calls} items={merged.items} />;
   }
@@ -71,13 +74,13 @@ export function SessionTimeline({ slug, session, headingHidden = false, selected
       ref={headingHidden ? headingRef : undefined}
       tabIndex={headingHidden ? -1 : undefined}
       onKeyDown={jumpBetweenTurns}
-      className="scroll-mt-[calc(var(--topbar-height)+1rem)] overflow-hidden rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] shadow-panel focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="scroll-mt-[calc(var(--topbar-height)+1rem)] rounded-[var(--radius-cap)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-[var(--card-padding)] py-2.5">
-        <h2 id={headingId} ref={headingHidden ? undefined : headingRef} tabIndex={-1} className={headingHidden ? "sr-only" : "scroll-mt-[calc(var(--topbar-height)+1rem)] rounded-[var(--radius-cap)] text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border pb-2.5">
+        <h2 id={headingId} ref={headingHidden ? undefined : headingRef} tabIndex={-1} className={headingHidden ? "sr-only" : "scroll-mt-[calc(var(--topbar-height)+1rem)] rounded-[var(--radius-cap)] font-display text-section font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}>
           {t("sessions.timeline.title")}
         </h2>
-        <p className="text-[0.82rem] tabular-nums text-muted-foreground">{t("sessions.evidence.sessionTotals")}: {summary}</p>
+        <p className="text-[13px] tabular-nums text-ink-2">{t("sessions.evidence.sessionTotals")}: {summary}</p>
         <Segmented
           className="ml-auto"
           label={t("sessions.timeline.filterLabel")}
@@ -103,21 +106,26 @@ export function SessionTimeline({ slug, session, headingHidden = false, selected
       {calls.isPending || calls.isPlaceholderData ? (
         <TimelineSkeleton />
       ) : calls.isError ? (
-        <div className="flex flex-col items-center gap-3 px-[var(--card-padding)] py-10 text-center text-sm text-muted-foreground">
-          <p>{t("sessions.timeline.loadError")}</p>
-          <Button variant="outline" size="sm" onClick={() => void calls.refetch()}>
-            <RotateCw aria-hidden />
-            {t("sessions.timeline.retry")}
-          </Button>
-        </div>
+        <EmptyState
+          variant="error"
+          headingLevel={3}
+          title={t("sessions.timeline.loadErrorTitle")}
+          description={t("sessions.loadError.description")}
+          onRetry={() => void calls.refetch()}
+          retrying={calls.isFetching}
+        />
       ) : turns.length === 0 ? (
-        <p className="px-[var(--card-padding)] py-10 text-center text-sm text-muted-foreground">
-          {filter === "work"
-            ? t("sessions.timeline.emptyWork")
-            : filter === "failures"
-              ? t("sessions.timeline.emptyFailures")
-              : t("sessions.timeline.empty")}
-        </p>
+        <EmptyState
+          headingLevel={3}
+          title={t(filter === "work" || filter === "failures" ? "sessions.timeline.noMatchTitle" : "sessions.timeline.emptyTitle")}
+          description={
+            filter === "work"
+              ? t("sessions.timeline.emptyWork")
+              : filter === "failures"
+                ? t("sessions.timeline.emptyFailures")
+                : t("sessions.timeline.empty")
+          }
+        />
       ) : (
         <div className="pb-2 pt-1">
           {turns.map((turn) => (
@@ -127,7 +135,7 @@ export function SessionTimeline({ slug, session, headingHidden = false, selected
       )}
 
       {live || turns.length > 1 ? (
-        <footer className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 border-t border-border/60 px-[var(--card-padding)] py-2.5 text-[0.8rem] text-muted-foreground">
+        <footer className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border py-2.5 text-[13px] text-ink-2">
           {live ? <p>{t("sessions.timeline.liveFooter")}</p> : null}
           {/* Only useful with more than one turn to move between. */}
           {turns.length > 1 ? <p className="max-sm:hidden">{t("sessions.timeline.turnKeysHint")}</p> : null}
@@ -152,27 +160,25 @@ interface EvidenceFrameProps {
 
 function EvidenceFrame({ headingId, headingRef, title, relation, onReturn, onReadContent, children }: EvidenceFrameProps) {
   const { t } = useTranslation();
-  return <section aria-labelledby={headingId} className="min-w-0 overflow-hidden rounded-[var(--radius-cap)] border border-border/70 bg-[color:var(--color-surface-1)] shadow-panel">
-    <header className="grid gap-2 border-b border-border px-[var(--card-padding)] py-3">
+  return <section aria-labelledby={headingId} className="min-w-0">
+    <header className="grid gap-2 border-b border-border pb-3">
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="min-w-0 scroll-mt-[calc(var(--topbar-height)+1rem)] break-words rounded-[var(--radius-cap)] text-base font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2>
-        {relation ? <span className="text-sm font-semibold text-muted-foreground">{t(`sessions.work.${relation}`)}</span> : null}
+        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="min-w-0 scroll-mt-[calc(var(--topbar-height)+1rem)] break-words rounded-[var(--radius-cap)] font-display text-section font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{title}</h2>
+        {relation ? <span className="text-body font-semibold text-ink-2">{t(`sessions.work.${relation}`)}</span> : null}
       </div>
       <div className="flex flex-wrap gap-1">
         <Button variant="ghost" size="sm" className="-ml-3 max-sm:min-h-[44px]" onClick={onReturn}>{t("sessions.evidence.return")}</Button>
         {onReadContent ? <Button variant="ghost" size="sm" className="max-sm:min-h-[44px]" onClick={onReadContent}>{t("sessions.evidence.read")}</Button> : null}
       </div>
     </header>
-    <div className="grid gap-3 px-[var(--card-padding)] py-4">{children}</div>
+    <div className="grid gap-3 py-4">{children}</div>
   </section>;
 }
 
 function EvidenceError({ onRetry, retrying }: { onRetry: () => void; retrying: boolean }) {
   const { t } = useTranslation();
-  return <div className="grid justify-items-start gap-2 text-sm text-muted-foreground">
-    <p role="alert">{t("sessions.evidence.error")}</p>
-    <Button variant="outline" size="sm" className="max-sm:min-h-[44px]" onClick={onRetry} disabled={retrying}>{t("sessions.work.retry")}</Button>
-  </div>;
+  return <EmptyState variant="error" headingLevel={3} title={t("sessions.evidence.errorTitle")} description={t("sessions.evidence.error")}
+    action={<Button variant="outline" onClick={onRetry} disabled={retrying}>{t("sessions.work.retry")}</Button>} />;
 }
 
 function WorkEvidence({ slug, sessionId, link, calls, items, ...frame }: Omit<EvidenceFrameProps, "title" | "children"> & {
@@ -189,22 +195,22 @@ function WorkEvidence({ slug, sessionId, link, calls, items, ...frame }: Omit<Ev
     return ref ? [{ item, provenance: ref.provenance }] : [];
   });
   return <EvidenceFrame {...frame} title={target.status === "available" ? t("sessions.evidence.title", { title: target.title }) : t("sessions.evidence.heading")} relation={link.relation}>
-    {target.status !== "available" ? <div className="grid justify-items-start gap-2 text-sm text-muted-foreground">
-      <p role={target.status === "loading" ? "status" : undefined}>{t(target.status === "loading" ? "sessions.work.loadingTitle" : target.status === "error" ? "sessions.work.loadError" : "sessions.work.unavailable")}</p>
+    {target.status === "loading" ? <LinePlaceholders label={t("sessions.work.loadingTitle")} /> : target.status !== "available" ? <div className="grid justify-items-start gap-2 text-body text-muted-foreground">
+      <p>{t(target.status === "error" ? "sessions.work.loadError" : "sessions.work.unavailable")}</p>
       {target.status === "error" ? <Button variant="outline" size="sm" className="max-sm:min-h-[44px]" onClick={() => void target.refetch()}>{t("sessions.work.retry")}</Button> : null}
     </div> : calls.isPending || calls.isPlaceholderData ? (
-      <p role="status" className="text-sm text-muted-foreground">{t("sessions.evidence.loading")}</p>
+      <LinePlaceholders label={t("sessions.evidence.loading")} />
     ) : calls.isError ? <EvidenceError onRetry={() => void calls.refetch()} retrying={calls.isFetching} /> : <>
       <div className="grid gap-1">
-        <p className="text-sm font-semibold tabular-nums">{t("sessions.evidence.loaded", { count: matches.length })}</p>
-        <p className="text-sm text-muted-foreground">{t("sessions.evidence.scope")}</p>
+        <p className="text-body font-semibold tabular-nums">{t("sessions.evidence.loaded", { count: matches.length })}</p>
+        <p className="text-body text-muted-foreground">{t("sessions.evidence.scope")}</p>
       </div>
       {calls.hasNextPage ? <div className="flex flex-wrap items-center justify-between gap-2 border-y border-border/60 py-2">
-        <p className="text-sm text-muted-foreground">{t("sessions.evidence.earlier")}</p>
+        <p className="text-body text-muted-foreground">{t("sessions.evidence.earlier")}</p>
         <Button variant="ghost" size="sm" className="aria-disabled:opacity-45 max-sm:min-h-[44px]" aria-disabled={calls.isFetching}
           onClick={() => { if (!calls.isFetching) void calls.fetchNextPage({ cancelRefetch: false }); }}>{t(calls.isFetchingNextPage ? "sessions.timeline.loadingEarlier" : "sessions.timeline.loadEarlier")}</Button>
       </div> : null}
-      {matches.length ? <ul className="grid gap-4">{matches.map(({ item, provenance }) => <CallRow key={item.key} slug={slug} sessionId={sessionId} item={item} evidenceProvenance={provenance} />)}</ul> : <p className="py-4 text-sm text-muted-foreground">{t("sessions.evidence.empty")}</p>}
+      {matches.length ? <ul className="grid gap-4">{matches.map(({ item, provenance }) => <CallRow key={item.key} slug={slug} sessionId={sessionId} item={item} evidenceProvenance={provenance} />)}</ul> : <p className="py-4 text-body text-muted-foreground">{t("sessions.evidence.empty")}</p>}
     </>}
   </EvidenceFrame>;
 }
@@ -270,19 +276,20 @@ function useNewCallAnnouncement(itemCount: number, active: boolean, source: stri
 }
 
 function TimelineSkeleton() {
+  const { t } = useTranslation();
   return (
-    <div aria-hidden className="grid gap-5 px-[var(--card-padding)] py-4">
+    <SkeletonRegion label={t("sessions.timeline.loading")} className="grid gap-[16px] py-[12px]">
       {[0, 1, 2].map((turn) => (
-        <div key={turn} className="grid grid-cols-[3.6rem_1fr] gap-3">
-          <Skeleton className="h-3.5 w-10 justify-self-end" />
-          <div className="grid gap-2">
-            <Skeleton className="h-4 w-3/4" />
-            <Skeleton className="h-3.5 w-1/2" />
-            <Skeleton className="h-3.5 w-2/3" />
+        <div key={turn} className="grid grid-cols-[50px_1fr] gap-[10px]">
+          <Skeleton className="h-[12px] w-[32px] justify-self-end" />
+          <div className="grid gap-[6px]">
+            <Skeleton className="h-[14px] w-3/4" />
+            <Skeleton className="h-[12px] w-1/2" />
+            <Skeleton className="h-[12px] w-2/3" />
           </div>
         </div>
       ))}
-    </div>
+    </SkeletonRegion>
   );
 }
 
@@ -308,11 +315,11 @@ function TurnView({ slug, sessionId, turn }: TurnViewProps) {
       data-return-anchor=""
       data-turn=""
       data-started={startedAt}
-      className="scroll-mt-[calc(var(--topbar-height)+1rem)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring grid grid-cols-[4.6rem_minmax(0,1fr)] border-t border-border/60 pb-1.5 pr-[var(--card-padding)] pt-3.5 first:border-t-0 max-sm:grid-cols-[minmax(0,1fr)] max-sm:pl-[calc(var(--card-padding)+0.25rem)] [content-visibility:auto] [contain-intrinsic-size:auto_12rem]"
+      className="scroll-mt-[calc(var(--topbar-height)+1rem)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring grid grid-cols-[4.6rem_minmax(0,1fr)] border-t border-border pb-1.5 pt-3.5 first:border-t-0 max-sm:grid-cols-[minmax(0,1fr)] max-sm:pl-1 [content-visibility:auto] [contain-intrinsic-size:auto_12rem]"
     >
       {/* Below 640px the gutter would eat a fifth of the width; the time moves
           into the label row and stays here only for the turn's label. */}
-      <p className="whitespace-nowrap pr-3.5 pt-[0.2rem] text-right text-[0.8rem] font-semibold tabular-nums text-muted-foreground max-sm:sr-only">
+      <p className="whitespace-nowrap pr-3.5 pt-[0.3rem] text-right text-[13px] tabular-nums text-ink-2 max-sm:sr-only">
         {startedAt ? (
           <time id={timeId} dateTime={startedAt}>
             {formatClock(startedAt)}
@@ -323,21 +330,21 @@ function TurnView({ slug, sessionId, turn }: TurnViewProps) {
         <div className="relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
           <span
             aria-hidden
-            className="absolute -left-[calc(1rem+4.5px)] top-[0.42rem] size-2 rounded-full bg-[color:var(--color-kind-prompt)] shadow-[0_0_0_3px_var(--color-surface-1)]"
+            className="absolute -left-[calc(1rem+4.5px)] top-[0.55rem] size-2 rounded-full bg-foreground shadow-[0_0_0_3px_var(--color-background)]"
           />
           <div id={promptId} className="min-w-0">
             {turn.prompt ? (
               <>
-                <span className="mb-0.5 block text-[0.75rem] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+                <span className="mb-0.5 block text-xs font-semibold text-ink-2">
                   {t("sessions.timeline.you")}
                   {startedAt ? (
-                    <span aria-hidden className="ml-2 font-semibold normal-case tracking-normal tabular-nums sm:hidden">
+                    <span aria-hidden className="ml-2 font-medium tabular-nums sm:hidden">
                       {formatClock(startedAt)}
                     </span>
                   ) : null}
                 </span>
                 {turn.prompt.prompt_preview ? (
-                  <p className="max-w-[68ch] whitespace-pre-line break-words text-[0.97rem] font-semibold leading-normal text-foreground">
+                  <p className="max-w-[68ch] whitespace-pre-line break-words font-prose text-[17px] leading-[26px] text-foreground">
                     <PromptText text={turn.prompt.prompt_preview} />
                   </p>
                 ) : promptWithheld ? (
@@ -351,18 +358,16 @@ function TurnView({ slug, sessionId, turn }: TurnViewProps) {
                 ) : null}
               </>
             ) : turn.turnIndex === 0 ? (
-              <span className="block text-[0.72rem] font-bold uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="block text-xs font-semibold text-ink-2">
                 {t("sessions.timeline.beforeFirstPrompt")}
               </span>
             ) : null}
           </div>
           {stats ? (
-            <p className="flex gap-3 whitespace-nowrap pt-0.5 text-[0.8rem] tabular-nums text-muted-foreground">
+            <p className="flex gap-3 whitespace-nowrap pt-0.5 text-[13px] tabular-nums text-ink-2">
               <span>{t("sessions.timeline.calls", { count: stats.call_count })}</span>
               {stats.failure_count ? (
-                <span className="font-semibold text-[color:var(--color-error-ink)]">
-                  {t("sessions.timeline.failed", { count: stats.failure_count })}
-                </span>
+                <StatusLabel kind="failure">{t("sessions.timeline.failed", { count: stats.failure_count })}</StatusLabel>
               ) : null}
               {stats.reasoning_count ? (
                 <span className="max-md:hidden">{t("sessions.timeline.reasoning", { count: stats.reasoning_count })}</span>
@@ -400,7 +405,7 @@ function EntryView({ slug, sessionId, entry }: { slug: string; sessionId: string
       return entry.item.subagent ? <SubagentRow slug={slug} session={entry.item.subagent} /> : null;
     case "idle":
       return (
-        <li className="my-1.5 flex items-center gap-2 text-[0.8rem] text-muted-foreground before:flex-1 before:border-t before:border-dashed before:border-border after:flex-1 after:border-t after:border-dashed after:border-border">
+        <li className="my-1.5 flex items-center gap-2 text-[13px] text-ink-2 before:flex-1 before:border-t before:border-dashed before:border-border after:flex-1 after:border-t after:border-dashed after:border-border">
           {t("sessions.timeline.idle", { duration: formatWallTime(entry.seconds) })}
         </li>
       );
@@ -426,12 +431,12 @@ function CollapsedRun({ slug, sessionId, items }: { slug: string; sessionId: str
     .join(" · ");
   return (
     <li className="-mx-2 grid grid-cols-[1.6rem_minmax(0,1fr)_auto] items-center gap-x-2.5 px-2 py-1 text-[0.89rem]">
-      <span aria-hidden className="grid size-[1.6rem] place-items-center rounded-[var(--radius-cap)] bg-[color:color-mix(in_oklab,var(--color-kind-tool)_12%,transparent)] text-[color:var(--color-kind-tool)]">
+      <span aria-hidden className="grid size-[1.6rem] place-items-center rounded-[var(--radius-cap)] bg-surface-1 text-ink-2">
         <Layers className="size-[0.9rem]" />
       </span>
       <p className="flex min-w-0 items-baseline gap-2">
         <span className="shrink-0 font-bold">{t("sessions.timeline.collapsedRun", { count: items.length })}</span>
-        <span className="truncate text-[0.82rem] text-muted-foreground">{counts}</span>
+        <span className="truncate text-xs text-muted-foreground">{counts}</span>
       </p>
       <Button variant="ghost" size="sm" onClick={() => setOpen(true)} aria-label={t("sessions.timeline.showRun", { count: items.length })}>
         {t("sessions.timeline.show")}

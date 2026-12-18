@@ -4,6 +4,14 @@
 import { api } from "@/lib/api";
 import type { Approval, ApprovalDecision, ApprovalStatus } from "@/types/approval";
 
+// GET /approvals returns at most this many rows, newest first (the repository's default limit).
+export const APPROVALS_LIST_CAP = 50;
+
+// A count read from a capped list is exact only below the cap; at the cap it means "at least".
+export function approvalCountFigure(count: number): number | string {
+  return count >= APPROVALS_LIST_CAP ? `${APPROVALS_LIST_CAP}+` : count;
+}
+
 function getBasePath(slug: string) {
   return `/workspaces/${slug}/approvals`;
 }

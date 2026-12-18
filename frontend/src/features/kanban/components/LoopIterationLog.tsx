@@ -8,7 +8,7 @@ import { CheckCircle2, CircleDashed, Loader2, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { formatDateTime, formatDuration } from "@/lib/format";
+import { formatDuration, formatExactDateTime, formatWhen } from "@/lib/format";
 import { type ExecutionSummary } from "@/features/agents/api/agents";
 import {
   LOOP_LOG_PAGE_SIZE,
@@ -203,7 +203,9 @@ function LogRow({ execution, slug }: { execution: ExecutionSummary; slug: string
           >
             {execution.input_summary}
           </Link>
-          <span>{formatDateTime(execution.started_at)}</span>
+          <time dateTime={execution.started_at} title={formatExactDateTime(execution.started_at)}>
+            {formatWhen(execution.started_at)}
+          </time>
           {execution.duration_seconds != null && (
             <span>{formatDuration(execution.duration_seconds)}</span>
           )}

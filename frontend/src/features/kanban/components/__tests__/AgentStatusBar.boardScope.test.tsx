@@ -120,9 +120,10 @@ describe("AgentStatusBar — board scoping (card 7a91173e)", () => {
       />,
     );
 
-    expect(screen.getByText("runner-2")).toBeInTheDocument();
-    expect(screen.queryByText("runner-1")).not.toBeInTheDocument();
-    expect(screen.queryByText("runner-3")).not.toBeInTheDocument();
+    // Each runner is named in its liveness words ("alive: runner-2").
+    expect(screen.getByText(/runner-2/)).toBeInTheDocument();
+    expect(screen.queryByText(/runner-1/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/runner-3/)).not.toBeInTheDocument();
     expect(container.querySelectorAll("[data-liveness]")).toHaveLength(1);
   });
 

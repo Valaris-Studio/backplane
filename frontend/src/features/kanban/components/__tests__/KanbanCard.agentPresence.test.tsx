@@ -3,9 +3,10 @@
 
 import { describe, it, expect, vi } from "vitest";
 import { Routes, Route } from "react-router-dom";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { act } from "@testing-library/react";
+import { renderWithProviders, screen } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
-import { KanbanCard } from "../KanbanCard";
+import { KanbanCard, type CardDensity } from "../KanbanCard";
 
 function makeCard(overrides: Partial<Card> = {}): Card {
   return {
@@ -27,10 +28,10 @@ function makeCard(overrides: Partial<Card> = {}): Card {
 }
 
 // The active-state link uses useParams; route-shape the test so it resolves.
-function renderKanban(card: Card, initialEntry = "/acme/boards/b-1") {
+function renderKanban(card: Card, initialEntry = "/acme/boards/b-1", density: CardDensity = "comfortable") {
   return renderWithProviders(
     <Routes>
-      <Route path="/:slug/*" element={<KanbanCard card={card} boardId="b1" onClick={vi.fn()} />} />
+      <Route path="/:slug/*" element={<KanbanCard card={card} boardId="b1" onClick={vi.fn()} density={density} />} />
     </Routes>,
     { routerProps: { initialEntries: [initialEntry] } },
   );
@@ -47,58 +48,36 @@ describe("KanbanCard — agent-presence state", () => {
     expect(container.querySelector(".lucide-bot")).toBeNull();
   });
 
-  it("renders a muted robot with the eligible tooltip when 'eligible'", async () => {
-    const user = userEvent.setup();
-    const { container } = renderKanban(
-      makeCard({ agent_presence: "eligible" }),
-    );
+  it("says 'agent assigned' in quiet ink when 'eligible'", () => {
+    const { container } = renderKanban(makeCard({ agent_presence: "eligible" }));
 
-    const bot = container.querySelector(".lucide-bot");
-    expect(bot).not.toBeNull();
-    expect(bot?.classList.contains("animate-pulse")).toBe(false);
-    expect(bot?.getAttribute("class")).toMatch(/text-muted-foreground/);
-
-    await user.hover(bot!.closest('[role="button"]') as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toMatch(/runner could work this card/i);
+    const words = screen.getByText("agent assigned");
+    expect(words.closest("[data-agent-presence]")).toHaveAttribute("data-agent-presence", "eligible");
+    expect(words.closest("[data-agent-presence]")?.className).toMatch(/text-muted-foreground/);
+    expect(container.querySelector(".lucide-bot")).not.toBeNull();
+    expect(container.querySelector(".animate-pulse")).toBeNull();
   });
 
-  it("renders a touched-variant robot with relative-time tooltip when 'touched'", async () => {
-    const user = userEvent.setup();
+  it("says when an agent last worked a 'touched' card, with the exact time on hover", () => {
     const when = "2026-04-10T09:30:00Z";
-    const { container } = renderKanban(
-      makeCard({ agent_presence: "touched", last_agent_activity_at: when }),
-    );
+    renderKanban(makeCard({ agent_presence: "touched", last_agent_activity_at: when }));
 
-    const bot = container.querySelector(".lucide-bot");
-    expect(bot).not.toBeNull();
-    expect(bot?.classList.contains("animate-pulse")).toBe(false);
-
-    await user.hover(bot!.closest('[role="button"]') as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    // The rendered `when` is locale-dependent — just check a stable token.
-    expect(tooltip.textContent).toMatch(/last worked/i);
-    expect(tooltip.textContent).toMatch(/2026/);
+    const words = screen.getByText(/^an agent worked on it /);
+    const presence = words.closest("[data-agent-presence]");
+    expect(presence).toHaveAttribute("data-agent-presence", "touched");
+    // The rendered time is locale-dependent; the year is a stable token.
+    expect(presence?.getAttribute("title")).toMatch(/2026/);
+    expect(document.querySelector(".animate-pulse")).toBeNull();
   });
 
-  it("renders a distinct paused badge (not pulsing, not 'active') when 'suspended'", async () => {
+  it("reads a 'suspended' card as paused and waiting, never as working", () => {
     // A budget-suspended card is parked mid-implementation. It must read as
-    // PAUSED at a glance — never the pulsing "working" robot, and visually
-    // distinct from a plain touched/eligible robot so the operator doesn't
-    // have to decode it.
-    const user = userEvent.setup();
-    const { container } = renderKanban(
-      makeCard({ agent_presence: "suspended", labels: ["budget-suspended"] }),
-    );
+    // PAUSED at a glance, never as the live "working" state.
+    renderKanban(makeCard({ agent_presence: "suspended", labels: ["budget-suspended"] }));
 
-    const bot = container.querySelector(".lucide-bot");
-    expect(bot).not.toBeNull();
-    expect(bot?.classList.contains("animate-pulse")).toBe(false);
-    expect(bot?.getAttribute("class")).not.toMatch(/text-primary\b/);
-
-    await user.hover(bot!.closest('[role="button"]') as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toMatch(/suspend/i);
+    const label = screen.getByText("agent paused at its budget").closest("[data-status]");
+    expect(label).toHaveAttribute("data-status", "waiting");
+    expect(document.querySelector('[data-lamp="live"]')).toBeNull();
   });
 
   it("does NOT highlight the card body as active for a 'suspended' card", () => {
@@ -109,20 +88,30 @@ describe("KanbanCard — agent-presence state", () => {
     expect(root?.getAttribute("data-agent-active")).not.toBe("true");
   });
 
-  it("renders a pulsing primary robot with active tooltip when 'active'", async () => {
-    const user = userEvent.setup();
-    const { container } = renderKanban(
-      makeCard({ agent_presence: "active", active_execution_id: "exec-42" }),
-    );
+  it("says 'execution in progress' with the live lamp, still, when 'active'", () => {
+    renderKanban(makeCard({ agent_presence: "active", active_execution_id: "exec-42" }));
 
-    const bot = container.querySelector(".lucide-bot");
-    expect(bot).not.toBeNull();
-    expect(bot?.classList.contains("animate-pulse")).toBe(true);
-    expect(bot?.getAttribute("class")).toMatch(/text-primary/);
+    const link = screen.getByRole("link", { name: "execution in progress" });
+    expect(link.querySelector('[data-lamp="live"]')).not.toBeNull();
+    // Nothing moves on its own: agent activity never animates.
+    expect(document.querySelector(".animate-pulse")).toBeNull();
+    // The explanation is a tip the link itself opens, on hover and on focus.
+    act(() => link.focus());
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/pipeline stage/i);
+  });
 
-    await user.hover(bot!.closest('[role="button"]') as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toMatch(/runner is executing a pipeline stage against this card/i);
+  it.each(["comfortable", "compact"] as const)("keeps the %s execution link named and keyboard accessible", (density) => {
+    renderKanban(makeCard({
+      agent_presence: "active", active_execution_id: "exec-42",
+    }), "/acme/boards/b-1", density);
+
+    const name = density === "compact" ? "Open active runner execution" : "execution in progress";
+    const link = screen.getByRole("link", { name });
+    expect(link).toHaveAttribute("href", "/acme/runner/executions/exec-42");
+    expect(link.querySelector('[data-lamp="live"]')).not.toBeNull();
+    act(() => link.focus());
+    expect(link).toHaveFocus();
+    expect(screen.getByRole("tooltip")).toHaveTextContent(/pipeline stage/i);
   });
 
   it("highlights the card body itself when a runner is actively working it", () => {
@@ -149,7 +138,7 @@ describe("KanbanCard — agent-presence state", () => {
       makeCard({ agent_presence: "active", active_execution_id: "exec-42" }),
     );
 
-    const link = container.querySelector("a[href]");
+    const link = container.querySelector('a[href^="/acme/runner/"]');
     expect(link).not.toBeNull();
     expect(link?.getAttribute("href")).toBe("/acme/runner/executions/exec-42");
   });
@@ -159,7 +148,7 @@ describe("KanbanCard — agent-presence state", () => {
       makeCard({ agent_presence: "active", active_execution_id: null }),
     );
 
-    const link = container.querySelector("a[href]");
+    const link = container.querySelector('a[href^="/acme/runner/"]');
     expect(link).not.toBeNull();
     expect(link?.getAttribute("href")).toBe("/acme/runner/overview");
   });

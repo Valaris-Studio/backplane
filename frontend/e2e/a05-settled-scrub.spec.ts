@@ -108,9 +108,10 @@ async function enter(page: Page, locale: Locale, width: number, gesture: Gesture
   await page.goto(boardPath);
   await expect(page.getByText(currentTitle, { exact: true })).toBeVisible();
   await expect(page.getByText(excludedTitle, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: text(locale, "kanban.filterBar.toggle"), exact: true }).click();
+  const toggle = width === 390 ? "kanban.board.head.filters" : "kanban.board.quickFilters.moreFilters";
+  await page.getByRole("button", { name: text(locale, toggle), exact: true }).click();
   await page.getByRole("button", { name: text(locale, "kanban.filterBar.filter.priorities"), exact: true }).click();
-  await page.getByRole("menuitem", { name: text(locale, "cards.priorities.medium"), exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: text(locale, "cards.priorities.medium"), exact: true }).click();
   await page.keyboard.press("Escape");
   await expect(activePriority(page, locale)).toBeVisible();
   await expect(page.getByText(excludedTitle, { exact: true })).toHaveCount(0);

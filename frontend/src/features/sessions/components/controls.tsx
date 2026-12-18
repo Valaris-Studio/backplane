@@ -4,6 +4,9 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+// An inline error: the failure lamp and its words in failure ink.
+export const FAILURE_LINE = "flex items-start gap-[8px] text-body text-failure [&>svg]:mt-[5px]";
+
 interface SegmentedOption<T extends string> {
   value: T;
   label: ReactNode;
@@ -26,7 +29,7 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
       role="group"
       aria-label={label}
       className={cn(
-        "inline-flex shrink-0 gap-0.5 rounded-[var(--radius-cap)] border border-border bg-muted p-0.5",
+        "inline-flex shrink-0 gap-0.5",
         className,
       )}
     >
@@ -40,11 +43,12 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
             disabled={option.disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-7 whitespace-nowrap rounded-[var(--radius-cap)] px-2.5 text-[0.82rem] font-semibold transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              "h-[28px] whitespace-nowrap rounded-[var(--radius-cap)] px-[10px] text-small pointer-coarse:min-h-[44px] transition-[background-color,color,box-shadow] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50",
+              // Selection reads by weight and a 3:1 boundary, never by a tint alone.
               selected
-                ? "bg-card text-foreground shadow-[0_1px_2px_color-mix(in_oklab,black_12%,transparent)]"
-                : "text-muted-foreground hover:text-foreground",
-              selected && option.tone === "warning" && "text-[color:var(--color-warning-foreground)]",
+                ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+                : "font-medium text-ink-2 hover:bg-accent hover:text-foreground",
+              selected && option.tone === "warning" && "text-waiting",
             )}
           >
             {option.label}
@@ -70,19 +74,19 @@ export function Switch({ label, checked, onChange, hideLabel = false }: SwitchPr
       role="switch"
       aria-checked={checked}
       onClick={() => onChange(!checked)}
-      className="group relative inline-flex h-9 items-center gap-2 rounded-[var(--radius-cap)] px-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group relative inline-flex min-h-[36px] items-center gap-2 rounded-[var(--radius-cap)] px-1 text-body font-medium pointer-coarse:min-h-[44px] text-ink-2 transition-colors duration-150 ease-out hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         aria-hidden
         className={cn(
           "relative h-[1.1rem] w-[1.9rem] shrink-0 rounded-full border transition-colors duration-150",
-          checked ? "border-transparent bg-foreground" : "border-border bg-input",
+          checked ? "border-transparent bg-foreground" : "border-control bg-background",
         )}
       >
         <span
           className={cn(
-            "absolute top-[0.1rem] size-[0.8rem] rounded-full bg-card shadow-[0_1px_2px_color-mix(in_oklab,black_25%,transparent)] transition-[left] duration-150 ease-out",
-            checked ? "left-[calc(100%-0.9rem)]" : "left-[0.1rem]",
+            "absolute top-[0.1rem] size-[0.8rem] rounded-full transition-[left] duration-150 ease-out",
+            checked ? "left-[calc(100%-0.9rem)] bg-background" : "left-[0.1rem] bg-control",
           )}
         />
       </span>

@@ -77,7 +77,7 @@ beforeEach(() => {
 describe("NoteEditor — Save activates only on real changes (parity with CardDetailSheet)", () => {
   it("disables Save while nothing diverges from the persisted note", () => {
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     expect(saveButton()).toBeDisabled();
   });
@@ -85,7 +85,7 @@ describe("NoteEditor — Save activates only on real changes (parity with CardDe
   it("enables Save after a title edit, and disables again when reverted", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     const titleInput = screen.getByDisplayValue("My workspace note");
     await user.type(titleInput, "!");
@@ -97,7 +97,7 @@ describe("NoteEditor — Save activates only on real changes (parity with CardDe
   it("enables Save after a content edit", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     await user.type(screen.getByTestId("rte"), "x");
     expect(saveButton()).toBeEnabled();
@@ -106,7 +106,7 @@ describe("NoteEditor — Save activates only on real changes (parity with CardDe
   it("keeps Save disabled when the title is blanked, even though that's a change", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     await user.clear(screen.getByDisplayValue("My workspace note"));
     expect(saveButton()).toBeDisabled();
@@ -118,13 +118,13 @@ describe("the saved note stays available for the next action", () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const close = vi.fn();
     const note = makeNote();
-    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    const { rerender } = renderWithProviders(<NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={close} />);
     await user.type(screen.getByDisplayValue(note.title), "!");
     await user.click(saveButton());
     expect(close).not.toHaveBeenCalled();
     const saved = { ...note, title: note.title + "!" };
     act(() => { updateMutate.mock.calls[0]![1].onSuccess(saved); });
-    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    rerender(<NoteEditor initialMode="edit" note={saved} slug="acme" open onOpenChange={close} />);
     expect(close).not.toHaveBeenCalled();
     expect(saveButton()).toBeDisabled();
   });
@@ -133,14 +133,14 @@ describe("the saved note stays available for the next action", () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const close = vi.fn();
     const note = makeNote();
-    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    const { rerender } = renderWithProviders(<NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={close} />);
     const field = screen.getByDisplayValue(note.title);
     await user.type(field, "!");
     await user.click(saveButton());
     await user.type(field, "{backspace}");
     const saved = { ...note, title: note.title + "!" };
     act(() => { updateMutate.mock.calls[0]![1].onSuccess(saved); });
-    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    rerender(<NoteEditor initialMode="edit" note={saved} slug="acme" open onOpenChange={close} />);
     expect(field).toHaveValue(note.title);
     expect(saveButton()).toBeEnabled();
     expect(close).not.toHaveBeenCalled();
@@ -150,7 +150,7 @@ describe("the saved note stays available for the next action", () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const close = vi.fn();
     const note = makeNote();
-    const { rerender } = renderWithProviders(<NoteEditor note={note} slug="acme" open onOpenChange={close} />);
+    const { rerender } = renderWithProviders(<NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={close} />);
     const secondary = () => screen.getByText("Save & close", { exact: true });
     await user.type(screen.getByDisplayValue(note.title), "!");
     await user.click(secondary());
@@ -160,7 +160,7 @@ describe("the saved note stays available for the next action", () => {
     await user.type(screen.getByDisplayValue(note.title + "!"), "?");
     const saved = { ...note, title: note.title + "!" };
     act(() => { updateMutate.mock.calls[1]![1].onSuccess(saved); });
-    rerender(<NoteEditor note={saved} slug="acme" open onOpenChange={close} />);
+    rerender(<NoteEditor initialMode="edit" note={saved} slug="acme" open onOpenChange={close} />);
     expect(close).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue(note.title + "!?")).toBeInTheDocument();
     await user.click(secondary());
@@ -180,7 +180,7 @@ describe("NoteEditor — pin toggle tracks its own persisted state", () => {
     );
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
 
     await user.click(screen.getByText(/^pin$/i).closest("button")!);

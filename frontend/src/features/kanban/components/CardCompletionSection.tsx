@@ -7,8 +7,29 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { useCardCompletion, useCompletionPolicy, useUpdateCardCompletion } from "../api/use-completion";
-import type { CompletionMode } from "@/types/completion";
+import type { CompletionMode, CompletionStatus } from "@/types/completion";
 import { buildNoteLink } from "@/features/notes/utils/note-link";
+import { Row, RowList, StatusLabel, type LampKind } from "@/components/signal";
+import { sheetLink, sheetSectionTitle } from "./card-sheet/sheet-styles";
+import { SheetWhen } from "./card-sheet/SheetWhen";
+
+// Waiting on a reviewer, a merge or a validator is "in review", not waiting on the reader.
+const CANDIDATE_LAMP: Record<CompletionStatus, LampKind> = {
+  awaiting_review: "review",
+  awaiting_merge: "review",
+  awaiting_validation: "review",
+  accepted: "done",
+  failed: "failure",
+  stale: "idle",
+};
+
+const ATTEMPT_LAMP: Record<string, LampKind> = {
+  passed: "done",
+  failed: "failure",
+  rejected: "failure",
+  leased: "live",
+  claimed: "live",
+};
 
 interface Props { slug: string; boardId: string; cardId: string; isFrozen?: boolean }
 export function CardCompletionSection(props: Props) {
@@ -25,73 +46,78 @@ function CompletionDetails({ slug, boardId, cardId, isFrozen, evidenceEnabled }:
   const data = completion.data;
   const candidate = data?.candidate;
   const value = mode ?? data?.completion_mode ?? "source";
-  return <section aria-label={t("completionPolicy.title")} className="space-y-3 rounded-md border p-3">
-    <h3 className="text-sm font-semibold">{t("completionPolicy.title")}</h3>
-    {completion.isPending && <p role="status" className="text-xs text-muted-foreground">{t("common.loading")}</p>}
-    {completion.isError && <div role="alert" className="text-sm text-destructive"><p>{t("completionPolicy.loadFailed")}</p><Button type="button" size="sm" variant="outline" onClick={() => void completion.refetch()}>{t("completionPolicy.reload")}</Button></div>}
+  // Rules and rows, no box: this section sits among the Execution tab's other sections.
+  return <section aria-label={t("completionPolicy.title")} className="grid gap-[8px] text-body">
+    <h3 className={sheetSectionTitle}>{t("completionPolicy.title")}</h3>
+    {completion.isPending && <p role="status" className="text-muted-foreground">{t("common.loading")}</p>}
+    {completion.isError && <div role="alert" className="flex flex-wrap items-center gap-x-[12px] gap-y-[6px]"><StatusLabel kind="failure">{t("completionPolicy.loadFailed")}</StatusLabel><Button type="button" size="sm" variant="outline" onClick={() => void completion.refetch()}>{t("completionPolicy.reload")}</Button></div>}
     {data && <>
-      <p role="status" className="text-sm">{candidate ? t(`completionPolicy.status.${candidate.status}`) : t("completionPolicy.noCandidate")}</p>
-      {candidate?.summary && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{candidate.summary}</p>}
-      {candidate && <dl className="space-y-1 break-all text-xs">
-        <dt className="text-muted-foreground">{t("completionPolicy.sourceRevision")}</dt><dd className="font-mono">{candidate.source_sha}</dd>
-        {candidate.merge_sha && <><dt className="text-muted-foreground">{t("completionPolicy.mergedRevision")}</dt><dd className="font-mono">{candidate.merge_sha}</dd></>}
+      <p role="status">
+        {candidate
+          ? <StatusLabel kind={CANDIDATE_LAMP[candidate.status] ?? "idle"}>{t(`completionPolicy.status.${candidate.status}`)}</StatusLabel>
+          : <span className="text-muted-foreground">{t("completionPolicy.noCandidate")}</span>}
+      </p>
+      {candidate?.summary && <p className="whitespace-pre-wrap break-words text-ink-2">{candidate.summary}</p>}
+      {candidate && <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-[12px] gap-y-[2px] text-small">
+        <dt className="text-ink-2">{t("completionPolicy.sourceRevision")}</dt><dd className="break-all font-data text-figure">{candidate.source_sha}</dd>
+        {candidate.merge_sha && <><dt className="text-ink-2">{t("completionPolicy.mergedRevision")}</dt><dd className="break-all font-data text-figure">{candidate.merge_sha}</dd></>}
       </dl>}
-      {(candidate?.status === "failed" || candidate?.status === "stale") && <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">{t("completionPolicy.retryHint")}</p>
+      {(candidate?.status === "failed" || candidate?.status === "stale") && <div className="grid justify-items-start gap-[6px]">
+        <p className="text-small text-ink-2">{t("completionPolicy.retryHint")}</p>
         {candidate.status === "failed" && <Button type="button" size="sm" variant="outline" disabled={isFrozen || update.isPending} onClick={() => update.mutate("retry")}>{t("completionPolicy.retry")}</Button>}
       </div>}
-      {(candidate?.status === "awaiting_review" || candidate?.status === "awaiting_validation") && data.attempts.some((attempt) => attempt.status === "claimed") && <div className="space-y-2">
-        <p className="text-xs text-muted-foreground">{t("completionContext.recheckHint")}</p>
+      {(candidate?.status === "awaiting_review" || candidate?.status === "awaiting_validation") && data.attempts.some((attempt) => attempt.status === "claimed") && <div className="grid justify-items-start gap-[6px]">
+        <p className="text-small text-ink-2">{t("completionContext.recheckHint")}</p>
         <Button type="button" size="sm" variant="outline" disabled={isFrozen || update.isPending} onClick={() => update.mutate("retry")}>{t("completionContext.recheck")}</Button>
       </div>}
       {data.attempts.length > 0 && (
-        <details className="text-xs">
-          <summary className="cursor-pointer font-medium">{t("completionPolicy.history")}</summary>
-          <ul className="mt-2 space-y-3">
+        <details className="text-small">
+          <summary className={`${sheetLink} inline-flex min-h-[32px] cursor-pointer items-center font-semibold max-sm:min-h-[44px]`}>{t("completionPolicy.history")}</summary>
+          <RowList className="mt-[6px] border-t border-border">
             {data.attempts.map((attempt) => (
-              <li key={attempt.id} className="space-y-2 break-words rounded-md border p-2">
-                <div className="flex flex-wrap gap-x-2 font-medium">
-                  <span>{t(`completionPolicy.attemptKinds.${attempt.kind}`, { defaultValue: attempt.kind })}</span>
-                  <span>{t(`completionPolicy.attemptStatuses.${attempt.status}`, { defaultValue: attempt.status })}</span>
+              <Row key={attempt.id} className="content-start gap-y-[6px] break-words py-[10px]">
+                <div className="flex flex-wrap items-baseline gap-x-[12px] gap-y-[2px]">
+                  <span className="font-semibold text-foreground">{t(`completionPolicy.attemptKinds.${attempt.kind}`, { defaultValue: attempt.kind })}</span>
+                  <StatusLabel kind={ATTEMPT_LAMP[attempt.status] ?? "idle"}>{t(`completionPolicy.attemptStatuses.${attempt.status}`, { defaultValue: attempt.status })}</StatusLabel>
+                  <span className="text-small text-muted-foreground"><SheetWhen at={attempt.created_at} /></span>
                 </div>
-                <time dateTime={attempt.created_at} className="text-muted-foreground">{attempt.created_at}</time>
-                {attempt.result?.receipt?.status === "rejected" && <p>{t("completionContext.rejectedResult")}</p>}
+                {attempt.result?.receipt?.status === "rejected" && <p className="text-ink-2">{t("completionContext.rejectedResult")}</p>}
                 {!!attempt.result?.receipt?.changed_sources?.length && <div>
-                  <p className="font-medium">{t("completionContext.changedInputs")}</p>
+                  <p className="font-semibold">{t("completionContext.changedInputs")}</p>
                   <ul>{attempt.result.receipt.changed_sources.map((source) => <li key={`${source.kind}:${source.id}`}>
                     {t(`completionContext.sourceKinds.${source.kind}`, { defaultValue: source.kind })}: {source.kind === "note"
-                      ? <Link className="underline" to={buildNoteLink({ slug, noteId: source.id })}>{source.id}</Link>
+                      ? <Link className={sheetLink} to={buildNoteLink({ slug, noteId: source.id })}>{source.id}</Link>
                       : source.kind === "definition"
-                        ? <Link className="underline" to={`/${slug}/boards/${source.id}/definitions`}>{source.id}</Link>
+                        ? <Link className={sheetLink} to={`/${slug}/boards/${source.id}/definitions`}>{source.id}</Link>
                         : source.id} · {t(`completionContext.changes.${source.change}`)}
                   </li>)}</ul>
                 </div>}
-                {attempt.result?.summary && <p className="whitespace-pre-wrap">{attempt.result.summary}</p>}
+                {attempt.result?.summary && <p className="whitespace-pre-wrap text-ink-2">{attempt.result.summary}</p>}
                 {!!attempt.result?.checks?.length && (
-                  <ul className="space-y-2">
+                  <ul className="grid gap-[8px]">
                     {attempt.result.checks?.map((check) => (
-                      <li key={check.id} className="space-y-1 border-l pl-2">
-                        <p><strong>{check.id}</strong> · {t("completionPolicy.checkExitCode", { code: check.exit_code })}</p>
-                        <p className="break-all font-mono">{check.source_sha}</p>
-                        {check.output && <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words">{check.output}</pre>}
+                      <li key={check.id} className="grid gap-[2px]">
+                        <p><strong className="font-semibold">{check.id}</strong> · {t("completionPolicy.checkExitCode", { code: check.exit_code })}</p>
+                        <p className="break-all font-data text-figure text-muted-foreground">{check.source_sha}</p>
+                        {check.output && <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-[var(--radius-cap)] bg-surface-2 px-[10px] py-[8px] font-mono text-figure">{check.output}</pre>}
                       </li>
                     ))}
                   </ul>
                 )}
-              </li>
+              </Row>
             ))}
-          </ul>
+          </RowList>
         </details>
       )}
-      {isAdmin ? <div className="space-y-2 border-t pt-3">
-        <label className="block space-y-1 text-xs font-medium">{t("completionPolicy.mode")}<select value={value} disabled={isFrozen || update.isPending} className="block h-9 w-full rounded-md border bg-background px-2 text-sm" onChange={(event) => setMode(event.target.value as CompletionMode)}>
+      {isAdmin ? <div className="mt-[4px] grid justify-items-start gap-[6px] border-t border-border pt-[12px]">
+        <label className="grid w-full gap-[4px] text-fine font-semibold text-ink-2">{t("completionPolicy.mode")}<select value={value} disabled={isFrozen || update.isPending} className="block h-[36px] w-full rounded-[var(--radius-cap)] border border-control bg-background px-[8px] text-body font-normal text-foreground focus-visible:outline-2 focus-visible:outline-ring" onChange={(event) => setMode(event.target.value as CompletionMode)}>
           <option value="source">{t("completionPolicy.modes.source")}</option>
           <option value="evidence_only" disabled={!evidenceEnabled}>{t("completionPolicy.modes.evidence_only")}</option>
         </select></label>
-        <p className="text-xs text-muted-foreground">{t("completionPolicy.modeHint")}</p>
+        <p className="text-small text-ink-2">{t("completionPolicy.modeHint")}</p>
         <Button type="button" size="sm" variant="outline" disabled={isFrozen || update.isPending || value === data.completion_mode} onClick={() => update.mutate(value, { onSuccess: () => setMode(null) })}>{t("completionPolicy.applyMode")}</Button>
-      </div> : <p className="text-xs text-muted-foreground">{t(`completionPolicy.modes.${data.completion_mode}`)}</p>}
+      </div> : <p className="text-small text-ink-2">{t(`completionPolicy.modes.${data.completion_mode}`)}</p>}
     </>}
-    {update.isError && <p role="alert" className="text-sm text-destructive">{t("completionPolicy.mutationFailed")}</p>}
+    {update.isError && <p role="alert"><StatusLabel kind="failure">{t("completionPolicy.mutationFailed")}</StatusLabel></p>}
   </section>;
 }

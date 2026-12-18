@@ -30,8 +30,7 @@ interface DetailPaneProps {
 
 function DetailHeading({ children }: { children: string }) {
   return (
-    <h3 className="flex items-center gap-2 text-[0.72rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-      <span aria-hidden className="h-3 w-[3px] shrink-0 bg-primary" />
+    <h3 className="border-b border-border pb-1 font-sans text-fine font-semibold text-ink-2">
       {children}
     </h3>
   );
@@ -40,8 +39,8 @@ function DetailHeading({ children }: { children: string }) {
 function FullIdRow({ fullId }: { fullId: string }) {
   const { copy } = useDocumentationCopy();
   return (
-    <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-muted)] px-3 py-2">
-      <code className="min-w-0 flex-1 truncate font-mono text-[0.8rem] text-foreground">
+    <div className="flex items-center gap-2 rounded-sm bg-surface-1 py-1 pr-1 pl-3">
+      <code className="min-w-0 flex-1 truncate font-mono text-figure text-foreground">
         {fullId}
       </code>
       <CopyButton text={fullId} label={copy.mcpReference.copyToolId} />
@@ -63,10 +62,10 @@ function ToolDetail({
     getServerSurface().default_toolset?.tools.includes(tool.name) ?? false;
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
           data-doc-technical
-          className="font-mono text-xl font-semibold text-foreground"
+          className="font-mono text-section font-semibold break-all text-foreground"
         >
           {tool.name}
         </h2>
@@ -75,28 +74,27 @@ function ToolDetail({
           <ToolAnnotationBadges annotations={wireTool.annotations} />
         ) : null}
         {inDefaultHand ? (
-          // Same badge shape as ToolAnnotationBadges; primary tokens so it
-          // follows the theme instead of a fixed palette colour.
+          // A word in ink like the other hints: theme tokens, no palette colour.
           <span
             data-testid="tool-in-default-hand"
-            className="rounded-[var(--radius-sm)] border border-primary/50 bg-primary/10 px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary"
+            className="font-sans text-small font-semibold text-foreground"
           >
             {copy.mcpReference.inDefaultHand}
           </span>
         ) : null}
       </div>
       <FullIdRow fullId={`mcp__valaris__${tool.name}`} />
-      <p className="text-[0.95rem] leading-7 text-foreground/90">
+      <p className="max-w-[68ch] text-body text-foreground">
         {translate(tool.description)}
       </p>
 
       {wireTool ? (
         <section className="space-y-2">
           <DetailHeading>{copy.mcpReference.wireDescriptionTitle}</DetailHeading>
-          {/* Literal wire text the model receives — never translated. */}
+          {/* Literal wire text the model receives: never translated. */}
           <pre
             data-doc-technical
-            className="whitespace-pre-wrap break-words rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-muted)] px-3 py-2 font-mono text-[0.8rem] leading-6 text-muted-foreground"
+            className="rounded-sm bg-[color-mix(in_oklab,var(--color-foreground)_6%,transparent)] px-3 py-2 font-mono text-figure leading-6 break-words whitespace-pre-wrap text-ink-2"
           >
             {wireTool.description}
           </pre>
@@ -111,7 +109,7 @@ function ToolDetail({
       {tool.gotchas && tool.gotchas.length > 0 ? (
         <section className="space-y-2">
           <DetailHeading>{copy.mcpReference.gotchas}</DetailHeading>
-          <ul className="list-disc space-y-1 pl-5 text-sm text-foreground/85">
+          <ul className="max-w-[68ch] list-disc space-y-1 pl-5 text-body text-foreground marker:text-muted-foreground">
             {tool.gotchas.map((gotcha) => (
               <li key={gotcha}>{translate(gotcha)}</li>
             ))}
@@ -140,7 +138,7 @@ function ToolDetail({
                 type="button"
                 data-doc-technical
                 onClick={() => onSelectTool(name)}
-                className="rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-surface-1)] px-2 py-1 font-mono text-[0.78rem] text-primary transition-colors hover:bg-[color:var(--color-accent)] hover:text-accent-foreground"
+                className="min-h-[30px] rounded-sm px-2 py-1 font-mono text-figure text-foreground shadow-[inset_0_0_0_1px_var(--color-border)] transition-colors duration-150 ease-out hover:bg-surface-1 hover:shadow-[inset_0_0_0_1px_var(--color-control)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {name}
               </button>
@@ -157,18 +155,18 @@ function PromptDetail({ prompt }: { prompt: PromptDoc }) {
   const translate = useDocumentationSectionTranslator();
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2
           data-doc-technical
-          className="font-mono text-xl font-semibold text-foreground"
+          className="font-mono text-section font-semibold break-all text-foreground"
         >
           {prompt.name}
         </h2>
-        <span className="rounded-[var(--radius-sm)] border border-primary/50 px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-[0.14em] text-primary">
+        <span className="font-sans text-small font-semibold text-ink-2">
           {translate(PROMPT_ROLE_LABELS[prompt.role])}
         </span>
       </div>
-      <p className="text-[0.95rem] leading-7 text-foreground/90">
+      <p className="max-w-[68ch] text-body text-foreground">
         {translate(prompt.description)}
       </p>
       <section className="space-y-2">
@@ -189,11 +187,11 @@ function ResourceDetail({ resource }: { resource: ResourceDoc }) {
     <div className="space-y-5">
       <h2
         data-doc-technical
-        className="break-all font-mono text-xl font-semibold text-foreground"
+        className="font-mono text-section font-semibold break-all text-foreground"
       >
         {resource.uri}
       </h2>
-      <p className="text-[0.95rem] leading-7 text-foreground/90">
+      <p className="max-w-[68ch] text-body text-foreground">
         {translate(resource.description)}
       </p>
     </div>
@@ -218,9 +216,9 @@ export function DetailPane({
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+          className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm text-body font-medium text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          <ArrowLeft className="size-3.5" aria-hidden />
           {copy.mcpReference.backToList}
         </button>
       ) : null}

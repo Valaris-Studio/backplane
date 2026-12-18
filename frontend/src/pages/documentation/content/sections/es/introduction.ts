@@ -119,8 +119,8 @@ export const ES_INTRODUCTION = {
     "Five minutes, one pass through the core loop. This tour follows a single card from the moment it lands on a board to the moment a runner ships a PR for it. No deep dives — each stop points at the dedicated section where you'll find the full treatment.":
       "Cinco minutos y un recorrido por el ciclo principal. Este tour sigue una sola tarjeta desde que llega a un tablero hasta que un runner entrega un PR para ella. Sin profundizar: cada parada señala la sección dedicada donde encontrarás la explicación completa.",
     "Workspace and board": "Espacio de trabajo y tablero",
-    "Every URL in the platform lives under a workspace slug:":
-      "Todas las URLs de la plataforma se encuentran bajo el slug de un espacio de trabajo:",
+    "The workspace directory and the Resolution center have global URLs. Inside a workspace, URLs start with its slug, as in":
+      "El directorio de espacios y el Centro de resolución tienen direcciones globales. Dentro de un espacio, las rutas empiezan con su slug, como en",
     ". Inside a workspace you have boards, members, teams, a pipeline config, budgets, and activity history. Inside a board you have columns, cards, definitions, resources, notes, git repos, and alerts. The board view is where operators spend most of their day.":
       ". Dentro de un espacio de trabajo hay tableros, miembros, equipos, una configuración de pipeline, presupuestos e historial de actividad. Dentro de un tablero hay columnas, tarjetas, definiciones, recursos, notas, repositorios git y alertas. La vista del tablero es donde los operadores pasan la mayor parte del día.",
     "Kanban board with five columns and several cards":

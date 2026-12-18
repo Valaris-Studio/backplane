@@ -13,6 +13,8 @@ interface RoleComboboxProps {
   selectedRoles: string[];
   onAdd: (role: string) => void;
   onRemove: (role: string) => void;
+  /** Id of a visible label that names the field; without it the field keeps its generic name. */
+  labelledBy?: string;
 }
 
 // Tag-input for runner roles: pipeline-role suggestions plus free-text custom
@@ -23,6 +25,7 @@ export function RoleCombobox({
   selectedRoles,
   onAdd,
   onRemove,
+  labelledBy,
 }: RoleComboboxProps) {
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
@@ -113,7 +116,7 @@ export function RoleCombobox({
           {selectedRoles.map((role) => (
             <span
               key={role}
-              className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/5 px-2 py-0.5 text-xs font-medium text-foreground max-w-[16rem]"
+              className="inline-flex h-[28px] max-w-[16rem] items-center gap-[4px] rounded-[var(--radius-cap)] border border-control bg-surface-1 pl-[8px] pr-[2px] text-[12.5px] font-semibold text-foreground"
             >
               <span className="truncate">
                 {t(`teams.roles.${role}`, { defaultValue: role })}
@@ -122,9 +125,9 @@ export function RoleCombobox({
                 type="button"
                 onClick={() => onRemove(role)}
                 aria-label={t("teams.removeRoleChip", { role })}
-                className="rounded-full p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                className="inline-grid size-[24px] place-items-center rounded-sm text-ink-2 hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring pointer-coarse:size-[44px]"
               >
-                <X className="h-3 w-3" />
+                <X aria-hidden="true" className="size-[14px]" />
               </button>
             </span>
           ))}
@@ -138,7 +141,8 @@ export function RoleCombobox({
           aria-expanded={open}
           aria-controls={listboxId}
           aria-autocomplete="list"
-          aria-label={t("teams.addMember.roleComboboxLabel")}
+          aria-labelledby={labelledBy}
+          aria-label={labelledBy ? undefined : t("teams.addMember.roleComboboxLabel")}
           placeholder={t("teams.addMember.roleComboboxPlaceholder")}
           value={query}
           onChange={(e) => {
@@ -178,8 +182,8 @@ export function RoleCombobox({
                 role="listbox"
                 className={cn(
                   "max-h-56 overflow-y-auto",
-                  "rounded-[var(--radius-md)] border border-border/70 bg-popover shadow-soft",
-                  "py-1 text-sm",
+                  "rounded-[var(--radius-cap)] border border-border bg-popover shadow-float",
+                  "py-1 text-body",
                 )}
               >
                 {filtered.map((role) => (
@@ -192,7 +196,7 @@ export function RoleCombobox({
                       e.preventDefault();
                       commit(role);
                     }}
-                    className="cursor-pointer px-3 py-1.5 hover:bg-accent hover:text-accent-foreground"
+                    className="flex min-h-[34px] cursor-pointer items-center px-3 hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-[44px]"
                   >
                     {t(`teams.roles.${role}`, { defaultValue: role })}
                   </li>
@@ -206,7 +210,7 @@ export function RoleCombobox({
                       e.preventDefault();
                       commit(normalizedQuery);
                     }}
-                    className="cursor-pointer border-t border-border/50 px-3 py-1.5 text-muted-foreground hover:bg-accent hover:text-accent-foreground"
+                    className="flex min-h-[34px] cursor-pointer items-center border-t border-border px-3 text-ink-2 hover:bg-accent hover:text-accent-foreground pointer-coarse:min-h-[44px]"
                   >
                     {t("teams.addMember.useCustomRole", { role: normalizedQuery })}
                   </li>

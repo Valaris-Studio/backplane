@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useTranslation } from "react-i18next";
-import { AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Trans, useTranslation } from "react-i18next";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { Lamp, Row, RowList, StatusLabel, type LampKind } from "@/components/signal";
 import type { StuckReason, StuckReasonKey } from "../utils/stuckReasons";
 
 // Maps the StuckReason's internal key to the matching kanban.stuckReasons.*
@@ -28,60 +28,61 @@ interface Props {
   suppressed?: boolean;
 }
 
+// Whether a reason is a failure or a wait on a person decides its lamp; the word always comes with it.
+const REASON_LAMP: Record<StuckReasonKey, LampKind> = {
+  blockedColumn: "failure",
+  recentFailures: "failure",
+  needsAdvisor: "waiting",
+  noHero: "waiting",
+  awaitingPrompt: "waiting",
+  requestChanges: "waiting",
+  stale: "idle",
+};
+
 export function StuckReasonsPanel({ reasons, suppressed = false }: Props) {
   const { t } = useTranslation();
 
   if (suppressed) return null;
 
   return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="text-sm font-semibold text-foreground">
-          {t("agentic.card.stuckTitle")}
-        </h3>
-        {reasons.length > 0 && (
-          <p className="mt-0.5 text-xs text-muted-foreground">
-            {t("agentic.card.stuckHint")}
-          </p>
-        )}
-      </div>
+    <div className="grid gap-[6px]">
+      <h3 className="font-display text-section font-semibold tracking-[-0.005em] text-foreground">
+        {t("agentic.card.stuckTitle")}
+      </h3>
+      {reasons.length > 0 && (
+        <p className="text-small text-ink-2">{t("agentic.card.stuckHint")}</p>
+      )}
 
       {reasons.length === 0 ? (
-        <div className="flex items-center gap-2 rounded-[calc(var(--radius-md))] border border-border/60 bg-[color:var(--color-surface-1)] px-3 py-2 text-xs text-muted-foreground">
-          <CheckCircle2
-            className="h-3.5 w-3.5 text-[color:var(--color-success-foreground)]"
-            aria-hidden
-          />
-          {t("agentic.card.stuckAllClear")}
-        </div>
+        <StatusLabel kind="done" className="text-small">{t("agentic.card.stuckAllClear")}</StatusLabel>
       ) : (
-        <ul className="space-y-2">
+        <RowList className="border-t border-border">
           {reasons.map((reason) => {
             const titleKey = `agentic.card.reason${toPascal(reason.key)}.title`;
             const bodyKey = `agentic.card.reason${toPascal(reason.key)}.body`;
             return (
-              <li
-                key={reason.key}
-                className="flex gap-2.5 rounded-[calc(var(--radius-md))] border border-warning/30 bg-warning/5 px-3 py-2.5"
-              >
-                <AlertTriangle
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning"
-                  aria-hidden
-                />
-                <div className="space-y-1">
-                  <RichTooltip i18nKey={REASON_TOOLTIP_KEY[reason.key]} side="top">
-                    <p className="text-xs font-semibold text-foreground">
+              <Row key={reason.key} className="grid-cols-[auto_minmax(0,1fr)] gap-x-[10px] py-[10px]">
+                <Lamp kind={REASON_LAMP[reason.key]} className="mt-[4px] text-small" />
+                <div className="grid gap-[2px]">
+                  <RichTooltip i18nKey={REASON_TOOLTIP_KEY[reason.key]} side="top" className="justify-self-start">
+                    <p className="text-body font-semibold text-foreground">
                       {t(titleKey, reason.values ?? {})}
                     </p>
                   </RichTooltip>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t(bodyKey, reason.values ?? {})}
+                  <p className="text-small text-ink-2">
+                    {/* A true identifier (a label, a setting) is marked <id> in the copy and set
+                        in the data face, never between backticks. */}
+                    <Trans
+                      i18nKey={bodyKey}
+                      values={reason.values ?? {}}
+                      components={{ id: <span className="font-data text-figure text-foreground" /> }}
+                    />
                   </p>
                 </div>
-              </li>
+              </Row>
             );
           })}
-        </ul>
+        </RowList>
       )}
     </div>
   );

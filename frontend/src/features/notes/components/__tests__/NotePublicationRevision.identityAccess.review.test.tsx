@@ -10,7 +10,7 @@ import { meKeys, memberKeys } from "@/lib/query-keys";
 import { WebSocketContext } from "@/providers/WebSocketProvider";
 import type { Note } from "@/types/note";
 import i18n from "@/i18n/config";
-import { NoteEditorMeta } from "../NoteEditorMeta";
+import { NoteLinks } from "../NoteEditorMeta";
 
 const SLUG = "identity-loss-workspace";
 const OWNER = { id: "owner-a", name: "Owner A", email: "a@example.test", avatar_url: null };
@@ -62,7 +62,7 @@ function setup() {
   );
   renderWithProviders(
     <WebSocketContext.Provider value={{ status: "disconnected", subscribe: () => () => {} }}>
-      <NoteEditorMeta note={NOTE} slug={SLUG} />
+      <NoteLinks note={NOTE} slug={SLUG} />
     </WebSocketContext.Provider>,
     { queryClient: client },
   );

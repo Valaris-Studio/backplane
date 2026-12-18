@@ -1,17 +1,18 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, Info, Loader2 } from "lucide-react";
+import { BookOpen } from "lucide-react";
+import { Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
 import { apiKeyKeys } from "@/lib/query-keys";
 import { useDomainSync } from "@/hooks/useDomainSync";
-import { fadeInUp } from "@/lib/animations";
+import { Notice } from "@/features/auth/components/Notice";
 import { useDocsBasePath } from "@/pages/documentation/use-docs-base-path";
 import type { ApiKey } from "@/types/api-key";
 import { DEFAULT_HANDOFF_INTENT, type ConnectionPreset } from "../agent-handoff";
@@ -99,45 +100,48 @@ export function StepVerify({
   }, [authenticationObserved]);
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-verify">
+    <div className="space-y-5" data-testid="wizard-step-verify">
+      {/* State as lamp plus word: waiting on the person's agent, done once a
+          call was seen. No spinner: the words say the page keeps listening. */}
       {authenticationObserved ? (
-        <div data-testid="wizard-verify-auth-observed" role="status" className="space-y-1 rounded-[var(--radius-md)] border border-border/60 p-3 text-sm">
-          <h3 className="font-medium">{t("mcpOnboarding.verifyAuthObservedTitle")}</h3>
-          <p className="text-muted-foreground">{t(alreadyConnected ? "mcpOnboarding.verifyAuthHistoricalBody" : "mcpOnboarding.verifyAuthObservedBody")}</p>
-          {usedKey?.name && <p className="break-words text-muted-foreground">{usedKey.name}</p>}
+        <div data-testid="wizard-verify-auth-observed" role="status" className="border-y border-border py-3">
+          <h3 className="flex items-center gap-2 font-display text-lead leading-[21px] font-semibold text-foreground">
+            <Lamp kind="done" />
+            {t("mcpOnboarding.verifyAuthObservedTitle")}
+          </h3>
+          <p className="mt-1 text-body text-ink-2">
+            {t(alreadyConnected ? "mcpOnboarding.verifyAuthHistoricalBody" : "mcpOnboarding.verifyAuthObservedBody")}
+          </p>
+          {usedKey?.name && <p className="mt-1 text-small break-words text-muted-foreground">{usedKey.name}</p>}
         </div>
       ) : isError ? (
-        <div role="alert" className="space-y-2 rounded-[var(--radius-md)] border border-destructive/40 p-3 text-sm">
-          <p>{t("mcpOnboarding.verifyRequestError")}</p>
+        <div className="space-y-3">
+          <Notice>{t("mcpOnboarding.verifyRequestError")}</Notice>
           <Button variant="outline" size="sm" disabled={isFetching} onClick={() => void refetch()}>
             {t("mcpOnboarding.verifyRetry")}
           </Button>
         </div>
-      ) : <div
-        role="status"
-        aria-live="polite"
-        data-testid="wizard-verify-waiting"
-        className="flex items-start gap-3 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-2)] px-3.5 py-3"
-      >
-        <Loader2
-          className="mt-0.5 h-4 w-4 shrink-0 motion-safe:animate-spin text-primary"
-          aria-hidden
-        />
-        <div className="space-y-1">
-          <p className="text-sm font-medium text-foreground">
+      ) : (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="wizard-verify-waiting"
+          className="border-y border-border py-3"
+        >
+          <p className="flex items-center gap-2 text-body font-semibold text-foreground">
+            <Lamp kind="waiting" />
             {t("mcpOnboarding.verifyWaitingTitle")}
           </p>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            {t("mcpOnboarding.verifyWaitingBody")}
-          </p>
+          <p className="mt-1 text-body text-ink-2">{t("mcpOnboarding.verifyWaitingBody")}</p>
         </div>
-      </div>}
+      )}
 
       {timedOut && !isError && !authenticationObserved ? (
         <Troubleshooting onKeepWaiting={() => setTimedOut(false)} onSkip={onDone} />
       ) : null}
 
-      <p data-testid="wizard-verify-tool-status" className="text-sm text-muted-foreground">
+      <p data-testid="wizard-verify-tool-status" className="flex items-start gap-2 text-small text-muted-foreground">
+        <Lamp kind="idle" className="mt-[0.4em]" />
         {t("mcpOnboarding.verifyToolCheckPending")}
       </p>
       <CopyableBlock
@@ -146,20 +150,34 @@ export function StepVerify({
         copyLabel={t("mcpOnboarding.verifyCopyCheck")}
         testid="wizard-verification-prompt"
       />
-      <div className="space-y-2">
-        <label htmlFor={resultId} className="block text-sm font-medium">{t("mcpOnboarding.verifyAgentResultLabel")}</label>
-        <select id={resultId} value={result} onChange={(event) => setResult(event.target.value as keyof typeof RESULT_LABELS)}
-          className="w-full rounded-[var(--radius-md)] border border-border bg-background p-2 text-sm">
+      <div>
+        <label htmlFor={resultId} className="mb-[6px] block text-small font-semibold">
+          {t("mcpOnboarding.verifyAgentResultLabel")}
+        </label>
+        <select
+          id={resultId}
+          value={result}
+          onChange={(event) => setResult(event.target.value as keyof typeof RESULT_LABELS)}
+          className="h-[40px] w-full rounded-sm border border-control bg-background px-2.5 text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
           {Object.entries(RESULT_LABELS).map(([value, label]) => <option key={value} value={value}>{t(label)}</option>)}
         </select>
-        <p data-testid="wizard-verification-result" aria-live="polite" className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+        <p
+          data-testid="wizard-verification-result"
+          aria-live="polite"
+          className="mt-2 text-small whitespace-pre-line text-ink-2"
+        >
           {t(RESULT_HELP[result])}
         </p>
       </div>
-      <Link to={`${docsBasePath}/mcp-toolsets#discovery`} data-testid="wizard-verify-docs-link"
-        target="_blank" rel="noopener noreferrer"
-        className="inline-flex items-center gap-1.5 text-sm text-primary underline-offset-4 hover:underline">
-        <BookOpen className="h-3.5 w-3.5" aria-hidden />
+      <Link
+        to={`${docsBasePath}/mcp-toolsets#discovery`}
+        data-testid="wizard-verify-docs-link"
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center gap-1.5 rounded-sm text-body font-medium text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <BookOpen className="size-3.5" aria-hidden />
         {t("mcpOnboarding.verifyDocsLink")}
       </Link>
       <DialogFooter>
@@ -182,29 +200,17 @@ function Troubleshooting({
   onSkip: () => void;
 }) {
   const { t } = useTranslation();
-  const panelRef = useRef<HTMLDivElement>(null);
 
-  // Materialises after three minutes of quiet waiting — soften the arrival so
-  // it reads as an offer, not an alarm.
-  useEffect(() => {
-    if (!panelRef.current) return;
-    fadeInUp(panelRef.current, { offset: 6, duration: 0.2 });
-  }, []);
-
+  // Arrives after three minutes of quiet waiting, worded as an offer, not an alarm.
   return (
-    <div
-      ref={panelRef}
-      data-testid="wizard-verify-troubleshooting"
-      className="rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-muted)] px-3.5 py-3"
-    >
-      <p className="flex items-start gap-2 text-sm font-medium text-foreground">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+    <div data-testid="wizard-verify-troubleshooting" className="border-b border-border pb-3">
+      <p className="text-body font-semibold text-foreground">
         {t("mcpOnboarding.verifyTroubleshootingTitle")}
       </p>
-      <ul className="mt-2.5 space-y-1.5 pl-6 text-sm leading-relaxed text-muted-foreground">
-        <li className="list-disc">{t("mcpOnboarding.verifyHintApiUrl")}</li>
-        <li className="list-disc">{t("mcpOnboarding.verifyHintApiKey")}</li>
-        <li className="list-disc">{t("mcpOnboarding.verifyHintUvx")}</li>
+      <ul className="mt-2 list-disc space-y-1.5 pl-5 text-small text-ink-2 marker:text-muted-foreground">
+        <li>{t("mcpOnboarding.verifyHintApiUrl")}</li>
+        <li>{t("mcpOnboarding.verifyHintApiKey")}</li>
+        <li>{t("mcpOnboarding.verifyHintUvx")}</li>
       </ul>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         <Button

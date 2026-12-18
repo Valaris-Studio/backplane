@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent } from "@testing-library/react";
 import { renderWithProviders, screen, userEvent, within } from "@/test/test-utils";
 import i18n from "@/i18n/config";
+import { formatExactDateTime } from "@/lib/format";
 import { StepPanel } from "../StepPanel";
 import { describeEvent } from "../../utils/event-descriptor";
 import type { TimelineEvent } from "../../types";
@@ -74,7 +75,8 @@ describe("StepPanel — always-present chrome", () => {
   it("renders the absolute timestamp", () => {
     const ev = event({ action: "created", created_at: "2026-01-01T12:00:00Z" });
     setup(ev);
-    const stamp = new Date(ev.created_at).toLocaleString();
+    // The product's exact form, to the second: a replay step's instant is the datum.
+    const stamp = formatExactDateTime(ev.created_at, { seconds: true });
     expect(screen.getByText(stamp)).toBeInTheDocument();
   });
 
@@ -126,7 +128,7 @@ describe("StepPanel — compact overview and accessible event details", () => {
     expect(screen.getByTestId("step-actor")).toHaveTextContent("Dev · via Codex");
     expect(screen.getByText("Protect the login flow")).toBeVisible();
     expect(screen.getByText("Low → High")).toBeVisible();
-    expect(screen.getByText(new Date(ev.created_at).toLocaleString())).toBeVisible();
+    expect(screen.getByText(formatExactDateTime(ev.created_at, { seconds: true }))).toBeVisible();
     expect(screen.queryByText(ev.summary)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Details" })).toHaveAttribute("aria-expanded", "false");
   });

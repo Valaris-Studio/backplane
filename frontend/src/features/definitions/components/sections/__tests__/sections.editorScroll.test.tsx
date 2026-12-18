@@ -5,8 +5,8 @@
 // definitions page's <main> is not the CSS scrollport (the WINDOW scrolls),
 // so a TopBar offset on a page-sticky toolbar never engages. Instead each
 // definitions editor owns a bounded internal scroller (max-h + overflow-y),
-// so the toolbar sticks at the editor shell's default `top-0` — no
-// toolbarClassName override needed.
+// so the toolbar sticks at the editor shell's default `top-0`: a section may
+// paint the toolbar with the paper it sits on, never offset it.
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders } from "@/test/test-utils";
 import type { RichTextEditorProps } from "@/components/shared/RichTextEditor";
@@ -37,7 +37,7 @@ describe("definitions sections — bounded editor scroller, toolbar sticks at to
 
     expect(capturedEditorProps).toHaveLength(1);
     const props = capturedEditorProps[0]!;
-    expect(props.toolbarClassName).toBeUndefined();
+    expect(props.toolbarClassName ?? "").not.toMatch(/\btop-/);
     expect(props.className).toContain("min-h-[220px]");
     expect(props.className).toContain("max-h-[70vh]");
     expect(props.className).toContain("overflow-y-auto");
@@ -57,7 +57,7 @@ describe("definitions sections — bounded editor scroller, toolbar sticks at to
 
     expect(capturedEditorProps).toHaveLength(2);
     for (const props of capturedEditorProps) {
-      expect(props.toolbarClassName).toBeUndefined();
+      expect(props.toolbarClassName ?? "").not.toMatch(/\btop-/);
       expect(props.className).toContain("max-h-[70vh]");
       expect(props.className).toContain("overflow-y-auto");
     }

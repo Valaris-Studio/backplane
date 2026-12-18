@@ -3,7 +3,7 @@
 
 import { describe, it, expect } from "vitest";
 import { Routes, Route } from "react-router-dom";
-import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
+import { renderWithProviders, screen, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { TeamDetailPage } from "../TeamDetailPage";
 import type { TeamRead } from "../../api/teams";
@@ -71,5 +71,97 @@ describe("TeamDetailPage accessibility", () => {
     expect(
       screen.getByRole("button", { name: /remove team member/i }),
     ).toBeInTheDocument();
+  });
+
+  it("states the member count and board scope under the title, where they are visible", async () => {
+    server.use(
+      http.get(`/api/workspaces/${SLUG}/teams/${TEAM_ID}`, () => HttpResponse.json(TEAM)),
+      http.get(`/api/workspaces/${SLUG}/boards`, () => HttpResponse.json([])),
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({ pipeline_config: { version: 1, stages: [] }, version: 1 }),
+      ),
+    );
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/teams/:teamId" element={<TeamDetailPage />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/teams/${TEAM_ID}`] } },
+    );
+
+    const title = await screen.findByRole("heading", { level: 1, name: "Squad One" });
+    const head = title.closest("header")!;
+    expect(head).toHaveTextContent(/1 member\b/i);
+    expect(head).not.toHaveTextContent(/1 members/i);
+    expect(head).toHaveTextContent(/all boards/i);
+  });
+
+  it("says a team has no members with a heading, one sentence and the one Add member action", async () => {
+    server.use(
+      http.get(`/api/workspaces/${SLUG}/teams/${TEAM_ID}`, () =>
+        HttpResponse.json({ ...TEAM, members: [] }),
+      ),
+      http.get(`/api/workspaces/${SLUG}/boards`, () => HttpResponse.json([])),
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({ pipeline_config: { version: 1, stages: [] }, version: 1 }),
+      ),
+    );
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/teams/:teamId" element={<TeamDetailPage />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/teams/${TEAM_ID}`] } },
+    );
+
+    const heading = await screen.findByRole("heading", { name: "No members yet" });
+    const state = heading.closest("section")!;
+    expect(within(state).getByText(/roles it may take/i)).toBeInTheDocument();
+    expect(within(state).getByRole("button", { name: "Add member" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Add member" })).toHaveLength(1);
+  });
+
+  it("names a team that does not exist with a heading and a sentence", async () => {
+    server.use(
+      http.get(`/api/workspaces/${SLUG}/teams/${TEAM_ID}`, () =>
+        HttpResponse.json({ detail: "gone" }, { status: 500 }),
+      ),
+      http.get(`/api/workspaces/${SLUG}/boards`, () => HttpResponse.json([])),
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({ pipeline_config: { version: 1, stages: [] }, version: 1 }),
+      ),
+    );
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/teams/:teamId" element={<TeamDetailPage />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/teams/${TEAM_ID}`] } },
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(within(alert).getByRole("heading", { name: "Could not load the team" })).toBeInTheDocument();
+  });
+
+  it("links back to the runners as a real link", async () => {
+    server.use(
+      http.get(`/api/workspaces/${SLUG}/teams/${TEAM_ID}`, () => HttpResponse.json(TEAM)),
+      http.get(`/api/workspaces/${SLUG}/boards`, () => HttpResponse.json([])),
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({ pipeline_config: { version: 1, stages: [] }, version: 1 }),
+      ),
+    );
+
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/teams/:teamId" element={<TeamDetailPage />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/teams/${TEAM_ID}`] } },
+    );
+
+    expect(await screen.findByRole("link", { name: "Runners" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/runners`,
+    );
   });
 });

@@ -6,6 +6,7 @@ import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { RichTextEditor } from "@/components/shared/RichTextEditor";
+import { Prose } from "@/components/signal";
 import type { KeyDecision } from "@/types/definition";
 
 interface Props {
@@ -32,7 +33,7 @@ export function DecisionsSection({ items, onChange, workspaceSlug }: Props) {
   return (
     <div className="space-y-3">
       {items.map((item, index) => (
-        <div key={index} className="flex items-start gap-2">
+        <div key={index} className="flex items-start gap-2 border-b border-border pb-3 last:border-b-0">
           <div className="flex flex-1 flex-col gap-2">
             <Textarea
               value={item.decision}
@@ -40,22 +41,26 @@ export function DecisionsSection({ items, onChange, workspaceSlug }: Props) {
               placeholder={t("definitions.decisionPlaceholder")}
               className="min-h-[80px] resize-y"
             />
-            <RichTextEditor
-              content={item.rationale}
-              onChange={(val) => updateItem(index, { rationale: val })}
-              placeholder={t("definitions.rationalePlaceholder")}
-              workspaceSlug={workspaceSlug}
-              className="max-h-[70vh] overflow-y-auto"
-            />
+            <Prose>
+              <RichTextEditor
+                content={item.rationale}
+                onChange={(val) => updateItem(index, { rationale: val })}
+                placeholder={t("definitions.rationalePlaceholder")}
+                workspaceSlug={workspaceSlug}
+                className="max-h-[70vh] overflow-y-auto border-control bg-transparent"
+                toolbarClassName="bg-paper"
+              />
+            </Prose>
           </div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={() => removeItem(index)}
-            className="h-9 w-9 shrink-0 p-0 text-muted-foreground hover:text-destructive"
+            aria-label={item.decision ? t("definitions.removeItem", { name: item.decision }) : t("definitions.removeEmptyItem")}
+            className="size-[36px] shrink-0 p-0 text-ink-2 hover:text-failure max-sm:size-[44px]"
           >
-            <X className="h-4 w-4" />
+            <X aria-hidden="true" className="h-4 w-4" />
           </Button>
         </div>
       ))}

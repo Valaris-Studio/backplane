@@ -3,7 +3,7 @@
 
 import { Suspense, lazy, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { resourceKeys } from "@/lib/query-keys";
 import { useQuery } from "@tanstack/react-query";
 import { categorizeFile, getLanguage } from "../../utils/file-categories";
@@ -17,7 +17,7 @@ import { CsvPreview } from "./CsvPreview";
 import { SpreadsheetPreview } from "./SpreadsheetPreview";
 import { DocumentPreview } from "./DocumentPreview";
 import { NoPreview } from "./NoPreview";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PreviewLoading } from "./PreviewLoading";
 import type { Resource } from "@/types/resource";
 
 // highlight.js (core + 10 language grammars + a CSS theme) is only needed when
@@ -95,12 +95,11 @@ export function FilePreview({ resource, downloadUrl, onRefreshUrl }: FilePreview
   };
 
   if (failedMediaUrl === downloadUrl || (needsTextContent && textError) || (needsBinaryContent && binaryError)) {
-    return <div role="alert" className="space-y-3 p-4 text-sm">
-      <p>{t("resources.previewFailed", { name: resource.name })}</p>
-      <Button variant="outline" size="sm" disabled={refreshingUrl || fetchingText || fetchingBinary} onClick={() => void retry()}>
-        {t("resources.retry")}
-      </Button>
-    </div>;
+    return <EmptyState variant="error" headingLevel={3} className="p-4"
+      title={t("resources.previewFailedTitle", { name: resource.name })}
+      description={t("resources.requestFailed")}
+      onRetry={() => void retry()}
+      retrying={refreshingUrl || fetchingText || fetchingBinary} />;
   }
 
   if (category === "image") {
@@ -121,7 +120,7 @@ export function FilePreview({ resource, downloadUrl, onRefreshUrl }: FilePreview
 
   if (needsBinaryContent) {
     if (isLoadingBinary || binaryContent === undefined) {
-      return <Skeleton className="h-[40vh] w-full" />;
+      return <PreviewLoading />;
     }
 
     return category === "spreadsheet" ? (
@@ -133,7 +132,7 @@ export function FilePreview({ resource, downloadUrl, onRefreshUrl }: FilePreview
 
   if (needsTextContent) {
     if (isLoading || textContent === undefined) {
-      return <Skeleton className="h-[40vh] w-full" />;
+      return <PreviewLoading />;
     }
 
     if (category === "markdown") {
@@ -142,7 +141,7 @@ export function FilePreview({ resource, downloadUrl, onRefreshUrl }: FilePreview
 
     if (category === "code") {
       return (
-        <Suspense fallback={<Skeleton className="h-[40vh] w-full" />}>
+        <Suspense fallback={<PreviewLoading />}>
           <CodePreview content={textContent} language={getLanguage(resource.name)} />
         </Suspense>
       );

@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { useDomainSync } from "@/hooks/useDomainSync";
 import { api } from "@/lib/api";
 import { completionKeys } from "@/lib/query-keys";
+import { StatusLabel } from "@/components/signal";
 
 interface Props {
   slug: string;
@@ -34,13 +35,18 @@ export function CompletionContextWarning({ slug, sourceKind, sourceId, enabled =
     retry: false,
   });
   if (!enabled) return null;
-  if (impact.isError) return <p role="status" className="text-xs text-muted-foreground">{t("completionContext.impactUnavailable")}</p>;
+  if (impact.isError) return <p role="status" className="text-small text-ink-2">{t("completionContext.impactUnavailable")}</p>;
   if (!impact.data?.attempts.length) return null;
-  return <aside role="status" className="space-y-1 rounded-md border p-3 text-sm">
-    <p>{t(impact.data.attempts.some((attempt) => !attempt.binding_known) ? "completionContext.legacyWarning" : "completionContext.editWarning")}</p>
-    <ul>{impact.data.attempts.map((attempt) => <li key={attempt.attempt_id}>
+  // Not an <aside>: inside an editor that would add a complementary landmark per warning.
+  return <div role="status" className="grid gap-[4px] border-y border-border py-[10px] text-body">
+    <p className="font-medium">
+      <StatusLabel kind="waiting">
+        {t(impact.data.attempts.some((attempt) => !attempt.binding_known) ? "completionContext.legacyWarning" : "completionContext.editWarning")}
+      </StatusLabel>
+    </p>
+    <ul role="list" className="grid gap-[2px] pl-[22px] font-data text-figure text-ink-2">{impact.data.attempts.map((attempt) => <li key={attempt.attempt_id}>
       {attempt.role} · {attempt.attempt_id.slice(0, 8)}
     </li>)}</ul>
-    <p className="text-xs text-muted-foreground">{t("completionContext.retryHint")}</p>
-  </aside>;
+    <p className="text-small text-ink-2">{t("completionContext.retryHint")}</p>
+  </div>;
 }

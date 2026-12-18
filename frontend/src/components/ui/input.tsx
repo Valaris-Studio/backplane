@@ -12,7 +12,7 @@ const Input = React.forwardRef<
     <input
       type={type}
       className={cn(
-        "flex h-9 w-full rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-input/85 bg-[color:var(--color-surface-1)] px-3 py-1.5 text-sm text-foreground shadow-[inset_0_1px_0_color-mix(in_oklab,white_40%,transparent)] transition-[border-color,background-color,box-shadow,color] duration-200 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:border-primary/60 focus-visible:bg-card focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring/45 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm",
+        "flex h-[var(--control-height-md)] w-full py-1.5 rounded-[var(--radius-cap)] border border-control bg-card px-3 text-body text-foreground pointer-coarse:min-h-[44px] transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 file:border-0 file:bg-transparent file:text-small file:font-medium file:text-foreground",
         className,
       )}
       ref={ref}

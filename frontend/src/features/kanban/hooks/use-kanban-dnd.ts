@@ -79,10 +79,37 @@ function buildKanbanCollisionDetection(
   };
 }
 
+// Told how each card move the signed-in person makes by dragging ended, once
+// the server has answered: moved (with where the card was released, so the
+// board can mark arrivals) or refused (with the server's error).
+export type CardMovedHandler = (card: Card, targetColumnId: string, releasedAt?: DOMRect) => void;
+export type CardMoveRefusedHandler = (card: Card, targetColumnId: string, error: unknown) => void;
+
+export interface CardMoveOutcome {
+  onCardMoved?: CardMovedHandler;
+  onCardMoveRefused?: CardMoveRefusedHandler;
+}
+
+function rectOf(rect: { left: number; top: number; width: number; height: number } | null | undefined) {
+  if (!rect) return undefined;
+  return {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height,
+    x: rect.left,
+    y: rect.top,
+    right: rect.left + rect.width,
+    bottom: rect.top + rect.height,
+    toJSON: () => ({}),
+  } as DOMRect;
+}
+
 export function useKanbanDnd(
   slug: string,
   boardId: string,
   board: BoardDetail | undefined,
+  { onCardMoved, onCardMoveRefused }: CardMoveOutcome = {},
 ) {
   const [activeCard, setActiveCard] = useState<Card | null>(null);
   const [activeColumn, setActiveColumn] = useState<Column | null>(null);
@@ -231,13 +258,17 @@ export function useKanbanDnd(
         if (card.position === position) return;
       }
 
-      moveMutation.mutate({
-        cardId: card.id,
-        column_id: targetColumnId,
-        position,
-      });
+      const releasedAt = rectOf(active.rect.current.translated);
+      // The promise, not mutate's callbacks: those fire only for the latest
+      // call, and two quick drops must each get their own answer.
+      moveMutation
+        .mutateAsync({ cardId: card.id, column_id: targetColumnId, position })
+        .then(
+          () => onCardMoved?.(card, targetColumnId, releasedAt),
+          (error: unknown) => onCardMoveRefused?.(card, targetColumnId, error),
+        );
     },
-    [board, moveMutation, reorderMutation],
+    [board, moveMutation, reorderMutation, onCardMoved, onCardMoveRefused],
   );
 
   const handleDragCancel = useCallback(() => {

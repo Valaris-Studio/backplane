@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { TeamPanel } from "@/features/agents/components/TeamPanel";
 
 // Runner Console → Teams tab. A team is the live binding of a runner credential
@@ -11,5 +12,11 @@ import { TeamPanel } from "@/features/agents/components/TeamPanel";
 export function RunnerTeamsTab({ slug: slugProp }: { slug?: string } = {}) {
   const params = useParams();
   const slug = slugProp ?? params.slug ?? "";
-  return <TeamPanel slug={slug} />;
+  const { t } = useTranslation();
+
+  return (
+    <div className="pb-[24px]">
+      <TeamPanel slug={slug} title={t("runnerTabs.teams")} />
+    </div>
+  );
 }

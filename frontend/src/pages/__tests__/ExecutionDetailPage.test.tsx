@@ -142,15 +142,15 @@ describe("ExecutionDetailPage", () => {
     const toolCounts = screen.getAllByText("5");
     expect(toolCounts.length).toBeGreaterThanOrEqual(1);
 
-    // Tokens (shown in both detail card and insights)
-    const tokenCounts = screen.getAllByText("12,000");
+    // Tokens (shown in the head and in insights), figures without thousands separators
+    const tokenCounts = screen.getAllByText("12000");
     expect(tokenCounts.length).toBeGreaterThanOrEqual(1);
 
     // Cost (detail card shows $0.15, insights shows $0.1500)
     expect(screen.getByText("$0.15")).toBeInTheDocument();
 
     // Tool invocations section
-    expect(screen.getByText("Tool Invocations")).toBeInTheDocument();
+    expect(screen.getByText("Tool invocations")).toBeInTheDocument();
     expect(screen.getByText("get_board_health")).toBeInTheDocument();
     expect(screen.getByText("search_cards")).toBeInTheDocument();
   });
@@ -290,5 +290,102 @@ describe("ExecutionDetailPage", () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(PROMPT_BODY);
     });
+  });
+
+  it("states when the execution started to the second, the datum logs are matched against", async () => {
+    setupHandlers();
+    renderPage();
+
+    await screen.findByText("triage_board");
+    const started = document.querySelector(`time[datetime="${EXECUTION.started_at}"]`);
+    expect(started?.textContent).toMatch(/\d{1,2}:\d{2}:\d{2}/);
+  });
+
+  it("links back to the activity list and to the runner through real links", async () => {
+    setupHandlers();
+    renderPage();
+
+    expect(await screen.findByRole("link", { name: /back to timeline/i })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/activity`,
+    );
+    expect(screen.getByRole("link", { name: "triage-bot" })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/runners/agent-1`,
+    );
+  });
+
+  it("states the execution status as a lamp and its word", async () => {
+    setupHandlers();
+    renderPage();
+
+    await screen.findByText("triage_board");
+    expect(document.querySelector('[data-status="done"]')).toHaveTextContent("Completed");
+  });
+
+  it("moves between the detail tabs with the arrow keys", async () => {
+    setupHandlers();
+    renderPage();
+
+    const user = userEvent.setup();
+    const overviewTab = await screen.findByRole("tab", { name: "Overview" });
+    overviewTab.focus();
+    await user.keyboard("{ArrowRight}");
+
+    const promptTab = screen.getByRole("tab", { name: "Prompt" });
+    expect(promptTab).toHaveFocus();
+    expect(promptTab).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+function headingLevels() {
+  return screen.getAllByRole("heading").map((heading) => Number(heading.tagName.slice(1)));
+}
+
+describe("ExecutionDetailPage help triggers", () => {
+  // ENCARGO 29.2 (corrected): plain words whose help opens a panel are one button, named by
+  // those words, that says it opens a dialog and holds no label and no control.
+  it("makes the status, tool invocations and cards affected helps named buttons that open their panels", async () => {
+    setupHandlers();
+    renderPage();
+
+    const triggers = [
+      await screen.findByRole("button", { name: "Completed" }),
+      screen.getByRole("button", { name: "Tool invocations" }),
+      screen.getByRole("button", { name: "Cards affected:" }),
+    ];
+    for (const trigger of triggers) {
+      expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+      expect(trigger).toHaveAttribute("aria-expanded", "false");
+      expect(trigger.querySelector("a[href], button, input, select, textarea, label, [tabindex]")).toBeNull();
+    }
+  });
+});
+
+describe("ExecutionDetailPage heading structure", () => {
+  it("is a section of the runner console: no title of its own at level 1, then level 3 under it", async () => {
+    setupHandlers();
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/runner/executions/:executionId" element={<ExecutionDetailPage />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/runner/executions/${EXECUTION_ID}`] } },
+    );
+
+    expect(await screen.findByRole("heading", { level: 2, name: "triage_board" })).toBeInTheDocument();
+    expect(headingLevels()).not.toContain(1);
+    expect(headingLevels().filter((level) => level !== 2).every((level) => level === 3)).toBe(true);
+  });
+
+  it("keeps one page title when reached on its own, and never skips a level", async () => {
+    setupHandlers();
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 1, name: "triage_board" })).toBeInTheDocument();
+    const levels = headingLevels();
+    expect(levels.filter((level) => level === 1)).toHaveLength(1);
+    for (let index = 1; index < levels.length; index += 1) {
+      expect(levels[index]! - levels[index - 1]!).toBeLessThanOrEqual(1);
+    }
   });
 });

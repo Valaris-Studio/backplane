@@ -12,10 +12,10 @@ export const ES_CORE_CONCEPTS = {
     columns: "columnas",
     ", and each column holds ": " y cada columna contiene ",
     cards: "tarjetas",
-    ". Every URL in the app starts with ":
-      ". Todas las URLs de la aplicación comienzan con ",
-    " — the workspace slug is the tenancy boundary. If you don't have a workspace, you don't have anything.":
-      ": el slug del espacio de trabajo es el límite de tenancy. Sin un espacio de trabajo, no hay nada.",
+    ". Workspace paths start with ":
+      ". Las rutas de un espacio empiezan con ",
+    ". Your membership determines what you can access there. You can open the directory and the Resolution center before choosing a workspace.":
+      ". Tu pertenencia al espacio determina a qué puedes acceder. Puedes abrir el directorio y el Centro de resolución antes de elegir un espacio.",
     Workspace: "Espacio de trabajo",
     "The workspace is the top-level tenancy unit. It owns boards, members, channels, teams, pipeline config, budgets, API keys, approvals, and activity history. Membership carries one of four roles —":
       "El espacio de trabajo es la unidad principal de tenancy. Contiene tableros, miembros, canales, equipos, configuración de pipeline, presupuestos, claves de API, aprobaciones e historial de actividad. Cada membresía tiene uno de cuatro niveles de acceso: ",
@@ -937,8 +937,8 @@ export const ES_CORE_CONCEPTS = {
     "Request a decision from a note": "Solicitar una decisión desde una nota",
     "From a card, board note or workspace note, you can reopen a request you sent or received. If several are visible to you, choose the question you want from the list.":
       "Desde una tarjeta, una nota de tablero o una nota de espacio puedes volver a abrir una solicitud que enviaste o recibiste. Si tienes acceso a varias, elige la pregunta en la lista.",
-    "Open the Resolution center from a workspace to see decisions in that workspace. From the global menu it opens in All workspaces. You can change the workspace filter in the center. The number at the entrance counts only requests you can answer now. Sent requests and closed decisions have their own views.":
-      "Abre el Centro de resolución desde un espacio para ver las decisiones de ese espacio. Desde el menú global se abre en Todos los espacios. Puedes cambiar el filtro dentro del Centro. El número junto al acceso cuenta solo las solicitudes que puedes responder ahora. Las enviadas y las cerradas tienen sus propias vistas.",
+    "Open the Resolution center from the top bar on the Workspaces page to see All workspaces. Opening it from a workspace or its pending question count sets the filter to that workspace. You can change the filter in the center. Counts include only requests you can answer now. Sent requests and closed decisions have their own views. When reading a request on a small screen, use Choose a question to switch between requests.":
+      "Abre el Centro de resolución desde la barra superior de la página Espacios para ver Todos los espacios. Si entras desde un espacio o desde su número de preguntas pendientes, el filtro se aplica a ese espacio. Puedes cambiarlo en el Centro. Los recuentos solo incluyen solicitudes que puedes responder ahora. Las enviadas y las cerradas tienen sus propias vistas. Si lees una solicitud en una pantalla pequeña, usa Cambiar pregunta para pasar a otra.",
     "Ask through your agent":
       "Pedir a través de tu agente",
     "Your agent can send the same request for you in one call, without a confirmation in Backplane. It needs your personal API key, through the local MCP server, or a remote connection that holds":

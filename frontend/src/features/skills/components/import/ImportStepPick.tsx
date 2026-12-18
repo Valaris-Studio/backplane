@@ -208,7 +208,7 @@ export function ImportStepPick({
           </a>
         </div>
         {candidates.length > 0 && (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-muted-foreground">
             {t("skills.import.pick.found", { count: candidatesTotal })}
           </p>
         )}
@@ -229,7 +229,7 @@ export function ImportStepPick({
       )}
 
       {candidates.length === 0 ? (
-        <p className="rounded-[var(--radius-md)] border border-dashed border-border/70 px-4 py-8 text-center text-sm text-muted-foreground">
+        <p className="border-t border-border py-4 text-body text-ink-2">
           {t("skills.import.pick.none", { source: repository })}
         </p>
       ) : (
@@ -254,7 +254,7 @@ export function ImportStepPick({
           )}
 
           {visibleCandidates.length === 0 && (
-            <p className="py-6 text-center text-sm text-muted-foreground">
+            <p className="py-6 text-center text-body text-muted-foreground">
               {t("skills.import.pick.noFilterMatch")}
             </p>
           )}
@@ -268,7 +268,7 @@ export function ImportStepPick({
           {unreadCandidates.length > 0 && (
             <section className="space-y-2">
               <div className="border-t border-border/60 pt-3">
-                <h4 className="text-sm font-medium text-foreground">
+                <h4 className="text-body font-medium text-foreground">
                   {t("skills.import.pick.moreHeading")}
                 </h4>
                 <p className="text-xs text-muted-foreground">
@@ -332,7 +332,7 @@ function CandidateCard({
     >
       <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="break-words text-sm font-semibold text-foreground">
+          <span className="break-words text-body font-semibold text-foreground">
             {title}
           </span>
           {selected && (
@@ -350,12 +350,12 @@ function CandidateCard({
       </span>
 
       {candidate.description ? (
-        <span className="line-clamp-2 text-sm text-muted-foreground">
+        <span className="line-clamp-2 text-body text-muted-foreground">
           {candidate.description}
         </span>
       ) : (
         !unreadable && (
-          <span className="text-sm italic text-muted-foreground">
+          <span className="text-body italic text-muted-foreground">
             {t("skills.import.pick.descriptionNotRead")}
           </span>
         )
@@ -369,14 +369,14 @@ function CandidateCard({
         </span>
         <span className="flex flex-wrap items-center gap-2">
           {overFileLimit && (
-            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+            <span className="text-xs font-medium text-waiting">
               {t("skills.import.pick.overFiles", {
                 limit: formatNumber(limits.max_files),
               })}
             </span>
           )}
           {overSizeLimit && (
-            <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+            <span className="text-xs font-medium text-waiting">
               {t("skills.import.pick.overSize", {
                 size: formatBytes(limits.max_bundle_bytes),
               })}

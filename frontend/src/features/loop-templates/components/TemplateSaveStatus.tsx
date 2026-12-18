@@ -3,10 +3,19 @@
 
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
-import { Pill } from "@/components/ui/pill";
+import { StatusLabel, type LampKind } from "@/components/signal";
 import { useTemplateDraftContext } from "../hooks/TemplateDraftProvider";
 
 type SaveState = "conflict" | "saving" | "unsaved" | "saved";
+
+// Autosave owns saving and unsaved, so neither waits on the person; only the
+// latched conflict is a failure they must act on.
+const SAVE_STATE_LAMP: Record<SaveState, LampKind> = {
+  conflict: "failure",
+  saving: "idle",
+  unsaved: "idle",
+  saved: "done",
+};
 
 /**
  * The autosave's only visible surface.
@@ -14,8 +23,8 @@ type SaveState = "conflict" | "saving" | "unsaved" | "saved";
  * The store has computed `dirty`/`saving`/`conflict` since it was written and
  * nothing ever rendered them, so an autosaving editor told the operator
  * nothing about whether their work was safe. Precedence is deliberate:
- * `conflict` is LATCHED — autosaving has stopped and only a reload moves
- * forward — so it must outrank a `saving` flag left over from the request that
+ * `conflict` is LATCHED (autosaving has stopped and only a reload moves
+ * forward), so it must outrank a `saving` flag left over from the request that
  * lost the race.
  */
 export function resolveSaveState(store: {
@@ -39,19 +48,16 @@ export function TemplateSaveStatus() {
   const state = resolveSaveState(store);
 
   return (
-    <span className="flex items-center gap-1.5">
-      <Pill
+    <span className="inline-flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">
+      <span
         data-testid="loop-template-save-status"
         data-state={state}
-        tint={state === "saving" || state === "unsaved" ? "warning" : "muted"}
-        className={
-          state === "conflict"
-            ? "bg-destructive/16 text-destructive"
-            : undefined
-        }
+        className="text-small"
       >
-        {t(`loopTemplates.draft.status.${state}`)}
-      </Pill>
+        <StatusLabel kind={SAVE_STATE_LAMP[state]}>
+          {t(`loopTemplates.draft.status.${state}`)}
+        </StatusLabel>
+      </span>
       {state === "conflict" && (
         <Button
           type="button"

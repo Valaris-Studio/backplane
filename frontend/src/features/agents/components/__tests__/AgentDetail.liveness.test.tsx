@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect } from "vitest";
+import { Route, Routes } from "react-router-dom";
 import { renderWithProviders, screen, waitFor } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { AgentDetail } from "../AgentDetail";
@@ -128,5 +129,63 @@ describe("AgentDetail — health badge from server liveness (card 7a91173e)", ()
     await waitFor(() =>
       expect(screen.queryByText(/^offline$/i)).not.toBeInTheDocument(),
     );
+  });
+});
+
+describe("AgentDetail page head and facts", () => {
+  it("states the runner's figures in one totals line instead of stat tiles", async () => {
+    mockAgentMetrics(makeAgent());
+    renderWithProviders(<AgentDetail slug={SLUG} agentId={AGENT_ID} />);
+
+    await screen.findByRole("heading", { level: 1, name: /secretario/ });
+    const totals = screen.getByText("12").closest("p")!;
+    expect(totals).toHaveTextContent(/12 executions to date/);
+    expect(totals).toHaveTextContent(/10 completed to date/);
+    expect(totals).toHaveTextContent(/2 failed to date/);
+    expect(screen.getByText("5000")).toHaveClass("font-data");
+  });
+
+  it("goes back to the runners list through a real link", async () => {
+    mockAgentMetrics(makeAgent());
+    renderWithProviders(<AgentDetail slug={SLUG} agentId={AGENT_ID} />);
+
+    expect(await screen.findByRole("link", { name: /runners/i })).toHaveAttribute(
+      "href",
+      `/${SLUG}/runner/runners`,
+    );
+  });
+
+  it("states the connection as a lamp and its word", async () => {
+    mockAgentMetrics(makeAgent({ liveness: "stale" }));
+    renderWithProviders(<AgentDetail slug={SLUG} agentId={AGENT_ID} />);
+
+    const health = await screen.findByRole("region", { name: /health/i });
+    expect(health.querySelector('[data-status="overdue"]')).toHaveTextContent(/stale/i);
+  });
+
+  it("is a section of the runner console: the runner's name at level 2 and its sections at level 3", async () => {
+    mockAgentMetrics(makeAgent());
+    renderWithProviders(
+      <Routes>
+        <Route path="/:slug/runner/runners/:agentId" element={<AgentDetail slug={SLUG} agentId={AGENT_ID} />} />
+      </Routes>,
+      { routerProps: { initialEntries: [`/${SLUG}/runner/runners/${AGENT_ID}`] } },
+    );
+
+    expect(await screen.findByRole("heading", { level: 2, name: /secretario/ })).toBeInTheDocument();
+    const levels = screen.getAllByRole("heading").map((heading) => Number(heading.tagName.slice(1)));
+    expect(levels).not.toContain(1);
+    expect(levels.filter((level) => level !== 2)).toEqual(levels.filter((level) => level !== 2).map(() => 3));
+  });
+
+  it("says when the last error happened in words, keeping the exact time to the second", async () => {
+    mockAgentMetrics(
+      makeAgent({ health_last_error: "token refresh failed", health_last_error_at: "2026-04-18T10:30:15Z" }),
+    );
+    renderWithProviders(<AgentDetail slug={SLUG} agentId={AGENT_ID} />);
+
+    const health = await screen.findByRole("region", { name: /health/i });
+    const when = health.querySelector('time[datetime="2026-04-18T10:30:15Z"]');
+    expect(when).toHaveAttribute("title", expect.stringMatching(/:30:15/));
   });
 });

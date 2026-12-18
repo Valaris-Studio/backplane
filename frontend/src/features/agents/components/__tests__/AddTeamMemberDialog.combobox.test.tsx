@@ -81,6 +81,26 @@ function mockEndpoints(roles: string[]) {
 const noop = () => {};
 const existingMembers: TeamMemberRead[] = [];
 
+describe("AddTeamMemberDialog — runner picker name", () => {
+  it("names the runner picker with its label and the text it shows", async () => {
+    mockEndpoints(["orchestrator"]);
+
+    renderWithProviders(
+      <AddTeamMemberDialog
+        open
+        onOpenChange={noop}
+        slug={SLUG}
+        teamId={TEAM_ID}
+        existingMembers={existingMembers}
+      />,
+    );
+
+    const picker = await screen.findByRole("button", { name: /^Runner/ });
+    // The label, then exactly what the picker shows (its placeholder until a runner is chosen).
+    expect(picker).toHaveAccessibleName("Runner Select a runner...");
+  });
+});
+
 describe("AddTeamMemberDialog — role combobox", () => {
   it("shows pipeline roles as suggestions", async () => {
     mockEndpoints(["orchestrator", "reviewer", "documentator"]);

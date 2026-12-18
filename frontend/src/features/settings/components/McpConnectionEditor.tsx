@@ -155,16 +155,16 @@ export function McpConnectionEditor({
       onSubmit={save}
       noValidate
       aria-label={t("a11y.settings.mcpConnections.edit", { agent: agentName })}
-      className="space-y-4 rounded-[var(--radius-md)] border border-border/60 p-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="space-y-4 border-l border-control pl-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-semibold">{t("settings.mcpConnections.workspaces")}</legend>
+        <legend className="mb-1 text-body font-semibold">{t("settings.mcpConnections.workspaces")}</legend>
         {choices.isPending ? (
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-body text-muted-foreground">
             {t("settings.mcpConnections.loadingChoices")}
           </p>
         ) : choices.isError ? (
-          <div role="alert" className="space-y-2 text-sm text-destructive">
+          <div role="alert" className="space-y-2 text-body text-failure">
             <p>{t("settings.mcpConnections.choicesLoadFailed")}</p>
             <Button
               type="button"
@@ -192,8 +192,8 @@ export function McpConnectionEditor({
 
       {choices.isSuccess ? (
         <fieldset className="space-y-2">
-          <legend className="mb-1 text-sm font-semibold">{t("settings.mcpConnections.permissions")}</legend>
-          <ul className="space-y-1 text-sm">
+          <legend className="mb-1 text-body font-semibold">{t("settings.mcpConnections.permissions")}</legend>
+          <ul className="space-y-1 text-body">
             <li>{t("settings.mcpConnections.readBoards")}</li>
             {connection.scopes.includes(OFFLINE_ACCESS) ? (
               <li>{t("settings.mcpConnections.staysConnected")}</li>
@@ -254,7 +254,7 @@ export function McpConnectionEditor({
       ) : null}
 
       {update.isError ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-failure">
           {t(updateErrorMessageKey(update.error, scopes))}
         </p>
       ) : null}

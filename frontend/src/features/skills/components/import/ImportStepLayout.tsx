@@ -4,10 +4,10 @@
 import type { ReactNode, Ref } from "react";
 import { cn } from "@/lib/utils";
 
-// The house amber strip (lint warnings, pending proposals) for anything the
-// person should read before going on.
+// The notice for anything the person should read before going on: set apart by
+// a control boundary, in body ink so it keeps full contrast in both themes.
 export const cautionStripClassName =
-  "rounded-[var(--radius-md)] border border-amber-300/60 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200";
+  "rounded-sm bg-surface-1 p-3 text-body text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]";
 
 interface ImportStepLayoutProps {
   children: ReactNode;

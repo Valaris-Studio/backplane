@@ -106,7 +106,7 @@ export function TimelineFlagBar({
         >
           <SlidersHorizontal aria-hidden className="size-3.5" />
           <span>{t("timeline.flags.filters")}</span>
-          {secondaryCount > 0 && <span aria-hidden className="rounded-full bg-primary/12 px-1.5 text-[0.65rem] tabular-nums">{secondaryCount}</span>}
+          {secondaryCount > 0 && <span aria-hidden className="rounded-full bg-primary/12 px-1.5 text-xs tabular-nums">{secondaryCount}</span>}
           <ChevronDown aria-hidden className={cn("size-3 text-muted-foreground", expanded && "rotate-180")} />
         </button>
         {active && (
@@ -204,7 +204,7 @@ export function TimelineFlagBar({
                     style={{ "--actor-accent": actorAccents[facet.key] ?? "var(--color-muted-foreground)" } as CSSProperties}
                     onClick={() => toggleActor(facet.key)}
                     className={cn(
-                      "flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[0.7rem] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
+                      "flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
                       pressed
                         ? "border-[color:var(--actor-accent)] bg-[color:color-mix(in_oklab,var(--actor-accent)_16%,transparent)] text-foreground"
                         : "border-border/70 bg-transparent text-muted-foreground hover:border-border hover:text-foreground",
@@ -218,7 +218,7 @@ export function TimelineFlagBar({
             </div>
           )}
         </div>
-        {active && <p className="text-[0.65rem] text-muted-foreground">{t("timeline.flags.hint")}</p>}
+        {active && <p className="text-xs text-muted-foreground">{t("timeline.flags.hint")}</p>}
       </div>
     </div>
   );

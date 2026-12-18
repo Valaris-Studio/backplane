@@ -74,20 +74,21 @@ async function settle(state: PublicationFixture) {
 }
 
 async function openNote(page: Page, labels: Labels, entry: FixtureNote, touch = false) {
-  const row = page.getByRole("button").filter({ has: page.getByText(entry.title, { exact: true }) });
+  const row = page.getByRole("link", { name: entry.title, exact: true });
   await expect(row).toHaveCount(1);
   if (touch) await row.tap();
   else await row.click();
-  const sheet = page.getByRole("dialog", { name: labels.notes.editTitle, exact: true });
+  // A note opens for reading, with its saved title and body.
+  const sheet = page.getByRole("dialog", { name: `${labels.notes.reading.sheetLabel} ${entry.title}`, exact: true });
   await expect(sheet).toBeVisible();
-  await expect(sheet.getByRole("textbox", { name: labels.cards.titleLabel, exact: true })).toHaveValue(entry.title);
+  await expect(sheet.getByRole("heading", { name: entry.title, exact: true })).toBeVisible();
   await expect(sheet.locator(".tiptap")).toContainText(`SYNTHETIC SAVED BODY: ${entry.title}`);
   return { row, sheet };
 }
 
-async function closeNote(page: Page, labels: Labels, row: Locator) {
+async function closeNote(page: Page, sheet: Locator, row: Locator) {
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog", { name: labels.notes.editTitle, exact: true })).not.toBeVisible();
+  await expect(sheet).not.toBeVisible();
   await expect(row).toBeFocused();
 }
 
@@ -119,7 +120,7 @@ for (const [language, labels] of locales) {
         expect(publicationReads(state, "comparison", entry.id)).toEqual([]);
         if (entry === publicationNotes.otherAuthor) expect(publicationReads(state, "presence", entry.id)).toEqual([]);
         else expect(publicationReads(state, "presence", entry.id).length).toBeGreaterThan(0);
-        await closeNote(page, labels, row);
+        await closeNote(page, sheet, row);
       }
 
       for (const [entry, expectedMessage] of [
@@ -164,7 +165,7 @@ for (const [language, labels] of locales) {
         await page.keyboard.press("Enter");
         await expect(action).toHaveAttribute("aria-expanded", "false");
         await expect(sheet.getByText(expectedMessage, { exact: true })).toHaveCount(0);
-        await closeNote(page, labels, row);
+        await closeNote(page, sheet, row);
       }
     });
   }
@@ -206,6 +207,17 @@ async function refreshIdentityThroughBrowserReconnect(page: Page, state: Publica
   await page.clock.fastForward(5 * 60_000 + 1000);
   await page.context().setOffline(true);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
+  if (status === 403) {
+    // Reconnect also refetches the note's impact warning. Finish this unrelated
+    // read before denial unmounts the sheet, leaving only the comparison held.
+    const impact = page.waitForEvent("requestfinished", (request) =>
+      new URL(request.url()).pathname.endsWith("/config/completion-context-impact"),
+    );
+    await page.route("**/api/me", async (route) => {
+      await impact;
+      await route.fallback();
+    }, { times: 1 });
+  }
   await page.context().setOffline(false);
   await expect.poll(() => state.requests.slice(before).some((request) => request.path === "/api/me" && request.status === status)).toBe(true);
 }

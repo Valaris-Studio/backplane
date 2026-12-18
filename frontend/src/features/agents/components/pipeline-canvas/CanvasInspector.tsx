@@ -3,7 +3,9 @@
 
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Row, RowList, SectionHeading } from "@/components/signal";
 import type {
   ContextSourceEntry,
   LifecycleKindName,
@@ -16,6 +18,9 @@ import { LifecycleStepEditor } from "../pipeline-builder/LifecycleStepEditor";
 import { RolePanel } from "../pipeline-graph/RolePanel";
 import { RunnerBindingEditor } from "./RunnerBindingEditor";
 import type { CanvasSelection } from "./useCanvasNodeState";
+
+// One inspector is mounted at a time, so a fixed id is unique on the page.
+const STEPS_HEADING_ID = "canvas-inspector-steps-heading";
 
 interface CanvasInspectorProps {
   slug: string;
@@ -93,25 +98,28 @@ export function CanvasInspector({
 
   return (
     <aside
-      className="flex h-full w-full flex-col gap-3 overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/70 bg-card/40 p-3 lg:w-[26rem]"
+      className="flex h-full w-full flex-col gap-[12px] overflow-hidden border-t border-border pt-[12px] lg:w-[26rem] lg:border-l lg:border-t-0 lg:pl-[16px] lg:pt-0"
       aria-label={t("pipelineGraph.canvas.inspector")}
       data-testid="canvas-inspector"
     >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          {headerLabel}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t("pipelineGraph.canvas.closeInspector")}
-          className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <SectionHeading
+        as="h2"
+        title={headerLabel}
+        actions={
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            onClick={onClose}
+            aria-label={t("pipelineGraph.canvas.closeInspector")}
+          >
+            <X aria-hidden />
+          </Button>
+        }
+        className="items-center pb-[6px]"
+      />
 
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div className="flex-1 overflow-y-auto pr-[4px]">
         {selection.kind === "lane" ? (
           <RunnerBindingEditor
             slug={slug}
@@ -139,7 +147,7 @@ export function CanvasInspector({
           />
         ) : stage && stageIndex != null && roleNodeId ? (
           drilledIn ? (
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-[20px]">
               <LifecycleRoleCard
                 stage={stage}
                 steps={stage.lifecycle}
@@ -191,44 +199,46 @@ function RoleSummaryView({
   // (StageConfig.lifecycle is the wider optional LifecycleStep[]).
   const steps: DraftStep[] = stage.lifecycle;
   return (
-    <div className="flex flex-col gap-3" data-testid="inspector-role-summary">
-      <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-sm font-semibold text-foreground">
+    <div className="flex flex-col gap-[16px]" data-testid="inspector-role-summary">
+      <div className="flex items-baseline justify-between gap-[8px]">
+        <span className="min-w-0 truncate text-row font-semibold text-foreground">
           {stage.role}
         </span>
-        <span className="text-xs text-muted-foreground">
+        <span className="shrink-0 text-small text-ink-2">
           {t("pipeline.lifecycle.role.stepsCount", { count: steps.length })}
         </span>
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-[0.65rem] font-semibold uppercase tracking-wider text-muted-foreground">
+      <section aria-labelledby={STEPS_HEADING_ID}>
+        <h3 id={STEPS_HEADING_ID} className="pb-[6px] text-body font-semibold text-foreground">
           {t("pipelineGraph.canvas.inspectorRoleSteps")}
-        </span>
-        {steps.map((step) => (
-          <button
-            key={step._dndId}
-            type="button"
-            data-testid={`inspector-step-row-${step.name}`}
-            onClick={() => onSelectStep(`${roleNodeId}//${step.name}`)}
-            className="flex items-center justify-between gap-2 rounded-md border border-border/60 bg-card/60 px-2.5 py-2 text-left transition-colors hover:border-border hover:bg-card"
-          >
-            <span className="truncate text-sm text-foreground">{step.name}</span>
-            <code className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[0.7rem] text-muted-foreground">
-              {step.kind}
-            </code>
-          </button>
-        ))}
-      </div>
+        </h3>
+        <RowList className="border-t border-border">
+          {steps.map((step) => (
+            <Row key={step._dndId}>
+              <button
+                type="button"
+                data-testid={`inspector-step-row-${step.name}`}
+                onClick={() => onSelectStep(`${roleNodeId}//${step.name}`)}
+                className="flex min-h-[44px] items-center justify-between gap-[8px] px-[4px] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <span className="min-w-0 truncate text-body font-semibold text-foreground">{step.name}</span>
+                <code className="shrink-0 font-mono text-fine text-muted-foreground">{step.kind}</code>
+              </button>
+            </Row>
+          ))}
+        </RowList>
+      </section>
 
-      <button
+      <Button
         type="button"
+        variant="outline"
         data-testid="inspector-edit-full-role"
         onClick={onEditFull}
-        className="mt-1 rounded-md border border-border/70 bg-card px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+        className="w-fit"
       >
         {t("pipelineGraph.canvas.inspectorEditFullRole")}
-      </button>
+      </Button>
     </div>
   );
 }
@@ -293,13 +303,14 @@ function FocusedStepView({
   }
 
   return (
-    <div className="flex flex-col gap-3" data-testid="inspector-step-focus">
+    <div className="flex flex-col gap-[8px]" data-testid="inspector-step-focus">
       <button
         type="button"
         data-testid="inspector-breadcrumb-role"
         onClick={onSelectRole}
-        className="flex w-fit items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+        className="-ml-[4px] flex min-h-[30px] w-fit items-center gap-[4px] rounded-[var(--radius-cap)] px-[4px] text-small font-semibold text-ink-2 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]"
       >
+        <ChevronLeft className="size-[14px]" aria-hidden />
         {t("pipelineGraph.canvas.inspectorBackToRole", { role: stage.role })}
       </button>
 

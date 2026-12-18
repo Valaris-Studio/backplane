@@ -14,7 +14,7 @@ export function OperatingActivityHistoryAndAuditLogs() {
     >
       <p>
         Recorded platform mutations write durable <code>Activity</code> rows and
-        publish live bus events. Workspace History at{" "}
+        publish live bus events. Workspace history at{" "}
         <code>/{`{slug}`}/history</code> spans the workspace; a board's History
         tab scopes the same feed to that board. The stored feed is the source to
         use for audit questions after a live WebSocket event has passed.

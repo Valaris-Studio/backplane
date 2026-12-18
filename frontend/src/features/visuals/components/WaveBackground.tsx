@@ -30,7 +30,7 @@ export function WaveBackground({ active, className, ...waveProps }: WaveBackgrou
       <div
         aria-hidden
         className={[
-          "pointer-events-none transition-opacity duration-500 ease-out",
+          "pointer-events-none transition-opacity duration-200 ease-out",
           active ? "opacity-100" : "opacity-0",
           className ?? "",
         ]

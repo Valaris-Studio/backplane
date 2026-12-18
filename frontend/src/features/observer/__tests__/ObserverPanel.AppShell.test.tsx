@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes, useNavigate, useParams } from "react-route
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { meKeys, memberKeys, workspaceKeys } from "@/lib/query-keys";
 import { WebSocketProvider } from "@/providers/WebSocketProvider";
+import { ThemeProvider } from "@/hooks/use-theme";
 import { WorkspaceLayout } from "@/pages/WorkspaceLayout";
 import { stubReducedMotion } from "@/test/test-utils";
 import { ObserverWireSocket, observerEvent } from "./observerWire";
@@ -51,18 +52,21 @@ function renderShell() {
       user_id: "viewer", email: "viewer@example.test", role: "admin",
     }]);
   }
+  // The shell's top bar reads the theme, as the app's root provides it.
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/alpha/boards"]}>
-        <WebSocketProvider>
-          <Routes>
-            <Route path="/:slug" element={<WorkspaceLayout />}>
-              <Route path="boards" element={<WorkspacePage />} />
-            </Route>
-            <Route path="/" element={<p>Home</p>} />
-          </Routes>
-        </WebSocketProvider>
-      </MemoryRouter>
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/alpha/boards"]}>
+          <WebSocketProvider>
+            <Routes>
+              <Route path="/:slug" element={<WorkspaceLayout />}>
+                <Route path="boards" element={<WorkspacePage />} />
+              </Route>
+              <Route path="/" element={<p>Home</p>} />
+            </Routes>
+          </WebSocketProvider>
+        </MemoryRouter>
+      </ThemeProvider>
     </QueryClientProvider>,
   );
   const socket = ObserverWireSocket.instances.at(-1)!;

@@ -185,7 +185,7 @@ it("does not reuse Board A as an authorized file seed on native Back to a warm B
   // or a fake navigation component. The causal return below uses native POP.
   await act(async () => { await fixture.router.navigate(boardPath("board-a")); });
   context.signal.throwIfAborted();
-  const aLink = await screen.findByRole("link", { name: `${fileName} file` });
+  const aLink = await screen.findByRole("link", { name: `${fileName} File` });
   context.signal.throwIfAborted();
   expect(aLink).toHaveAttribute("href", `${boardPath("board-a")}?resource=a-file`);
   expect(fixture.client.getQueryData(boardKeys.detail("acme", "board-b"))).toMatchObject({ id: "board-b" });
@@ -224,17 +224,17 @@ it("does not reuse Board A as an authorized file seed on native Back to a warm B
 it("keeps a same-board file usable from a folder placeholder while exact detail and the new folder listing are pending", async (context) => {
   const fixture = mount(context, "board-a");
   const user = userEvent.setup();
-  const originalFile = await screen.findByRole("link", { name: `${fileName} file` });
+  const originalFile = await screen.findByRole("link", { name: `${fileName} File` });
   context.signal.throwIfAborted();
   expect(originalFile).toHaveAttribute("href", `${boardPath("board-a")}?resource=a-file`);
-  await user.click(screen.getByRole("link", { name: "Board A folder folder" }));
+  await user.click(screen.getByRole("link", { name: "Board A folder Folder" }));
   context.signal.throwIfAborted();
   await waitFor(() => {
     expect(new URLSearchParams(fixture.router.state.location.search).get("folder")).toBe("a-folder");
     expect(fixture.receipts.some((r) => r.kind === "list" && r.search.includes("parent_id=a-folder") && !r.completed)).toBe(true);
   });
   context.signal.throwIfAborted();
-  await user.click(screen.getByRole("link", { name: `${fileName} file` }));
+  await user.click(screen.getByRole("link", { name: `${fileName} File` }));
   context.signal.throwIfAborted();
   const preview = await screen.findByRole("dialog", { name: fileName });
   context.signal.throwIfAborted();

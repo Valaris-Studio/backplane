@@ -116,8 +116,9 @@ export function App() {
             {/* Everything below is workspace-scoped. WorkspaceLayout resolves
                 /:slug first and holds the page until it does, so a bad slug costs
                 ONE request instead of the whole dashboard's fan-out. It owns the
-                AppShell so the chrome survives the not-found screen while its
-                workspace-scoped badges stay quiet on an unresolved slug. */}
+                chrome: the workspace shell while pending and once resolved, the
+                global bar (no workspace rail) for an address that does not
+                resolve, so nothing links or listens into a missing workspace. */}
             <Route element={<WorkspaceLayout />}>
               <Route path="/:slug" element={<Dashboard />} />
               <Route path="/:slug/boards" element={<BoardsPage />} />

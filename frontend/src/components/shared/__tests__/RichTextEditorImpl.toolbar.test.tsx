@@ -48,11 +48,35 @@ describe("RichTextEditor — sticky formatting toolbar class contract", () => {
       "top-0",
       "z-10",
       "rounded-t-[inherit]",
-      "bg-background/95",
-      "backdrop-blur",
+      "bg-background",
     ]) {
       expect(toolbar.classList.contains(cls), `toolbar should carry "${cls}"`).toBe(true);
     }
+    // An opaque fill instead of a translucent blur: text scrolling under the toolbar never shows through.
+    expect(toolbar.className).not.toMatch(/backdrop-blur|bg-background\/\d+/);
+  });
+
+  it("lets a host paint the toolbar with its own surface (a note on paper)", async () => {
+    const { container } = renderWithProviders(
+      <RichTextEditor content={PARAGRAPH_DOC} onChange={vi.fn()} editable toolbarClassName="bg-paper" />,
+    );
+    await waitForEditorMount(container);
+
+    const toolbar = screen.getByRole("toolbar", { name: "Formatting toolbar" });
+    expect(toolbar.classList.contains("bg-paper")).toBe(true);
+    expect(toolbar.classList.contains("bg-background")).toBe(false);
+  });
+
+  it("sizes the shell, not the content wrapper, and lets a host's size class replace it", async () => {
+    const { container } = renderWithProviders(
+      <RichTextEditor content={PARAGRAPH_DOC} onChange={vi.fn()} editable className="text-[length:inherit]" />,
+    );
+    await waitForEditorMount(container);
+
+    const shell = screen.getByRole("toolbar", { name: "Formatting toolbar" }).parentElement!;
+    expect(shell.classList.contains("text-[length:inherit]")).toBe(true);
+    expect(shell.classList.contains("text-body")).toBe(false);
+    expect(container.querySelector(".tiptap-editor")?.parentElement?.className).not.toMatch(/\btext-(sm|body)\b/);
   });
 
   it("toolbarClassName top offset overrides the default top-0 (appended after defaults)", async () => {

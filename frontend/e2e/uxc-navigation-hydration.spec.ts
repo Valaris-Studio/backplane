@@ -83,10 +83,16 @@ for (const width of [1440, 390]) {
       });
 
       await page.goto(noteHref);
+      // A note opens for reading; its "Edit" turns the same sheet into the editor.
+      const reader = page.getByRole("dialog", { name: `${en.notes.reading.sheetLabel} ${originalNoteTitle}`, exact: true });
       const editor = page.getByRole("dialog", { name: en.notes.editTitle, exact: true });
       const title = editor.getByRole("textbox", { name: en.cards.titleLabel, exact: true });
       const save = editor.getByRole("button", { name: en.common.save, exact: true });
       await expect(page.getByRole("main")).toBeVisible();
+      await expect(reader.getByRole("heading", { name: originalNoteTitle, exact: true })).toBeVisible();
+      const startEditing = reader.getByRole("button", { name: en.notes.reading.edit, exact: true });
+      if (width === 390) await startEditing.tap();
+      else await startEditing.click();
       await expect(title).toHaveValue(originalNoteTitle);
       await expect(editor.locator('[contenteditable="true"]')).toContainText("Synthetic shared note; no operator data.");
       expect(captured.identity).toHaveLength(1);

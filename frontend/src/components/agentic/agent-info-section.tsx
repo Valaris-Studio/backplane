@@ -21,11 +21,11 @@ type AgentInfoSubtabProps = {
   className?: string;
 };
 
-// Visual token that marks a surface as agent-owned. A subtle left border keeps
-// the section legible inside mixed PM/agent contexts without coupling to a
-// specific color palette — can be restyled without touching the API.
-const AGENTIC_SURFACE =
-  "rounded-md border border-border/70 border-l-2 border-l-primary/60 bg-[color:var(--color-surface-1)]/40";
+// An agent-owned surface sits on fine rules like every other section; the
+// labelled bot mark in its header, not a colour, says who owns it.
+const AGENTIC_SURFACE = "border-y border-border";
+
+const AGENTIC_HEADER = "flex items-center gap-[8px] text-body font-semibold text-foreground";
 
 function AgentInfoIcon({
   icon,
@@ -36,12 +36,12 @@ function AgentInfoIcon({
 }) {
   if (icon) {
     return (
-      <span aria-label={altText} className="inline-flex size-4 items-center justify-center text-primary">
+      <span role="img" aria-label={altText} className="inline-flex size-[16px] items-center justify-center text-ink-2">
         {icon}
       </span>
     );
   }
-  return <Bot aria-label={altText} className="size-4 text-primary" />;
+  return <Bot role="img" aria-label={altText} className="size-[16px] text-ink-2" />;
 }
 
 export function AgentInfoSection({
@@ -59,21 +59,24 @@ export function AgentInfoSection({
   const regionId = React.useId();
 
   return (
-    <section className={cn(AGENTIC_SURFACE, "p-0", className)} data-slot="agent-info-section">
+    <section className={cn(AGENTIC_SURFACE, className)} data-slot="agent-info-section">
       <button
         type="button"
         aria-expanded={!collapsed}
         aria-controls={regionId}
         onClick={() => setCollapsed((c) => !c)}
         data-slot="agent-info-header"
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-semibold tracking-[-0.01em] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        className={cn(
+          AGENTIC_HEADER,
+          "min-h-[44px] w-full py-[8px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        )}
       >
         <AgentInfoIcon icon={icon} altText={iconAlt} />
         <span className="flex-1">{resolvedTitle}</span>
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-4 text-muted-foreground transition-transform duration-200",
+            "size-[16px] text-ink-2 transition-transform duration-200 ease-out",
             collapsed ? "rotate-0" : "rotate-180",
           )}
         />
@@ -82,7 +85,7 @@ export function AgentInfoSection({
         id={regionId}
         hidden={collapsed}
         data-slot="agent-info-content"
-        className="px-3 pb-3 pt-0"
+        className="pb-[12px]"
       >
         {children}
       </div>
@@ -104,12 +107,12 @@ export function AgentInfoSubtab({
     <section className={cn(AGENTIC_SURFACE, className)} data-slot="agent-info-subtab">
       <div
         data-slot="agent-info-header"
-        className="flex items-center gap-2 border-b border-border/60 px-3 py-2 text-sm font-semibold tracking-[-0.01em] text-foreground"
+        className={cn(AGENTIC_HEADER, "border-b border-border py-[8px]")}
       >
         <AgentInfoIcon icon={icon} altText={iconAlt} />
         <span>{resolvedTitle}</span>
       </div>
-      <div data-slot="agent-info-content" className="p-3">
+      <div data-slot="agent-info-content" className="py-[12px]">
         {children}
       </div>
     </section>

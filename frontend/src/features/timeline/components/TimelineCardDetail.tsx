@@ -4,7 +4,6 @@
 import { useTranslation } from "react-i18next";
 import { ContextLink } from "@/components/shared/ContextLink";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { buildEntityLink } from "@/lib/entity-link";
 import { DwellBars } from "./DwellBars";
@@ -55,19 +54,19 @@ export function TimelineCardDetail({
           <SheetTitle>{card.title || t("timeline.untitledCard")}</SheetTitle>
           <div className="flex flex-wrap items-center gap-2">
             {card.card_type ? (
-              <Badge variant="info" className="lowercase tracking-normal">
+              <span className="text-[13px] font-medium text-ink-2">
                 {humanizeCardType(card.card_type, t)}
-              </Badge>
+              </span>
             ) : null}
             {card.priority ? (
-              <Badge variant="outline" className="lowercase tracking-normal">
+              <span className="text-[13px] font-medium text-ink-2">
                 {humanizePriority(card.priority, t)}
-              </Badge>
+              </span>
             ) : null}
             {card.status ? (
-              <Badge variant="secondary" className="lowercase tracking-normal">
+              <span className="text-[13px] font-medium text-ink-2">
                 {card.status}
-              </Badge>
+              </span>
             ) : null}
           </div>
           {currentColumn ? (
@@ -83,7 +82,7 @@ export function TimelineCardDetail({
                 onClick={(click) => {
                   if (!click.defaultPrevented && click.button === 0 && !click.metaKey && !click.ctrlKey && !click.altKey && !click.shiftKey && click.currentTarget.target !== "_blank") onOpenCurrent?.();
                 }}
-                className="inline-flex min-h-11 items-center rounded px-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="inline-flex min-h-11 items-center rounded px-2 text-small font-medium text-foreground underline decoration-control underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {t("timeline.current.card")}
               </ContextLink>
@@ -93,7 +92,7 @@ export function TimelineCardDetail({
 
         {participants.length > 0 ? (
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <h3 className="text-xs font-semibold text-ink-2">
               {t("timeline.detail.participants")}
             </h3>
             <ul className="space-y-2">
@@ -109,7 +108,7 @@ export function TimelineCardDetail({
                     <AvatarFallback>{initials(participant.name)}</AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="truncate text-sm text-foreground">{participant.name}</p>
+                    <p className="truncate text-body text-foreground">{participant.name}</p>
                     <p className="truncate text-xs text-muted-foreground">
                       {humanizeRole(participant.role, t)}
                     </p>
@@ -122,14 +121,14 @@ export function TimelineCardDetail({
 
         {labels.length > 0 ? (
           <section className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+            <h3 className="text-xs font-semibold text-ink-2">
               {t("timeline.detail.labels")}
             </h3>
             <div className="flex flex-wrap gap-1">
               {labels.map((label) => (
                 <span
                   key={label}
-                  className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] text-muted-foreground"
+                  className="rounded-sm px-1 py-0.5 font-data text-xs text-muted-foreground"
                 >
                   {label}
                 </span>
@@ -140,7 +139,7 @@ export function TimelineCardDetail({
 
         {analyticsScope && <p className="text-xs text-muted-foreground">{analyticsScope}</p>}
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <h3 className="text-xs font-semibold text-ink-2">
             {t("timeline.detail.dwellTitle")}
           </h3>
           <DwellBars
@@ -150,7 +149,7 @@ export function TimelineCardDetail({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+          <h3 className="text-xs font-semibold text-ink-2">
             {t("timeline.detail.holdersTitle")}
           </h3>
           <HoldersList holders={analytics?.holders ?? []} />

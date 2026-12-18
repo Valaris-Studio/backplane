@@ -9,7 +9,7 @@ import type { KindEditorProps } from "./types";
 export function SkillsSetupEditor(_props: KindEditorProps<"skills_setup">) {
   const { t } = useTranslation();
   return (
-    <p className="text-xs text-muted-foreground">
+    <p className="max-w-[68ch] text-small text-ink-2">
       {t("pipelineBuilder.lifecycle.kinds.skills_setup.description")}
     </p>
   );

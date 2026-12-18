@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import type { Page } from "@playwright/test";
 import type { BoardDetail, Card } from "../../src/types/kanban";
+import en from "../../src/i18n/locales/en.json" with { type: "json" };
 import { installNavigationFixture, type NavigationFixture } from "./uxc-navigation-fixture";
 import { boardId, slug, stamp, type RequestReceipt } from "./session-window-fixture";
 
@@ -12,6 +13,11 @@ export const boardPath = `/${slug}/boards/${boardId}/kanban`;
 export const cardA = "40000000-0000-4000-8000-000000000001";
 export const cardB = "40000000-0000-4000-8000-000000000002";
 export const cardNames = { [cardA]: "Synthetic card A", [cardB]: "Synthetic card B" };
+// The card sheet is named by the card it shows; "Edit Card" names it only until a card loads.
+export function cardSheetName(...savedTitles: string[]) {
+  const names = [...Object.values(cardNames), ...savedTitles, en.cards.editTitle];
+  return new RegExp(`^(?:${names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})$`);
+}
 export const cardHref = (id: string) => `${boardPath}?card=${id}`;
 const apiPath = `/api/workspaces/${slug}/boards/${boardId}`;
 const document = (text: string) => JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });

@@ -37,8 +37,12 @@ import {
 } from "@/features/settings/utils/api-keys-dialog-link";
 import { DecisionBadge } from "@/features/resolution/DecisionBadge";
 import { resolutionCenterLink } from "@/features/resolution/decision-links";
-import { useResolvedWorkspaceSlug } from "@/features/workspaces/hooks/use-workspace-resolved";
+import { useLiveWorkspaceSlug } from "@/features/goto/use-live-workspace-slug";
 import { getInitials } from "@/lib/initials";
+
+// The links in this menu look and size exactly like its DropdownMenuItems.
+const menuLinkClass =
+  "relative flex min-h-[34px] cursor-pointer select-none items-center gap-[8px] rounded-[var(--radius-sm)] px-[10px] py-[6px] text-body outline-none transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-control pointer-coarse:min-h-[44px]";
 
 // Mounted only while the menu is open, so an install with the remote MCP off
 // pays no request per page. While off, the entry stays for as long as the
@@ -55,7 +59,7 @@ function ConnectedAgentsItem({
   if (!remoteMcpOn && !connections?.length) return null;
   return (
     <DropdownMenuItem onClick={onSelect}>
-      <Plug className="h-4 w-4 text-muted-foreground" />
+      <Plug className="size-[16px] text-muted-foreground" />
       {t("settings.mcpConnections.title")}
     </DropdownMenuItem>
   );
@@ -68,7 +72,7 @@ function ConnectedAgentsItem({
 export function AccountMenu() {
   const { t } = useTranslation();
   const { slug } = useParams();
-  const resolvedSlug = useResolvedWorkspaceSlug(slug);
+  const resolvedSlug = useLiveWorkspaceSlug(slug);
   const location = useLocation();
   const { data: user } = useCurrentUser();
   const { data: modes } = useAuthModes();
@@ -106,9 +110,9 @@ export function AccountMenu() {
       <DropdownMenu key={location.key}>
         <DropdownMenuTrigger
           aria-label={t("a11y.account.menu")}
-          className="group shrink-0 rounded-full"
+          className="group inline-flex shrink-0 items-center justify-center rounded-full max-md:size-[44px]"
         >
-          <Avatar className="h-8 w-8 transition-shadow duration-200 group-hover:ring-2 group-hover:ring-ring/40">
+          <Avatar className="size-[28px] text-fine transition-shadow duration-150 group-hover:ring-2 group-hover:ring-ring/40">
             {user?.avatar_url ? (
               <AvatarImage src={user.avatar_url} alt="" />
             ) : (
@@ -118,12 +122,12 @@ export function AccountMenu() {
             )}
           </Avatar>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="min-w-[16rem]">
+        <DropdownMenuContent className="min-w-[240px]">
           <DropdownMenuLabel id={identityId} className="normal-case tracking-normal">
-            <p className="truncate text-sm font-semibold text-foreground">
+            <p className="truncate text-body font-semibold text-foreground">
               {user?.name || user?.email}
             </p>
-            <p className="truncate text-xs font-normal text-muted-foreground">
+            <p className="truncate text-small font-normal text-muted-foreground">
               {user?.email}
             </p>
           </DropdownMenuLabel>
@@ -134,20 +138,20 @@ export function AccountMenu() {
               to={resolutionCenterLink(slug)}
               role="menuitem"
               tabIndex={-1}
-              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm hover:bg-accent focus-visible:bg-accent"
+              className={menuLinkClass}
             >
-              <Bookmark className="size-4 text-muted-foreground" aria-hidden />
-              {t("resolution.title")}
+              <Bookmark className="size-[16px] text-muted-foreground" aria-hidden />
+              {t("resolution.title")}{" "}
               {(!slug || resolvedSlug) && <DecisionBadge workspace={resolvedSlug} />}
             </Link>
             {canChangePassword && (
               <DropdownMenuItem onClick={() => setChangePasswordOpen(true)}>
-                <KeyRound className="h-4 w-4 text-muted-foreground" />
+                <KeyRound className="size-[16px] text-muted-foreground" />
                 {t("auth.changePassword")}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onClick={() => setApiKeysOpen(true)}>
-              <Key className="h-4 w-4 text-muted-foreground" />
+              <Key className="size-[16px] text-muted-foreground" />
               {t("settings.apiKeysTitle")}
             </DropdownMenuItem>
             {modes && (
@@ -167,14 +171,14 @@ export function AccountMenu() {
                     href={modes.logout_path}
                     role="menuitem"
                     tabIndex={-1}
-                    className="relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color] duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground"
+                    className={menuLinkClass}
                   >
-                    <LogOut className="h-4 w-4 text-muted-foreground" />
+                    <LogOut className="size-[16px] text-muted-foreground" />
                     {t("auth.signOut")}
                   </a>
                 ) : (
                   <DropdownMenuItem onClick={performLocalLogout}>
-                    <LogOut className="h-4 w-4 text-muted-foreground" />
+                    <LogOut className="size-[16px] text-muted-foreground" />
                     {t("auth.signOut")}
                   </DropdownMenuItem>
                 )}
@@ -208,7 +212,7 @@ export function AccountMenu() {
           </div>
           <DialogFooter>
             <Button onClick={() => setCreateKeyOpen(true)}>
-              <Plus className="h-4 w-4" />
+              <Plus className="size-[16px]" />
               {t("settings.generateKey")}
             </Button>
           </DialogFooter>

@@ -6,9 +6,8 @@ import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Copy, RefreshCw } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { StatusLabel } from "@/components/signal";
 import type {
   ContextReceipt,
   ContextReceiptSummary,
@@ -25,11 +24,12 @@ import {
   type useReceiptHistoryState,
 } from "@/features/agents/hooks/useExecutionContextReceipts";
 import { copyTextToClipboard } from "@/lib/clipboard";
-import { formatAbsolute } from "@/lib/date-format";
+import { formatExactDateTime } from "@/lib/format";
 import { agentKeys } from "@/lib/query-keys";
 import {
   ContextReceiptSnapshot,
   ContextReceiptSnapshotSkeleton,
+  type ReceiptSectionLevel,
 } from "./ContextReceiptSnapshot";
 
 type ReceiptHistoryControls = ReturnType<typeof useReceiptHistoryState>;
@@ -49,10 +49,13 @@ export function ExecutionPromptPanel({
   slug,
   execution,
   history,
+  sectionLevel = 2,
 }: {
   slug: string;
   execution: Execution;
   history: ReceiptHistoryControls;
+  /** The level of this panel's section headings: one under the page's title. */
+  sectionLevel?: ReceiptSectionLevel;
 }) {
   const { t } = useTranslation();
 
@@ -60,12 +63,10 @@ export function ExecutionPromptPanel({
   // routes, never certify "zero receipts" from a missing field.
   if (execution.context_receipt_count == null) {
     return (
-      <Card>
-        <CardContent className="space-y-4 pt-[var(--card-padding)]">
-          <p className="text-sm text-muted-foreground">{t("executions.receipts.historyUnsupported")}</p>
-          <LegacyPrompt prompt={execution.input_prompt} />
-        </CardContent>
-      </Card>
+      <section className="space-y-4">
+        <p className="text-small text-ink-2">{t("executions.receipts.historyUnsupported")}</p>
+        <LegacyPrompt prompt={execution.input_prompt} sectionLevel={sectionLevel} />
+      </section>
     );
   }
 
@@ -76,15 +77,17 @@ export function ExecutionPromptPanel({
       execution={execution}
       receiptCount={execution.context_receipt_count}
       history={history}
+      sectionLevel={sectionLevel}
     />
   );
 }
 
-function LegacyPrompt({ prompt }: { prompt: string | null }) {
+function LegacyPrompt({ prompt, sectionLevel }: { prompt: string | null; sectionLevel: ReceiptSectionLevel }) {
   const { t } = useTranslation();
+  const Heading = sectionLevel === 3 ? "h3" : "h2";
   const legacyPrompt = prompt ?? "";
   if (legacyPrompt.length === 0) {
-    return <p className="text-sm text-muted-foreground">{t("executions.prompt.empty")}</p>;
+    return <p className="text-small text-ink-2">{t("executions.prompt.empty")}</p>;
   }
 
   async function handleCopy() {
@@ -94,7 +97,9 @@ function LegacyPrompt({ prompt }: { prompt: string | null }) {
   return (
     <section className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <CardTitle className="text-sm">{t("executions.receipts.legacyPrompt")}</CardTitle>
+        <Heading className="font-display text-section font-semibold text-foreground">
+          {t("executions.receipts.legacyPrompt")}
+        </Heading>
         <Button variant="outline" size="sm" onClick={handleCopy}>
           <Copy aria-hidden />
           {t("executions.receipts.copyPrompt")}
@@ -105,7 +110,7 @@ function LegacyPrompt({ prompt }: { prompt: string | null }) {
       </p>
       <pre
         data-testid="execution-prompt-body"
-        className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded bg-muted p-3 font-mono text-xs"
+        className="max-h-[32rem] overflow-auto whitespace-pre-wrap break-words rounded-sm bg-surface-1 p-3 font-mono text-xs text-foreground"
       >
         {legacyPrompt}
       </pre>
@@ -116,8 +121,8 @@ function LegacyPrompt({ prompt }: { prompt: string | null }) {
 function StateMessage({ children, onRetry }: { children: ReactNode; onRetry?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded border border-border/60 bg-[color:var(--color-surface-2)] px-3 py-3">
-      <p className="text-sm text-foreground">{children}</p>
+    <div className="flex flex-wrap items-center gap-3 border-y border-border py-3">
+      <p className="text-body text-foreground">{children}</p>
       {onRetry ? (
         <Button variant="outline" size="sm" onClick={onRetry}>
           {t("executions.receipts.retry")}
@@ -132,11 +137,13 @@ function ReceiptHistory({
   execution,
   receiptCount,
   history,
+  sectionLevel,
 }: {
   slug: string;
   execution: Execution;
   receiptCount: number;
   history: ReceiptHistoryControls;
+  sectionLevel: ReceiptSectionLevel;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -235,20 +242,18 @@ function ReceiptHistory({
 
   if (receiptCount === 0 && rows.length === 0) {
     return (
-      <Card>
-        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-          <CardTitle className="text-base">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+          <p className="text-row font-semibold text-foreground">
             {execution.context_binding
               ? t("executions.receipts.noSnapshotYet")
               : t("executions.receipts.notRecorded")}
-          </CardTitle>
+          </p>
           {refreshButton}
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {liveNotice}
-          <LegacyPrompt prompt={execution.input_prompt} />
-        </CardContent>
-      </Card>
+        </div>
+        {liveNotice}
+        <LegacyPrompt prompt={execution.input_prompt} sectionLevel={sectionLevel} />
+      </section>
     );
   }
 
@@ -259,9 +264,9 @@ function ReceiptHistory({
     body = <StateMessage onRetry={retry}>{t("executions.receipts.historyLoadFailed")}</StateMessage>;
   } else if (!selected) {
     body = page.isPending ? (
-      <ContextReceiptSnapshotSkeleton />
+      <ContextReceiptSnapshotSkeleton sectionLevel={sectionLevel} />
     ) : (
-      <p className="text-sm text-muted-foreground">{t("executions.receipts.notRecorded")}</p>
+      <p className="text-small text-ink-2">{t("executions.receipts.notRecorded")}</p>
     );
   } else if (isNotFound(detail.error)) {
     body = <StateMessage onRetry={retry}>{t("executions.receipts.snapshotUnavailable")}</StateMessage>;
@@ -271,21 +276,26 @@ function ReceiptHistory({
         {detail.isError ? (
           <StateMessage onRetry={retry}>{t("executions.receipts.staleSnapshot")}</StateMessage>
         ) : null}
-        <ContextReceiptSnapshot key={selectedDetail.id} slug={slug} receipt={selectedDetail} />
+        <ContextReceiptSnapshot
+          key={selectedDetail.id}
+          slug={slug}
+          receipt={selectedDetail}
+          sectionLevel={sectionLevel}
+        />
       </>
     );
   } else if (detail.isError || isMisScopedDetail) {
     body = <StateMessage onRetry={retry}>{t("executions.receipts.snapshotLoadFailed")}</StateMessage>;
   } else {
-    body = <ContextReceiptSnapshotSkeleton />;
+    body = <ContextReceiptSnapshotSkeleton sectionLevel={sectionLevel} />;
   }
 
   const shownReceipt =
     !authorizationLost && !isNotFound(detail.error) ? selectedDetail : undefined;
 
   return (
-    <Card>
-      <CardHeader className="gap-3">
+    <section className="space-y-4">
+      <div className="grid gap-3 border-b border-border pb-3">
         {authorizationLost ? (
           <div className="flex justify-end">{refreshButton}</div>
         ) : (
@@ -304,7 +314,7 @@ function ReceiptHistory({
         )}
         {shownReceipt ? <ReceiptIdentity receipt={shownReceipt} /> : null}
         {!authorizationLost && state.arrival && state.arrival.id !== selected?.id ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm">
+          <div className="flex flex-wrap items-center gap-3 text-body">
             <span className="text-foreground">{t("executions.receipts.newInvocation")}</span>
             <Button variant="outline" size="sm" onClick={viewLatest}>
               {t("executions.receipts.viewLatest")}
@@ -312,16 +322,16 @@ function ReceiptHistory({
           </div>
         ) : null}
         {liveNotice}
-      </CardHeader>
-      <CardContent>
+      </div>
+      <div>
         <p role="status" aria-live="polite" className="sr-only">
           {shownReceipt
             ? t("executions.receipts.showing", { ordinal: shownReceipt.ordinal })
             : ""}
         </p>
         {body}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -330,27 +340,27 @@ function ReceiptIdentity({ receipt }: { receipt: ContextReceipt }) {
   const isPrepared = receipt.status === PREPARED_STATUS;
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
-        <Badge variant="outline">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small">
+        <StatusLabel kind={isPrepared ? "done" : "idle"}>
           {isPrepared ? t("executions.receipts.prepared") : receipt.status}
-        </Badge>
-        <span className="flex min-w-0 flex-wrap items-center gap-1 text-muted-foreground">
+        </StatusLabel>
+        <span className="flex min-w-0 flex-wrap items-center gap-1 text-ink-2">
           <code
-            className="break-all rounded bg-muted px-1.5 py-0.5 font-mono"
+            className="break-all font-mono text-xs text-foreground"
             title={t("agents.executionProvider")}
           >
             {receipt.provider}
           </code>
           <span aria-hidden>/</span>
           <code
-            className="break-all rounded bg-muted px-1.5 py-0.5 font-mono"
+            className="break-all font-mono text-xs text-foreground"
             title={t("agents.executionModel")}
           >
             {receipt.model}
           </code>
         </span>
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-small text-ink-2">
         {receipt.use_verification === NOT_VERIFIED
           ? t("executions.receipts.notVerified")
           : t("executions.receipts.useVerification", { value: receipt.use_verification })}
@@ -366,7 +376,7 @@ function InclusionTruth({ verification }: { verification: string }) {
   const { t } = useTranslation();
   const knownKey = INCLUSION_TRUTH_KEYS.get(verification);
   return (
-    <p className="text-sm text-muted-foreground">
+    <p className="text-small text-ink-2">
       {knownKey ? (
         t(knownKey)
       ) : (
@@ -409,7 +419,7 @@ function InvocationToolbar({
     const label = marker.created_at
       ? t("executions.receipts.optionLabel", {
           ordinal: marker.ordinal,
-          time: formatAbsolute(marker.created_at, "second"),
+          time: formatExactDateTime(marker.created_at, { seconds: true }),
         })
       : t("executions.receipts.optionLabelUntimed", { ordinal: marker.ordinal });
     return marker.id === latestId ? t("executions.receipts.optionLatest", { label }) : label;
@@ -438,12 +448,12 @@ function InvocationToolbar({
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {isOnlyReceipt ? (
-        <p className="text-sm text-foreground">
+        <p className="text-body text-foreground">
           <span className="font-semibold">{t("executions.receipts.invocation")}</span>{" "}
           {options[0] ? optionLabel(options[0]) : null}
         </p>
       ) : (
-        <label htmlFor={selectId} className="text-sm font-semibold text-foreground">
+        <label htmlFor={selectId} className="text-fine font-semibold text-foreground">
           {t("executions.receipts.invocation")}
         </label>
       )}
@@ -455,7 +465,7 @@ function InvocationToolbar({
             const marker = options.find((option) => option.id === event.target.value);
             if (marker) onSelect(marker);
           }}
-          className="min-h-9 min-w-0 max-w-full flex-1 rounded-md border border-border/70 bg-card px-2 py-1.5 text-sm sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="min-h-[36px] min-w-0 max-w-full flex-1 rounded-md border border-control bg-card px-2 py-1.5 text-body sm:flex-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {options.map((option) => (
             <option key={option.id} value={option.id}>

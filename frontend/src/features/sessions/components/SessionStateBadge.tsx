@@ -2,33 +2,32 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { StatusLabel, type LampKind } from "@/components/signal";
 import { cn } from "@/lib/utils";
 import type { AgentSession, DisplayState } from "@/types/agent-session";
 
-const VARIANT_BY_STATE: Record<DisplayState, BadgeProps["variant"]> = {
-  active: "success",
-  idle: "secondary",
-  ended: "outline",
-  incomplete: "warning",
-  paused: "secondary",
-  disconnected: "secondary",
+// Only a live session is lit. Capture trouble (incomplete, paused, disconnected) is explained in
+// words and a hint, not alarmed: the session itself did not fail.
+const LAMP_BY_STATE: Record<DisplayState, LampKind> = {
+  active: "live",
+  idle: "idle",
+  ended: "done",
+  incomplete: "idle",
+  paused: "idle",
+  disconnected: "idle",
 };
-
-// State words sit in dense rows next to 11px+ meta text; the app badge's
-// 0.67rem renders under 10px here, so session badges step up to ~11px.
-const SESSION_BADGE_SIZING = "px-2 py-0.5 text-[0.75rem] tracking-[0.1em]";
 
 type BadgeSession = Pick<AgentSession, "display_state" | "capture_gaps" | "ended_reason" | "coverage">;
 
-export function SessionStateBadge({ session }: { session: BadgeSession }) {
+export function SessionStateBadge({ session, className }: { session: BadgeSession; className?: string }) {
   const { t } = useTranslation();
+  const labelClass = cn("text-[12.5px] leading-[18px] whitespace-nowrap", className);
 
   if (session.coverage === "usage_only") {
     return (
-      <Badge variant="info" className={SESSION_BADGE_SIZING}>
+      <StatusLabel kind="idle" className={labelClass}>
         {t("sessions.states.usageOnly")}
-      </Badge>
+      </StatusLabel>
     );
   }
 
@@ -45,23 +44,10 @@ export function SessionStateBadge({ session }: { session: BadgeSession }) {
         : undefined;
 
   return (
-    <Badge
-      variant={VARIANT_BY_STATE[state]}
-      title={hint}
-      className={cn(SESSION_BADGE_SIZING, state === "ended" && "text-muted-foreground")}
-    >
-      {state === "active" ? <LiveDot /> : null}
-      {t(`sessions.states.${state}`)}
-    </Badge>
-  );
-}
-
-// Motion is reserved for the live state; reduced motion keeps the dot, drops the ping.
-export function LiveDot() {
-  return (
-    <span aria-hidden className="relative inline-flex size-1.5 shrink-0">
-      <span className="absolute inset-0 rounded-full bg-current opacity-60 motion-safe:animate-ping" />
-      <span className="relative size-1.5 rounded-full bg-current" />
+    <span title={hint} className="inline-flex">
+      <StatusLabel kind={LAMP_BY_STATE[state]} className={labelClass}>
+        {t(`sessions.states.${state}`)}
+      </StatusLabel>
     </span>
   );
 }

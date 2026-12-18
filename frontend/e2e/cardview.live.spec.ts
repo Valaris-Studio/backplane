@@ -16,11 +16,12 @@ test("card tabs keep edits and source history opens each authorized decision", a
   const cardUrl = `${board}/kanban?card=${data.card}`;
   await person.emulateMedia({ reducedMotion: "reduce", colorScheme: "light" });
   await person.goto(cardUrl);
-  const card = person.getByRole("dialog", { name: es.cards.editTitle, exact: true });
+  const savedTitle = "Preparar la guía de entrega";
+  const card = person.getByRole("dialog", { name: savedTitle, exact: true });
   const tabs = card.getByRole("tablist");
   await expect(tabs.getByRole("tab")).toHaveText(["Tarjeta", "Relacionado", "Ejecución"]);
   const title = card.getByRole("textbox", { name: es.cards.titleLabel, exact: true });
-  await expect(title).toHaveValue("Preparar la guía de entrega");
+  await expect(title).toHaveValue(savedTitle);
   const body = card.locator(".ProseMirror");
   await expect(body).toHaveText("Revisar los criterios de aceptación.");
   await expect(card.getByRole("button", { name: es.decision.request, exact: true })).toBeEnabled();
@@ -42,13 +43,33 @@ test("card tabs keep edits and source history opens each authorized decision", a
   const guard = person.getByRole("alertdialog");
   await guard.getByRole("button", { name: es.unsavedChanges.keepEditing }).click();
   await expect(title).toHaveValue(draft);
-  await title.fill("Preparar la guía de entrega");
+  await title.fill(savedTitle);
   await card.getByRole("heading", { name: es.cards.descriptionLabel, exact: true }).click();
-  await person.setViewportSize({ width: 390, height: 844 });
   await person.emulateMedia({ colorScheme: "dark" });
-  await expect(firstTab).toBeInViewport();
-  await expect(card.getByRole("button", { name: es.common.save, exact: true })).toBeInViewport();
-  await person.screenshot({ path: info.outputPath("card-mobile.png"), animations: "disabled" });
+  for (const width of [320, 390]) {
+    await person.setViewportSize({ width, height: 844 });
+    await expect(firstTab).toBeInViewport();
+    const save = card.getByRole("button", { name: es.common.save, exact: true });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    const saveLeft = await save.evaluate(el => el.getBoundingClientRect().left);
+    for (const name of [es.decision.request, es.decision.viewMany]) {
+      const action = card.getByRole("button", { name, exact: true });
+      await expect(action).toHaveCSS("height", "48px");
+      await expect(action).toBeInViewport({ ratio: 1 });
+      const rect = await action.evaluate(el => ({
+        overflowX: el.scrollWidth - el.clientWidth,
+        overflowY: el.scrollHeight - el.clientHeight,
+        right: el.getBoundingClientRect().right,
+      }));
+      expect(rect.overflowX).toBeLessThanOrEqual(1);
+      expect(rect.overflowY).toBeLessThanOrEqual(1);
+      expect(rect.right).toBeLessThanOrEqual(saveLeft);
+    }
+    await person.screenshot({
+      path: info.outputPath(width === 390 ? "card-mobile.png" : "card-mobile-320.png"),
+      animations: "disabled",
+    });
+  }
 
   const toolbar = card.getByRole("toolbar", { name: es.editor.toolbar });
   await expect(toolbar).toBeHidden();

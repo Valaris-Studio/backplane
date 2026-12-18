@@ -238,6 +238,127 @@ describe("useBoardFilters", () => {
     expect(result.current.view.visibleItems).toBe(firstVisible);
   });
 
+  describe("quick filters", () => {
+    const yesterday = (() => {
+      const date = new Date();
+      date.setDate(date.getDate() - 1);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    })();
+    const QUICK_COLUMNS: Column[] = [
+      makeColumn("todo", [
+        makeCard({ id: "blocked", column_id: "todo", dependency_status: "blocked" }),
+        makeCard({ id: "late", column_id: "todo", due_date: yesterday }),
+        makeCard({
+          id: "mine",
+          column_id: "todo",
+          participants: [{ ...makeParticipant("me", "Me"), role: "viewer" }],
+        }),
+      ]),
+      makeColumn("doing", [
+        makeCard({ id: "running", column_id: "doing", agent_presence: "active" }),
+        makeCard({ id: "approval", column_id: "doing", has_pending_approval: true }),
+      ], 1),
+      {
+        ...makeColumn("shipped", [makeCard({ id: "late-but-done", column_id: "shipped", due_date: yesterday })], 2),
+        column_type: "done",
+      },
+    ];
+
+    function renderQuick() {
+      return renderHook(() =>
+        useBoardFilters({ boardId: "quick", columns: QUICK_COLUMNS, currentUserId: "me" }),
+      );
+    }
+
+    function visibleIds(result: ReturnType<typeof renderQuick>["result"]) {
+      return result.current.filteredColumns.flatMap((c) => c.cards.map((card) => card.id)).sort();
+    }
+
+    it("counts every quick figure over the whole board, before any filter", () => {
+      const { result } = renderQuick();
+      act(() => result.current.view.controls.setFilterValue("types", ["bug"]));
+      expect(result.current.quickCounts).toEqual({
+        blocked: 1,
+        overdue: 1,
+        mine: 1,
+        pendingApproval: 1,
+        executing: 1,
+      });
+    });
+
+    it("blocked shows exactly the cards whose dependencies block them", () => {
+      const { result } = renderQuick();
+      act(() => result.current.view.controls.setFilterValue("blocked", true));
+      expect(visibleIds(result)).toEqual(["blocked"]);
+    });
+
+    it("overdue leaves out cards sitting in a done column", () => {
+      const { result } = renderQuick();
+      act(() => result.current.view.controls.setFilterValue("overdue", true));
+      expect(visibleIds(result)).toEqual(["late"]);
+    });
+
+    it("mine matches the signed-in person in any role", () => {
+      const { result } = renderQuick();
+      act(() => result.current.view.controls.setFilterValue("mine", true));
+      expect(visibleIds(result)).toEqual(["mine"]);
+    });
+
+    it("keeps the filters a clause replaced, one call away, until the person changes the result", () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = renderQuick();
+        act(() => {
+          result.current.view.controls.setFilterValue("types", ["bug"]);
+          result.current.view.controls.setSearch("checkout");
+        });
+        expect(result.current.previousFilters).toBeNull();
+
+        act(() => result.current.showOnly("blocked", true));
+        expect(result.current.previousFilters).not.toBeNull();
+
+        act(() => result.current.previousFilters!.restore());
+        expect(result.current.view.controls.filterValues.types).toEqual(["bug"]);
+        expect(result.current.view.controls.filterValues.blocked).toBe(false);
+        expect(result.current.view.controls.search).toBe("checkout");
+        expect(result.current.previousFilters).toBeNull();
+
+        act(() => result.current.showOnly("overdue", true));
+        act(() => result.current.view.controls.setFilterValue("mine", true));
+        // The person moved on from the clause's result: nothing to go back to.
+        expect(result.current.previousFilters).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("offers no way back when the clause replaced nothing", () => {
+      const { result } = renderQuick();
+      act(() => result.current.showOnly("blocked", true));
+      expect(result.current.previousFilters).toBeNull();
+    });
+
+    it("showOnly clears every other filter and the search, then applies one", () => {
+      vi.useFakeTimers();
+      try {
+        const { result } = renderQuick();
+        act(() => {
+          result.current.view.controls.setFilterValue("types", ["bug"]);
+          result.current.view.controls.setSearch("nothing matches this");
+        });
+        act(() => result.current.showOnly("agentPresence", ["active"]));
+        act(() => {
+          vi.advanceTimersByTime(300);
+        });
+        expect(result.current.view.controls.search).toBe("");
+        expect(result.current.view.controls.filterValues.types).toEqual([]);
+        expect(visibleIds(result)).toEqual(["running"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
   it("preserves columns with zero matches in the result so they don't visually disappear", () => {
     const { result } = renderHook(() =>
       useBoardFilters({ boardId: "b1", columns: COLUMNS }),

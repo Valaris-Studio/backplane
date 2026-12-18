@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen, userEvent, within } from "@/test/test-utils";
+import { renderWithProviders, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import type { Card } from "@/types/kanban";
 import type { Note } from "@/types/note";
 import type { Execution } from "@/features/agents/api/agents";
@@ -102,7 +102,8 @@ describe("CardDetailSheet — delete flow", () => {
     const view = renderSheet(first);
     await userEvent.click(await screen.findByRole("button", { name: "Card actions" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete card" }));
-    expect(await screen.findByRole("dialog", { name: /delete card/i })).toBeVisible();
+    // The confirmation fades in over its enter animation; assert the settled frame, not the first.
+    await waitFor(() => expect(screen.getByRole("dialog", { name: /delete card/i })).toBeVisible());
     const second = change === "switch" ? makeCard({ id: "other", title: "Another card" }) : first;
     const sheet = (card: Card, isFrozen: boolean) => <CardDetailSheet card={card} columns={[]}
       slug="acme" boardId="board-1" open isFrozen={isFrozen} onOpenChange={view.onOpenChange} />;

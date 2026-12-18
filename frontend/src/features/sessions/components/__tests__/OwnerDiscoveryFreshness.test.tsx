@@ -10,6 +10,7 @@ import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi, type TestContext } from "vitest";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { HOME_TREND_PATH, homeActivityTrend } from "./home-activity-trend";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { NavigationGuardProvider } from "@/providers/NavigationGuardProvider";
 import { ReturnNavigationProvider } from "@/providers/ReturnNavigationProvider";
@@ -81,6 +82,9 @@ function mount(context: TestContext, surface: Surface, initial: OwnerSessionOver
   const discoveryPath = surface === "Home" ? "/api/me/sessions/overview" : "/api/me/sessions";
   const record = (path: string, search = "", payload?: unknown) => requests.push({ path, search, phase, at: Date.now(), status: 200, payload });
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (url) => {
+      record(url.pathname, url.search);
+    }),
     http.get("/api/auth/modes", () => {
       record("/api/auth/modes");
       return HttpResponse.json({ oidc_enabled: false, password_enabled: false, dev_mode: true,
@@ -106,6 +110,10 @@ function mount(context: TestContext, surface: Surface, initial: OwnerSessionOver
       record(url.pathname, url.search, payload);
       return HttpResponse.json(payload);
     }),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
+    // A sessions page with nothing captured reads the person's devices to say what is left to do.
+    http.get("/api/me/companion/installations", () => HttpResponse.json([])),
     http.all("*", ({ request }) => {
       unexpected.push(`${request.method} ${new URL(request.url).pathname}`);
       return HttpResponse.json({ detail: "Unexpected discovery freshness fixture request" }, { status: 500 });
@@ -184,7 +192,9 @@ it.for(["Home", "Global"] as const)("%s refreshes the single inventory on its re
   expect.soft(fixture.reads("/api/workspaces")).toHaveLength(3);
   expect.soft(fixture.ui.queryByRole("link", { name: "Freshness capture 90" })).not.toBeInTheDocument();
   expect.soft(fixture.ui.queryByRole("link", { name: "Freshness work 90" })).not.toBeInTheDocument();
-  expect(fixture.requests.every((request) => ["/api/auth/modes", "/api/me", "/api/workspaces", fixture.discoveryPath].includes(request.path))).toBe(true);
+  const allowed = ["/api/auth/modes", "/api/me", "/api/workspaces", fixture.discoveryPath];
+  if (surface === "Home") allowed.push(HOME_TREND_PATH);
+  expect(fixture.requests.every((request) => allowed.includes(request.path))).toBe(true);
 });
 
 it("does not keep an unqualified Live claim after the complete active group omits a row while recent is truncated", async (context) => {

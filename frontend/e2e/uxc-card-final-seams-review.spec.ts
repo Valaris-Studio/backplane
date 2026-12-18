@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import en from "../src/i18n/locales/en.json" with { type: "json" };
 import { sha } from "./fixtures/session-window-fixture";
+import { cardSheetName } from "./fixtures/uxc-card-navigation-review";
 import {
   boardPath, canonicalDescription, cardA, cardB, cardHref, cardNames, installFinalSeamsFixture,
   originalCards, remoteDescription, reviewedText, submittedDescription, targetColumn, targetColumnName,
@@ -30,7 +31,10 @@ const manifestBytes = manifestPath ? readFileSync(manifestPath) : null;
 const manifest = manifestBytes ? JSON.parse(manifestBytes.toString()) as { head: string; files: Record<string, string>; source_files: Record<string, string> } : null;
 const states = new Map<Page, { fixture: FinalSeamsFixture; inputsBefore: ReturnType<typeof hashes>; productionBefore: ReturnType<typeof hashes>; observations: unknown[] }>();
 
-const editor = (page: Page) => page.getByRole("dialog", { name: en.cards.editTitle, exact: true, includeHidden: true });
+// A saved title renames the sheet, so every title this spec submits is one of its names.
+const submittedTitles = (["footer", "modal"] as const).flatMap((entry) => [1440, 390].flatMap((width) =>
+  [`Submitted title ${entry} ${width}`, `Submitted before undo ${entry} ${width}`]));
+const editor = (page: Page) => page.getByRole("dialog", { name: cardSheetName(...submittedTitles), includeHidden: true });
 const body = (page: Page) => editor(page).locator('[contenteditable="true"]');
 const title = (page: Page) => editor(page).getByRole("textbox", { name: en.cards.titleLabel, exact: true, includeHidden: true });
 const prompt = (page: Page) => page.getByRole("alertdialog", { name: en.unsavedChanges.title, exact: true });
@@ -127,8 +131,10 @@ for (const width of [1440, 390]) {
         const state = await setup(page, width);
         state.descriptionResponse = response;
         await body(page).fill(reviewedText);
-        await activate(editor(page).getByRole("button", { name: en.cards.sheet.properties }), width);
-        const columnControl = editor(page).getByRole("button", { name: en.cards.columnLabel, exact: true });
+        // The margin is always shown; "Edit properties" opens its fields.
+        await activate(editor(page).getByRole("button", { name: en.cards.sheet.editProperties }), width);
+        // Each property select is named by its label and then its current value ("Column In progress").
+        const columnControl = editor(page).getByRole("button", { name: new RegExp(`^${en.cards.columnLabel} `) });
         await columnControl.scrollIntoViewIfNeeded();
         await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         await activate(columnControl, width);

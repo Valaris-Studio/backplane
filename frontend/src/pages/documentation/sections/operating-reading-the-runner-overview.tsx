@@ -13,7 +13,7 @@ export function OperatingReadingTheRunnerOverview() {
       eyebrow="Operating the Platform"
     >
       <p>
-        The Runner Console at <code>/{`{slug}`}/runner</code> has four tabs:{" "}
+        The Runner console at <code>/{`{slug}`}/runner</code> has four tabs:{" "}
         <em>Overview</em>, <em>Pipeline</em>, <em>Runners</em>, and{" "}
         <em>Activity</em>. Overview is deliberately health-first. It summarizes
         active-runner metrics, configuration warnings, pending approvals, and
@@ -26,7 +26,7 @@ export function OperatingReadingTheRunnerOverview() {
         alt="Runner overview with five headline metrics, pending approvals, and analytics"
         caption="Overview is a health summary. Its metric cards link to the tabs that own the detail."
         description={[
-          "Runner Console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.",
+          "Runner console tabs: Overview, Pipeline, Runners, and Activity, with Overview active.",
           "An optional configuration-error alert links to Runners; a no-runners hint does the same.",
           "Five metric cards: Total runners, Success rate, Average duration, Total tokens, and Total cost.",
           "Pending approvals appears below the metrics, followed by the Analytics dashboard.",

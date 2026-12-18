@@ -6,9 +6,10 @@
 // glance) is meant to consume the SAME mapping so a tree node and a diagram
 // node never disagree about what colour a `discover` step is.
 //
-// Colour is expressed as semantic OkLch tokens (the GraphLegend pattern:
-// --color-info / --color-warning / destructive / success), never hex, so dark
-// mode works by construction rather than by a parallel palette.
+// These are categories, so they never borrow a state hue (live, waiting,
+// failure, nor the primary green): structural nodes are ink, step families
+// take the categorical `series-*` palette, which holds 3:1 on both canvases in
+// both themes. The className paints the small mark beside a node's label.
 
 import type { LifecycleKindName } from "../../api/pipelineConfig";
 
@@ -23,7 +24,7 @@ export const TREE_NODE_KINDS = [
 export type TreeNodeKind = (typeof TREE_NODE_KINDS)[number];
 
 export interface TreeAccent {
-  /** Tailwind utilities carrying the token-backed tint. */
+  /** Tailwind utilities carrying the token-backed category mark. */
   className: string;
   /** i18n key for the node kind's human label (legend, aria descriptions). */
   labelKey: string;
@@ -31,28 +32,33 @@ export interface TreeAccent {
 
 const NODE_ACCENTS: Record<TreeNodeKind, TreeAccent> = {
   config: {
-    className: "bg-primary/12 text-primary border-primary/25",
+    className: "bg-foreground",
     labelKey: "pipelineTree.nodeKind.config",
   },
   scheduling: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
+    className: "bg-ink-2",
     labelKey: "pipelineTree.nodeKind.scheduling",
   },
   role: {
-    className:
-      "bg-info/16 text-[color:var(--color-info-foreground)] border-info/30",
+    className: "bg-ink-2",
     labelKey: "pipelineTree.nodeKind.role",
   },
   step: {
-    className: "bg-secondary text-secondary-foreground border-border/70",
+    className: "bg-muted-foreground",
     labelKey: "pipelineTree.nodeKind.step",
   },
   propertyGroup: {
-    className: "bg-muted text-muted-foreground border-border/60",
+    className: "bg-muted-foreground",
     labelKey: "pipelineTree.nodeKind.propertyGroup",
   },
 };
+
+const ACQUIRE: TreeAccent = { className: "bg-series-1", labelKey: "pipelineTree.stepFamily.acquire" };
+const REASON: TreeAccent = { className: "bg-series-2", labelKey: "pipelineTree.stepFamily.reason" };
+const BOARD: TreeAccent = { className: "bg-series-3", labelKey: "pipelineTree.stepFamily.board" };
+const GIT: TreeAccent = { className: "bg-series-5", labelKey: "pipelineTree.stepFamily.git" };
+const CONTROL: TreeAccent = { className: "bg-series-4", labelKey: "pipelineTree.stepFamily.control" };
+const TERMINAL: TreeAccent = { className: "bg-series-6", labelKey: "pipelineTree.stepFamily.terminal" };
 
 // Step accenting groups the 20 lifecycle kinds by what they DO, so the tree
 // reads as families rather than 20 unrelated colours: acquisition (discover,
@@ -60,104 +66,27 @@ const NODE_ACCENTS: Record<TreeNodeKind, TreeAccent> = {
 // Anything unmapped falls back to the neutral `step` accent — a new backend
 // kind renders plainly instead of crashing, and the drift test names it.
 const STEP_ACCENTS: Record<LifecycleKindName, TreeAccent> = {
-  discover: {
-    className:
-      "bg-info/16 text-[color:var(--color-info-foreground)] border-info/30",
-    labelKey: "pipelineTree.stepFamily.acquire",
-  },
-  claim: {
-    className:
-      "bg-info/16 text-[color:var(--color-info-foreground)] border-info/30",
-    labelKey: "pipelineTree.stepFamily.acquire",
-  },
-  llm: {
-    className: "bg-primary/14 text-primary border-primary/28",
-    labelKey: "pipelineTree.stepFamily.reason",
-  },
-  sensor: {
-    className: "bg-primary/14 text-primary border-primary/28",
-    labelKey: "pipelineTree.stepFamily.reason",
-  },
-  mcp_call: {
-    className: "bg-primary/14 text-primary border-primary/28",
-    labelKey: "pipelineTree.stepFamily.reason",
-  },
-  move_card: {
-    className:
-      "bg-success/16 text-[color:var(--color-success-foreground)] border-success/30",
-    labelKey: "pipelineTree.stepFamily.board",
-  },
-  apply_label: {
-    className:
-      "bg-success/16 text-[color:var(--color-success-foreground)] border-success/30",
-    labelKey: "pipelineTree.stepFamily.board",
-  },
-  remove_label: {
-    className:
-      "bg-success/16 text-[color:var(--color-success-foreground)] border-success/30",
-    labelKey: "pipelineTree.stepFamily.board",
-  },
-  create_note: {
-    className:
-      "bg-success/16 text-[color:var(--color-success-foreground)] border-success/30",
-    labelKey: "pipelineTree.stepFamily.board",
-  },
-  create_fix_cards: {
-    className:
-      "bg-success/16 text-[color:var(--color-success-foreground)] border-success/30",
-    labelKey: "pipelineTree.stepFamily.board",
-  },
-  git_setup: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  skills_setup: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  create_pr: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  enable_auto_merge: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  merge_pr: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  post_pr_review: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  enqueue_for_merge: {
-    className:
-      "bg-warning/18 text-[color:var(--color-warning-foreground)] border-warning/30",
-    labelKey: "pipelineTree.stepFamily.git",
-  },
-  branch: {
-    className: "bg-accent text-accent-foreground border-border/70",
-    labelKey: "pipelineTree.stepFamily.control",
-  },
-  wake_role: {
-    className: "bg-accent text-accent-foreground border-border/70",
-    labelKey: "pipelineTree.stepFamily.control",
-  },
-  ship: {
-    className: "bg-accent text-accent-foreground border-border/70",
-    labelKey: "pipelineTree.stepFamily.control",
-  },
-  end: {
-    className: "bg-destructive/14 text-destructive border-destructive/28",
-    labelKey: "pipelineTree.stepFamily.terminal",
-  },
+  discover: ACQUIRE,
+  claim: ACQUIRE,
+  llm: REASON,
+  sensor: REASON,
+  mcp_call: REASON,
+  move_card: BOARD,
+  apply_label: BOARD,
+  remove_label: BOARD,
+  create_note: BOARD,
+  create_fix_cards: BOARD,
+  git_setup: GIT,
+  skills_setup: GIT,
+  create_pr: GIT,
+  enable_auto_merge: GIT,
+  merge_pr: GIT,
+  post_pr_review: GIT,
+  enqueue_for_merge: GIT,
+  branch: CONTROL,
+  wake_role: CONTROL,
+  ship: CONTROL,
+  end: TERMINAL,
 };
 
 export function treeNodeAccentFor(kind: TreeNodeKind): TreeAccent {

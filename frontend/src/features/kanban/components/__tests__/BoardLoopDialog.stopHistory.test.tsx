@@ -170,6 +170,19 @@ describe("BoardLoopDialog — loop stop history", () => {
     ).toBeInTheDocument();
   });
 
+  it("says when each flip happened in the product's one form, the exact time on hover", async () => {
+    renderDialog();
+    const timeline = await screen.findByTestId("loop-stop-history");
+    const time = await waitFor(() => {
+      const found = timeline.querySelector<HTMLTimeElement>('time[datetime="2026-08-13T16:00:00Z"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    expect(time).toHaveAttribute("title", expect.stringMatching(/2026/));
+    // A short date or a relative time, never a numeric date with slashes.
+    expect(time!.textContent).not.toMatch(/\//);
+  });
+
   it("orders the timeline newest first", async () => {
     renderDialog();
 

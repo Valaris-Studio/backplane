@@ -17,7 +17,8 @@ interface CollectionLayoutProps<T> {
 }
 
 const DEFAULT_GRID = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
-const DEFAULT_LIST = "flex flex-col divide-y divide-border/60 rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))] border border-border/70 bg-card/40 overflow-hidden";
+// Rows on fine rules, not a box: the list is the page's own structure.
+const DEFAULT_LIST = "flex flex-col divide-y divide-border border-y border-border";
 
 export function CollectionLayout<T>({
   items,

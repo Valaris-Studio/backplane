@@ -20,6 +20,7 @@ import { ownerSessionKeys } from "@/lib/query-keys";
 import type { OwnerSession } from "@/types/owner-session";
 import en from "@/i18n/locales/en.json";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { openHomeLinkedItems } from "../../__tests__/fixtures";
 
@@ -100,6 +101,9 @@ function mount(context: TestContext, surface: Surface) {
       : { items: rows, next_cursor: null }) : HttpResponse.json({ detail: status === 403 ? "Discovery denied" : "Discovery temporarily unavailable" }, { status });
   }
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (_url, request) => {
+      record(request).status = 200;
+    }),
     http.get("/api/auth/modes", ({ request }) => json(request, { oidc_enabled: false, password_enabled: false, dev_mode: true,
       login_path: "/api/auth/oidc/login", logout_path: "/api/auth/oidc/logout", companion_enabled: true, rich_capture_enabled: true })),
     http.get("/api/me", ({ request }) => json(request, owner)),
@@ -122,6 +126,13 @@ function mount(context: TestContext, surface: Surface) {
     http.get(`/api/workspaces/${workspace.slug}/metrics/agents`, ({ request }) => json(request, { agents: [] })),
     http.get(`/api/workspaces/${workspace.slug}/executions`, ({ request }) => json(request, [])),
     http.get("/api/me/api-keys", ({ request }) => json(request, [])),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
+    // The workspace panel's status sentence counts git errors and pending approvals.
+    http.get("/api/workspaces/:slug/git-connections", () => HttpResponse.json([])),
+    http.get("/api/workspaces/:slug/approvals", () => HttpResponse.json([])),
+    // A sessions page with nothing captured reads the person's devices to say what is left to do.
+    http.get("/api/me/companion/installations", ({ request }) => json(request, [])),
     http.all("*", ({ request }) => {
       const entry = record(request); entry.status = 404;
       ledger.unexpected.push(`${entry.method} ${entry.path}`);

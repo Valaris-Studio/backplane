@@ -98,7 +98,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
 
@@ -112,7 +112,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
 
@@ -126,7 +126,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
 
@@ -140,7 +140,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
     await user.keyboard("{Escape}");
@@ -155,7 +155,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
     await user.keyboard("{Escape}");
@@ -178,7 +178,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
     const onOpenChange = vi.fn();
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
     );
     await makeDirty(user);
     await user.keyboard("{Escape}");
@@ -193,7 +193,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
   it("withholds Save in the prompt when the draft cannot be saved (blank title)", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     renderWithProviders(
-      <NoteEditor note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
+      <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={() => {}} />,
     );
     await user.clear(screen.getByDisplayValue("My workspace note"));
 
@@ -212,7 +212,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const onOpenChange = vi.fn();
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       const { rerender } = renderWithProviders(
-        <NoteEditor note={note} slug="acme" open onOpenChange={onOpenChange} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={onOpenChange} />,
       );
       await makeDirty(user);
       await user.type(screen.getByTestId("rte"), "-edited");
@@ -227,10 +227,10 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const { rerender } = await editThenDiscard(note);
 
       rerender(
-        <NoteEditor note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
       );
       rerender(
-        <NoteEditor note={note} slug="acme" open onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={vi.fn()} />,
       );
 
       await waitFor(() =>
@@ -245,9 +245,9 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const reopened = vi.fn();
 
       rerender(
-        <NoteEditor note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
       );
-      rerender(<NoteEditor note={note} slug="acme" open onOpenChange={reopened} />);
+      rerender(<NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={reopened} />);
       await waitFor(() =>
         expect(screen.getByDisplayValue(note.title)).toBeInTheDocument(),
       );
@@ -267,16 +267,16 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       const note = makeNote();
       const { rerender } = renderWithProviders(
-        <NoteEditor note={note} slug="acme" open onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={vi.fn()} />,
       );
       await makeDirty(user);
       expect(screen.getByDisplayValue("My workspace note!")).toBeInTheDocument();
 
       // Close WITHOUT discarding — the draft is deliberately left dirty.
       rerender(
-        <NoteEditor note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
       );
-      rerender(<NoteEditor note={note} slug="acme" open onOpenChange={vi.fn()} />);
+      rerender(<NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={vi.fn()} />);
 
       await waitFor(() =>
         expect(screen.getByDisplayValue(note.title)).toBeInTheDocument(),
@@ -293,12 +293,12 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       const note = makeNote();
       const { rerender } = renderWithProviders(
-        <NoteEditor note={note} slug="acme" open onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open onOpenChange={vi.fn()} />,
       );
       await makeDirty(user);
 
       rerender(
-        <NoteEditor note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={note} slug="acme" open={false} onOpenChange={vi.fn()} />,
       );
 
       expect(screen.getByDisplayValue("My workspace note!")).toBeInTheDocument();
@@ -308,7 +308,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       stubReducedMotion(true);
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       renderWithProviders(
-        <NoteEditor note={makeNote()} slug="acme" open onOpenChange={vi.fn()} />,
+        <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={vi.fn()} />,
       );
       await makeDirty(user);
       await user.keyboard("{Escape}");
@@ -325,7 +325,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const onOpenChange = vi.fn();
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       renderWithProviders(
-        <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+        <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
       );
 
       await user.keyboard("{Escape}");
@@ -338,7 +338,7 @@ describe("NoteEditor — unsaved-changes close guard", () => {
       const onOpenChange = vi.fn();
       const user = userEvent.setup({ pointerEventsCheck: 0 });
       renderWithProviders(
-        <NoteEditor note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
+        <NoteEditor initialMode="edit" note={makeNote()} slug="acme" open onOpenChange={onOpenChange} />,
       );
 
       await user.click(closeButton());

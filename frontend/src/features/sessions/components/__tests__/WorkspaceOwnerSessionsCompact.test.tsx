@@ -47,7 +47,9 @@ it("reuses the home compact presentation and disclosure while fetching only this
   expect(requests).toHaveLength(1);
   expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ workspace_id: "alpha-id", root_only: "true", sort: "recent", limit: "40" });
   expect(screen.getByRole("link", { name: "View all sessions" })).toHaveAttribute("href", "/-/sessions?workspace_id=alpha-id");
-  expect(screen.getByRole("heading", { name: "Your sessions" })).toHaveClass("text-sm");
+  // A standalone link is 44px to a finger (ruling 29.6); jsdom has no pointer media, so the classes are the contract.
+  expect(screen.getByRole("link", { name: "View all sessions" }).className).toContain("pointer-coarse:min-h-[44px]");
+  expect(screen.getByRole("heading", { level: 2, name: "Your sessions" })).toBeInTheDocument();
   const row = within(link.closest("li")!);
   expect(row.queryByRole("link", { name: "Linked note" })).not.toBeInTheDocument();
   const toggle = row.getByRole("button", { name: /linked item/ });

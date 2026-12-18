@@ -20,6 +20,7 @@ import { ownerSessionKeys, workspaceKeys } from "@/lib/query-keys";
 import type { OwnerSession } from "@/types/owner-session";
 import en from "@/i18n/locales/en.json";
 import { http, HttpResponse, server } from "@/test/msw-server";
+import { homeActivityTrend } from "./home-activity-trend";
 import { act, stubReducedMotion, userEvent, waitFor, within } from "@/test/test-utils";
 import { openHomeLinkedItems } from "../../__tests__/fixtures";
 
@@ -125,6 +126,9 @@ function mount(context: TestContext, surface: Surface, initial?: string) {
       : { items: rows, next_cursor: null }) : HttpResponse.json({ detail: "No current session authorization" }, { status });
   }
   server.use(
+    homeActivityTrend(() => router.state.location.pathname, (_url, request) => {
+      receipt(request).status = 200;
+    }),
     http.get("/api/auth/modes", ({ request }) => json(request, {
       oidc_enabled: false, password_enabled: false, dev_mode: true,
       login_path: "/api/auth/oidc/login", logout_path: "/api/auth/oidc/logout",
@@ -153,6 +157,11 @@ function mount(context: TestContext, surface: Surface, initial?: string) {
     http.get(`/api/workspaces/${workspace.slug}/metrics/agents`, ({ request }) => json(request, { agents: [] })),
     http.get(`/api/workspaces/${workspace.slug}/executions`, ({ request }) => json(request, [])),
     http.get("/api/me/api-keys", ({ request }) => json(request, [])),
+    // Home's "To answer" list reads the person's own resolution center.
+    http.get("/api/me/resolution-center", () => HttpResponse.json({ checked_at: "2026-10-19T00:00:00Z", questions: { status: "complete", items: [], total: 0 }, approvals: { status: "complete", items: [] } })),
+    // The workspace panel's status sentence counts git errors and pending approvals.
+    http.get("/api/workspaces/:slug/git-connections", () => HttpResponse.json([])),
+    http.get("/api/workspaces/:slug/approvals", () => HttpResponse.json([])),
     http.all("*", ({ request }) => {
       const entry = receipt(request); entry.status = 404;
       ledger.unexpected.push(`${entry.method} ${entry.path}`);
@@ -301,7 +310,7 @@ it.for(["Home", "Global", "Dashboard"] as const)("%s explicit retry shows author
 it("removes a revoked cross-workspace preview when returning to a retained Dashboard row", async (context) => {
   const fixture = mount(context, "Home"), user = userEvent.setup();
   await authorizedControl(fixture);
-  await user.click(fixture.ui.getByRole("button", { name: /Review Acme/ }));
+  await user.click(within(fixture.ui.getByRole("rowheader", { name: /Review Acme/ })).getByRole("link"));
   await waitFor(() => expect(fixture.router.state.location.pathname).toBe(`/${workspace.slug}`));
   await authorizedControl(fixture);
   expect(fixture.ledger.requests.some((entry) => entry.path.startsWith("/api/me/sessions?")

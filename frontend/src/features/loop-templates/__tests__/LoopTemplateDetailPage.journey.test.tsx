@@ -201,7 +201,7 @@ describe("loop-template detail page — journey 1: a tab switch loses no edits",
     // measuring something other than what this test claims to measure.
     expect(patches()).toHaveLength(0);
 
-    await user.click(screen.getByTestId("loop-template-tab-rails"));
+    await user.click(screen.getByRole("link", { name: "Rails" }));
 
     // The URL-driven remount really happened — the slots panel is gone.
     await waitFor(() =>
@@ -220,7 +220,7 @@ describe("loop-template detail page — journey 1: a tab switch loses no edits",
     // …and it round-trips. `gcTime: 0` drops the unmounted tab's query, so
     // coming back to Slots is a genuine refetch against the mutated fixture —
     // proof the save was PERSISTED, not merely fired.
-    await user.click(screen.getByTestId("loop-template-tab-slots"));
+    await user.click(screen.getByRole("link", { name: "Slots" }));
     const reopened = await openSlotEditor(user);
     await waitFor(() =>
       expect((reopened as HTMLInputElement).value).toBe("Sweep target"),
@@ -233,14 +233,14 @@ describe("loop-template detail page — journey 1: a tab switch loses no edits",
 
     const label = await openSlotEditor(user);
     await user.type(label, "First");
-    await user.click(screen.getByTestId("loop-template-tab-rails"));
+    await user.click(screen.getByRole("link", { name: "Rails" }));
     await waitFor(() => expect(patches().length).toBeGreaterThan(0));
 
     // Back to Slots, edit again. Four independent stores each held their own
     // `expected_updated_at`, so the second tab's first save replayed the token
     // it hydrated with and the server answered 409 on a template only one
     // person was editing. One store means the token advances monotonically.
-    await user.click(screen.getByTestId("loop-template-tab-slots"));
+    await user.click(screen.getByRole("link", { name: "Slots" }));
     const reopened = await openSlotEditor(user);
     await user.clear(reopened);
     await user.type(reopened, "Second");

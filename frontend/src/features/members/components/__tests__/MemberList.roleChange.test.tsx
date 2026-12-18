@@ -99,7 +99,7 @@ function setupHandlers(actingAs: WorkspaceMember) {
 
 async function memberRow(name: string) {
   const label = await screen.findByText(name);
-  const row = label.closest("[data-stagger-item]") as HTMLElement | null;
+  const row = label.closest("[data-member-row]") as HTMLElement | null;
   expect(row).not.toBeNull();
   return within(row as HTMLElement);
 }

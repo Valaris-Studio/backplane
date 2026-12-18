@@ -4,9 +4,10 @@
 import { useCallback, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { GitBranch, Diamond, Square, OctagonX, CircleDot, SlidersHorizontal, FileText, ListTree } from "lucide-react";
+import { GitBranch, Diamond, OctagonMinus, SlidersHorizontal, FileText, ListTree } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { Lamp } from "@/components/signal";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LifecyclePipelineBuilderPage } from "@/features/agents/components/pipeline-builder/LifecyclePipelineBuilderPage";
 import { PipelineCanvas } from "@/features/agents/components/pipeline-canvas/PipelineCanvas";
@@ -70,10 +71,10 @@ export function RunnerPipelineTab({ slug: slugProp }: { slug?: string } = {}) {
   };
 
   return (
-    <div className="flex h-full flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
+    <div className="flex h-full flex-col gap-[14px]">
+      <div className="flex flex-wrap items-center justify-between gap-x-[16px] gap-y-[8px]">
         <SegmentedToggle view={view} onChange={setView} />
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[8px]">
           {view === "graph" ? (
             <GraphLegend />
           ) : (
@@ -83,9 +84,9 @@ export function RunnerPipelineTab({ slug: slugProp }: { slug?: string } = {}) {
               discoverable way in (LLM steps also deep-link per stage). */}
           <Link
             to={`/${slug}/runner/prompts`}
-            className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5")}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            <FileText className="h-3.5 w-3.5" />
+            <FileText aria-hidden />
             {t("pipelineGraph.managePrompts")}
           </Link>
         </div>
@@ -94,7 +95,7 @@ export function RunnerPipelineTab({ slug: slugProp }: { slug?: string } = {}) {
         advancedView === "form" ? (
           <LifecyclePipelineBuilderPage draft={draft} />
         ) : draft.loading ? (
-          <Skeleton className="h-[28rem] flex-1 rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))]" />
+          <Skeleton className="h-[28rem] flex-1 rounded-[var(--radius-cap)]" />
         ) : (
           <PipelineTreeView
             draft={draft}
@@ -108,7 +109,7 @@ export function RunnerPipelineTab({ slug: slugProp }: { slug?: string } = {}) {
           />
         )
       ) : draft.loading ? (
-        <Skeleton className="h-[28rem] flex-1 rounded-[min(var(--radius-cap),calc(var(--radius-xl)-0.1rem))]" />
+        <Skeleton className="h-[28rem] flex-1 rounded-[var(--radius-cap)]" />
       ) : (
         <div className="flex min-h-[28rem] flex-1 flex-col">
           <PipelineCanvas slug={slug} draft={draft} onLaunchRunner={handleLaunch} />
@@ -128,28 +129,32 @@ export function RunnerPipelineTab({ slug: slugProp }: { slug?: string } = {}) {
   );
 }
 
+// Selection reads by weight plus a 3:1 boundary, never by a change of hue alone.
+const SEGMENT =
+  "inline-flex h-[30px] items-center gap-[6px] rounded-[var(--radius-cap)] px-[10px] text-[13px] transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px] [&_svg]:size-[14px]";
+const SEGMENT_ON = "bg-surface-1 font-bold text-foreground ring-1 ring-inset ring-control";
+const SEGMENT_OFF = "font-medium text-ink-2 hover:bg-surface-1 hover:text-foreground";
+
 function SegmentedToggle({ view, onChange }: { view: View; onChange: (v: View) => void }) {
   const { t } = useTranslation();
-  const base =
-    "flex items-center gap-1.5 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] px-3 py-1.5 text-sm font-medium transition-colors";
   return (
-    <div className="inline-flex rounded-[var(--radius-md)] border border-border/70 bg-card p-0.5">
+    <div role="group" aria-label={t("pipelineGraph.viewLabel")} className="inline-flex gap-[2px]">
       <button
         type="button"
         onClick={() => onChange("graph")}
-        className={cn(base, view === "graph" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+        className={cn(SEGMENT, view === "graph" ? SEGMENT_ON : SEGMENT_OFF)}
         aria-pressed={view === "graph"}
       >
-        <GitBranch className="h-3.5 w-3.5" />
+        <GitBranch aria-hidden />
         {t("pipelineGraph.viewGraph")}
       </button>
       <button
         type="button"
         onClick={() => onChange("advanced")}
-        className={cn(base, view === "advanced" ? "bg-accent text-foreground" : "text-muted-foreground hover:text-foreground")}
+        className={cn(SEGMENT, view === "advanced" ? SEGMENT_ON : SEGMENT_OFF)}
         aria-pressed={view === "advanced"}
       >
-        <SlidersHorizontal className="h-3.5 w-3.5" />
+        <SlidersHorizontal aria-hidden />
         {t("pipelineGraph.viewAdvanced")}
       </button>
     </div>
@@ -168,17 +173,22 @@ function AdvancedViewFallback({
   onChange: (v: AdvancedView) => void;
 }) {
   const { t } = useTranslation();
-  const base = "flex items-center gap-1 text-[0.7rem] transition-colors";
+  // Quieter than the Graph/Advanced choice on purpose: the chosen option is
+  // marked by weight and a control-ink underline instead of a filled segment.
+  const base =
+    "inline-flex min-h-[30px] items-center gap-[6px] rounded-[var(--radius-cap)] px-[4px] text-small underline-offset-[6px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px] [&_svg]:size-[14px]";
+  const on = "font-bold text-foreground underline decoration-control decoration-2";
+  const off = "font-medium text-ink-2 hover:text-foreground";
   return (
-    <div className="flex items-center gap-3 text-muted-foreground">
+    <div role="group" aria-label={t("pipelineGraph.advancedViewLabel")} className="flex items-center gap-[12px]">
       <button
         type="button"
         data-testid="advanced-view-tree"
         onClick={() => onChange("tree")}
         aria-pressed={view === "tree"}
-        className={cn(base, view === "tree" ? "font-medium text-foreground" : "hover:text-foreground")}
+        className={cn(base, view === "tree" ? on : off)}
       >
-        <ListTree className="h-3 w-3" aria-hidden />
+        <ListTree aria-hidden />
         {t("pipelineGraph.viewTree")}
       </button>
       <button
@@ -186,35 +196,41 @@ function AdvancedViewFallback({
         data-testid="advanced-view-legacy-form"
         onClick={() => onChange("form")}
         aria-pressed={view === "form"}
-        className={cn(base, view === "form" ? "font-medium text-foreground" : "hover:text-foreground")}
+        className={cn(base, view === "form" ? on : off)}
       >
-        <SlidersHorizontal className="h-3 w-3" aria-hidden />
+        <SlidersHorizontal aria-hidden />
         {t("pipelineGraph.viewLegacyForm")}
       </button>
     </div>
   );
 }
 
+// The same marks the step nodes draw: categories (decision, terminal) in ink,
+// states (a dead end stops a card; a missing fallback waits on a person) as lamps.
 function GraphLegend() {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.65rem] text-muted-foreground">
-      <span className="flex items-center gap-1">
-        <Diamond className="h-3 w-3 text-[color:var(--color-info)]" />
+    <ul
+      role="list"
+      aria-label={t("pipelineGraph.legendTitle")}
+      className="flex flex-wrap items-center gap-x-[16px] gap-y-[4px] text-fine text-ink-2"
+    >
+      <li className="inline-flex items-center gap-[6px]">
+        <Diamond className="size-[12px]" aria-hidden />
         {t("pipelineGraph.legendDecision")}
-      </span>
-      <span className="flex items-center gap-1">
-        <Square className="h-3 w-3 fill-current" />
+      </li>
+      <li className="inline-flex items-center gap-[6px]">
+        <OctagonMinus className="size-[12px]" aria-hidden />
         {t("pipelineGraph.legendTerminal")}
-      </span>
-      <span className="flex items-center gap-1">
-        <OctagonX className="h-3 w-3 text-destructive" />
+      </li>
+      <li className="inline-flex items-center gap-[6px]">
+        <Lamp kind="failure" />
         {t("pipelineGraph.legendStrand")}
-      </span>
-      <span className="flex items-center gap-1">
-        <CircleDot className="h-3 w-3 text-[color:var(--color-warning)]" />
+      </li>
+      <li className="inline-flex items-center gap-[6px]">
+        <Lamp kind="waiting" />
         {t("pipelineGraph.legendFailureGap")}
-      </span>
-    </div>
+      </li>
+    </ul>
   );
 }

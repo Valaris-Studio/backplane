@@ -3,10 +3,11 @@
 
 import { CompletionContextWarning } from "@/features/kanban/components/CompletionContextWarning";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Check, ChevronDown, HelpCircle, Save } from "lucide-react";
+import { EmptyState } from "@/components/layout/EmptyState";
 import { InfoTooltip } from "@/components/shared/InfoTooltip";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import { useDefinition, useUpsertDefinition } from "../api/use-definitions";
@@ -17,10 +18,11 @@ import { useChannels } from "@/features/channels/api/use-channels";
 import { ExportButton } from "@/components/export/export-button";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { ReadingPage } from "@/components/signal";
+import { cn } from "@/lib/utils";
 import { pulse } from "@/lib/animations";
-import { formatDateTime } from "@/lib/format";
+import { formatExactDateTime, formatShortDate, formatWhen } from "@/lib/format";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { ScopeSection } from "./sections/ScopeSection";
 import { ObjectivesSection } from "./sections/ObjectivesSection";
@@ -87,6 +89,30 @@ type SectionKey =
   | "customFields"
   | "overflow";
 
+// "Updated 3 min ago by Ana" / "Updated on Oct 16 by Ana": a relative answer takes no
+// preposition and a date does, so the sentence follows the kind of answer formatWhen gives.
+function UpdatedStamp({ at, user }: { at: string; user: string }) {
+  const when = formatWhen(at);
+  const exact = formatExactDateTime(at);
+  const key = when === formatShortDate(at) ? "definitions.updatedByOn" : "definitions.updatedByAgo";
+  return (
+    <p className="text-small text-ink-2">
+      <Trans
+        i18nKey={key}
+        values={{ user }}
+        components={{
+          when: (
+            <time dateTime={at} title={exact}>
+              <span>{when}</span>
+              <span className="sr-only">{exact}</span>
+            </time>
+          ),
+        }}
+      />
+    </p>
+  );
+}
+
 export function DefinitionEditor() {
   const { t } = useTranslation();
   const { slug = "", boardId: routeBoardId = "" } = useParams();
@@ -98,7 +124,13 @@ export function DefinitionEditor() {
   // has loaded (matches useDefinition's own `configured` gate below, so no
   // request fires on that raw param anyway).
   const boardId = board?.id ?? routeBoardId;
-  const { data: definition, isLoading } = useDefinition(slug, boardId, {
+  const {
+    data: definition,
+    isLoading,
+    isError: definitionFailed,
+    isFetching: definitionFetching,
+    refetch: refetchDefinition,
+  } = useDefinition(slug, boardId, {
     // Board still loading maps to false (skip) so the pre-resolution tick
     // never fires the fetch; null/absent flag on a loaded board (old
     // backend) must keep fetching.
@@ -188,10 +220,29 @@ export function DefinitionEditor() {
 
   if (isLoading) {
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-        <Skeleton className="h-[32rem] rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-      </div>
+      <SkeletonRegion label={t("definitions.loading")} className="space-y-[var(--page-section-gap)]">
+        <Skeleton className="h-12" />
+        <div className="mx-auto grid w-full max-w-[700px] gap-4 rounded-xl bg-paper px-5 py-10 sm:px-10">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-4 w-[92%]" />
+          <Skeleton className="h-4 w-[84%]" />
+          <Skeleton className="mt-6 h-6 w-48" />
+          <Skeleton className="h-10" />
+        </div>
+      </SkeletonRegion>
+    );
+  }
+
+  // A failed read must not open an empty form whose Save would overwrite the real definition.
+  if (definitionFailed && !definition) {
+    return (
+      <EmptyState
+        variant="error"
+        title={t("definitions.loadFailedTitle")}
+        description={t("definitions.loadFailed")}
+        onRetry={() => void refetchDefinition()}
+        retrying={definitionFetching}
+      />
     );
   }
 
@@ -316,7 +367,7 @@ export function DefinitionEditor() {
           <div className="flex items-center gap-2">
             <RichTooltip i18nKey="workspace.definitions.fields" side="bottom">
               <HelpCircle
-                aria-label={t("definitions.title")}
+                aria-label={t("definitions.fieldsHelp")}
                 className="h-4 w-4 text-muted-foreground"
               />
             </RichTooltip>
@@ -332,58 +383,72 @@ export function DefinitionEditor() {
         }
       />
 
-      <div className="space-y-4">
+      <ReadingPage
+        marginLabel={t("definitions.marginLabel")}
+        margin={
+          <div className="grid content-start justify-items-start gap-3">
+            {definition ? (
+              <UpdatedStamp at={definition.updated_at} user={resolveUpdaterLabel(definition.updated_by, members)} />
+            ) : null}
+            <FrozenActionTooltip frozen={isFrozen}>
+              <SaveButton {...saveButtonProps} />
+            </FrozenActionTooltip>
+          </div>
+        }
+      >
         {sections.map(({ key, node }) => (
-          <Card key={key} className="border-border/75">
-            <CardHeader
-              className="cursor-pointer border-b border-border/70"
-              onClick={() => toggleSection(key)}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <CardTitle className="text-base">
-                    {t(`definitions.sections.${key}`)}
-                  </CardTitle>
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center"
-                  >
-                    <InfoTooltip
-                      text={t(`definitions.hints.${key}`)}
-                      side="right"
-                    />
-                  </div>
-                </div>
-                <ChevronDown
-                  className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
-                    collapsed[key] ? "-rotate-90" : ""
-                  }`}
-                />
-              </div>
-            </CardHeader>
-            {!collapsed[key] && (
-              <CardContent className="pt-[var(--card-padding)]">
-                {node}
-              </CardContent>
-            )}
-          </Card>
+          <DefinitionSection
+            key={key}
+            title={t(`definitions.sections.${key}`)}
+            hint={t(`definitions.hints.${key}`)}
+            collapsed={!!collapsed[key]}
+            onToggle={() => toggleSection(key)}
+          >
+            {node}
+          </DefinitionSection>
         ))}
-      </div>
-
-      <div className="flex items-center justify-between rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))] border border-border/70 bg-[color:var(--color-surface-1)] px-[var(--card-padding)] py-3">
-        <div className="text-sm text-muted-foreground">
-          {definition
-            ? t("definitions.lastUpdated", {
-                user: resolveUpdaterLabel(definition.updated_by, members),
-                date: formatDateTime(definition.updated_at),
-              })
-            : null}
-        </div>
-        <FrozenActionTooltip frozen={isFrozen}>
-          <SaveButton {...saveButtonProps} />
-        </FrozenActionTooltip>
-      </div>
+      </ReadingPage>
     </div>
+  );
+}
+
+interface DefinitionSectionProps {
+  title: string;
+  hint: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
+function DefinitionSection({ title, hint, collapsed, onToggle, children }: DefinitionSectionProps) {
+  const headingId = useId();
+  const contentId = useId();
+  return (
+    <section aria-labelledby={headingId} className="border-t border-border pt-4 pb-6 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="flex items-center gap-2">
+        <h2 id={headingId} className="min-w-0">
+          <button
+            type="button"
+            aria-expanded={!collapsed}
+            aria-controls={collapsed ? undefined : contentId}
+            onClick={onToggle}
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-sm text-left font-display text-section font-semibold tracking-[-0.005em] text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {title}
+            <ChevronDown
+              aria-hidden="true"
+              className={cn("size-4 shrink-0 text-ink-2 transition-transform duration-150 ease-out", collapsed && "-rotate-90")}
+            />
+          </button>
+        </h2>
+        <InfoTooltip text={hint} side="right" />
+      </div>
+      {!collapsed && (
+        <div id={contentId} className="mt-2">
+          {children}
+        </div>
+      )}
+    </section>
   );
 }
 

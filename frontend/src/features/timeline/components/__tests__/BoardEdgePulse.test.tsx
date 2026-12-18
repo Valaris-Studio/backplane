@@ -110,9 +110,16 @@ describe("BoardEdgePulse — reduced motion", () => {
     expect(pulse).toHaveAttribute("data-static", "true");
   });
 
-  it("renders an animated sweep when motion is allowed", () => {
+  it("lights the line once when motion is allowed", () => {
     setup(event({ entity_type: "note", action: "created", entity_id: "note1" }), false);
     const pulse = screen.getByTestId(PULSE);
     expect(pulse).toHaveAttribute("data-static", "false");
+  });
+
+  it("marks the off-board event with a solid line, never a gradient", () => {
+    setup(event({ entity_type: "note", action: "created", entity_id: "note1" }), false);
+    const pulse = screen.getByTestId(PULSE);
+
+    expect(pulse.outerHTML).not.toMatch(/gradient/);
   });
 });

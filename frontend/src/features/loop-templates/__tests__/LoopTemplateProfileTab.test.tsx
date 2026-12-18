@@ -299,9 +299,12 @@ describe("LoopTemplateProfileTab", () => {
 
     expect(rail).toHaveTextContent("max_iterations");
     expect(rail).toHaveTextContent("40");
-    // The tooltip PANEL content lands in p3-09; this card ships the trigger.
-    const trigger = rail.querySelector('[aria-haspopup="dialog"]');
-    expect(trigger).not.toBeNull();
+    // The rail's name opens its help panel, so it is a closed button named by the name (ruling 29.2, corrected).
+    const trigger = rail.querySelector('[tabindex="0"]');
+    expect(trigger).toHaveTextContent("max_iterations");
+    expect(trigger).toHaveAttribute("role", "button");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
 
     expect(
       screen.getByTestId("loop-template-rail-budget_usd"),
@@ -479,33 +482,82 @@ describe("LoopTemplateProfileTab — profile header (F9)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("falls back to a placeholder glyph when profile.emoji is absent", async () => {
+  it("shows a drawn placeholder, never an invented emoji, when profile.emoji is absent", async () => {
     serveProfile({}, { profile: { tagline: "No face yet", tags: [] } });
     renderTab();
 
     const avatar = await screen.findByTestId("loop-template-profile-emoji");
-    // Not empty: an avatar with no content collapses to a bare circle.
-    expect(avatar.textContent?.trim()).not.toBe("");
+    // Not empty (an empty square reads as a bug), but the face a person did not
+    // choose is a drawn icon, not a glyph the frontend picked for them.
+    expect(avatar.querySelector("svg")).not.toBeNull();
+    expect(avatar.textContent?.trim()).toBe("");
+    expect(avatar).toHaveAccessibleName("No emoji chosen");
   });
 
-  it("lays the sections out in a responsive TWO-column grid, not a single stack", async () => {
+  it("reads the written profile on the paper and keeps the facts in the margin", async () => {
     renderTab();
 
-    const grid = await screen.findByTestId("loop-template-profile-sections");
-    // jsdom does not run layout or media queries, so the responsive breakpoint
-    // is unobservable at runtime; assert the style PROPERTY the fix applies —
-    // the utility classes a browser resolves into the two columns.
-    expect(grid.className).toContain("grid");
-    expect(grid.className).toContain("grid-cols-1");
-    expect(grid.className).toContain("md:grid-cols-2");
-    expect(grid.className).not.toContain("space-y-3");
+    const page = await screen.findByRole("article");
+    const prose = within(page).getByTestId(
+      "loop-template-profile-section-when_to_use",
+    );
+    // The prose voice is the one switch for text people wrote.
+    expect(prose.querySelector(".signal-prose")).not.toBeNull();
+    expect(page.className).toContain("bg-paper");
 
-    // The header and the track record are full-bleed rows, not grid cells.
-    const record = screen.getByTestId("loop-template-track-record");
-    expect(record.className).toContain("md:col-span-2");
-    // Every prose section IS inside the grid.
+    const margin = screen.getByRole("complementary", {
+      name: "About this template",
+    });
+    for (const fact of [
+      "loop-template-track-record",
+      "loop-template-rail-max_iterations",
+      "loop-template-tool-group-read",
+      "loop-template-setup-contract",
+      "loop-template-slot-count",
+    ]) {
+      expect(within(margin).getByTestId(fact)).toBeInTheDocument();
+    }
+    expect(page).not.toContainElement(
+      screen.getByTestId("loop-template-track-record"),
+    );
+  });
+
+  it("sets inline code a person wrote between backticks in the mono stack", async () => {
+    serveProfile({
+      profile: {
+        ...FULL_PROFILE.profile,
+        how_i_end: "I report `objective_complete` when nothing is left.",
+      },
+    });
+    renderTab();
+
+    const section = await screen.findByTestId("loop-template-profile-section-how_i_end");
+    const code = within(section).getByText("objective_complete");
+    expect(code.tagName).toBe("CODE");
+    expect(section).not.toHaveTextContent("`");
+  });
+
+  it("reads an object requirement as its value, never as [object Object]", async () => {
+    serveProfile({
+      setup_contract: { completion_policy_kernel: { mode: "strict" }, git_repo_bound: true },
+    });
+    renderTab();
+
+    const contract = await screen.findByTestId("loop-template-setup-contract");
+    expect(contract).not.toHaveTextContent("[object Object]");
+    expect(contract).toHaveTextContent('{"mode":"strict"}');
+  });
+
+  it("says so when nobody has written the profile, instead of an empty page", async () => {
+    serveProfile({ profile: { emoji: "📚", tagline: "Audit", tags: [] } });
+    renderTab();
+
     expect(
-      within(grid).getByTestId("loop-template-profile-section-when_to_use"),
+      await screen.findByTestId("loop-template-profile-unwritten"),
+    ).toHaveTextContent("Nobody has written this template's profile yet.");
+    // The facts still read.
+    expect(
+      screen.getByTestId("loop-template-rail-max_iterations"),
     ).toBeInTheDocument();
   });
 

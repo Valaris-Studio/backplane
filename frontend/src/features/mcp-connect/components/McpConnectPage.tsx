@@ -4,13 +4,23 @@
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
-import { CheckCircle2, Clock, ShieldAlert, XCircle } from "lucide-react";
-import { BrandLogo } from "@/components/brand/BrandLogo";
+import type { LampKind } from "@/components/signal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isApiError } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import { useAuthModes } from "@/features/auth/api/use-auth-modes";
+import { Notice } from "@/features/auth/components/Notice";
+import {
+  StandaloneFact,
+  StandaloneFacts,
+  StandaloneHeading,
+  StandaloneOutcome,
+  StandalonePage,
+} from "@/features/auth/components/StandalonePage";
+import { isDisplayableErrorCode } from "@/features/auth/displayable-error-code";
 import { redirectToLogin } from "@/features/auth/redirect-to-login";
+import { useDocumentTitle } from "@/features/goto/use-document-title";
 import {
   isAccountChangedError,
   useDecideMcpConsent,
@@ -51,6 +61,23 @@ type View =
 
 type OutcomeKey = "remoteMcpOff" | "refused" | "invalid" | "expired" | "approved" | "denied";
 
+// Shape plus word: only a refused or dead request is a failure; the rest are
+// quiet ends of the flow.
+const OUTCOME_LAMP: Record<OutcomeKey, LampKind> = {
+  approved: "done",
+  denied: "idle",
+  remoteMcpOff: "idle",
+  expired: "idle",
+  refused: "failure",
+  invalid: "failure",
+};
+
+// 44px touch targets on a phone, the comps' 40px from the small breakpoint up.
+const ACTION_SIZE = "h-[44px] text-body sm:h-[40px]";
+const SECTION_LEGEND =
+  "w-full border-b border-border pb-2 font-display text-section font-semibold tracking-[-0.005em] text-foreground";
+const MACHINE_VALUE = "font-data text-figure tracking-[-0.01em] text-muted-foreground";
+
 const SESSION_ERROR_CODES = new Set([
   "authentication_required",
   "session_invalid",
@@ -75,9 +102,6 @@ const ROLE_REFUSALS = {
   [CARDS_WRITE]: "mcpConnect.decisionErrors.cardsNotAllowed",
 } as const;
 
-// The code arrives in a link anyone can craft: it is shown only when it looks
-// like an OAuth error code, so the page cannot be made to display any text.
-const OAUTH_ERROR_CODE = /^[a-z][a-z0-9_]{0,63}$/;
 
 function failureView(error: unknown): View {
   if (!isApiError(error)) return "loadFailed";
@@ -137,87 +161,71 @@ export function McpConnectPage() {
   else if (decisionView && DECISION_END_VIEWS.has(decisionView)) view = decisionView;
   else view = "review";
   const approved = decide.variables?.decision === "approve";
+  useDocumentTitle([t("mcpConnect.documentTitle")]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4 py-10">
-      <div className="w-full max-w-md space-y-6">
-        <BrandLogo className="mx-auto h-8 w-auto" />
-        <div className="space-y-1.5 text-center">
-          <h1 className="text-xl font-bold tracking-tight">{t("mcpConnect.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("mcpConnect.subtitle")}</p>
+    <StandalonePage width="review">
+      <StandaloneHeading title={t("mcpConnect.title")} lead={t("mcpConnect.subtitle")} />
+
+      {view === "loading" && (
+        <p role="status" className="mt-7 text-body text-muted-foreground">
+          {t("mcpConnect.loading")}
+        </p>
+      )}
+
+      {view === "review" && lookup.data && (
+        <ConsentReview
+          // A refetched request (after the account changed) is reviewed from scratch.
+          key={lookup.dataUpdatedAt}
+          consent={lookup.data}
+          busy={decide.isPending || lookup.isFetching}
+          decisionError={decide.error}
+          onDecide={(decision) => decide.mutate(decision)}
+        />
+      )}
+
+      {view === "returning" && lookup.data && (
+        <Outcome outcome={approved ? "approved" : "denied"} host={lookup.data.client.redirect_host} />
+      )}
+      {view === "remoteMcpOff" && <Outcome outcome="remoteMcpOff" />}
+      {view === "refused" && (
+        <Outcome outcome="refused">
+          {isDisplayableErrorCode(refusalCode) && (
+            <dl className="mt-3 flex flex-wrap items-baseline gap-x-2 text-small">
+              <dt className="text-muted-foreground">{t("mcpConnect.errorCode")}</dt>
+              <dd>
+                <code className="font-data text-figure text-foreground">{refusalCode}</code>
+              </dd>
+            </dl>
+          )}
+        </Outcome>
+      )}
+      {view === "invalid" && <Outcome outcome="invalid" />}
+      {view === "expired" && <Outcome outcome="expired" />}
+
+      {(view === "loadFailed" || view === "rateLimited") && (
+        <div className="mt-7 space-y-4">
+          <Notice>{t(view === "rateLimited" ? "mcpConnect.rateLimited" : "mcpConnect.loadFailed")}</Notice>
+          <Button
+            variant="outline"
+            className={ACTION_SIZE}
+            disabled={lookup.isFetching}
+            onClick={() => void lookup.refetch()}
+          >
+            {t("mcpConnect.tryAgain")}
+          </Button>
         </div>
+      )}
 
-        {view === "loading" && (
-          <p role="status" className="text-center text-sm text-muted-foreground">
-            {t("mcpConnect.loading")}
-          </p>
-        )}
-
-        {view === "review" && lookup.data && (
-          <ConsentReview
-            // A refetched request (after the account changed) is reviewed from scratch.
-            key={lookup.dataUpdatedAt}
-            consent={lookup.data}
-            busy={decide.isPending || lookup.isFetching}
-            decisionError={decide.error}
-            onDecide={(decision) => decide.mutate(decision)}
-          />
-        )}
-
-        {view === "returning" && lookup.data && (
-          <Outcome
-            icon={
-              approved ? (
-                <CheckCircle2 className="h-6 w-6 text-emerald-600" />
-              ) : (
-                <XCircle className="h-6 w-6 text-muted-foreground" />
-              )
-            }
-            outcome={approved ? "approved" : "denied"}
-            host={lookup.data.client.redirect_host}
-          />
-        )}
-        {view === "remoteMcpOff" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-muted-foreground" />} outcome="remoteMcpOff" />
-        )}
-        {view === "refused" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-destructive" />} outcome="refused">
-            {refusalCode !== null && OAUTH_ERROR_CODE.test(refusalCode) && (
-              <dl className="flex flex-wrap justify-center gap-x-2 text-sm">
-                <dt className="text-muted-foreground">{t("mcpConnect.errorCode")}</dt>
-                <dd>
-                  <code className="font-mono">{refusalCode}</code>
-                </dd>
-              </dl>
-            )}
-          </Outcome>
-        )}
-        {view === "invalid" && (
-          <Outcome icon={<XCircle className="h-6 w-6 text-destructive" />} outcome="invalid" />
-        )}
-        {view === "expired" && (
-          <Outcome icon={<Clock className="h-6 w-6 text-muted-foreground" />} outcome="expired" />
-        )}
-
-        {(view === "loadFailed" || view === "rateLimited") && (
-          <div className="space-y-3 text-center">
-            <p role="alert" className="text-sm text-destructive">
-              {t(view === "rateLimited" ? "mcpConnect.rateLimited" : "mcpConnect.loadFailed")}
-            </p>
-            <Button variant="outline" disabled={lookup.isFetching} onClick={() => void lookup.refetch()}>
-              {t("mcpConnect.tryAgain")}
-            </Button>
-          </div>
-        )}
-
-        {view === "signIn" && (
-          <div className="space-y-3 text-center">
-            <p className="text-sm text-muted-foreground">{t("mcpConnect.signInBody")}</p>
-            <Button onClick={() => redirectToLogin()}>{t("mcpConnect.signIn")}</Button>
-          </div>
-        )}
-      </div>
-    </div>
+      {view === "signIn" && (
+        <div className="mt-7 space-y-4">
+          <p className="text-body text-ink-2">{t("mcpConnect.signInBody")}</p>
+          <Button className={ACTION_SIZE} onClick={() => redirectToLogin()}>
+            {t("mcpConnect.signIn")}
+          </Button>
+        </div>
+      )}
+    </StandalonePage>
   );
 }
 
@@ -301,59 +309,53 @@ function ConsentReview({
   else if (gap?.kind === "noBoards") allowHint = t("mcpConnect.chooseBoardsIn", { workspace: gap.workspace.name });
 
   return (
-    <form onSubmit={allow} noValidate className="space-y-5 rounded-lg border bg-card p-4">
-      <dl className="space-y-3 text-sm">
-        <div>
-          <dt className="text-muted-foreground">{t("mcpConnect.agent")}</dt>
-          <dd className="font-medium wrap-anywhere">{client.name ?? t("mcpConnect.unnamedAgent")}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{t("mcpConnect.clientId")}</dt>
-          <dd className="font-mono text-xs wrap-anywhere">{client.client_id}</dd>
-        </div>
+    <form onSubmit={allow} noValidate className="mt-7">
+      <StandaloneFacts>
+        <StandaloneFact term={t("mcpConnect.agent")} className="font-semibold">
+          {client.name ?? t("mcpConnect.unnamedAgent")}
+        </StandaloneFact>
+        <StandaloneFact term={t("mcpConnect.clientId")} className="font-data text-figure tracking-[-0.01em]">
+          {client.client_id}
+        </StandaloneFact>
         {website && (
-          <div>
-            <dt className="text-muted-foreground">{t("mcpConnect.website")}</dt>
-            <dd className="wrap-anywhere">
-              <a
-                href={website.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              >
-                {website.host}
-              </a>
-            </dd>
-          </div>
+          <StandaloneFact term={t("mcpConnect.website")}>
+            <a
+              href={website.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wrap-anywhere underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {website.host}
+            </a>
+          </StandaloneFact>
         )}
-        <div>
-          <dt className="text-muted-foreground">{t("mcpConnect.signedInAs")}</dt>
-          <dd className="font-medium wrap-anywhere">{account.email}</dd>
-        </div>
-      </dl>
-      <div className="space-y-2 text-sm">
+        <StandaloneFact term={t("mcpConnect.signedInAs")} className="font-medium">
+          {account.email}
+        </StandaloneFact>
+      </StandaloneFacts>
+      <div className="mt-4 space-y-2 text-body">
         <p className="text-muted-foreground">{t("mcpConnect.unverified")}</p>
-        <p>{t("mcpConnect.returnsTo", { host: client.redirect_host })}</p>
-        <p className="flex gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2">
-          <ShieldAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <span>{t("mcpConnect.warning")}</span>
-        </p>
+        <p className="text-ink-2">{t("mcpConnect.returnsTo", { host: client.redirect_host })}</p>
+        <Notice kind="waiting" className="pt-1 font-medium">
+          {t("mcpConnect.warning")}
+        </Notice>
       </div>
 
       {isAccountChangedError(decisionError) && (
-        <p role="alert" className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+        <Notice kind="waiting" role="alert" className="mt-5">
           {t("mcpConnect.accountChanged", { email: account.email })}
-        </p>
+        </Notice>
       )}
 
-      <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-semibold">{t("mcpConnect.workspaces")}</legend>
+      <fieldset className="mt-8 min-w-0">
+        <legend className={SECTION_LEGEND}>{t("mcpConnect.workspaces")}</legend>
         {workspaces.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t("mcpConnect.noWorkspaces")}</p>
+          <p className="mt-3 text-body text-ink-2">{t("mcpConnect.noWorkspaces")}</p>
         ) : (
           <>
-            <p className="text-sm text-muted-foreground">{t("mcpConnect.chooseWorkspaces")}</p>
+            <p className="mt-3 text-small text-ink-2">{t("mcpConnect.chooseWorkspaces")}</p>
             <WorkspaceAccessPicker
+              className="mt-3"
               workspaces={workspaces}
               value={selection}
               onChange={changeSelection}
@@ -363,94 +365,94 @@ function ConsentReview({
         )}
       </fieldset>
 
-      <fieldset className="space-y-2">
-        <legend className="mb-1 text-sm font-semibold">{t("mcpConnect.permissions")}</legend>
-        <ul className="space-y-2 text-sm">
-          <li className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <fieldset className="mt-8 min-w-0">
+        <legend className={SECTION_LEGEND}>{t("mcpConnect.permissions")}</legend>
+        <ul className="text-body">
+          <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border py-2.5">
             <span>{t("mcpConnect.readBoards")}</span>
-            <code className="font-mono text-xs text-muted-foreground">{BOARDS_READ}</code>
+            <code className={MACHINE_VALUE}>{BOARDS_READ}</code>
           </li>
           {offlineRequested && (
-            <li className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 border-b border-border py-2.5">
               <span>{t("mcpConnect.staysConnected")}</span>
-              <code className="font-mono text-xs text-muted-foreground">{OFFLINE_ACCESS}</code>
+              <code className={MACHINE_VALUE}>{OFFLINE_ACCESS}</code>
             </li>
           )}
         </ul>
-        {/* A read, so no workspace role ever disables it. */}
-        {resolutionRequested && (
-          <Checkbox
-            checked={readsResolution}
-            onCheckedChange={setReadsResolution}
-            disabled={busy}
-            label={t("mcpConnect.readResolution")}
-            description={<code className="font-mono">{RESOLUTION_READ}</code>}
-          />
-        )}
-        {/* Any role may grant it: where the role cannot change anything, it only reads. */}
-        {decisionsRequested && (
-          <Checkbox
-            checked={requestsDecisions}
-            onCheckedChange={setRequestsDecisions}
-            disabled={busy}
-            label={t("mcpConnect.requestDecisions")}
-            description={
-              <>
-                <span className="block">{t("mcpConnect.requestDecisionsDetail")}</span>{" "}
-                {readOnlyNames.length > 0 && (
-                  <>
-                    <span className="block">
-                      {t("mcpConnect.decisionsOnlyReadIn", {
-                        workspaces: joinNames(readOnlyNames, i18n.resolvedLanguage),
-                      })}
-                    </span>{" "}
-                  </>
-                )}
-                <code className="font-mono">{DECISIONS_REQUEST}</code>
-              </>
-            }
-          />
-        )}
-        {notesRequested && (
-          <Checkbox
-            checked={leavesNotes}
-            onCheckedChange={setLeavesNotes}
-            disabled={busy || !writableSomewhere}
-            label={t("mcpConnect.leaveNotes")}
-            description={
-              writeHint("mcpConnect.notesNotAllowed") ?? <code className="font-mono">{NOTES_WRITE}</code>
-            }
-          />
-        )}
-        {cardsRequested && (
-          <Checkbox
-            checked={changesCards}
-            onCheckedChange={setChangesCards}
-            disabled={busy || !writableSomewhere}
-            label={t("mcpConnect.changeCards")}
-            description={
-              writeHint("mcpConnect.cardsNotAllowed") ?? <code className="font-mono">{CARDS_WRITE}</code>
-            }
-          />
-        )}
+        <div className="mt-3.5 space-y-3.5 [&_label]:text-body">
+          {/* A read, so no workspace role ever disables it. */}
+          {resolutionRequested && (
+            <Checkbox
+              checked={readsResolution}
+              onCheckedChange={setReadsResolution}
+              disabled={busy}
+              label={t("mcpConnect.readResolution")}
+              description={<code className={MACHINE_VALUE}>{RESOLUTION_READ}</code>}
+            />
+          )}
+          {/* Any role may grant it: where the role cannot change anything, it only reads. */}
+          {decisionsRequested && (
+            <Checkbox
+              checked={requestsDecisions}
+              onCheckedChange={setRequestsDecisions}
+              disabled={busy}
+              label={t("mcpConnect.requestDecisions")}
+              description={
+                <>
+                  <span className="block text-small">{t("mcpConnect.requestDecisionsDetail")}</span>{" "}
+                  {readOnlyNames.length > 0 && (
+                    <>
+                      <span className="block text-small">
+                        {t("mcpConnect.decisionsOnlyReadIn", {
+                          workspaces: joinNames(readOnlyNames, i18n.resolvedLanguage),
+                        })}
+                      </span>{" "}
+                    </>
+                  )}
+                  <code className={MACHINE_VALUE}>{DECISIONS_REQUEST}</code>
+                </>
+              }
+            />
+          )}
+          {notesRequested && (
+            <Checkbox
+              checked={leavesNotes}
+              onCheckedChange={setLeavesNotes}
+              disabled={busy || !writableSomewhere}
+              label={t("mcpConnect.leaveNotes")}
+              description={
+                writeHint("mcpConnect.notesNotAllowed") ?? <code className={MACHINE_VALUE}>{NOTES_WRITE}</code>
+              }
+            />
+          )}
+          {cardsRequested && (
+            <Checkbox
+              checked={changesCards}
+              onCheckedChange={setChangesCards}
+              disabled={busy || !writableSomewhere}
+              label={t("mcpConnect.changeCards")}
+              description={
+                writeHint("mcpConnect.cardsNotAllowed") ?? <code className={MACHINE_VALUE}>{CARDS_WRITE}</code>
+              }
+            />
+          )}
+        </div>
       </fieldset>
 
       {decisionError != null && !isAccountChangedError(decisionError) && (
-        <p role="alert" className="text-sm text-destructive">
-          {t(decisionErrorMessageKey(decisionError, grantedScopes))}
-        </p>
+        <Notice className="mt-6">{t(decisionErrorMessageKey(decisionError, grantedScopes))}</Notice>
       )}
 
       {allowHint !== null && (
-        <p id={allowHintId} className="text-sm text-muted-foreground wrap-anywhere">
+        <p id={allowHintId} className="mt-6 text-small text-muted-foreground wrap-anywhere">
           {allowHint}
         </p>
       )}
 
-      <div className="flex gap-2">
+      <div className="mt-6 flex gap-2">
         <Button
           type="submit"
-          className="flex-1"
+          className={cn("flex-1", ACTION_SIZE)}
           disabled={busy || gap !== null}
           aria-describedby={allowHint !== null ? allowHintId : undefined}
         >
@@ -459,7 +461,7 @@ function ConsentReview({
         <Button
           type="button"
           variant="outline"
-          className="flex-1"
+          className={cn("flex-1", ACTION_SIZE)}
           disabled={busy}
           onClick={() => onDecide({ decision: "deny", account_id: account.id })}
         >
@@ -471,26 +473,22 @@ function ConsentReview({
 }
 
 function Outcome({
-  icon,
   outcome,
   host,
   children,
 }: {
-  icon: React.ReactNode;
   outcome: OutcomeKey;
   host?: string;
   children?: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <section
-      role="status"
-      className="flex flex-col items-center gap-2 rounded-lg border bg-card p-6 text-center"
+    <StandaloneOutcome
+      lamp={OUTCOME_LAMP[outcome]}
+      title={t(`mcpConnect.outcome.${outcome}.title`)}
+      body={t(`mcpConnect.outcome.${outcome}.body`, { host })}
     >
-      {icon}
-      <h2 className="text-base font-semibold">{t(`mcpConnect.outcome.${outcome}.title`)}</h2>
-      <p className="text-sm text-muted-foreground">{t(`mcpConnect.outcome.${outcome}.body`, { host })}</p>
       {children}
-    </section>
+    </StandaloneOutcome>
   );
 }

@@ -4,7 +4,7 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
-export function GitHubTokenGuidance({ id }: { id?: string }) {
+export function GitHubTokenGuidance({ id, headingLevel: Heading = "h3" }: { id?: string; headingLevel?: "h3" | "h4" }) {
   const { t } = useTranslation();
   const titleId = useId();
 
@@ -13,12 +13,12 @@ export function GitHubTokenGuidance({ id }: { id?: string }) {
       id={id}
       aria-labelledby={titleId}
       data-testid="pat-scope-guidance"
-      className="space-y-2 rounded-[var(--radius-md)] border border-border/60 bg-[color:var(--color-surface-1)] px-4 py-3 text-sm"
+      className="max-w-[68ch] space-y-2 border-l border-control pl-4 text-body"
     >
-      <h3 id={titleId} className="font-semibold text-foreground">
+      <Heading id={titleId} className="font-semibold text-foreground">
         {t("integrations.pat.githubPermissions.title")}
-      </h3>
-      <p className="text-muted-foreground">
+      </Heading>
+      <p className="text-ink-2">
         {t("integrations.pat.githubPermissions.repositorySelection")}
       </p>
       <ul className="list-disc space-y-1 pl-5">
@@ -30,17 +30,17 @@ export function GitHubTokenGuidance({ id }: { id?: string }) {
           ),
         )}
       </ul>
-      <p className="text-muted-foreground">
+      <p className="text-ink-2">
         {t("integrations.pat.githubPermissions.verificationLimit")}
       </p>
-      <p className="text-xs text-muted-foreground">
+      <p className="text-small text-ink-2">
         {t("integrations.pat.scopeGuidance.githubClassic")}
       </p>
       <a
         href="https://github.com/settings/personal-access-tokens"
         target="_blank"
         rel="noreferrer"
-        className="inline-block text-primary underline underline-offset-4"
+        className="inline-flex min-h-[44px] items-center rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {t("integrations.pat.githubPermissions.settingsLink")}
       </a>

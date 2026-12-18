@@ -257,7 +257,17 @@ describe("private excerpt selection", () => {
 
   it("allows keyboard selection and restores focus after cancelling the preview", async () => {
     const user = userEvent.setup();
-    const requests = serve([contentPage([textItem("a", "alpha", 1)])]);
+    const source = textItem("a", "alpha", 1);
+    const requests = serve([contentPage([source])]);
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => { release = resolve; });
+    const checks: string[][] = [];
+    server.use(http.post(`${CONTENTS}/metadata`, async ({ request }) => {
+      const { content_ids } = await request.json() as { content_ids: string[] };
+      checks.push(content_ids);
+      await pending;
+      return HttpResponse.json(selectedMetadata([source], content_ids));
+    }));
     serveBody(requests, "a", ["alpha"]);
     renderWithProviders(<SessionTranscript slug={SLUG} session={session} />);
     const checkbox = within(await item("a")).getByRole("checkbox");
@@ -266,11 +276,24 @@ describe("private excerpt selection", () => {
     expect(checkbox).toBeChecked();
     const trigger = screen.getByRole("button", { name: "Preview excerpt" });
     trigger.focus();
-    await user.keyboard("{Enter}");
+    try {
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(checks).toEqual([["a"]]));
+      expect(trigger).toHaveAttribute("aria-disabled", "true");
+      expect(trigger).not.toBeDisabled();
+      expect(trigger).toHaveFocus();
+      await user.keyboard("{Enter}");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(requests.bodies).toEqual([]);
+    } finally {
+      release();
+    }
     const dialog = await screen.findByRole("dialog", { name: "Selected excerpt" });
     await previewText(dialog);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(checks).toEqual([["a"]]);
+    expect(trigger).not.toHaveAttribute("aria-disabled");
     expect(trigger).toHaveFocus();
     expect(checkbox).toBeChecked();
     expect(screen.getByText("Selected: 1 · 1 record in this window")).toBeInTheDocument();

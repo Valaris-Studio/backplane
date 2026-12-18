@@ -10,7 +10,7 @@ interface MarkdownPreviewProps {
 
 export function MarkdownPreview({ content }: MarkdownPreviewProps) {
   return (
-    <div className="max-h-[70vh] overflow-auto rounded bg-muted/50 p-4">
+    <div className="max-h-[70vh] overflow-auto rounded-[var(--radius-sm)] bg-surface-1 p-4">
       <div className="prose prose-sm dark:prose-invert max-w-none">
         <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
       </div>

@@ -12,7 +12,6 @@ export const EN_DOCUMENTATION: DocumentationLocaleCopy = {
   locale: "en",
   version: "2026-08-25.1",
   shell: {
-    eyebrow: "Platform",
     title: "Documentation",
     description: "A tour of Backplane for operators, teammates, and the curious.",
     tableOfContents: "Table of contents",
@@ -34,11 +33,10 @@ export const EN_DOCUMENTATION: DocumentationLocaleCopy = {
     screenshotPlaceholder: "[SCREENSHOT]",
   },
   landing: {
-    eyebrow: "Documentation",
     title: "Learn the platform, configure it for your team, and watch runners work.",
     description:
       "An operator-first tour of Backplane, from understanding runners to configuring custom roles. It is direct about what works and what is still rough.",
-    featuredLabel: "Start here",
+    featuredLink: "Start here: {{title}}",
     featuredDescription:
       "A short essay on what the platform does, who it is for, and where to look next.",
   },

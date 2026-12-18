@@ -68,6 +68,10 @@ function mount() {
     get("/api/workspaces/acme/metrics/agents", { agents: [] }),
     get("/api/workspaces/acme/executions", []),
     get("/api/me/api-keys", []),
+    // The panel's status sentence and "To answer" read these; nothing waits here.
+    get("/api/workspaces/acme/git-connections", []),
+    get("/api/workspaces/acme/approvals", []),
+    get("/api/me/resolution-center", { checked_at: stamp, approvals: { status: "complete", items: [] } }),
     http.all("/api/*", ({ request }) => {
       const path = new URL(request.url).pathname;
       state.unexpected.push(`${request.method} ${path}`);

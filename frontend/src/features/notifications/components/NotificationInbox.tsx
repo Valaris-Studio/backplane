@@ -3,7 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BellOff, CheckCheck, Loader2 } from "lucide-react";
+import { CheckCheck } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -12,12 +12,10 @@ import {
 } from "@/components/ui/sheet";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { Separator } from "@/components/ui/separator";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { cn } from "@/lib/utils";
-import { scaleIn, staggerChildren } from "@/lib/animations";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import {
   useMarkAllRead,
   useMarkRead,
@@ -35,13 +33,24 @@ interface NotificationInboxProps {
 
 type ScopeTab = "workspace" | "all";
 
+const LOADING_ROWS = 6;
+
+// Shaped like a notification row: a title line and the line of who and when under it.
+function NotificationRowPlaceholder() {
+  return (
+    <div className="grid gap-[8px] border-b border-border px-[8px] py-[12px]">
+      <Skeleton className="h-[14px] w-3/4" />
+      <Skeleton className="h-[12px] w-1/2" />
+    </div>
+  );
+}
+
 export function NotificationInbox({
   open,
   onOpenChange,
   currentSlug,
 }: NotificationInboxProps) {
   const { t } = useTranslation();
-  const reducedMotion = useReducedMotion();
   const [scope, setScope] = useState<ScopeTab>("workspace");
 
   // "This workspace" passes the slug; "All workspaces" passes undefined (the
@@ -52,6 +61,9 @@ export function NotificationInbox({
   const {
     data,
     isLoading,
+    isError,
+    isFetching,
+    refetch,
     hasNextPage,
     fetchNextPage,
     isFetchingNextPage,
@@ -61,7 +73,6 @@ export function NotificationInbox({
   const markAllRead = useMarkAllRead(slug);
 
   const notifications = data?.pages.flat();
-  const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const handleIntersect = useCallback(
@@ -83,41 +94,24 @@ export function NotificationInbox({
     return () => observer.disconnect();
   }, [handleIntersect, open]);
 
-  // Calm staggered fade-in on the list — dense and quick, the "wow" lives in
-  // the bell badge, not here. Re-runs when the row count changes (new arrivals).
-  useEffect(() => {
-    if (!open || isLoading || reducedMotion) return;
-    const tween = staggerChildren(listRef.current, "[data-stagger-item]", scaleIn, {
-      stagger: 0.025,
-      duration: 0.16,
-      offset: 6,
-      maxStaggered: 12,
-    });
-    // progress(1) BEFORE kill: the entrance starts rows at autoAlpha 0, so a
-    // bare mid-flight kill strands them invisible.
-    return () => {
-      tween?.progress(1).kill();
-    };
-  }, [open, isLoading, reducedMotion, notifications?.length, effectiveScope]);
-
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="w-[min(26rem,calc(100vw-2rem))] gap-3 p-0"
-        aria-label={t("notifications.title")}
+        className="w-[min(400px,calc(100vw-32px))] gap-[10px] p-0 shadow-float"
       >
-        <SheetHeader className="space-y-3 px-5 pt-6 text-left">
-          <div className="flex items-center justify-between gap-2 pr-9">
-            <SheetTitle className="text-xl">{t("notifications.title")}</SheetTitle>
+        <SheetHeader className="gap-[10px] px-[16px] pt-[16px] text-left">
+          {/* Inside SheetHeader, which the sheet keeps clear of its close: "Mark all read" is never under it. */}
+          <div className="flex items-center justify-between gap-[8px]">
+            <SheetTitle className="text-section">{t("notifications.title")}</SheetTitle>
             <Button
               variant="ghost"
               size="sm"
-              className="h-8 gap-1.5 px-2 text-xs text-muted-foreground"
+              className="gap-[6px] px-[8px] text-small text-ink-2"
               disabled={unreadCount === 0 || markAllRead.isPending}
               onClick={() => markAllRead.mutate()}
             >
-              <CheckCheck className="h-3.5 w-3.5" />
+              <CheckCheck aria-hidden className="size-[14px]" />
               {t("notifications.markAllRead")}
             </Button>
           </div>
@@ -126,7 +120,7 @@ export function NotificationInbox({
             <div
               role="tablist"
               aria-label={t("notifications.scopeAria")}
-              className="inline-flex w-full gap-1 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] bg-[color:var(--color-surface-2)] p-1"
+              className="inline-flex w-full gap-0.5"
             >
               <ScopeTabButton
                 active={effectiveScope === "workspace"}
@@ -148,41 +142,46 @@ export function NotificationInbox({
 
         <ScrollArea className="flex-1 px-2 pb-4">
           {isLoading ? (
-            <div className="space-y-2 px-1 pt-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <div key={i} className="flex gap-3 px-2 py-3">
-                  <Skeleton className="h-8 w-8 rounded-full" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-3.5 w-3/4" />
-                    <Skeleton className="h-3 w-1/2" />
-                  </div>
-                </div>
+            <SkeletonRegion label={t("notifications.loading")} className="px-[4px] pt-[4px]">
+              {Array.from({ length: LOADING_ROWS }, (_, row) => (
+                <NotificationRowPlaceholder key={row} />
               ))}
+            </SkeletonRegion>
+          ) : isError ? (
+            <div className="px-[8px]">
+              <EmptyState
+                variant="error"
+                title={t("notifications.loadFailedTitle")}
+                description={t("notifications.loadFailedBody")}
+                onRetry={() => void refetch()}
+                retrying={isFetching}
+              />
             </div>
           ) : !notifications?.length ? (
-            <div className="px-2 pt-6">
+            <div className="px-[8px]">
               <EmptyState
-                icon={BellOff}
                 title={t("notifications.emptyTitle")}
                 description={t("notifications.emptyBody")}
               />
             </div>
           ) : (
-            <div ref={listRef} className="space-y-1 px-1 pt-2">
-              {notifications.map((notification) => (
-                <NotificationItem
-                  key={notification.id}
-                  notification={notification}
-                  slug={slug}
-                  onMarkRead={(id) => markRead.mutate(id)}
-                  onNavigate={() => onOpenChange(false)}
-                />
-              ))}
+            <div className="px-1 pt-1">
+              <ul role="list">
+                {notifications.map((notification) => (
+                  <NotificationItem
+                    key={notification.id}
+                    notification={notification}
+                    slug={slug}
+                    onMarkRead={(id) => markRead.mutate(id)}
+                    onNavigate={() => onOpenChange(false)}
+                  />
+                ))}
+              </ul>
               <div ref={sentinelRef} className="h-1" />
               {isFetchingNextPage ? (
-                <div className="flex justify-center py-3">
-                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                </div>
+                <SkeletonRegion label={t("notifications.loading")}>
+                  <NotificationRowPlaceholder />
+                </SkeletonRegion>
               ) : null}
             </div>
           )}
@@ -208,10 +207,11 @@ function ScopeTabButton({
       aria-selected={active}
       onClick={onClick}
       className={cn(
-        "flex-1 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] px-3 py-1.5 text-xs font-semibold transition-colors",
+        "min-h-[36px] flex-1 rounded-[var(--radius-cap)] px-3 text-small pointer-coarse:min-h-[44px] transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        // Selection reads by weight and a 3:1 boundary, never by a tint alone.
         active
-          ? "bg-card text-foreground shadow-soft"
-          : "text-muted-foreground hover:text-foreground",
+          ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+          : "font-medium text-ink-2 hover:bg-accent hover:text-foreground",
       )}
     >
       {children}

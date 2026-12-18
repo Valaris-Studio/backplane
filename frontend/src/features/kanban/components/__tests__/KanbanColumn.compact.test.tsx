@@ -87,11 +87,10 @@ describe("KanbanColumn — compact density is the same column with denser cards"
     ).toHaveLength(3);
   });
 
-  it("keeps the stagger contract so the entrance animation still targets cards", () => {
+  it("identifies every compact card by id, as the full cards are", () => {
     const { container } = renderColumn("compact");
-    // The wrappers the column's gsap entrance selects on are density-agnostic.
-    expect(container.querySelectorAll("[data-stagger-item]")).toHaveLength(3);
-    expect(container.querySelectorAll("[data-card-id]")).toHaveLength(3);
+    // The plane-arrival lookup and dnd both find a card by this id at either density.
+    expect(container.querySelectorAll("[data-card-root][data-card-id]")).toHaveLength(3);
   });
 
   it("leaves the default density rendering full cards", () => {

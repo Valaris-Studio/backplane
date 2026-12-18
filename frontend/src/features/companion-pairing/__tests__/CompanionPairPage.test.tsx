@@ -179,6 +179,14 @@ describe("CompanionPairPage", () => {
     expectCodeNeverInAURL("BCDF-GHJK");
   });
 
+  it("names the page in the browser tab", async () => {
+    lookupAnswers(() => HttpResponse.json(PENDING));
+    renderPage();
+
+    await screen.findByText("Studio Mac");
+    expect(document.title).toBe("Connect a companion device · Backplane");
+  });
+
   it("names an unnamed device by its platform", async () => {
     lookupAnswers(() => HttpResponse.json({ ...PENDING, name: null }));
     renderPage();
@@ -253,6 +261,16 @@ describe("CompanionPairPage", () => {
     expect(await screen.findByRole("button", { name: /continue/i })).toBeInTheDocument();
     expect(looked).toEqual([]);
     expect(screen.queryByRole("button", { name: /approve/i })).not.toBeInTheDocument();
+  });
+
+  it("does not put text from a link that cannot be a code into the field", async () => {
+    const looked = lookupAnswers(() => HttpResponse.json(PENDING));
+    renderPage("/companion/pair#code=Your%20account%20is%20locked.%20Call%20555-0100");
+
+    expect(await screen.findByRole("button", { name: /continue/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/pairing code/i)).toHaveValue("");
+    expect(screen.queryByText(/555-0100/)).not.toBeInTheDocument();
+    expect(looked).toEqual([]);
   });
 
   it("keeps the code through sign-in without putting it in any URL", async () => {

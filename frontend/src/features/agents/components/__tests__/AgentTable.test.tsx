@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen, userEvent, waitFor } from "@/test/test-utils";
+import { renderWithProviders, screen, userEvent, waitFor, within } from "@/test/test-utils";
 import { http, HttpResponse, server } from "@/test/msw-server";
 import { AgentTable } from "../AgentTable";
 import type { AgentMetric } from "../../api/agents";
 import * as exportConfigModule from "../../utils/exportConfig";
 
 const SLUG = "test-workspace";
+const PLAIN_TIP_TRIGGER = "[tabindex='0'], button";
 
 const AGENTS: AgentMetric[] = [
   {
@@ -93,10 +94,11 @@ describe("AgentTable", () => {
     expect(screen.getByText("coder-bot")).toBeInTheDocument();
     expect(screen.getByText("review-bot")).toBeInTheDocument();
 
+    // The success column (768px and up); below that the same figure sits in the row's facts line.
     // coder-bot: 95/100 = 95.0%
-    expect(screen.getByText("95.0%")).toBeInTheDocument();
+    expect(within(screen.getByTestId("runner-success-agent-1")).getByText("95.0%")).toBeInTheDocument();
     // review-bot: 0/0 = 0%
-    expect(screen.getByText("0%")).toBeInTheDocument();
+    expect(within(screen.getByTestId("runner-success-agent-2")).getByText("0%")).toBeInTheDocument();
   });
 
   it("renders table headers", () => {
@@ -124,12 +126,12 @@ describe("AgentTable", () => {
     expect(triggers).toHaveLength(2);
   });
 
-  it("shows success badge for high success rate agents", () => {
+  it("shows a high success rate as a plain figure, with no threshold word", () => {
     renderWithProviders(<AgentTable agents={AGENTS} slug={SLUG} />);
 
-    // 95.0% should have success variant
-    const badge = screen.getByText("95.0%");
-    expect(badge).toBeInTheDocument();
+    const successCell = screen.getByTestId("runner-success-agent-1");
+    expect(within(successCell).getByText("95.0%")).toBeInTheDocument();
+    expect(successCell.querySelector("[data-status]")).toBeNull();
   });
 
   it("exposes an accessible name on the lifecycle menu trigger", () => {
@@ -249,11 +251,37 @@ describe("AgentTable", () => {
   });
 
   describe("runner tooltips", () => {
+    // ENCARGO 29.2 (corrected): plain content whose help opens a panel is one button, named
+    // by its words (an icon by its label), that says it opens a dialog and holds no control.
+    it("makes each header and error help a named button that opens its panel, with nothing interactive inside", () => {
+      const erroredAgent: AgentMetric = {
+        ...AGENTS[0]!,
+        agent_id: "agent-err",
+        name: "err-bot",
+        health_last_error: "token refresh failed: 401",
+      };
+      renderWithProviders(<AgentTable agents={[erroredAgent]} slug={SLUG} />);
+
+      const triggers = [
+        screen.getByRole("button", { name: "Connection" }),
+        screen.getByRole("button", { name: "Status" }),
+        screen.getByRole("button", { name: "Avg duration" }),
+        screen.getByRole("button", { name: "token refresh failed: 401" }),
+      ];
+      for (const trigger of triggers) {
+        expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+        expect(trigger).toHaveAttribute("aria-expanded", "false");
+        expect(trigger.querySelector("a[href], button, input, select, textarea, label, [tabindex]")).toBeNull();
+      }
+    });
+
     it("exposes the runner status RichTooltip on the connection column header", async () => {
       const user = userEvent.setup();
       renderWithProviders(<AgentTable agents={AGENTS} slug={SLUG} />);
 
-      const trigger = screen.getByText(/connection/i).closest('[role="button"]');
+      // The tip adds no control of its own (ENCARGO 29.2): around plain words the
+      // trigger is the one focusable element holding them.
+      const trigger = screen.getByText(/connection/i).closest<HTMLElement>(PLAIN_TIP_TRIGGER);
       expect(trigger).not.toBeNull();
 
       await user.click(trigger!);
@@ -275,17 +303,12 @@ describe("AgentTable", () => {
       const user = userEvent.setup();
       renderWithProviders(<AgentTable agents={[erroredAgent]} slug={SLUG} />);
 
-      // The RichTooltip trigger carries the error string as its accessible name
-      // (summary + aria-label on the icon).
-      const triggers = screen.getAllByRole("button", {
-        name: /token refresh failed/i,
-      });
-      expect(triggers.length).toBeGreaterThan(0);
+      // The icon carries the error string as its name; the one focusable element
+      // around it is the tip's trigger.
+      const trigger = screen.getByLabelText(/token refresh failed/i).closest<HTMLElement>(PLAIN_TIP_TRIGGER);
+      expect(trigger).not.toBeNull();
 
-      // Click the tooltip trigger (the span wrapper, not the AlertTriangle icon).
-      const span = triggers.find((el) => el.tagName.toLowerCase() === "span");
-      expect(span).not.toBeUndefined();
-      await user.click(span!);
+      await user.click(trigger!);
       // Expanded modal renders the authored warn callout.
       expect(await screen.findByTestId("rt-backdrop")).toBeInTheDocument();
       expect(screen.getByTestId("rt-callouts")).toHaveTextContent(

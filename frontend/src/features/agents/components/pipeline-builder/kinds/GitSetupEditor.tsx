@@ -32,8 +32,8 @@ export function GitSetupEditor({
   const action = params.action ?? "";
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-[12px]">
+      <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor={id("action")} tooltipKey="pipelineGitSetupAction">
             {t("pipelineBuilder.lifecycle.kinds.git_setup.params.action.label")}
@@ -42,7 +42,7 @@ export function GitSetupEditor({
             value={action}
             onValueChange={(v) => patch({ action: (v || undefined) as Action | undefined })}
           >
-            <SelectTrigger id={id("action")} className="h-9 text-xs" disabled={disabled}>
+            <SelectTrigger id={id("action")} disabled={disabled}>
               <SelectValue>
                 {action
                   ? t(`pipelineBuilder.lifecycle.kinds.git_setup.params.action.options.${action}`)
@@ -72,7 +72,7 @@ export function GitSetupEditor({
                 "pipelineBuilder.lifecycle.kinds.git_setup.params.branch_prefix.placeholder",
               )}
               onChange={(e) => patch({ branch_prefix: e.target.value })}
-              className="h-9 text-xs"
+              className="font-mono"
             />
           </div>
         )}
@@ -85,7 +85,7 @@ export function GitSetupEditor({
             value={params.base_ref ?? ""}
             onValueChange={(v) => patch({ base_ref: (v || undefined) as BaseRef | undefined })}
           >
-            <SelectTrigger id={id("baseRef")} className="h-9 text-xs" disabled={disabled}>
+            <SelectTrigger id={id("baseRef")} disabled={disabled}>
               <SelectValue>
                 {params.base_ref
                   ? t(
@@ -105,7 +105,7 @@ export function GitSetupEditor({
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-[8px] sm:grid-cols-2">
         <FieldCheckbox
           id={id("createPr")}
           label={t("pipelineBuilder.lifecycle.kinds.git_setup.params.create_pr.label")}

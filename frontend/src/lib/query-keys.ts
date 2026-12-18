@@ -472,6 +472,10 @@ export const completionKeys = {
 };
 
 export const resolutionKeys = {
+  reference: (owner: string, workspaceId: string, board: string | null, kind?: string, sourceId?: string, id?: string) =>
+    [...resolutionKeys.owner(owner), "reference", workspaceId, board, kind, sourceId, id] as const,
+  questionCounts: (owner: string, membership: string[]) =>
+    [...resolutionKeys.owner(owner), "question-counts", membership] as const,
   count: (owner: string, workspace?: string, membership?: string[]) =>
     [...resolutionKeys.owner(owner), "count", workspace, membership] as const,
   decision: (owner: string, slug: string, board: string | null, id: string) =>
@@ -481,4 +485,10 @@ export const resolutionKeys = {
     [...resolutionKeys.owner(owner), "center", workspace, status, section, cursor] as const,
   source: (owner: string, delivery: string) =>
     [...resolutionKeys.owner(owner), "source", delivery] as const,
+};
+
+// The viewer's activity trend across every workspace they belong to.
+export const personalActivityTrendKeys = {
+  all: ["personal-activity-trend"] as const,
+  range: (days: number) => ["personal-activity-trend", { days }] as const,
 };

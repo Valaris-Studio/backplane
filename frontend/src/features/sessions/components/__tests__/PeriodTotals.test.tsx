@@ -8,6 +8,7 @@ import { http, HttpResponse, server } from "@/test/msw-server";
 import type { SessionPeriodSummary } from "@/types/agent-session";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { WorkspaceResolvedProvider } from "@/features/workspaces/hooks/use-workspace-resolved";
+import { workspaceKeys } from "@/lib/query-keys";
 import { SLUG, makeSession, stubAuthModes } from "../../__tests__/fixtures";
 import { setPromptsHidden } from "../../hooks/use-hide-prompts";
 import { MySessionsPage } from "../MySessionsPage";
@@ -117,6 +118,10 @@ describe("Sidebar live count", () => {
   function renderSidebar() {
     stubAuthModes(true);
     const queryClient = createTestQueryClient();
+    // A resolved workspace is in the cache: WorkspaceLayout's own query keeps
+    // it there, and the rail counts only for a workspace that still is.
+    queryClient.setQueryDefaults(workspaceKeys.bySlug(SLUG), { gcTime: Infinity });
+    queryClient.setQueryData(workspaceKeys.bySlug(SLUG), { id: `workspace-${SLUG}`, slug: SLUG, name: "Acme" });
     renderWithProviders(
       <Routes>
         <Route

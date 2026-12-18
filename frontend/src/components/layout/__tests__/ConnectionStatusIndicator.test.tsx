@@ -20,49 +20,67 @@ describe("ConnectionStatusIndicator", () => {
     mockStatus.current = "connected";
   });
 
-  it("renders green dot when status is connected", () => {
+  // State is a lamp shape plus a word, never a colored dot alone; nothing
+  // pulses, because nothing in the chrome moves on its own.
+  it("shows the live lamp and the word when connected", () => {
     mockStatus.current = "connected";
     renderWithProviders(<ConnectionStatusIndicator />);
-    const dot = screen.getByTestId("connection-status-dot");
-    expect(dot).toHaveAttribute("data-status", "connected");
-    expect(dot.className).toMatch(/bg-green-500/);
-    expect(dot.className).not.toMatch(/animate-pulse/);
+    const status = screen.getByTestId("connection-status");
+    expect(status).toHaveAttribute("data-status", "connected");
+    expect(status).toHaveTextContent("Live");
+    expect(status.querySelector('[data-lamp="live"]')).not.toBeNull();
+    expect(status.innerHTML).not.toMatch(/animate-/);
   });
 
-  it("renders amber pulse when status is connecting", () => {
-    mockStatus.current = "connecting";
+  it.each(["connecting", "reconnecting"])("shows a hollow lamp and says it is connecting while %s", (state) => {
+    mockStatus.current = state;
     renderWithProviders(<ConnectionStatusIndicator />);
-    const dot = screen.getByTestId("connection-status-dot");
-    expect(dot).toHaveAttribute("data-status", "connecting");
-    expect(dot.className).toMatch(/bg-amber-500/);
-    expect(dot.className).toMatch(/animate-pulse/);
+    const status = screen.getByTestId("connection-status");
+    expect(status).toHaveAttribute("data-status", "connecting");
+    expect(status).toHaveTextContent("Connecting");
+    expect(status.querySelector('[data-lamp="idle"]')).not.toBeNull();
+    expect(status.innerHTML).not.toMatch(/animate-/);
   });
 
-  it("renders amber pulse when status is reconnecting", () => {
-    mockStatus.current = "reconnecting";
-    renderWithProviders(<ConnectionStatusIndicator />);
-    const dot = screen.getByTestId("connection-status-dot");
-    expect(dot).toHaveAttribute("data-status", "connecting");
-    expect(dot.className).toMatch(/bg-amber-500/);
-    expect(dot.className).toMatch(/animate-pulse/);
-  });
-
-  it("renders red dot when status is disconnected", () => {
+  it("shows the failure lamp and says it is offline when disconnected", () => {
     mockStatus.current = "disconnected";
     renderWithProviders(<ConnectionStatusIndicator />);
-    const dot = screen.getByTestId("connection-status-dot");
-    expect(dot).toHaveAttribute("data-status", "disconnected");
-    expect(dot.className).toMatch(/bg-red-500/);
+    const status = screen.getByTestId("connection-status");
+    expect(status).toHaveAttribute("data-status", "disconnected");
+    expect(status).toHaveTextContent("Offline");
+    expect(status.querySelector('[data-lamp="failure"]')).not.toBeNull();
   });
 
-  it("has aria-label reflecting the current status", () => {
+  // One Tab stop that reads the visible word first, then the full status
+  // (ruling 29.2, corrected). Where the state has details to open it is a
+  // control and says so; where the tip is text only it has no role.
+  it.each([false, true])("is a button that opens the details while offline, named by its words (compact: %s)", async (compact) => {
     mockStatus.current = "disconnected";
-    renderWithProviders(<ConnectionStatusIndicator />);
-    const trigger = screen.getByRole("button", { name: /disconnected/i });
-    expect(trigger).toHaveAttribute("aria-label");
-    expect(trigger.getAttribute("aria-label")?.toLowerCase()).toContain(
-      "disconnected",
-    );
+    const user = userEvent.setup();
+    renderWithProviders(<ConnectionStatusIndicator compact={compact} />);
+    const trigger = screen.getByRole("button", { name: "Offline, Live updates disconnected" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toContainElement(screen.getByTestId("connection-status"));
+    expect(trigger.querySelector("button, a, [tabindex]")).toBeNull();
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.tab();
+    expect(trigger).not.toContainElement(document.activeElement as HTMLElement);
+  });
+
+  it.each([false, true])("is one stop with no role while live, whose tip is text only (compact: %s)", async (compact) => {
+    mockStatus.current = "connected";
+    const user = userEvent.setup();
+    renderWithProviders(<ConnectionStatusIndicator compact={compact} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    await user.tab();
+    const stop = document.activeElement as HTMLElement;
+    expect(stop).toContainElement(screen.getByTestId("connection-status"));
+    expect(stop).not.toHaveAttribute("role");
+    expect(stop).toHaveTextContent(/^Live, Live updates connected$/);
+    await user.tab();
+    expect(stop).not.toContainElement(document.activeElement as HTMLElement);
   });
 
   it("shows the disconnected summary in the hover tooltip on focus", async () => {
@@ -85,15 +103,9 @@ describe("ConnectionStatusIndicator", () => {
     const user = userEvent.setup();
     renderWithProviders(<ConnectionStatusIndicator />);
 
-    // The outermost trigger span (role=button, added by RichTooltip) is the
-    // one that opens the modal. The inner status button carries the
-    // aria-label; the RichTooltip span wraps it and is the click target.
+    // Enter on the indicator's one stop opens the details.
     await user.tab();
-    const outer = screen.getAllByRole("button").find(
-      (el) => el.getAttribute("aria-haspopup") === "dialog",
-    );
-    expect(outer).toBeDefined();
-    await user.click(outer!);
+    await user.keyboard("{Enter}");
 
     const dialog = await screen.findByRole("dialog");
     expect(dialog).toHaveTextContent(/live events are stale/i);

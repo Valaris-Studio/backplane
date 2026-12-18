@@ -71,10 +71,10 @@ export function SortableLifecycleStep({
             type="button"
             {...attributes}
             {...listeners}
-            className="cursor-grab rounded p-1 text-muted-foreground hover:bg-muted active:cursor-grabbing"
+            className="inline-flex size-[30px] shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-cap)] text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:size-[44px]"
             aria-label={t("pipeline.lifecycle.step.dragHandle")}
           >
-            <GripVertical className="h-4 w-4" />
+            <GripVertical className="size-[16px]" />
           </button>
         }
       />

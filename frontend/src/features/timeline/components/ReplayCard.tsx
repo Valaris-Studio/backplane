@@ -34,7 +34,6 @@ function isKnownPriority(value: string): value is Priority {
   return value in PRIORITY_TINT;
 }
 
-const NEUTRAL_TINT = "var(--color-muted-foreground)";
 
 // V2 spotlight: the active step lights up the card it acts on/references.
 // `active` draws the accent glow + ring; `burst` adds the particle flourish
@@ -97,11 +96,11 @@ export function SpotlightActorBadge({
         className="pointer-events-none absolute right-1 top-1/2 z-[2] -translate-y-1/2"
       >
         <Avatar
-          className="h-5 w-5 ring-2"
+          className="size-[22px] ring-2"
           style={{ "--tw-ring-color": `var(${accentToken})` } as React.CSSProperties}
         >
           {actor.avatarUrl ? <AvatarImage src={actor.avatarUrl} alt={label} /> : null}
-          <AvatarFallback className="text-[0.5rem]">
+          <AvatarFallback className="text-fine leading-none">
             {initials(actor.name || roleLabel)}
           </AvatarFallback>
         </Avatar>
@@ -114,18 +113,19 @@ export function SpotlightActorBadge({
       {...entrance}
       data-testid="spotlight-actor"
       title={label}
-      className="pointer-events-none absolute bottom-1.5 left-1.5 z-[2] flex max-w-[85%] items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-[0.62rem] font-semibold shadow-soft"
+      className="pointer-events-none absolute bottom-1.5 left-1.5 z-[2] flex max-w-[85%] items-center gap-1 rounded-full py-0.5 pl-0.5 pr-2 text-xs font-semibold"
       style={{
         background: `color-mix(in oklab, var(${accentToken}) 22%, var(--color-card))`,
         color: `var(${accentToken})`,
       }}
     >
-      <Avatar className="h-4 w-4">
-        {actor.avatarUrl ? <AvatarImage src={actor.avatarUrl} alt={label} /> : null}
-        <AvatarFallback className="text-[0.5rem]">
-          {initials(actor.name || roleLabel)}
-        </AvatarFallback>
-      </Avatar>
+      {/* The name is beside it, so the picture shows only when there is one: initials at
+          this size would fall under the 12px floor. */}
+      {actor.avatarUrl ? (
+        <Avatar className="size-[16px]">
+          <AvatarImage src={actor.avatarUrl} alt="" />
+        </Avatar>
+      ) : null}
       <span className="truncate">{label}</span>
     </MotionSpan>
   );
@@ -190,15 +190,9 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
   const rootRef = useRef<HTMLDivElement>(null);
   useEmphasis(rootRef, selected, spotlight);
 
-  const typeTint = isKnownCardType(snapshot.card_type)
-    ? CARD_TYPE_TINT[snapshot.card_type]
-    : NEUTRAL_TINT;
   const typeText = isKnownCardType(snapshot.card_type)
     ? CARD_TYPE_TEXT[snapshot.card_type]
     : "text-muted-foreground";
-  const priorityTint = isKnownPriority(snapshot.priority)
-    ? PRIORITY_TINT[snapshot.priority]
-    : NEUTRAL_TINT;
   const priorityText = isKnownPriority(snapshot.priority)
     ? PRIORITY_TEXT[snapshot.priority]
     : "text-muted-foreground";
@@ -250,7 +244,7 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
         }
       }}
       className={cn(
-        "group relative cursor-pointer overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] border border-border/75 bg-card/92 px-4 pt-7 pb-4 shadow-soft transition-[box-shadow,background-color] duration-200 hover:border-primary/25",
+        "group relative cursor-pointer overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] border border-border/75 bg-card/92 px-4 pt-7 pb-4 transition-[box-shadow,background-color] duration-200 hover:border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         legacy && "border-dashed",
       )}
       // Emphasis (accent ring when this is the current step's card, quiet ring
@@ -291,12 +285,9 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
         aria-label={typeLabel}
         title={typeLabel}
         className={cn(
-          "pointer-events-none absolute left-0 top-0 z-[1] select-none rounded-tl-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em]",
+          "pointer-events-none absolute left-0 top-0 z-[1] select-none rounded-tl-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-xs font-semibold",
           typeText,
         )}
-        style={{
-          background: `linear-gradient(135deg, color-mix(in oklab, ${typeTint} 22%, transparent) 0%, color-mix(in oklab, ${typeTint} 14%, transparent) 55%, transparent 100%)`,
-        }}
       >
         {typeLabel}
       </span>
@@ -306,12 +297,9 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
         aria-label={priorityLabel}
         title={priorityLabel}
         className={cn(
-          "pointer-events-none absolute right-0 top-0 z-[1] select-none rounded-tr-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-[0.62rem] font-semibold uppercase tracking-[0.16em]",
+          "pointer-events-none absolute right-0 top-0 z-[1] select-none rounded-tr-[min(var(--radius-cap),calc(var(--radius-lg)+0.05rem))] px-2.5 py-1 text-xs font-semibold",
           priorityText,
         )}
-        style={{
-          background: `linear-gradient(225deg, color-mix(in oklab, ${priorityTint} 22%, transparent) 0%, color-mix(in oklab, ${priorityTint} 14%, transparent) 55%, transparent 100%)`,
-        }}
       >
         {priorityLabel}
       </span>
@@ -320,11 +308,11 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-2">
             {snapshot.title ? (
-              <p className="text-sm font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">
+              <p className="text-small font-semibold text-foreground [overflow-wrap:anywhere]">
                 {snapshot.title}
               </p>
             ) : (
-              <p className="text-sm font-medium italic leading-6 text-muted-foreground">
+              <p className="text-small font-medium italic text-muted-foreground">
                 {t("timeline.untitledCard")}
               </p>
             )}
@@ -334,7 +322,7 @@ export function ReplayCard({ card, selected, onClick, reducedMotion, spotlight }
                 {snapshot.labels.map((label) => (
                   <span
                     key={label}
-                    className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] text-muted-foreground"
+                    className="rounded-sm px-1 py-0.5 font-data text-xs text-muted-foreground"
                   >
                     {label}
                   </span>

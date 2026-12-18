@@ -1,22 +1,29 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import type { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Check, Hash, Link2, MoreVertical, Trash2 } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, Hash, Link2, Snowflake, Trash2 } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
-import type { Card, CardType } from "@/types/kanban";
+import { StatusLabel } from "@/components/signal";
+import { CardPriorityLabel, CardTypeLabel } from "./CardFacets";
+import { sheetIconButton, sheetLink } from "./card-sheet/sheet-styles";
+import type { Card, CardType, Priority } from "@/types/kanban";
 
 interface Props {
   card: Card;
   slug: string;
+  boardId: string;
   boardName?: string;
+  columnName?: string;
   titleId: string;
   title: string;
   cardType: CardType;
+  priority: Priority;
   status: string;
+  /** Unmet upstream dependencies once they are read; undefined until then. */
+  unmetBlockerCount?: number;
   isFrozen: boolean;
   canEdit: boolean;
   onTitleChange: (title: string) => void;
@@ -31,109 +38,136 @@ interface Props {
 }
 
 export function CardSheetHeader({
-  card, slug, boardName, titleId, title, cardType, status, isFrozen, canEdit,
-  onTitleChange, onShowParticipants, onShowDependencies, linkCopied, idCopied,
+  card, slug, boardId, boardName, columnName, titleId, title, cardType, priority, status, unmetBlockerCount,
+  isFrozen, canEdit, onTitleChange, onShowParticipants, onShowDependencies, linkCopied, idCopied,
   onCopyLink, onCopyId, deleteDisabled, onDelete,
 }: Props) {
   const { t } = useTranslation();
   const primary = card.participants?.find((person) => person.role === "hero");
   const ownerName = primary?.agent?.name || primary?.user?.name || primary?.user?.email;
+  const blocked = card.dependency_status === "blocked";
   return (
-    <>
-      <header className="shrink-0 px-4 pb-3 pt-4 sm:px-6">
-        <div className="flex min-h-5 items-center gap-2 pr-16 text-xs text-muted-foreground">
-          {boardName && <><span className="truncate">{boardName}</span><span aria-hidden>/</span></>}
-          <span>{t("boardTabs.kanban")}</span>
-        </div>
-        <div className="absolute right-12 top-3 z-20">
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              aria-label={t("cards.actions.more")}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
-            >
-              <MoreVertical className="h-4 w-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={onCopyLink} closeOnClick={false}>
-                {linkCopied ? (
-                  <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-                ) : (
-                  <Link2 className="mr-2 h-4 w-4" />
-                )}
-                {linkCopied ? t("cards.actions.linkCopied") : t("cards.actions.copyLink")}
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onCopyId} closeOnClick={false}>
-                {idCopied ? (
-                  <Check className="mr-2 h-4 w-4 text-[color:var(--color-success)]" />
-                ) : (
-                  <Hash className="mr-2 h-4 w-4" />
-                )}
-                {idCopied ? t("cards.actions.idCopied") : t("cards.actions.copyId")}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                aria-disabled={deleteDisabled}
-                className="text-destructive aria-disabled:opacity-50"
-                onClick={() => {
-                  if (!deleteDisabled) onDelete();
-                }}
-              >
-                <Trash2 aria-hidden className="mr-2 size-4" />
-                {t("cards.actions.delete")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-        <Input
-          id={titleId}
-          className="mt-2 h-auto min-h-9 border-transparent bg-transparent px-0.5 py-0 font-display tracking-tight text-xl font-semibold leading-tight shadow-none md:text-2xl"
-          value={title}
-          onChange={(e) => onTitleChange(e.target.value)}
-          placeholder={t("cards.titleLabel")}
-          aria-label={t("cards.titleLabel")}
-          readOnly={!canEdit}
-        />
-        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span className="inline-flex items-center gap-1.5">
-            <span aria-hidden className="size-1.5 rounded-full bg-primary" />
-            {status}
-          </span>
-          <span aria-hidden>·</span>
-          <span>{t(`cards.types.${cardType}`)}</span>
-          <span aria-hidden>·</span>
-          <button type="button" className="rounded-sm text-start text-foreground hover:underline focus-visible:outline-ring" onClick={onShowParticipants}>
-            {ownerName ? t("cards.sheet.owner", { name: ownerName }) : t("cards.sheet.unassigned")}
-          </button>
-        </div>
-      </header>
-      {(isFrozen || card.has_pending_approval || card.dependency_status === "blocked") && (
-        <div
-          role="note"
-          className={cn(
-            "flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm sm:px-6",
-            isFrozen ? "bg-info/15 text-info-foreground" : "bg-warning/15 text-warning-foreground",
-          )}
-        >
-          <AlertTriangle aria-hidden className="size-3.5 shrink-0" />
-          {isFrozen && <span>{t("kanban.frozen.actionDisabled")}</span>}
-          {card.has_pending_approval && (
+    // A div, not a <header>: inside the portalled dialog a <header> becomes a second page banner.
+    <div className="shrink-0 px-[16px] sm:pl-[30px] sm:pr-[28px] sm:pt-[16px]">
+      {/* Below 640px this row is the sheet's top bar; the built-in close sits at its left edge.
+          On a pointer the close sits at the row's right end, so the row leaves it room. */}
+      <div className="-mx-[16px] flex min-h-[52px] items-center gap-[2px] border-b border-border pl-[52px] pr-[4px] sm:mx-0 sm:min-h-[32px] sm:border-b-0 sm:pl-0 sm:pr-[26px]">
+        <nav aria-label={t("cards.sheet.location")} className="mr-[6px] flex min-w-0 flex-1 items-center gap-[8px] text-body font-medium text-ink-2 sm:text-small">
+          {boardName ? (
             <>
-              <span>{t("cards.awaitingApproval")}</span>
-              <Link
-                to={`/${slug}/approvals${card.pending_approval_id ? `?approval=${encodeURIComponent(card.pending_approval_id)}` : ""}`}
-                className="font-medium underline decoration-current/60 underline-offset-2"
-              >
-                {t("cards.viewApproval")}
-              </Link>
+              <Link to={`/${slug}/boards/${boardId}/kanban`} className={`${sheetLink} truncate`}>{boardName}</Link>
+              <ChevronRight aria-hidden className="size-[13px] shrink-0 text-muted-foreground" />
             </>
-          )}
-          {card.dependency_status === "blocked" && (
-            <button type="button" className="font-medium underline decoration-current/60 underline-offset-2" onClick={onShowDependencies}>
+          ) : null}
+          {columnName ? <span className="truncate">{t("cards.sheet.columnCrumb", { name: columnName })}</span> : null}
+        </nav>
+        <button type="button" className={sheetIconButton} aria-label={t("cards.sheet.copyLink")} onClick={onCopyLink}>
+          {linkCopied ? <Check aria-hidden className="size-[16px] text-live" /> : <Link2 aria-hidden className="size-[16px]" />}
+        </button>
+        <span role="status" className="sr-only">{linkCopied ? t("cards.actions.linkCopied") : ""}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger aria-label={t("cards.actions.more")} className={sheetIconButton}>
+            <Ellipsis aria-hidden className="size-[16px]" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onClick={onCopyId} closeOnClick={false}>
+              {idCopied ? (
+                <Check aria-hidden className="mr-[8px] size-[16px] text-live" />
+              ) : (
+                <Hash aria-hidden className="mr-[8px] size-[16px]" />
+              )}
+              {idCopied ? t("cards.actions.idCopied") : t("cards.actions.copyId")}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              aria-disabled={deleteDisabled}
+              className="text-failure aria-disabled:opacity-50"
+              onClick={() => {
+                if (!deleteDisabled) onDelete();
+              }}
+            >
+              <Trash2 aria-hidden className="mr-[8px] size-[16px]" />
+              {t("cards.actions.delete")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <CardTitleField
+        id={titleId}
+        value={title}
+        label={t("cards.titleLabel")}
+        readOnly={!canEdit}
+        onChange={onTitleChange}
+      />
+      <div className="mt-[8px] flex flex-wrap items-center gap-x-[16px] gap-y-[6px] text-small">
+        {blocked && (
+          <>
+            <StatusLabel kind="failure">
+              {unmetBlockerCount ? t("cards.sheet.blockedBy", { n: unmetBlockerCount }) : t("cards.sheet.blocked")}
+            </StatusLabel>
+            <button type="button" className={sheetLink} onClick={onShowDependencies}>
               {t("cards.sheet.viewBlockers")}
             </button>
-          )}
-        </div>
-      )}
-    </>
+          </>
+        )}
+        {card.has_pending_approval && (
+          <>
+            <StatusLabel kind="waiting">{t("cards.awaitingApproval")}</StatusLabel>
+            <Link
+              to={`/${slug}/approvals${card.pending_approval_id ? `?approval=${encodeURIComponent(card.pending_approval_id)}` : ""}`}
+              className={sheetLink}
+            >
+              {t("cards.viewApproval")}
+            </Link>
+          </>
+        )}
+        {isFrozen && (
+          <span className="inline-flex items-center gap-[6px] text-ink-2">
+            <Snowflake aria-hidden className="size-[14px]" />
+            {t("kanban.frozen.actionDisabled")}
+          </span>
+        )}
+        {status && <span className="text-ink-2">{t("cards.sheet.statusFact", { status })}</span>}
+        {/* The board's own type and priority labels, so the sheet says them exactly as the card does. */}
+        <CardTypeLabel type={cardType} className="text-ink-2" />
+        {priority !== "none" && <CardPriorityLabel priority={priority} className="text-ink-2" />}
+        <button type="button" className={sheetLink} onClick={onShowParticipants}>
+          {ownerName ? t("cards.sheet.ownerLink", { name: ownerName }) : t("cards.sheet.unassigned")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// A title is one line of text that may wrap. The invisible copy after the textarea sizes the
+// shared grid cell, so the field grows and shrinks with the text and with the sheet's width
+// (and after the display face loads) without measuring anything in script.
+function CardTitleField({ id, value, label, readOnly, onChange }: {
+  id: string;
+  value: string;
+  label: string;
+  readOnly: boolean;
+  onChange: (value: string) => void;
+}) {
+  function keepOnOneLine(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+  }
+  return (
+    <div
+      data-value={`${value} `}
+      className="mt-[14px] grid font-display text-[22px] font-semibold leading-[28px] tracking-[-0.012em] text-foreground after:invisible after:whitespace-pre-wrap after:break-words after:content-[attr(data-value)] after:[grid-area:1/1] sm:mt-[10px] sm:text-[24px] sm:leading-[30px]"
+    >
+      <textarea
+        id={id}
+        rows={1}
+        value={value}
+        aria-label={label}
+        placeholder={label}
+        readOnly={readOnly}
+        onKeyDown={keepOnOneLine}
+        onChange={(event) => onChange(event.target.value.replace(/\s*[\r\n]+\s*/g, " "))}
+        className="resize-none overflow-hidden break-words rounded-[2px] border-0 bg-transparent p-0 [font:inherit] [grid-area:1/1] [letter-spacing:inherit] placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      />
+    </div>
   );
 }

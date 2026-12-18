@@ -3,8 +3,11 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { X } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { TemplateHelp } from "./TemplateHelp";
 import type { ColumnType } from "@/types/kanban";
 import { useTemplateDraftContext } from "../hooks/TemplateDraftProvider";
 import {
@@ -32,7 +35,14 @@ const COLUMN_TYPES: readonly ColumnType[] = [
 ] as const;
 
 const INPUT_CLASS =
-  "border-input bg-background h-8 w-full rounded-md border px-2 text-xs disabled:cursor-not-allowed disabled:opacity-60";
+  "h-[36px] w-full max-w-[32rem] rounded-[var(--radius-cap)] border border-control bg-card px-[10px] text-body text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 pointer-coarse:min-h-[44px]";
+
+const SECTION_HEADING =
+  "font-display text-section font-semibold tracking-[-0.005em] text-foreground";
+
+const MACHINE_TERM = "font-data text-figure text-foreground";
+
+const CHECKBOX = "size-[16px] accent-[color:var(--color-primary)] disabled:cursor-not-allowed";
 
 // The slug/templateRef props are the SHELL's routing identity: this tab no
 // longer reads them (the draft store is the shell's), but every tab keeps the
@@ -110,32 +120,35 @@ export function LoopTemplateContractTab(_props: { slug: string; templateRef: str
   }
 
   const readOnly = draft.readOnly;
+  const none = t("loopTemplates.contract.summaryNone");
 
   return (
     <div
-      className="flex flex-col gap-4"
+      className="flex max-w-[48rem] flex-col gap-[28px]"
       data-testid="loop-template-contract-tab"
     >
       {readOnly && (
         <p
           data-testid="loop-template-contract-readonly"
-          className="text-muted-foreground text-xs"
+          className="text-small text-ink-2"
         >
           {t("loopTemplates.contract.readOnly")}
         </p>
       )}
 
       {(["required", "optional"] as const).map((bucket) => (
-        <section key={bucket} className="space-y-2">
-          <RichTooltip
-            i18nKey={`loopTemplates.contract.${bucket}_column_types`}
-            side="right"
-          >
-            <span className="text-foreground cursor-help text-sm font-medium underline decoration-dotted underline-offset-4">
-              {t(`loopTemplates.contract.${bucket}ColumnTypes`)}
-            </span>
-          </RichTooltip>
-          <div className="flex flex-wrap gap-3">
+        <fieldset key={bucket} className="grid gap-[10px]">
+          <legend className="mb-[10px] w-full border-b border-border pb-[8px]">
+            <RichTooltip
+              i18nKey={`loopTemplates.contract.${bucket}_column_types`}
+              side="right"
+            >
+              <span className={cn(SECTION_HEADING, "cursor-help underline decoration-control decoration-dotted underline-offset-4")}>
+                {t(`loopTemplates.contract.${bucket}ColumnTypes`)}
+              </span>
+            </RichTooltip>
+          </legend>
+          <div className="flex flex-wrap gap-x-[18px] gap-y-[6px]">
             {COLUMN_TYPES.map((type) => {
               const list =
                 bucket === "required"
@@ -144,10 +157,11 @@ export function LoopTemplateContractTab(_props: { slug: string; templateRef: str
               return (
                 <label
                   key={type}
-                  className="flex items-center gap-1.5 font-mono text-xs"
+                  className="flex min-h-[30px] items-center gap-[8px] font-data text-figure text-foreground pointer-coarse:min-h-[44px]"
                 >
                   <input
                     type="checkbox"
+                    className={CHECKBOX}
                     data-testid={`loop-template-contract-${bucket}-${type}`}
                     disabled={readOnly}
                     checked={list.includes(type)}
@@ -158,52 +172,45 @@ export function LoopTemplateContractTab(_props: { slug: string; templateRef: str
               );
             })}
           </div>
-        </section>
+        </fieldset>
       ))}
 
-      <section className="space-y-2">
-        <span className="text-sm font-medium">
-          {t("loopTemplates.contract.flags")}
-        </span>
-        <div className="flex flex-col gap-2">
-          {CONTRACT_FLAGS.map((flag) => (
-            <label key={flag} className="flex items-center gap-1.5 text-xs">
+      <fieldset className="grid gap-[6px]">
+        <legend className="mb-[10px] w-full border-b border-border pb-[8px]">
+          <span className={SECTION_HEADING}>{t("loopTemplates.contract.flags")}</span>
+        </legend>
+        {CONTRACT_FLAGS.map((flag) => (
+          <div key={flag} className="flex items-center gap-[2px]">
+            <label className="flex min-h-[30px] items-center gap-[8px] pointer-coarse:min-h-[44px]">
               <input
                 type="checkbox"
+                className={CHECKBOX}
                 data-testid={`loop-template-contract-flag-${flag}`}
                 disabled={readOnly}
                 checked={contract[flag]}
                 onChange={() => commit({ ...contract, [flag]: !contract[flag] })}
               />
-              <RichTooltip
-                i18nKey={`loopTemplates.contract.${flag}`}
-                side="right"
-              >
-                <span className="text-foreground cursor-help font-mono underline decoration-dotted underline-offset-4">
-                  {flag}
-                </span>
-              </RichTooltip>
+              <span className={MACHINE_TERM}>{flag}</span>
             </label>
-          ))}
-        </div>
-      </section>
+            <TemplateHelp i18nKey={`loopTemplates.contract.${flag}`} about={flag} />
+          </div>
+        ))}
+      </fieldset>
 
       {CONTRACT_CHIP_LISTS.map((list) => (
-        <section key={list} className="space-y-2">
-          <RichTooltip i18nKey={`loopTemplates.contract.${list}`} side="right">
-            <label
-              htmlFor={`contract-${list}`}
-              className="text-foreground cursor-help font-mono text-xs underline decoration-dotted underline-offset-4"
-            >
+        <section key={list} className="grid gap-[8px]">
+          <span className="inline-flex items-center gap-[2px]">
+            <label htmlFor={`contract-${list}`} className={MACHINE_TERM}>
               {list}
             </label>
-          </RichTooltip>
-          <div className="flex flex-wrap gap-1.5">
+            <TemplateHelp i18nKey={`loopTemplates.contract.${list}`} about={list} />
+          </span>
+          <ul role="list" className="flex flex-wrap gap-[6px]">
             {contract[list].map((entry, index) => (
-              <span
+              <li
                 key={`${entry}-${index}`}
                 data-testid={`loop-template-contract-chip-${list}-${index}`}
-                className="bg-muted flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-xs"
+                className="inline-flex h-[28px] items-center gap-[4px] rounded-[var(--radius-cap)] border border-border bg-surface-1 pl-[8px] pr-[2px] font-data text-figure text-foreground"
               >
                 {entry}
                 {!readOnly && (
@@ -212,15 +219,15 @@ export function LoopTemplateContractTab(_props: { slug: string; templateRef: str
                     aria-label={t("loopTemplates.contract.removeChip", {
                       value: entry,
                     })}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="inline-grid size-[24px] place-items-center rounded-sm text-ink-2 hover:bg-surface-2 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring pointer-coarse:size-[44px]"
                     onClick={() => removeChip(list, index)}
                   >
-                    ×
+                    <X aria-hidden="true" className="size-[14px]" />
                   </button>
                 )}
-              </span>
+              </li>
             ))}
-          </div>
+          </ul>
           <input
             id={`contract-${list}`}
             data-testid={`loop-template-contract-list-${list}`}
@@ -242,20 +249,20 @@ export function LoopTemplateContractTab(_props: { slug: string; templateRef: str
         </section>
       ))}
 
-      <section className="space-y-1.5">
-        <span className="text-sm font-medium">
+      <section className="grid gap-[6px] border-t border-border pt-[12px]">
+        <span className="text-small font-semibold text-foreground">
           {t("loopTemplates.contract.summaryLabel")}
         </span>
         <p
           data-testid="loop-template-contract-summary"
-          className="text-muted-foreground text-xs"
+          className="text-small text-ink-2"
         >
           {t("loopTemplates.contract.summary", {
-            required: contract.required_column_types.join(", ") || "—",
-            optional: contract.optional_column_types.join(", ") || "—",
+            required: contract.required_column_types.join(", ") || none,
+            optional: contract.optional_column_types.join(", ") || none,
             flags:
-              CONTRACT_FLAGS.filter((flag) => contract[flag]).join(", ") || "—",
-            keys: contract.definition_keys.join(", ") || "—",
+              CONTRACT_FLAGS.filter((flag) => contract[flag]).join(", ") || none,
+            keys: contract.definition_keys.join(", ") || none,
           })}
         </p>
       </section>

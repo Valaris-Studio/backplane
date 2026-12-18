@@ -79,7 +79,7 @@ function columnProps(cards: Card[]) {
 // cards invisible — scrollable but not visible until a full reload. The
 // cleanup must COMPLETE the entrance before killing it. jsdom has no rAF
 // ticker, so the tween genuinely sits at progress 0 here — the worst case.
-describe("KanbanColumn — interrupted entrance animation", () => {
+describe("KanbanColumn: cards stay visible when the card set changes", () => {
   it("leaves cards visible when the card set changes mid-entrance", () => {
     const initial = ["card-1", "card-2", "card-3"].map(makeCard);
     const { rerender, container } = renderWithProviders(

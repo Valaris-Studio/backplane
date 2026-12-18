@@ -103,6 +103,38 @@ describe("PromptConfigPage — deep link from skipped execution", () => {
     expect(screen.queryByTestId("create-stage-role")).not.toBeInTheDocument();
   });
 
+  it("exposes which role filter is chosen, not only by its look", async () => {
+    registerBaselineHandlers();
+    server.use(
+      http.get(`/api/workspaces/${SLUG}/config`, () =>
+        HttpResponse.json({
+          max_rework_attempts: 3,
+          card_cooldown_hours: 1,
+          commit_message_template: "",
+          pr_description_template: "",
+          pipeline_config: {
+            version: 1,
+            stages: [{ role: "triager", llm: { enabled: true, stage: "triage" }, lifecycle: [] }],
+          },
+          version: 1,
+        }),
+      ),
+    );
+    renderPage([`/${SLUG}/agents/prompts`]);
+    const user = userEvent.setup();
+
+    const filters = await screen.findByRole("group", { name: /role/i });
+    const all = await screen.findByRole("button", { name: /^all$/i });
+    const triager = await screen.findByRole("button", { name: /^triager$/i });
+    expect(filters).toContainElement(triager);
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    expect(triager).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(triager);
+    expect(triager).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("preserves any user-defined role/stage string verbatim", async () => {
     registerBaselineHandlers();
     renderPage([`/${SLUG}/agents/prompts?role=My%20Custom%20Role&stage=Weird.Stage_1`]);

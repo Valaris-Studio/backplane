@@ -201,6 +201,21 @@ function DropdownMenuTrigger({
   );
 }
 
+const VIEWPORT_MARGIN = 8;
+
+// The requested alignment when it fits; otherwise the other one; otherwise
+// pinned to the margin, so a menu never opens past either edge of the window.
+function horizontalPlacement(trigger: DOMRect, menuWidth: number, align: "start" | "end") {
+  const maxLeft = window.innerWidth - VIEWPORT_MARGIN - menuWidth;
+  const fits = (left: number) => left >= VIEWPORT_MARGIN && left <= maxLeft;
+  const startLeft = trigger.left;
+  const endLeft = trigger.right - menuWidth;
+  const [preferred, fallback] = align === "end" ? [endLeft, startLeft] : [startLeft, endLeft];
+  if (fits(preferred)) return preferred;
+  if (fits(fallback)) return fallback;
+  return Math.max(VIEWPORT_MARGIN, Math.min(preferred, maxLeft));
+}
+
 function DropdownMenuContent({
   children,
   className,
@@ -232,7 +247,7 @@ function DropdownMenuContent({
 
     setPosition({
       top,
-      left: align === "end" ? triggerRect.right : triggerRect.left,
+      left: horizontalPlacement(triggerRect, contentRef.current.offsetWidth, align),
     });
   }, [open, align, triggerRef, contentRef]);
 
@@ -251,7 +266,8 @@ function DropdownMenuContent({
       }
     }
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
+      // An Escape that ends a text composition (the option search) belongs to the input method.
+      if (e.key === "Escape" && !e.isComposing && e.keyCode !== 229) {
         closeMenu();
       }
     }
@@ -282,7 +298,7 @@ function DropdownMenuContent({
     const target = event.target as HTMLElement;
     // Handled here, not only on the document: a wrapper that stops keydown
     // from bubbling (KanbanTableView's row menu) would otherwise swallow it.
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && !event.nativeEvent.isComposing && event.keyCode !== 229) {
       event.preventDefault();
       closeMenu({ focusTrigger: true });
       return;
@@ -348,11 +364,11 @@ function DropdownMenuContent({
       style={{
         position: "fixed",
         top: position.top,
-        left: align === "end" ? "auto" : position.left,
-        right: align === "end" ? window.innerWidth - position.left : "auto",
+        left: position.left,
+        maxWidth: `calc(100vw - ${VIEWPORT_MARGIN * 2}px)`,
       }}
       className={cn(
-        "z-50 min-w-[12rem] overflow-hidden rounded-[min(var(--radius-cap),calc(var(--radius-lg)-0.1rem))] border border-border/80 bg-popover/96 p-1.5 text-popover-foreground shadow-panel outline-none backdrop-blur-xl",
+        "z-50 min-w-[12rem] overflow-hidden rounded-[var(--radius-cap)] border border-border bg-popover p-1 text-popover-foreground shadow-float outline-none",
         className,
       )}
     >
@@ -384,8 +400,9 @@ function DropdownMenuItem({
   return (
     <div
       role="menuitem"
+      // The focused item carries a control boundary: the accent fill alone sits under 3:1.
       className={cn(
-        "relative flex cursor-pointer select-none items-center gap-2 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.2rem))] px-3 py-2 text-sm outline-none transition-[background-color,color,transform] duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground",
+        "relative flex cursor-pointer select-none items-center gap-2 min-h-[34px] rounded-[var(--radius-sm)] px-2.5 py-1.5 text-body outline-none pointer-coarse:min-h-[44px] transition-colors duration-150 hover:bg-accent hover:text-accent-foreground focus-visible:bg-accent focus-visible:text-accent-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-control",
         className,
       )}
       {...props}
@@ -423,7 +440,7 @@ function DropdownMenuSeparator({
     <div
       role="separator"
       className={cn(
-        "-mx-1 my-1 h-px bg-gradient-to-r from-transparent via-border to-transparent",
+        "-mx-1 my-1 h-px bg-border",
         className,
       )}
     />
@@ -442,7 +459,7 @@ function DropdownMenuLabel({
       role="presentation"
       {...props}
       className={cn(
-        "px-3 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground",
+        "px-2.5 pb-1 pt-2 text-fine font-semibold text-muted-foreground",
         className,
       )}
     >

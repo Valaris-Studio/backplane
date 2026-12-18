@@ -64,7 +64,7 @@ test("browser and packaged clients share only their owner's watches", async ({
   await peer
     .getByRole("button", { name: "Cancel", exact: true })
     .press("Enter");
-  await expect(peer.getByText("No active watches.")).toBeVisible();
+  await expect(peer.getByText("No active watches")).toBeVisible();
   await expect(peer.getByText(data.mcpLabel, { exact: true })).toHaveCount(0);
   await expect(peer.getByText(data.webLabel, { exact: true })).toHaveCount(0);
   expect(

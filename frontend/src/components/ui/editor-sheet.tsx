@@ -44,6 +44,8 @@ interface EditorSheetProps {
   /** Extra classes for the scrolling body — e.g. a tighter top padding when the
    *  consumer's first row clears the close (X) horizontally itself. */
   bodyClassName?: string;
+  /** From the sm breakpoint up, start under the top bar so it stays visible and clickable. */
+  belowTopBar?: boolean;
   children: ReactNode;
 }
 
@@ -63,6 +65,7 @@ export function EditorSheet({
   footer,
   widthClassName = "!w-[min(38rem,calc(100vw-2rem))]",
   bodyClassName,
+  belowTopBar,
   resizable,
   resizeStorageKey,
   defaultWidth,
@@ -84,15 +87,16 @@ export function EditorSheet({
         minWidth={minWidth}
         maxWidth={maxWidth}
         resizeHandleLabel={resizeHandleLabel}
+        belowTopBar={belowTopBar}
         // Headerless sheets tuck the close (X) into a tight corner so the body
         // can start almost at the top — the X row IS the whole header.
         closeClassName={
-          hasVisibleHeader ? undefined : "right-3 top-3 h-8 w-8"
+          hasVisibleHeader ? undefined : "right-3 top-3 size-[32px]"
         }
       >
         {hasVisibleHeader ? (
           // pr-14 clears the absolute close (X) the sheet renders at right-4.
-          <SheetHeader className="shrink-0 border-b border-border/60 py-6 pl-6 pr-14">
+          <SheetHeader className="shrink-0 border-b border-border py-5 pl-6">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 space-y-1">
                 {title ? <SheetTitle>{title}</SheetTitle> : null}
@@ -129,7 +133,7 @@ export function EditorSheet({
         </div>
 
         {footer ? (
-          <div className="shrink-0 border-t border-border/60 px-6 py-4">{footer}</div>
+          <div className="shrink-0 border-t border-border px-6 py-3.5">{footer}</div>
         ) : null}
       </SheetContent>
     </Sheet>

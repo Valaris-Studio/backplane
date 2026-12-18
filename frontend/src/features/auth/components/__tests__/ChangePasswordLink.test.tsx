@@ -68,6 +68,35 @@ describe("ChangePasswordLink", () => {
     expect(post).not.toHaveBeenCalled();
   });
 
+  it("puts a confirmation mismatch next to the confirmation field", async () => {
+    mockModes(true);
+    renderWithProviders(<ChangePasswordLink />);
+
+    await openDialogAndFill(CURRENT, NEXT, "something else");
+
+    const alert = await screen.findByRole("alert");
+    const confirm = screen.getByLabelText(/confirm password/i);
+    expect(confirm).toHaveAttribute("aria-invalid", "true");
+    expect(confirm.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+  });
+
+  it("puts a wrong current password next to the current password field", async () => {
+    mockModes(true);
+    vi.spyOn(api, "post").mockRejectedValue(
+      new ApiError("Current password is incorrect", 400, {
+        detail: "Current password is incorrect",
+      }),
+    );
+    renderWithProviders(<ChangePasswordLink />);
+
+    await openDialogAndFill("wrong old one", NEXT, NEXT);
+
+    const alert = await screen.findByRole("alert");
+    const current = screen.getByLabelText(/current password/i);
+    expect(current).toHaveAttribute("aria-invalid", "true");
+    expect(current.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+  });
+
   it("submits current and new password and closes on success", async () => {
     mockModes(true);
     const post = vi

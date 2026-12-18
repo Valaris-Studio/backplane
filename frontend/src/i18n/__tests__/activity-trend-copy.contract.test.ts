@@ -99,6 +99,11 @@ const ENGLISH: Record<string, string> = {
   [`${TREND}.noMatch`]: "Nothing matches these filters.",
   [`${TREND}.error`]: "Could not load activity.",
   [`${TREND}.retry`]: "Try again",
+  [`${TREND}.fullWidth`]: "Full width",
+  // The trend on the global entry adds up every workspace of the viewer.
+  [`${TREND}.globalScopeNote`]: "Adds up every workspace you belong to.",
+  [`${TREND}.globalEmptyHint`]:
+    "Activity from every workspace you belong to shows up here.",
   "activity.history.upTo": "Up to {{date}}",
   "activity.history.clearUpTo": "Show latest",
 };

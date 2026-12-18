@@ -78,6 +78,17 @@ it("explains rejected context and links the changed note without presenting its 
   expect(screen.getByText(/This result was rejected/)).toBeVisible();
 });
 
+it("states the candidate and each attempt as lamp plus word", async () => {
+  handlers();
+  server.use(http.get(`${base}/cards/card-1`, () => HttpResponse.json({ ...result, attempts: [{
+    id: "attempt-1", kind: "validation", status: "passed", created_at: "2026-09-13T12:00:00Z", result: null,
+  }] })));
+  await renderSection();
+  expect((await screen.findByText("Completion checks failed")).closest("[data-status]")).toHaveAttribute("data-status", "failure");
+  await userEvent.click(screen.getByText("Completion attempts"));
+  expect(screen.getByText("Passed").closest("[data-status]")).toHaveAttribute("data-status", "done");
+});
+
 it("offers explicit context revalidation for a claimed attempt without automatically retrying", async () => {
   handlers();
   let retries = 0;

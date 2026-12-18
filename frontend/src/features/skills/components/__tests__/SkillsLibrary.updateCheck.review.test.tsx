@@ -11,7 +11,7 @@ import { server } from "@/test/msw-server";
 //        skill so the stored result on screen is the current one. A check
 //        that fails while the person is on another skill still shows its
 //        failure when they come back.
-//   M5b  "Checked 5 minutes ago" changes every minute: it is not inside a
+//   M5b  "Checked 5 min. ago" changes every minute: it is not inside a
 //        live region, or a screen reader re-reads it for as long as the
 //        skill is open.
 vi.mock("@/hooks/useWorkspaceAdmin", async () =>
@@ -155,7 +155,7 @@ function liveRegionAround(element: Element) {
 
 describe("Update check review: the relative time is not read out every minute", () => {
   it.each([
-    ["an up-to-date result", upstreamCheck({ checked_at: minutesAgo(5) }), /Checked 5 minutes ago by Dana\./],
+    ["an up-to-date result", upstreamCheck({ checked_at: minutesAgo(5) }), /Checked 5 min\. ago by Dana\./],
     [
       "an available update",
       upstreamCheck({
@@ -166,7 +166,7 @@ describe("Update check review: the relative time is not read out every minute", 
         },
         checked_at: minutesAgo(5),
       }),
-      /Checked 5 minutes ago\./,
+      /Checked 5 min\. ago\./,
     ],
   ])("keeps the time of %s out of every live region", async (_case, stored, when) => {
     stubOriginLibrary({ stored });

@@ -4,7 +4,6 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { McpFlowIllustration } from "./McpFlowIllustration";
 
 export function StepIntro({ onNext }: { onNext: () => void }) {
   const { t } = useTranslation();
@@ -12,19 +11,13 @@ export function StepIntro({ onNext }: { onNext: () => void }) {
   return (
     <div className="space-y-4" data-testid="wizard-step-intro">
       <div className="space-y-2">
-        <h3 className="text-base font-semibold text-foreground">
+        <h3 className="font-display text-lead leading-[21px] font-semibold text-foreground">
           {t("mcpOnboarding.introHeading")}
         </h3>
-        <p className="text-sm leading-relaxed text-muted-foreground">
-          {t("mcpOnboarding.introBody")}
-        </p>
+        <p className="max-w-[68ch] text-body text-ink-2">{t("mcpOnboarding.introBody")}</p>
       </div>
 
-      <McpFlowIllustration />
-
-      <p className="text-sm font-medium text-foreground">
-        {t("mcpOnboarding.introPromise")}
-      </p>
+      <p className="text-body font-medium text-foreground">{t("mcpOnboarding.introPromise")}</p>
 
       <DialogFooter>
         <Button onClick={onNext} data-testid="wizard-next">

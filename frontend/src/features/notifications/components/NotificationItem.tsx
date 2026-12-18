@@ -7,7 +7,7 @@ import { Bot, ChevronRight } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { formatRelative } from "@/lib/date-format";
+import { formatExactDateTime, formatWhen } from "@/lib/format";
 import { initials } from "@/features/timeline/utils/humanize";
 import type { NotificationRead } from "../api/notifications-api";
 import {
@@ -17,6 +17,10 @@ import {
 } from "../utils/category-copy";
 import { resolutionCenterLink } from "@/features/resolution/decision-links";
 import { notificationRoute } from "../utils/link-to-route";
+
+const INLINE_LINK =
+  "rounded-sm font-semibold text-foreground underline decoration-control decoration-1 underline-offset-4 hover:decoration-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const ACTION_LINK = cn(INLINE_LINK, "mt-1 inline-flex min-h-8 items-center text-xs");
 
 interface NotificationItemProps {
   notification: NotificationRead;
@@ -57,27 +61,23 @@ export function NotificationItem({
   }
 
   return (
-    <div
-      data-stagger-item
+    <li
       data-unread={unread || undefined}
-      className={cn(
-        "group relative flex gap-3 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] border border-transparent px-3 py-3 text-left transition-colors",
-        unread
-          ? "bg-[color:color-mix(in_oklab,var(--color-primary)_6%,var(--color-card))] hover:border-border/60"
-          : "opacity-70 hover:bg-accent/40 hover:opacity-100",
-      )}
+      className="group relative flex gap-3 border-b border-border px-2 py-3 text-left transition-colors duration-150 ease-out hover:bg-surface-1"
     >
-      {/* Unread dot — read rows reserve the same column so titles stay aligned. */}
+      {/* Unread reads by an ink dot, the title's weight and a word for screen readers; read rows
+          reserve the dot's column so titles stay aligned. */}
       <span
         aria-hidden
         className={cn(
           "mt-2 h-2 w-2 shrink-0 rounded-full",
-          unread ? "bg-primary" : "bg-transparent",
+          unread ? "bg-foreground" : "bg-transparent",
         )}
       />
+      {unread ? <span className="sr-only">{t("notifications.unread")}</span> : null}
 
       <Avatar className="h-8 w-8">
-        <AvatarFallback className="text-[0.62rem]">
+        <AvatarFallback className="text-xs">
           {notification.is_agent_actor ? (
             <Bot className="h-3.5 w-3.5" />
           ) : actorName ? (
@@ -96,18 +96,23 @@ export function NotificationItem({
         >
           <p
             className={cn(
-              "truncate text-sm",
-              unread ? "font-semibold text-foreground" : "text-foreground/90",
+              "truncate text-body",
+              unread ? "font-semibold text-foreground" : "font-medium text-ink-2",
             )}
           >
             {title}
           </p>
-          <span className="shrink-0 text-[0.68rem] uppercase tracking-[0.12em] text-muted-foreground">
-            {formatRelative(notification.created_at)}
-          </span>
+          <time
+            dateTime={notification.created_at}
+            title={formatExactDateTime(notification.created_at)}
+            className="shrink-0 text-xs tabular-nums text-ink-2"
+          >
+            <span aria-hidden="true">{formatWhen(notification.created_at)}</span>
+            <span className="sr-only">{formatExactDateTime(notification.created_at)}</span>
+          </time>
         </button>
         {body ? (
-          <p className="line-clamp-2 text-xs leading-5 text-muted-foreground">
+          <p className="line-clamp-2 text-[13px] leading-5 text-ink-2">
             {notification.category === "mention" && route ? (
               <Trans
                 i18nKey="notifications.category.mention.bodyLinked"
@@ -117,7 +122,7 @@ export function NotificationItem({
                     <Link
                       to={route}
                       onClick={followLink}
-                      className="text-primary hover:underline"
+                      className={INLINE_LINK}
                     />
                   ),
                 }}
@@ -129,14 +134,14 @@ export function NotificationItem({
         ) : null}
         {notification.category === "mention" && ["card", "note"].includes(notification.entity_type) && (
           <Link to={resolutionCenterLink(slug, { mention: notification.id })}
-            className="mr-3 inline-block py-1 text-xs font-medium text-primary hover:underline"
+            className={cn(ACTION_LINK, "mr-4")}
             onClick={onNavigate}>{t("resolution.keep")}</Link>
         )}
         {route ? (
           <Link
             to={route}
             onClick={followLink}
-            className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-primary hover:underline"
+            className={cn(ACTION_LINK, "gap-0.5")}
           >
             {t("notifications.open")}
             <ChevronRight className="h-3 w-3" />
@@ -148,12 +153,13 @@ export function NotificationItem({
         <Button
           variant="ghost"
           size="sm"
-          className="h-7 self-start px-2 text-xs text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100"
+          className="h-8 self-start px-2 text-xs"
+          aria-label={t("notifications.markReadNamed", { title })}
           onClick={() => onMarkRead(notification.id)}
         >
           {t("notifications.markRead")}
         </Button>
       ) : null}
-    </div>
+    </li>
   );
 }

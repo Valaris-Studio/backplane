@@ -39,15 +39,14 @@ export function CopyButton({ text, label, className }: CopyButtonProps) {
       aria-label={label}
       title={label}
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-md)] border border-border/70 bg-[color:var(--color-surface-1)] px-2 py-1 text-xs font-medium text-muted-foreground transition-colors",
-        "hover:bg-[color:var(--color-accent)] hover:text-accent-foreground",
+        "inline-flex size-[30px] shrink-0 items-center justify-center rounded-sm text-ink-2 transition-colors duration-150 ease-out hover:bg-surface-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
     >
       {copied ? (
-        <Check className="h-3.5 w-3.5" aria-hidden />
+        <Check className="size-3.5" aria-hidden />
       ) : (
-        <Copy className="h-3.5 w-3.5" aria-hidden />
+        <Copy className="size-3.5" aria-hidden />
       )}
     </button>
   );

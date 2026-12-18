@@ -23,10 +23,9 @@ export interface MentionPickerController {
   onKeyDown: (event: KeyboardEvent) => boolean;
 }
 
-// Popover for the @mention autocomplete. RoleCombobox dropdown aesthetic
-// (bg-popover shadow-soft border-border/70, hover:bg-accent) — deliberately no
-// cmdk dependency (none in the repo). Anchored at the caret via a viewport-fixed
-// box; sober, display-only motion (none here).
+// Popover for the @mention autocomplete: a floating list (popover fill, fine border,
+// floating shadow), deliberately no cmdk dependency (none in the repo). Anchored at the
+// caret via a viewport-fixed box; no motion.
 export function MentionPicker({
   slug,
   query,
@@ -107,7 +106,7 @@ export function MentionPicker({
         aria-label={t("mentions.listLabel")}
         className={cn(
           "max-h-56 overflow-y-auto rounded-[var(--radius-md)]",
-          "border border-border/70 bg-popover shadow-soft py-1 text-sm",
+          "border border-border bg-popover shadow-float py-1 text-body",
         )}
       >
         {items.map((member, i) => (

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { SupportedLanguage } from "@/i18n/supported-languages";
+import en from "@/i18n/locales/en.json";
 import es from "@/i18n/locales/es.json";
 import ptBR from "@/i18n/locales/pt-BR.json";
 import { DocumentationSectionTranslationProvider } from "../section-localization";
@@ -100,7 +101,9 @@ describe("Git Connections in-app documentation", () => {
     it("names the Git Connections panel and where it lives", () => {
       const { text } = renderSection("en", GIT_CONFIGURATION_SLUG);
       expect(text).toContain("Git Connections");
-      expect(text).toContain("Workspace Settings");
+      // Where it lives is named by the title the English UI shows, as the
+      // localized checks below do for es and pt-BR.
+      expect(text).toContain(en.settings.title);
     });
 
     it("documents Verify and connection health", () => {

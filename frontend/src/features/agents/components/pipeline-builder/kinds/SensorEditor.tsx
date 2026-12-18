@@ -19,8 +19,8 @@ export function SensorEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-[12px]">
+      <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
           <FieldLabel htmlFor={id("name")} tooltipKey="pipelineSensorName">
             {t("pipelineBuilder.lifecycle.kinds.sensor.params.name.label")}
@@ -30,9 +30,7 @@ export function SensorEditor({
             value={params.name ?? ""}
             disabled={disabled}
             placeholder={t("pipelineBuilder.lifecycle.kinds.sensor.params.name.placeholder")}
-            onChange={(e) => patch({ name: e.target.value })}
-            className="h-9 text-xs"
-          />
+            onChange={(e) => patch({ name: e.target.value })}          />
         </div>
 
         <div>
@@ -44,9 +42,7 @@ export function SensorEditor({
             value={params.on_pass ?? ""}
             disabled={disabled}
             placeholder={t("pipelineBuilder.lifecycle.kinds.sensor.params.on_pass.placeholder")}
-            onChange={(e) => patch({ on_pass: e.target.value })}
-            className="h-9 text-xs"
-          />
+            onChange={(e) => patch({ on_pass: e.target.value })}          />
         </div>
 
         <div>
@@ -58,9 +54,7 @@ export function SensorEditor({
             value={params.on_fail ?? ""}
             disabled={disabled}
             placeholder={t("pipelineBuilder.lifecycle.kinds.sensor.params.on_fail.placeholder")}
-            onChange={(e) => patch({ on_fail: e.target.value })}
-            className="h-9 text-xs"
-          />
+            onChange={(e) => patch({ on_fail: e.target.value })}          />
         </div>
       </div>
 

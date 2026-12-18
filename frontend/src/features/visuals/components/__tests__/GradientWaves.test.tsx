@@ -35,9 +35,9 @@ describe("GradientWaves", () => {
     }
   });
 
-  it("renders no path with an undefined `d` attribute with a custom viewBox/hue/rideBands", () => {
+  it("renders no path with an undefined `d` attribute with a custom viewBox and hue", () => {
     const { container } = render(
-      <GradientWaves viewBox="0 0 1400 800" hue={230} rideBands={1} />,
+      <GradientWaves viewBox="0 0 1400 800" hue={230} />,
     );
     const dValues = dValuesOf(container);
     expect(dValues.length).toBeGreaterThan(0);
@@ -46,8 +46,8 @@ describe("GradientWaves", () => {
     }
   });
 
-  it("renders no path with an undefined `d` attribute when the riding dot is disabled", () => {
-    const { container } = render(<GradientWaves dot={false} />);
+  it("renders no path with an undefined `d` attribute in the default still frame", () => {
+    const { container } = render(<GradientWaves />);
     const dValues = dValuesOf(container);
     expect(dValues.length).toBeGreaterThan(0);
     for (const d of dValues) {

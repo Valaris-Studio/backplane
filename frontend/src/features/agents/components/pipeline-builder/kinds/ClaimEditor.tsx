@@ -28,7 +28,7 @@ export function ClaimEditor({
   const patch = (diff: Partial<typeof params>) => onChange({ ...params, ...diff });
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className="grid gap-[12px] sm:grid-cols-2">
       <div>
         <FieldLabel htmlFor={id("participantRole")} tooltipKey="pipelineClaimParticipantRole">
           {t("pipelineBuilder.lifecycle.kinds.claim.params.participant_role.label")}
@@ -39,7 +39,7 @@ export function ClaimEditor({
             patch({ participant_role: (v || undefined) as ParticipantRole | undefined })
           }
         >
-          <SelectTrigger id={id("participantRole")} className="h-9 text-xs" disabled={disabled}>
+          <SelectTrigger id={id("participantRole")} disabled={disabled}>
             <SelectValue>
               {params.participant_role
                 ? t(
@@ -69,9 +69,7 @@ export function ClaimEditor({
           placeholder={t(
             "pipelineBuilder.lifecycle.kinds.claim.params.execution_action.placeholder",
           )}
-          onChange={(e) => patch({ execution_action: e.target.value })}
-          className="h-9 text-xs"
-        />
+          onChange={(e) => patch({ execution_action: e.target.value })}        />
       </div>
     </div>
   );

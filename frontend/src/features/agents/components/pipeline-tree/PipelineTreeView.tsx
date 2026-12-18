@@ -303,16 +303,18 @@ export function PipelineTreeView({
       data-testid="tree-add-role"
       onClick={() => setAddingRole(true)}
     >
-      <Plus className="mr-1 h-3.5 w-3.5" aria-hidden />
+      <Plus aria-hidden />
       {t("pipelineTree.addRole")}
     </Button>
   );
 
   if (stages.length === 0) {
     return (
-      <div className="flex min-h-[12rem] flex-col items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-dashed border-border/70 p-8 text-center">
-        <p className="text-sm font-medium">{t("pipelineTree.emptyTitle")}</p>
-        <p className="text-xs text-muted-foreground">{t("pipelineTree.emptyHint")}</p>
+      <div className="flex flex-col items-start gap-[10px] border-t border-border py-[24px]">
+        <h3 className="font-display text-[17px] font-semibold leading-[23px] text-foreground">
+          {t("pipelineTree.emptyTitle")}
+        </h3>
+        <p className="max-w-[60ch] text-body text-ink-2">{t("pipelineTree.emptyHint")}</p>
         {addRoleButton}
         {dialogs}
       </div>
@@ -320,8 +322,8 @@ export function PipelineTreeView({
   }
 
   return (
-    <div className="flex flex-col gap-2 overflow-auto p-1">
-      <div className="flex items-center justify-end gap-2">
+    <div className="flex flex-col gap-[8px] overflow-auto p-[3px]">
+      <div className="flex flex-wrap items-center justify-end gap-[8px] border-b border-border pb-[8px]">
         <Button
           type="button"
           size="sm"
@@ -329,7 +331,7 @@ export function PipelineTreeView({
           data-testid="tree-expand-all"
           onClick={() => expandAll(allNodeIds)}
         >
-          <ChevronsUpDown className="mr-1 h-3.5 w-3.5" aria-hidden />
+          <ChevronsUpDown aria-hidden />
           {t("pipelineTree.expandAll")}
         </Button>
         <Button
@@ -339,7 +341,7 @@ export function PipelineTreeView({
           data-testid="tree-collapse-all"
           onClick={() => setExpanded(Object.fromEntries(defaultExpanded.map((id) => [id, true])))}
         >
-          <ChevronsDownUp className="mr-1 h-3.5 w-3.5" aria-hidden />
+          <ChevronsDownUp aria-hidden />
           {t("pipelineTree.collapseAll")}
         </Button>
         {addRoleButton}
@@ -348,7 +350,7 @@ export function PipelineTreeView({
         ref={treeRef}
         role="tree"
         aria-label={t("pipelineTree.treeLabel")}
-        className="flex flex-col gap-2"
+        className="flex flex-col gap-[2px]"
       >
       <div data-tree-node>
       <TreePill
@@ -367,7 +369,7 @@ export function PipelineTreeView({
       />
 
       <TreeDisclosure nodeId={configNodeId()} open={tree.isExpanded(configNodeId())}>
-        <div className="flex flex-col gap-2 border-l border-border/60 pl-4 pt-2">
+        <div className={cn(TREE_INDENT, "flex flex-col gap-[2px] pt-[2px]")}>
           <div data-tree-node>
           <TreePill
             nodeKind="scheduling"
@@ -493,6 +495,21 @@ type PendingRemoval =
 
 type TreeState = ReturnType<typeof usePipelineTreeState>;
 
+// The indent guide sits under the chevron's centre (6px row padding + half of 14px).
+const TREE_INDENT = "ml-[13px] border-l border-border pl-[12px]";
+
+// A node's side controls (move, remove, edit) stay out of the arrow walk, so
+// they join the Tab order only while their node holds the roving tab stop: Tab
+// from the focused node reaches its own controls, and no other node's.
+function ownsTabStop(edit: TreeEditContext, nodeId: string): boolean {
+  return edit.nav.focusedNodeId === nodeId;
+}
+
+// Hover and focus read by fill and a ring, never by hue alone; 30px on a fine
+// pointer (the small control size), 44px on touch.
+const TREE_SIDE_CONTROL =
+  "inline-flex min-h-[30px] shrink-0 items-center justify-center rounded-[var(--radius-cap)] transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:text-muted-foreground disabled:hover:bg-transparent pointer-coarse:min-h-[44px]";
+
 // The roving-tabindex wiring every pill needs, in one place so a new node kind
 // cannot join the tree with half of it. `isFirstNode` marks the pill that holds
 // the tab stop before anything has been focused.
@@ -536,8 +553,8 @@ function RoleNode({
   const groups = rolePropertyGroups(stage);
 
   return (
-    <div className="flex flex-col gap-2" data-tree-node>
-      <div className="flex items-center gap-1">
+    <div className="flex flex-col gap-[2px]" data-tree-node>
+      <div className="flex items-center gap-[4px]">
         <TreePill
           nodeKind="role"
           nodeId={stage._dndId}
@@ -560,10 +577,11 @@ function RoleNode({
           onRemove={() =>
             edit.requestRemove({ scope: "role", stageIdx, label: stage.role })
           }
+          inTabOrder={ownsTabStop(edit, stage._dndId)}
         />
       </div>
       <TreeDisclosure nodeId={stage._dndId} open={open}>
-        <div className="flex flex-col gap-2 border-l border-border/60 pl-4">
+        <div className={cn(TREE_INDENT, "flex flex-col gap-[2px]")}>
           {steps.map((step, stepIdx) => (
             <StepNode
               key={step._dndId}
@@ -615,8 +633,8 @@ function StepNode({
   const groups = stepPropertyGroups(step);
 
   return (
-    <div className="flex flex-col gap-2" data-tree-node>
-      <div className="flex items-center gap-1">
+    <div className="flex flex-col gap-[2px]" data-tree-node>
+      <div className="flex items-center gap-[4px]">
         <TreePill
           nodeKind="step"
           nodeId={step._dndId}
@@ -645,11 +663,12 @@ function StepNode({
               label: step.name,
             })
           }
+          inTabOrder={ownsTabStop(edit, step._dndId)}
         />
       </div>
       {groups.length > 0 ? (
         <TreeDisclosure nodeId={step._dndId} open={open}>
-          <div className="flex flex-col gap-2 border-l border-border/60 pl-4">
+          <div className={cn(TREE_INDENT, "flex flex-col gap-[2px]")}>
             {groups.map((group) => (
               <PropertyGroupNode
                 key={group.group}
@@ -704,8 +723,8 @@ function PropertyGroupNode({
   const isEditing = editable && edit.isEditing(nodeId);
 
   return (
-    <div className="flex flex-col gap-1" data-tree-node>
-      <div className="flex items-center gap-1">
+    <div className="flex flex-col gap-[2px]" data-tree-node>
+      <div className="flex items-center gap-[4px]">
         <TreePill
           nodeKind="propertyGroup"
           nodeId={nodeId}
@@ -720,34 +739,32 @@ function PropertyGroupNode({
           <button
             type="button"
             data-edit-for={nodeId}
-        tabIndex={-1}
+            tabIndex={ownsTabStop(edit, nodeId) ? 0 : -1}
             aria-pressed={isEditing}
             onClick={() => edit.toggleEditing(nodeId)}
             className={cn(
-              "inline-flex shrink-0 items-center gap-1 rounded-[var(--radius-sm)] border border-border/70",
-              "px-2 py-1 text-xs font-medium hover:bg-muted/40",
-              isEditing && "bg-accent text-foreground",
+              TREE_SIDE_CONTROL,
+              "gap-[6px] border border-control px-[10px] text-[12.5px]",
+              isEditing ? "bg-surface-1 font-bold text-foreground ring-1 ring-inset ring-control" : "font-semibold text-ink-2",
             )}
           >
-            <Pencil className="h-3 w-3" aria-hidden />
+            <Pencil className="size-[13px]" aria-hidden />
             {isEditing ? t("pipelineTree.doneEditing") : t("pipelineTree.edit")}
           </button>
         ) : null}
       </div>
       <TreeDisclosure nodeId={nodeId} open={open}>
         {isEditing ? (
-          <div
-            data-editor-for={nodeId}
-            className="border-l border-border/60 py-1 pl-4"
-          >
+          <div data-editor-for={nodeId} className={cn(TREE_INDENT, "py-[6px]")}>
             {editor}
           </div>
         ) : (
-          <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-3 gap-y-1 border-l border-border/60 py-1 pl-4 text-xs">
+          // Wrapped rather than truncated, so a long value is never cut at 390px.
+          <dl className={cn(TREE_INDENT, "grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-[12px] gap-y-[4px] py-[6px]")}>
             {group.rows.map((row) => (
               <div key={row.key} className="contents">
-                <dt className="truncate font-medium text-muted-foreground">{row.key}</dt>
-                <dd className="truncate">{row.value}</dd>
+                <dt className="font-mono text-fine font-semibold text-ink-2 [overflow-wrap:anywhere]">{row.key}</dt>
+                <dd className="font-mono text-small text-foreground [overflow-wrap:anywhere]">{row.value}</dd>
               </div>
             ))}
           </dl>
@@ -796,6 +813,7 @@ function StructureControls({
   onMoveUp,
   onMoveDown,
   onRemove,
+  inTabOrder,
 }: {
   nodeId: string;
   label: string;
@@ -804,46 +822,45 @@ function StructureControls({
   onMoveUp: () => void;
   onMoveDown: () => void;
   onRemove: () => void;
+  inTabOrder: boolean;
 }) {
   const { t } = useTranslation();
-  const cls =
-    "inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] " +
-    "border border-border/70 text-muted-foreground hover:bg-muted/40 " +
-    "disabled:opacity-40 disabled:hover:bg-transparent";
+  const cls = cn(TREE_SIDE_CONTROL, "w-[30px] text-ink-2 pointer-coarse:w-[44px]");
+  const tabIndex = inTabOrder ? 0 : -1;
 
   return (
-    <div className="flex shrink-0 items-center gap-0.5">
+    <div className="flex shrink-0 items-center gap-[2px]">
       <button
         type="button"
         data-move-up-for={nodeId}
-        tabIndex={-1}
+        tabIndex={tabIndex}
         disabled={!canMoveUp}
         onClick={onMoveUp}
         aria-label={t("pipelineTree.moveUp", { label })}
         className={cls}
       >
-        <ChevronUp className="h-3.5 w-3.5" aria-hidden />
+        <ChevronUp className="size-[15px]" aria-hidden />
       </button>
       <button
         type="button"
         data-move-down-for={nodeId}
-        tabIndex={-1}
+        tabIndex={tabIndex}
         disabled={!canMoveDown}
         onClick={onMoveDown}
         aria-label={t("pipelineTree.moveDown", { label })}
         className={cls}
       >
-        <ChevronDown className="h-3.5 w-3.5" aria-hidden />
+        <ChevronDown className="size-[15px]" aria-hidden />
       </button>
       <button
         type="button"
         data-remove-for={nodeId}
-        tabIndex={-1}
+        tabIndex={tabIndex}
         onClick={onRemove}
         aria-label={t("pipelineTree.remove", { label })}
-        className={cn(cls, "hover:text-destructive")}
+        className={cn(cls, "hover:text-failure")}
       >
-        <Trash2 className="h-3.5 w-3.5" aria-hidden />
+        <Trash2 className="size-[15px]" aria-hidden />
       </button>
     </div>
   );
@@ -864,25 +881,25 @@ function AddStepControl({
   const [picking, setPicking] = useState(false);
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-[6px] py-[4px]">
       <button
         type="button"
         data-add-step-for={roleNodeId}
         aria-expanded={picking}
         onClick={() => setPicking((prev) => !prev)}
         className={cn(
-          "inline-flex w-fit items-center gap-1 rounded-[var(--radius-sm)] border border-dashed",
-          "border-border/70 px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted/40",
+          TREE_SIDE_CONTROL,
+          "w-fit gap-[6px] border border-dashed border-control px-[10px] text-[12.5px] font-semibold text-ink-2",
         )}
       >
-        <Plus className="h-3 w-3" aria-hidden />
+        <Plus className="size-[13px]" aria-hidden />
         {t("pipelineTree.addStep")}
       </button>
       {picking ? (
         <div
           role="group"
           aria-label={t("pipelineTree.addStepKindLabel")}
-          className="flex flex-wrap gap-1 rounded-[var(--radius-sm)] border border-border/60 p-2"
+          className={cn(TREE_INDENT, "flex flex-wrap gap-[4px] py-[2px]")}
         >
           {edit.knownKinds.map((kind) => (
             <button
@@ -893,7 +910,7 @@ function AddStepControl({
                 edit.onAddStep(stageIdx, kind);
                 setPicking(false);
               }}
-              className="rounded-[var(--radius-sm)] border border-border/70 px-2 py-0.5 text-xs hover:bg-muted/40"
+              className={cn(TREE_SIDE_CONTROL, "border border-control px-[8px] font-mono text-[12.5px] text-foreground")}
             >
               {kind}
             </button>

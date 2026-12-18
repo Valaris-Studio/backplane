@@ -12,9 +12,9 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
-import { QueryClientContext } from "@tanstack/react-query";
+import { QueryClientContext, hashKey } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
-import { meKeys } from "@/lib/query-keys";
+import { meKeys, workspaceKeys } from "@/lib/query-keys";
 import { isApiError } from "@/lib/api-error";
 import type { CurrentUser } from "@/features/notifications/api/use-current-user";
 import {
@@ -42,6 +42,7 @@ export interface WebSocketContextValue {
 }
 
 const NO_DENIED_PATTERNS: ReadonlySet<string> = new Set();
+const IDENTITY_QUERY_HASH = hashKey(meKeys.me());
 
 // Exported so tests can supply a controllable `subscribe` without the real
 // provider, which opens an actual socket on mount. App code should use
@@ -65,8 +66,14 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const slug = extractWorkspaceSlug(pathname);
   const queryClient = useContext(QueryClientContext);
+  // Only the identity's own state changes may notify. Components build their
+  // queries during render, and the cache announces each one synchronously; a
+  // provider listening to every event would then be asked to update while a
+  // child renders (React's "Cannot update a component while rendering").
   const subscribeIdentity = useCallback((changed: () => void) =>
-    queryClient?.getQueryCache().subscribe(changed) ?? (() => {}), [queryClient]);
+    queryClient?.getQueryCache().subscribe((event) => {
+      if (event.query.queryHash === IDENTITY_QUERY_HASH && (event.type === "updated" || event.type === "removed")) changed();
+    }) ?? (() => {}), [queryClient]);
   const readIdentity = useCallback(() => {
     // Observe the existing identity cache without another /me request. The
     // socket-only provider can also be used without an application query cache.
@@ -76,6 +83,31 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     return identity?.data?.id ?? null;
   }, [queryClient]);
   const principalId = useSyncExternalStore(subscribeIdentity, readIdentity, readIdentity);
+
+  // No socket for an address whose workspace has not resolved: a mistyped or
+  // foreign slug would otherwise retry 403s and 404s for as long as the page
+  // is open. A workspace that resolved once keeps its socket while it becomes
+  // unavailable: reconnecting is how the layout learns access may be back.
+  // Decided after render, when the workspace gate's query exists; where no
+  // such query exists (no gate above this route) the socket is not gated.
+  const [socketAllowed, setSocketAllowed] = useState(false);
+  const [workspaceStateVersion, setWorkspaceStateVersion] = useState(0);
+  const everResolvedSlug = useRef<string | null>(null);
+  const workspaceHash = slug ? hashKey(workspaceKeys.bySlug(slug)) : null;
+  useLayoutEffect(() => {
+    if (!queryClient || !workspaceHash) return;
+    return queryClient.getQueryCache().subscribe((event) => {
+      if (event.query.queryHash === workspaceHash && (event.type === "updated" || event.type === "removed")) {
+        setWorkspaceStateVersion((version) => version + 1);
+      }
+    });
+  }, [queryClient, workspaceHash]);
+  useLayoutEffect(() => {
+    const workspace = slug && queryClient ? queryClient.getQueryState(workspaceKeys.bySlug(slug)) : undefined;
+    if (slug && workspace?.data) everResolvedSlug.current = slug;
+    setSocketAllowed(!workspace || Boolean(workspace.data) || everResolvedSlug.current === slug);
+  }, [queryClient, slug, workspaceStateVersion]);
+
   const serviceRef = useRef<WebSocketService | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>("disconnected");
   const [deniedPatterns, setDeniedPatterns] =
@@ -85,7 +117,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
 
   useLayoutEffect(() => {
     setDeniedPatterns(NO_DENIED_PATTERNS);
-    if (!slug || principalId === null) return;
+    if (!slug || principalId === null || !socketAllowed) return;
 
     const baseURL = import.meta.env.VITE_API_URL || window.location.origin;
     const service = new WebSocketService(baseURL, slug);
@@ -117,7 +149,7 @@ export function WebSocketProvider({ children }: { children: ReactNode }) {
     };
     // A socket is authenticated at its handshake. Retire it before the new
     // principal's consumers mount; clearing only their buffers is insufficient.
-  }, [slug, principalId]);
+  }, [slug, principalId, socketAllowed]);
 
   const subscribe = useCallback(
     (

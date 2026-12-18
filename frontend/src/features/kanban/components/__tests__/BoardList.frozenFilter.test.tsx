@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { renderWithProviders, screen, userEvent, within } from "@/test/test-utils";
 import type { Board } from "@/types/kanban";
 
 vi.mock("react-router-dom", async () => {
@@ -11,11 +11,6 @@ vi.mock("react-router-dom", async () => {
   );
   return { ...actual, useParams: () => ({ slug: "acme" }) };
 });
-
-vi.mock("@/features/visuals/components/WaveBackground", () => ({
-  __esModule: true,
-  WaveBackground: () => <div data-testid="wave-bg" />,
-}));
 
 function makeBoard(overrides: Partial<Board> & { name: string }): Board {
   return {
@@ -103,6 +98,13 @@ describe("BoardList — frozen board visibility toggle", () => {
     expect(visibleBoardNames()).toEqual(["Alpha"]);
   });
 
+  it("says what it does in words on screen, not with a glyph alone", () => {
+    renderWithProviders(<BoardList />);
+    const toggle = toggleButton(/hide frozen boards/i);
+    expect(toggle).toHaveTextContent("Hide frozen boards");
+    expect(toggle).not.toHaveAttribute("aria-label");
+  });
+
   it("stays visible even when the workspace has no frozen boards", () => {
     boards = [ACTIVE];
     renderWithProviders(<BoardList />);
@@ -149,5 +151,25 @@ describe("BoardList — all-boards-frozen empty state", () => {
     expect(
       screen.queryByText(/all boards here are frozen/i),
     ).not.toBeInTheDocument();
+  });
+
+  it("puts each empty result in one row spanning the table, with its way out beside it", async () => {
+    const user = userEvent.setup();
+    renderWithProviders(<BoardList />);
+    await user.click(toggleButton(/hide frozen boards/i));
+
+    // Rows are grids (ruling 29.1): an empty result is the only cell of its row, at the row's full width.
+    const frozenCell = screen.getByText(/all boards here are frozen/i).closest("td")!;
+    expect(within(frozenCell.closest("tr")!).getAllByRole("cell")).toEqual([frozenCell]);
+    expect(within(frozenCell).getByRole("button", { name: /show frozen boards/i })).toBeInTheDocument();
+    // The product's one empty shape (comp 09): a heading, a sentence, the way out.
+    expect(within(frozenCell).getByRole("heading", { level: 2, name: /all boards here are frozen/i })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader")).toHaveLength(5);
+
+    await user.type(screen.getByRole("textbox", { name: /search/i }), "nothing");
+    const noMatchCell = screen.getByText(/no boards match/i).closest("td")!;
+    expect(within(noMatchCell.closest("tr")!).getAllByRole("cell")).toEqual([noMatchCell]);
+    await user.click(within(noMatchCell).getByRole("button", { name: /clear search/i }));
+    expect(screen.getByRole("textbox", { name: /search/i })).toHaveValue("");
   });
 });

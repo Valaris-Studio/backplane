@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { describe, it, expect, vi } from "vitest";
-import { renderWithProviders, screen, userEvent } from "@/test/test-utils";
+import { renderWithProviders, screen } from "@/test/test-utils";
 import type { Card, CardParticipant } from "@/types/kanban";
 import { KanbanCard } from "../KanbanCard";
 import { useTooltipContent } from "@/components/ui/rich-tooltip";
@@ -54,7 +54,7 @@ describe("KanbanCard — agent indicator (legacy active state)", () => {
     expect(screen.queryByText("Runner working")).not.toBeInTheDocument();
   });
 
-  it("renders a pulsing Bot icon with sr-only 'Runner working' when presence is 'active'", () => {
+  it("says 'execution in progress' with the still live lamp when presence is 'active'", () => {
     const card = makeCard({
       agent_presence: "active",
       active_execution_id: "exec-99",
@@ -72,13 +72,9 @@ describe("KanbanCard — agent indicator (legacy active state)", () => {
       <KanbanCard card={card} boardId="b1" onClick={vi.fn()} />,
     );
 
-    const botIcon = container.querySelector(".lucide-bot");
-    expect(botIcon).not.toBeNull();
-    expect(botIcon?.classList.contains("animate-pulse")).toBe(true);
-
-    const srLabel = screen.getByText("Runner working");
-    expect(srLabel).toBeInTheDocument();
-    expect(srLabel.className).toContain("sr-only");
+    const link = screen.getByRole("link", { name: "execution in progress" });
+    expect(link.querySelector('[data-lamp="live"]')).not.toBeNull();
+    expect(container.querySelector(".animate-pulse")).toBeNull();
   });
 
   it("exposes the kanban.runnerBadge.active summary through useTooltipContent", () => {
@@ -86,25 +82,11 @@ describe("KanbanCard — agent indicator (legacy active state)", () => {
     expect(result.current.summary).toMatch(/runner is executing a pipeline stage against this card/i);
   });
 
-  it("wraps the active Bot icon in a RichTooltip whose summary surfaces on hover", async () => {
-    const user = userEvent.setup();
-    const card = makeCard({
-      agent_presence: "active",
-      active_execution_id: "exec-99",
-    });
+  it("carries no tooltip trigger on the card face: the words explain themselves, so no extra tab stop", () => {
+    const card = makeCard({ agent_presence: "active", active_execution_id: "exec-99" });
     const { container } = renderWithProviders(
       <KanbanCard card={card} boardId="b1" onClick={vi.fn()} />,
     );
-
-    const botIcon = container.querySelector(".lucide-bot");
-    expect(botIcon).not.toBeNull();
-
-    const tooltipTrigger = botIcon?.closest('[role="button"]');
-    expect(tooltipTrigger).not.toBeNull();
-    expect(tooltipTrigger?.getAttribute("aria-describedby")).toBeTruthy();
-
-    await user.hover(tooltipTrigger as Element);
-    const tooltip = await screen.findByRole("tooltip");
-    expect(tooltip.textContent).toMatch(/runner is executing a pipeline stage against this card/i);
+    expect(container.querySelector('[role="button"][tabindex="0"]')).toBeNull();
   });
 });

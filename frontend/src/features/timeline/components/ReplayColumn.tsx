@@ -93,7 +93,7 @@ export function ReplayColumn({
 
   const railBody = (
     <>
-      <span className="rounded-full bg-muted px-1.5 py-0.5 text-[0.6rem] font-medium tabular-nums text-muted-foreground">
+      <span className="rounded-sm px-1 py-0.5 font-data text-xs font-medium tabular-nums text-muted-foreground">
         0
       </span>
       {/* Vertical name so a thin rail stays identifiable without eating width. */}
@@ -112,7 +112,7 @@ export function ReplayColumn({
     <div className="flex items-center justify-between px-1">
       <h3
         className={cn(
-          "text-sm font-semibold",
+          "font-display text-[15px] font-semibold leading-[20px]",
           isUnknown ? "italic text-muted-foreground" : "text-foreground",
         )}
       >
@@ -121,7 +121,7 @@ export function ReplayColumn({
       {reducedMotion ? (
         <span
           data-testid="replay-count-badge"
-          className="rounded-full bg-muted px-2 py-0.5 text-[0.65rem] font-medium tabular-nums text-muted-foreground"
+          className="rounded-sm px-1 py-0.5 font-data text-xs font-medium tabular-nums text-muted-foreground"
         >
           {cardCount}
         </span>
@@ -136,7 +136,7 @@ export function ReplayColumn({
           initial={{ scale: countDelta > 0 ? 1.35 : countDelta < 0 ? 1.15 : 1 }}
           animate={{ scale: 1 }}
           transition={{ scale: { type: "spring", stiffness: 520, damping: 22 } }}
-          className="relative rounded-full bg-muted px-2 py-0.5 text-[0.65rem] font-medium tabular-nums text-muted-foreground"
+          className="relative rounded-sm px-1 py-0.5 font-data text-xs font-medium tabular-nums text-muted-foreground"
         >
           {countDelta > 0 ? (
             // One-beat accent tint confirming the lane GAINED a card: a STATIC

@@ -18,7 +18,8 @@ export function IntroductionQuickTour() {
 
       <h2 id="workspace-and-board">Workspace and board</h2>
       <p>
-        Every URL in the platform lives under a workspace slug:{" "}
+        The workspace directory and the Resolution center have global URLs.
+        Inside a workspace, URLs start with its slug, as in{" "}
         <code>/{"{slug}"}/...</code>. Inside a workspace you have boards,
         members, teams, a pipeline config, budgets, and activity history.
         Inside a board you have columns, cards, definitions, resources, notes,

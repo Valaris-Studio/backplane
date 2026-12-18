@@ -23,7 +23,7 @@ function FieldError({ messages, className, id }: FieldErrorProps) {
     <ul
       id={id}
       role="alert"
-      className={cn("mt-1 space-y-0.5 text-xs text-destructive", className)}
+      className={cn("mt-1 space-y-0.5 text-small text-destructive", className)}
     >
       {list.map((message, idx) => (
         <li key={`${message}-${idx}`}>{message}</li>

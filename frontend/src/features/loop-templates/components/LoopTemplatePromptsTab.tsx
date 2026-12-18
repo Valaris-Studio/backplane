@@ -5,10 +5,11 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Pill } from "@/components/ui/pill";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StatusLabel } from "@/components/signal";
+import { PROMPT_READING_VOICE } from "../lib/prompt-voice";
 import { Textarea } from "@/components/ui/textarea";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
+import { TemplateHelp } from "./TemplateHelp";
 import { PromptHighlightPreview } from "@/components/shared/PromptHighlightPreview";
 import {
   TemplateVarPalette,
@@ -144,20 +145,20 @@ export function LoopTemplatePromptsTab({
 
   return (
     <div
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-[20px]"
       data-testid="loop-template-prompts-tab"
     >
       {draft.readOnly && (
         <p
           data-testid="loop-template-prompts-readonly"
-          className="text-xs text-muted-foreground"
+          className="text-small text-ink-2"
         >
           {t("loopTemplates.prompts.readOnly")}
         </p>
       )}
 
       {!draft.readOnly && (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-[8px]">
           <TemplateVarPalette
             groups={groups}
             onInsert={insertToken}
@@ -170,18 +171,19 @@ export function LoopTemplatePromptsTab({
           />
 
           {newSlotOpen && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-[8px]">
               <Input
                 value={newSlotName}
                 onChange={(event) => setNewSlotName(event.target.value)}
                 placeholder={t("loopTemplates.prompts.newSlot.placeholder")}
                 aria-label={t("loopTemplates.prompts.newSlot.nameLabel")}
                 data-testid="loop-template-new-slot-name"
-                className="h-8 w-56 font-mono text-xs"
+                className="w-[16rem] max-w-full font-mono text-small"
               />
               <Button
                 type="button"
                 size="sm"
+                variant="outline"
                 onClick={handleCreateSlot}
                 data-testid="loop-template-new-slot-add"
               >
@@ -194,19 +196,21 @@ export function LoopTemplatePromptsTab({
 
       {!!issues.length && (
         <ul
+          role="list"
           data-testid="loop-template-prompt-issues"
-          className="flex flex-wrap gap-1.5"
+          className="grid border-t border-border"
         >
           {issues.map((issue) => (
-            <li key={`${issue.kind}:${issue.name}`}>
-              <Pill
-                tint="warning"
-                data-testid={`loop-template-issue-${issue.kind}-${issue.name}`}
-              >
+            <li
+              key={`${issue.kind}:${issue.name}`}
+              data-testid={`loop-template-issue-${issue.kind}-${issue.name}`}
+              className="border-b border-border py-[8px] text-small"
+            >
+              <StatusLabel kind="waiting">
                 {t(`loopTemplates.prompts.issues.${issue.kind}`, {
                   name: issue.name,
                 })}
-              </Pill>
+              </StatusLabel>
             </li>
           ))}
         </ul>
@@ -268,20 +272,22 @@ function PromptEditor({
       : "loopTemplates.prompts.loop";
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center gap-2">
-        <RichTooltip i18nKey={`loopTemplates.${field}`}>
+    <section className="flex flex-col gap-[8px]">
+      <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px] border-b border-border pb-[8px]">
+        <span className="inline-flex items-center gap-[2px]">
           <label
             htmlFor={`loop-template-${field}`}
-            className="text-sm font-medium"
+            className="font-display text-section font-semibold tracking-[-0.005em] text-foreground"
           >
             {t(`${labelKey}.label`)}
           </label>
-        </RichTooltip>
+          <TemplateHelp i18nKey={`loopTemplates.${field}`} about={t(`${labelKey}.label`)} side="top" />
+        </span>
         <Button
           type="button"
           size="sm"
           variant="ghost"
+          className="ml-auto"
           onClick={() => setShowHighlight((open) => !open)}
           data-testid={`loop-template-highlight-toggle-${field}`}
           aria-expanded={showHighlight}
@@ -299,7 +305,7 @@ function PromptEditor({
         onFocus={onFocus}
         onChange={(event) => onChange(event.target.value)}
         data-testid={`loop-template-${field}`}
-        className="min-h-64 font-mono text-xs"
+        className="min-h-[16rem] font-mono text-small"
       />
 
       {showHighlight && (
@@ -308,9 +314,10 @@ function PromptEditor({
             text={value}
             slots={slots.map((slot) => slot.name)}
             runnerVars={runnerVars}
+            className={PROMPT_READING_VOICE}
           />
         </div>
       )}
-    </div>
+    </section>
   );
 }

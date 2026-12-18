@@ -22,7 +22,7 @@ function renderSidebar() {
 }
 
 describe("Sidebar — My sessions entry", () => {
-  it("links to the workspace's sessions, directly after Boards, when capture is on", async () => {
+  it("links to the workspace's sessions, in the Context group after Resources, when capture is on", async () => {
     stubAuthModes(true);
     renderSidebar();
 
@@ -30,7 +30,7 @@ describe("Sidebar — My sessions entry", () => {
     expect(link).toHaveAttribute("href", "/acme/sessions");
 
     const labels = screen.getAllByRole("link").map((node) => node.textContent?.trim());
-    expect(labels.indexOf("My sessions")).toBe(labels.indexOf("Boards") + 1);
+    expect(labels.indexOf("My sessions")).toBe(labels.indexOf("Resources") + 1);
   });
 
   it("is not rendered when this Backplane does not accept sessions", async () => {

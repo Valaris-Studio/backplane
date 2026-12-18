@@ -9,6 +9,8 @@ import { boardId, cardId, contentsPath, session, sessionId, sessionPath, sha, sl
 
 export const listPath = "/api/me/sessions";
 export const overviewPath = `${listPath}/overview`;
+// Home lists what awaits the person's answer from the resolution center's sections.
+export const centerPath = "/api/me/resolution-center";
 export const discoveryPath = "/-/sessions";
 export const workspaces = [
   { id: session.workspace_id, slug, name: "Synthetic reader review", created_by: "owner", created_at: stamp, updated_at: stamp },
@@ -118,7 +120,7 @@ export async function installOwnerDiscoveryFixture(page: Page, locale: string): 
     const request = route.request(), url = new URL(request.url()), path = url.pathname;
     if (!path.startsWith("/api/")) return route.fallback();
     const local = ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname);
-    const controlled = [listPath, overviewPath, "/api/workspaces"].includes(path);
+    const controlled = ["/api/me/activity-trend", listPath, overviewPath, centerPath, "/api/workspaces"].includes(path);
     if (local && !controlled && inheritedRequest(path, request.method())) return route.fallback();
     const read: DiscoveryRead = { path, method: request.method(), query: url.search,
       mode: null, cursor: url.searchParams.get("cursor"), callId: null, startedAt: Date.now(), generation: state.generation, held: false };
@@ -129,7 +131,18 @@ export async function installOwnerDiscoveryFixture(page: Page, locale: string): 
       assert(!request.headers().authorization && !request.headers().cookie, "Synthetic requests must have no credentials");
       let value: unknown, status = path === listPath ? state.listStatus : 200;
       if (path === "/api/workspaces") value = workspaces;
-      else if (path === overviewPath) {
+      else if (path === "/api/me/activity-trend") {
+        value = {
+          timezone: "UTC", days: [stamp.slice(0, 10)], workspace_created_on: stamp.slice(0, 10),
+          families: [], actors: [], cells: [], total: 0,
+          previous: { start: "2026-01-01", end: "2026-01-01", cells: [] },
+        };
+      } else if (path === centerPath) {
+        // Nothing awaits the synthetic owner; sections other than these lists are not offered.
+        const section = url.searchParams.get("section") ?? "";
+        value = { checked_at: stamp, [section]: ["approvals", "watches"].includes(section)
+          ? { status: "complete", items: [], total: 0 } : { status: "unsupported" } };
+      } else if (path === overviewPath) {
         assert.equal(url.searchParams.get("active_limit"), "6"); assert.equal(url.searchParams.get("recent_limit"), "6");
         assert.deepEqual([...url.searchParams.keys()].sort(), ["active_limit", "recent_limit"]);
         value = overview(state.rows);

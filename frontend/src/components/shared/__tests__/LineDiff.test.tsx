@@ -7,26 +7,28 @@ import { LineDiff } from "../LineDiff";
 import { DIFF_LINE_LIMIT } from "@/lib/line-diff";
 
 describe("LineDiff", () => {
-  it("tints added lines with the success token and removed lines with destructive", () => {
+  it("tints added lines with the live soft fill and removed lines with the failure soft fill", () => {
     renderWithProviders(<LineDiff before={"keep\ndrop"} after={"keep\ngain"} />);
 
     const del = screen.getByTestId("line-diff-row-1");
     const add = screen.getByTestId("line-diff-row-2");
 
     // The card forbids hex: the tint must come from the semantic token
-    // utilities, which is what these class assertions pin.
-    expect(del.className).toContain("bg-destructive/15");
-    expect(del.className).not.toContain("bg-success/15");
-    expect(add.className).toContain("bg-success/15");
-    expect(add.className).not.toContain("bg-destructive/15");
+    // utilities, each fill paired with the ink that reads on it.
+    expect(del.className).toContain("bg-failure-soft");
+    expect(del.className).toContain("text-failure-soft-foreground");
+    expect(del.className).not.toContain("bg-live-soft");
+    expect(add.className).toContain("bg-live-soft");
+    expect(add.className).toContain("text-live-soft-foreground");
+    expect(add.className).not.toContain("bg-failure-soft");
   });
 
   it("leaves unchanged lines untinted so a diff reads as its changes", () => {
     renderWithProviders(<LineDiff before={"keep\ndrop"} after={"keep\ngain"} />);
 
     const eq = screen.getByTestId("line-diff-row-0");
-    expect(eq.className).not.toContain("bg-success/15");
-    expect(eq.className).not.toContain("bg-destructive/15");
+    expect(eq.className).not.toContain("bg-live-soft");
+    expect(eq.className).not.toContain("bg-failure-soft");
   });
 
   it("prefixes rows with +/- markers so the diff survives a colour-blind read", () => {

@@ -1,16 +1,24 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useState } from "react";
-import { useParams, useNavigate, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link, useMatch, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Plus } from "lucide-react";
+import { HelpIcon } from "./pipeline-builder/HelpIcon";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
+import { SectionHeading } from "@/components/signal";
+import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
+import {
+  RichTooltip,
+  type RichTooltipCallout,
+  type RichTooltipPanel,
+  type RichTooltipRow,
+} from "@/components/ui/rich-tooltip";
 import {
   Dialog,
   DialogContent,
@@ -23,12 +31,30 @@ import { useCreatePromptConfig } from "../hooks/usePromptConfigs";
 import { usePipelineConfig } from "../hooks/usePipelineConfig";
 import { useRunnerBasePath } from "../hooks/useRunnerBasePath";
 import { RolePromptsPanel } from "./prompts/RolePromptsPanel";
+import { RoleName } from "./prompts/RoleName";
+
+const FIELD_LABEL_TYPE = "text-fine font-semibold text-ink-2";
+
+// Selection reads by weight plus a 3:1 boundary, never by a change of hue alone.
+const ROLE_FILTER =
+  "inline-flex h-[30px] items-center rounded-[var(--radius-cap)] px-[10px] text-[13px] transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]";
+const ROLE_FILTER_ON = "bg-surface-1 font-bold text-foreground ring-1 ring-inset ring-control";
+const ROLE_FILTER_OFF = "font-medium text-ink-2 hover:bg-surface-1 hover:text-foreground";
 
 export function PromptConfigPage() {
   const { slug = "" } = useParams();
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const { overview } = useRunnerBasePath();
+  const { overview, pipeline } = useRunnerBasePath();
+  const createStageHelp = useMemo<RichTooltipPanel>(
+    () => ({
+      rows: t("ui.tooltips.prompts.createNewStage.rows", { returnObjects: true }) as RichTooltipRow[],
+      callouts: t("ui.tooltips.prompts.createNewStage.callouts", {
+        returnObjects: true,
+      }) as RichTooltipCallout[],
+    }),
+    [t],
+  );
+  const inConsole = useMatch("/:slug/runner/*") !== null;
   const [searchParams, setSearchParams] = useSearchParams();
   const { roles: pipelineRoles } = usePipelineConfig(slug);
   const ROLES = ["all", ...pipelineRoles];
@@ -97,64 +123,91 @@ export function PromptConfigPage() {
     );
   }
 
+  const backToRunners = (
+    <Link
+      to={overview}
+      className="inline-flex min-h-[30px] items-center gap-[6px] rounded-[var(--radius-cap)] text-small font-semibold text-ink-2 underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]"
+    >
+      <ArrowLeft className="size-[14px]" aria-hidden />
+      {t("agents.title")}
+    </Link>
+  );
+
   return (
     <div className="space-y-[var(--page-section-gap)]">
-      <PageHeader
-        title={t("prompts.title")}
-        description={t("prompts.subtitle")}
-        actions={
-          <Button variant="ghost" onClick={() => navigate(overview)}>
-            <ArrowLeft className="mr-2 h-4 w-4" />
-            {t("agents.title")}
-          </Button>
-        }
-      />
+      {/* Inside the runner console this page is a section under the console's
+          own title (one title per page); reached on its own it keeps a title. */}
+      {inConsole ? (
+        <SectionHeading as="h2" title={t("prompts.title")} actions={backToRunners} />
+      ) : (
+        <PageHeader title={t("prompts.title")} actions={backToRunners} />
+      )}
 
-      {/* Role filter tabs + Create new stage */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <RichTooltip i18nKey="prompts.rolesTabs" side="bottom">
-          <div className="flex gap-1 rounded-lg bg-muted p-1">
+      {/* Role filter + Create new stage */}
+      <div className="flex flex-wrap items-center justify-between gap-x-[16px] gap-y-[10px]">
+        <div className="flex flex-wrap items-center gap-[6px]">
+          <div
+            role="group"
+            aria-label={t("prompts.roleFilterLabel")}
+            className="flex flex-wrap gap-[2px]"
+          >
             {ROLES.map((role) => (
-              <Button
+              <button
                 key={role}
-                variant={activeRole === role ? "default" : "ghost"}
-                size="sm"
+                type="button"
+                aria-pressed={activeRole === role}
                 onClick={() => setActiveRole(role)}
+                className={cn(ROLE_FILTER, activeRole === role ? ROLE_FILTER_ON : ROLE_FILTER_OFF)}
               >
-                {role === "all"
-                  ? t("common.all")
-                  : t(`teams.roles.${role}`, { defaultValue: role })}
-              </Button>
+                {role === "all" ? t("common.all") : <RoleName role={role} />}
+              </button>
             ))}
           </div>
-        </RichTooltip>
-        <RichTooltip i18nKey="prompts.createNewStage" side="left">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setCreateDialogOpen(true)}
+          {/* The help sits beside the filter, not around it: a tooltip trigger
+              wrapping the filter buttons would nest controls inside a control. */}
+          <RichTooltip i18nKey="prompts.rolesTabs" side="bottom">
+            <HelpIcon topic={t("prompts.roleFilterLabel")} className="size-[14px]" />
+          </RichTooltip>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[6px]">
+          {/* The tip keeps the catalog's summary, rows and callouts but not its
+              link: a link inside a tip cannot be reached by keyboard, so it
+              sits on the page beside the button, the next Tab stop. */}
+          <RichTooltip i18nKey="prompts.createNewStage" panel={createStageHelp} side="left">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setCreateDialogOpen(true)}
+            >
+              <Plus aria-hidden />
+              {t("prompts.createNewStage")}
+            </Button>
+          </RichTooltip>
+          <Link
+            to={pipeline}
+            className="inline-flex min-h-[30px] items-center rounded-[var(--radius-cap)] text-small font-semibold text-ink-2 underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-[44px]"
           >
-            <Plus className="mr-1.5 h-4 w-4" />
-            {t("prompts.createNewStage")}
-          </Button>
-        </RichTooltip>
+            {t("prompts.editPipelineLink")}
+          </Link>
+        </div>
       </div>
 
-      {/* Stage cards — the per-stage card/editor lives in RolePromptsPanel.
-          "all" stacks one panel per pipeline role with a role subheading;
-          a specific role renders a single panel. */}
+      {/* The per-stage rows and editor live in RolePromptsPanel. "all" stacks
+          one section per pipeline role; a specific role renders one list. */}
       {activeRole === "all" ? (
         pipelineRoles.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="text-body text-ink-2">
             {t("prompts.noStagesForRole")}
           </p>
         ) : (
-          <div className="space-y-6">
+          <div className="flex flex-col gap-[var(--page-section-gap)]">
             {pipelineRoles.map((role) => (
-              <section key={role} className="space-y-3">
-                <h3 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                  {t(`teams.roles.${role}`, { defaultValue: role })}
-                </h3>
+              <section key={role} aria-labelledby={`prompts-role-${role}`}>
+                <SectionHeading
+                  as={inConsole ? "h3" : "h2"}
+                  id={`prompts-role-${role}`}
+                  title={<RoleName role={role} />}
+                />
                 <RolePromptsPanel slug={slug} role={role} />
               </section>
             ))}
@@ -179,12 +232,9 @@ export function PromptConfigPage() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="create-stage-role"
-                className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
+          <div className="flex flex-col gap-[16px]">
+            <div className="flex flex-col gap-[6px]">
+              <label htmlFor="create-stage-role" className={FIELD_LABEL_TYPE}>
                 {t("prompts.fields.role")}
               </label>
               <Input
@@ -197,32 +247,27 @@ export function PromptConfigPage() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="create-stage-stage"
-                className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
+            <div className="flex flex-col gap-[6px]">
+              <label htmlFor="create-stage-stage" className={FIELD_LABEL_TYPE}>
                 {t("prompts.fields.stage")}
               </label>
               <Input
                 id="create-stage-stage"
                 data-testid="create-stage-stage"
+                className="font-mono"
                 value={newStageName}
                 onChange={(e) => setNewStageName(e.target.value)}
                 placeholder="security_review"
               />
               <RichTooltip i18nKey="prompts.deepLinkHint" side="bottom">
-                <p className="text-[0.7rem] text-muted-foreground cursor-help">
+                <p className="cursor-help text-small text-muted-foreground">
                   {t("prompts.fields.stageHint")}
                 </p>
               </RichTooltip>
             </div>
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="create-stage-content"
-                className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
+            <div className="flex flex-col gap-[6px]">
+              <label htmlFor="create-stage-content" className={FIELD_LABEL_TYPE}>
                 {t("prompts.fields.content")}
               </label>
               <Textarea
@@ -230,7 +275,7 @@ export function PromptConfigPage() {
                 data-testid="create-stage-content"
                 value={newStageContent}
                 onChange={(e) => setNewStageContent(e.target.value)}
-                className="min-h-[200px] font-mono text-sm"
+                className="min-h-[200px] font-mono text-[13px] leading-[20px]"
                 placeholder={t("prompts.contentPlaceholder")}
               />
             </div>

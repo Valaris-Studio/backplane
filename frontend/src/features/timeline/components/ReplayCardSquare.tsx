@@ -102,7 +102,7 @@ export function ReplayCardSquare({ card, selected, onClick, reducedMotion, spotl
       // applied imperatively by useEmphasis — the style prop is a dead channel
       // for boxShadow once layoutId is set. Identical model to the rich card.
       className={cn(
-        "group relative flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-[calc(var(--radius-md))] border border-border/75 bg-card/92 pr-2 shadow-soft transition-[box-shadow,background-color] duration-200 hover:border-primary/25",
+        "group relative flex h-9 w-full min-w-0 cursor-pointer items-center gap-2 overflow-hidden rounded-[calc(var(--radius-md))] border border-border/75 bg-card/92 pr-2 transition-[box-shadow,background-color] duration-200 hover:border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         legacy && "border-dashed",
       )}
     >
@@ -121,25 +121,25 @@ export function ReplayCardSquare({ card, selected, onClick, reducedMotion, spotl
       />
 
       {snapshot.title ? (
-        <span className="min-w-0 flex-1 truncate text-[0.7rem] font-medium leading-none text-foreground">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium leading-none text-foreground">
           {title}
         </span>
       ) : (
-        <span className="min-w-0 flex-1 truncate text-[0.7rem] font-medium italic leading-none text-muted-foreground">
+        <span className="min-w-0 flex-1 truncate text-xs font-medium italic leading-none text-muted-foreground">
           {title}
         </span>
       )}
 
       {holder ? (
         <span className="flex shrink-0 items-center gap-1">
-          <Avatar className="h-5 w-5" title={holder.name} aria-label={holder.name}>
+          <Avatar className="size-[22px]" title={holder.name} aria-label={holder.name}>
             {holder.avatar_url ? (
               <AvatarImage src={holder.avatar_url} alt={holder.name} />
             ) : null}
-            <AvatarFallback className="text-[0.5rem]">{initials(holder.name)}</AvatarFallback>
+            <AvatarFallback className="text-fine leading-none">{initials(holder.name)}</AvatarFallback>
           </Avatar>
           {overflow > 0 ? (
-            <span className="text-[0.6rem] tabular-nums text-muted-foreground">+{overflow}</span>
+            <span className="text-xs tabular-nums text-muted-foreground">+{overflow}</span>
           ) : null}
         </span>
       ) : null}

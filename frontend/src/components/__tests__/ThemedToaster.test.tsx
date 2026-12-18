@@ -1,10 +1,11 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { toast } from "sonner";
 import { act, renderWithProviders, screen } from "@/test/test-utils";
 import { ThemedToaster } from "@/components/ThemedToaster";
+import i18n from "@/i18n/config";
 
 describe("ThemedToaster", () => {
   beforeEach(() => {
@@ -46,8 +47,9 @@ describe("ThemedToaster", () => {
     expect(toaster.style.getPropertyValue("--normal-text")).toBe(
       "var(--color-popover-foreground)",
     );
+    // The notice is bounded at control contrast, like the comps' aviso.
     expect(toaster.style.getPropertyValue("--normal-border")).toBe(
-      "var(--color-border)",
+      "var(--color-control)",
     );
     expect(toaster.style.getPropertyValue("--border-radius")).toBe(
       "var(--radius-lg)",
@@ -60,7 +62,7 @@ describe("ThemedToaster", () => {
     expect(toastEl.querySelector("[data-close-button]")).not.toBeNull();
   });
 
-  it("tints success and error toasts via token mixes, not sonner richColors", async () => {
+  it("keeps success quiet and gives failure its soft fill, via tokens not sonner richColors", async () => {
     renderWithProviders(<ThemedToaster />);
 
     act(() => {
@@ -72,9 +74,31 @@ describe("ThemedToaster", () => {
 
     const successEl = document.querySelector('[data-sonner-toast][data-type="success"]');
     const errorEl = document.querySelector('[data-sonner-toast][data-type="error"]');
-    expect(successEl?.className).toContain("var(--color-success)");
-    expect(errorEl?.className).toContain("var(--color-destructive)");
+    // Normal state is unlit: a success notice is the plain notice.
+    expect(successEl?.className ?? "").not.toContain("--normal-bg");
+    expect(errorEl?.className).toContain("var(--color-failure-soft)");
+    expect(errorEl?.className).toContain("var(--color-failure-soft-foreground)");
     // richColors would swap in sonner's hardcoded palette, bypassing tokens.
     expect(successEl?.getAttribute("data-rich-colors")).not.toBe("true");
+  });
+
+  describe("labels in the reader's language (F23)", () => {
+    afterEach(async () => {
+      await i18n.changeLanguage("en");
+    });
+
+    it("names the notices region and each close button in the current language", async () => {
+      await i18n.changeLanguage("es");
+      renderWithProviders(<ThemedToaster />);
+      act(() => {
+        toast("Tablero archivado");
+      });
+      await screen.findByText("Tablero archivado");
+
+      expect(document.querySelector("section[aria-live]")).toHaveAttribute("aria-label", "Avisos (Alt+T)");
+      // Sonner keeps earlier tests' toasts in its store, so every close button counts.
+      expect(screen.getAllByRole("button", { name: "Cerrar aviso" }).length).toBeGreaterThan(0);
+      expect(screen.queryByRole("button", { name: "Close toast" })).toBeNull();
+    });
   });
 });

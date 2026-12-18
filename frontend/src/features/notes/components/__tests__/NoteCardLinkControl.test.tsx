@@ -3,7 +3,7 @@
 
 // RED (card cb54eb39): pins the note-side card link/unlink control.
 // `NoteCardLinkControl` does not exist yet — this file fails at import until
-// the implementer creates it and mounts it from NoteEditorMeta.
+// the implementer creates it and mounts it from the note links (NoteLinks).
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderWithProviders, screen, within, userEvent } from "@/test/test-utils";
@@ -46,7 +46,7 @@ vi.mock("@/features/kanban/api/use-boards", () => ({
 
 import { ApiError } from "@/lib/api-error";
 import { NoteCardLinkControl } from "../NoteCardLinkControl";
-import { NoteEditorMeta } from "../NoteEditorMeta";
+import { NoteLinks } from "../NoteEditorMeta";
 
 function makeNote(overrides: Partial<Note> = {}): Note {
   return {
@@ -230,15 +230,15 @@ describe("NoteCardLinkControl — mutation failure surfacing", () => {
   });
 });
 
-describe("NoteEditorMeta — mounts the card link control", () => {
-  it("shows Link card in the meta strip for an unlinked board-scoped note", () => {
-    renderWithProviders(<NoteEditorMeta note={makeNote()} slug="acme" />);
+describe("NoteLinks — mounts the card link control", () => {
+  it("shows Link card among the note links for an unlinked board-scoped note", () => {
+    renderWithProviders(<NoteLinks note={makeNote()} slug="acme" />);
     expect(screen.getByRole("button", { name: "Link card" })).toBeInTheDocument();
   });
 
   it("keeps the linked-card display and offers Change/Unlink for a linked note", () => {
     renderWithProviders(
-      <NoteEditorMeta note={makeNote({ card_id: "card-1" })} slug="acme" />,
+      <NoteLinks note={makeNote({ card_id: "card-1" })} slug="acme" />,
     );
     // Existing EntityLink display stays (resolved title, card deep link).
     const link = screen.getByText("Fix login flow").closest("a");
@@ -249,7 +249,7 @@ describe("NoteEditorMeta — mounts the card link control", () => {
 
   it("renders no link control for a workspace note without a board", () => {
     renderWithProviders(
-      <NoteEditorMeta note={makeNote({ board_id: null, card_id: null })} slug="acme" />,
+      <NoteLinks note={makeNote({ board_id: null, card_id: null })} slug="acme" />,
     );
     expect(screen.queryByRole("button", { name: "Link card" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();

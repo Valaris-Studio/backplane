@@ -48,56 +48,64 @@ afterEach(() => {
 });
 
 describe("KanbanCard compact density — one-line anatomy", () => {
-  it("renders a single-line row with the card-type tint bar and a truncated title", () => {
+  it("renders a single-line row with the card-type glyph and a truncated title", () => {
     const { container } = renderCompact(makeCard());
     const row = container.querySelector("[data-card-root][data-density='compact']");
     expect(row).not.toBeNull();
 
-    const typeBar = container.querySelector("[data-compact-type-bar]");
-    expect(typeBar).not.toBeNull();
-    // task → --color-info, straight from the shared CARD_TYPE_TINT map.
-    expect((typeBar as HTMLElement).style.background).toContain("--color-info");
+    // The type is a drawn shape with a name, not a 3px color bar.
+    const typeGlyph = container.querySelector("[data-compact-type]");
+    expect(typeGlyph).toHaveAttribute("role", "img");
+    expect(typeGlyph).toHaveAttribute("aria-label", "Task");
+    expect(typeGlyph?.querySelector("svg")).not.toBeNull();
 
     const title = screen.getByText("Build the thing");
     expect(title.className).toContain("truncate");
   });
 
-  it("renders a priority dot for medium and above", () => {
-    const { container } = renderCompact(makeCard({ priority: "urgent" }));
-    const dot = container.querySelector("[data-compact-priority-dot]");
-    expect(dot).not.toBeNull();
-    expect((dot as HTMLElement).style.background).toContain("--color-destructive");
+  it("shows the whole title on hover, since the line cuts it short", () => {
+    renderCompact(makeCard());
+    expect(screen.getByRole("link", { name: "Build the thing" })).toHaveAttribute("title", "Build the thing");
   });
 
-  it("stays silent for none/low priority — no dot at all", () => {
+  it("renders a named priority glyph for medium and above", () => {
+    const { container } = renderCompact(makeCard({ priority: "urgent" }));
+    const glyph = container.querySelector("[data-compact-priority]");
+    expect(glyph).toHaveAttribute("aria-label", "Urgent");
+    expect(glyph?.querySelector("svg")).not.toBeNull();
+  });
+
+  it("stays silent for none/low priority: no glyph at all", () => {
     for (const priority of ["none", "low"] as const) {
       const { container, unmount } = renderCompact(makeCard({ priority }));
-      expect(container.querySelector("[data-compact-priority-dot]")).toBeNull();
+      expect(container.querySelector("[data-compact-priority]")).toBeNull();
       unmount();
     }
   });
 
-  it("washes the whole row and tints the date when the card is overdue", () => {
+  it("marks an overdue row and draws the date with the overdue lamp in failure ink", () => {
     const { container } = renderCompact(makeCard({ due_date: "2020-01-02" }));
     const row = container.querySelector("[data-card-root]") as HTMLElement;
     expect(row.getAttribute("data-overdue")).toBe("true");
     const date = container.querySelector("[data-compact-due]") as HTMLElement;
-    expect(date.className).toContain("text-destructive");
+    expect(date.className).toContain("text-failure");
+    expect(date.querySelector('[data-lamp="overdue"]')).not.toBeNull();
   });
 
-  it("leaves a future due date untinted and the row unwashed", () => {
+  it("leaves a future due date in quiet ink and the row unmarked", () => {
     const { container } = renderCompact(makeCard({ due_date: "2099-01-02" }));
     const row = container.querySelector("[data-card-root]") as HTMLElement;
     expect(row.getAttribute("data-overdue")).toBeNull();
     const date = container.querySelector("[data-compact-due]") as HTMLElement;
     expect(date).not.toBeNull();
-    expect(date.className).not.toContain("text-destructive");
+    expect(date.className).not.toContain("text-failure");
+    expect(date.querySelector("[data-lamp]")).toBeNull();
   });
 
   it("renders trailing glyphs only when their signal is active", () => {
     const { container } = renderCompact(makeCard());
     expect(container.querySelector("[data-compact-due]")).toBeNull();
-    expect(container.querySelector(".lucide-bot")).toBeNull();
+    expect(container.querySelector('[data-lamp="live"]')).toBeNull();
     expect(container.querySelector("[data-compact-approval]")).toBeNull();
     expect(container.querySelector("[data-compact-dependency]")).toBeNull();
   });
@@ -112,7 +120,7 @@ describe("KanbanCard compact density — one-line anatomy", () => {
         depends_on_count: 2,
       }),
     );
-    expect(container.querySelector(".lucide-bot")).not.toBeNull();
+    expect(container.querySelector('[data-lamp="live"]')).not.toBeNull();
     expect(container.querySelector("[data-compact-approval]")).not.toBeNull();
     expect(container.querySelector("[data-compact-dependency]")).not.toBeNull();
   });
@@ -140,25 +148,22 @@ describe("KanbanCard compact density — one-line anatomy", () => {
   });
 });
 
-describe("KanbanCard compact density — heavy machinery stays unmounted", () => {
-  it("mounts no marquee, no kebab menu and no full-card corner tags", () => {
+describe("KanbanCard compact density: one line, every action still reachable", () => {
+  it("mounts no marquee and no corner tags, and keeps the card menu for keyboard moves", () => {
     const { container } = renderCompact(
       makeCard({ agent_presence: "active", active_execution_id: "exec-1" }),
     );
-    // Marquee's scrolling track / static line (comfortable-only).
     expect(container.querySelector("[data-marquee]")).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Card actions" }),
-    ).not.toBeInTheDocument();
-    // The uppercase type/priority corner tags belong to the comfortable card.
+    // "Move to…" lives in this menu: the keyboard alternative to dragging.
+    expect(screen.getByRole("button", { name: "Card actions: Build the thing" })).toBeInTheDocument();
     expect(screen.queryByText("TASK")).not.toBeInTheDocument();
   });
 
-  it("still renders the comfortable card's kebab + marquee at default density", () => {
+  it("gives the comfortable card the same menu and no marquee at default density", () => {
     const { container } = renderWithProviders(
       <KanbanCard card={makeCard()} boardId="b1" onClick={vi.fn()} />,
     );
-    expect(screen.getByRole("button", { name: "Card actions" })).toBeInTheDocument();
-    expect(container.querySelector("[data-marquee]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Card actions: Build the thing" })).toBeInTheDocument();
+    expect(container.querySelector("[data-marquee]")).toBeNull();
   });
 });

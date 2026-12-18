@@ -41,7 +41,7 @@ describe("API auth/authorization recovery", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(/notes.txt/);
     expect(redirectToLogin).not.toHaveBeenCalled();
     forbidden = false;
-    await user.click(screen.getByRole("button", { name: "Retry" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Recovered resource")).toBeInTheDocument();
   });
 

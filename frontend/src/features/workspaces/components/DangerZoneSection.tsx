@@ -4,15 +4,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { SettingsSection } from "@/features/settings/components/SettingsSection";
 import { useDeleteWorkspace } from "../api/use-workspaces";
 
 interface Props {
@@ -58,35 +52,23 @@ export function DangerZoneSection({ slug }: Props) {
     });
   }
 
+  // The destructive button is the one red thing here: no red box, no tinted tile.
   return (
-    <Card className="border-destructive/40">
-      <CardHeader>
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-destructive/10">
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-          </div>
-          <div>
-            <CardTitle className="text-destructive">
-              {t("workspaces.danger.title")}
-            </CardTitle>
-            <CardDescription>
-              {t("workspaces.danger.description")}
-            </CardDescription>
-          </div>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <Button
-          variant="destructive"
-          onClick={() => {
-            reset();
-            setOpen(true);
-          }}
-        >
-          <Trash2 className="h-4 w-4" />
-          {t("workspaces.danger.deleteButton")}
-        </Button>
-      </CardContent>
+    <SettingsSection
+      id="danger-zone"
+      title={t("workspaces.danger.title")}
+      description={t("workspaces.danger.description")}
+    >
+      <Button
+        variant="destructive"
+        onClick={() => {
+          reset();
+          setOpen(true);
+        }}
+      >
+        <Trash2 aria-hidden className="h-4 w-4" />
+        {t("workspaces.danger.deleteButton")}
+      </Button>
 
       <Dialog
         open={open}
@@ -106,7 +88,7 @@ export function DangerZoneSection({ slug }: Props) {
           <div className="space-y-2">
             <label
               htmlFor="workspace-delete-slug"
-              className="text-sm font-medium"
+              className="text-body font-medium"
             >
               {t("workspaces.danger.typeToConfirm", { slug })}
             </label>
@@ -119,7 +101,7 @@ export function DangerZoneSection({ slug }: Props) {
             />
           </div>
           {errorMessage ? (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className="text-body text-failure">
               {errorMessage}
             </p>
           ) : null}
@@ -146,6 +128,6 @@ export function DangerZoneSection({ slug }: Props) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </Card>
+    </SettingsSection>
   );
 }

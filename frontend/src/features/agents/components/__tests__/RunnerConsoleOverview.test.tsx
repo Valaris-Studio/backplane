@@ -12,11 +12,14 @@ import { RunnerConsoleOverview } from "../RunnerConsoleOverview";
 // and the full execution feed (Activity tab). We mock the data hooks to a
 // resolved-empty state — keeping every other export (children import mutation
 // hooks) — so the component renders without a backend.
+let inflightRows: { agent_id: string }[] = [];
+
 vi.mock("@/features/agents/hooks/useAgentMetrics", async (importOriginal) => {
   const actual = await importOriginal<object>();
   return {
     ...actual,
     useAgentMetrics: () => ({ data: [], isLoading: false }),
+    useInFlightExecutions: () => ({ data: inflightRows }),
     useExecutions: () => ({ data: [], isLoading: false }),
     useExecutionAnalytics: () => ({ data: null, isLoading: false }),
   };
@@ -30,16 +33,33 @@ vi.mock("@/features/approvals/hooks/useApprovals", async (importOriginal) => {
 });
 
 describe("RunnerConsoleOverview", () => {
-  it("renders the headline metric cards and pending approvals", () => {
+  it("states an empty registry as an empty state that leads to the Runners tab, and keeps pending approvals", () => {
+    inflightRows = [];
     renderWithProviders(<RunnerConsoleOverview slug="acme" />, {
       routerProps: { initialEntries: ["/acme/runner/overview"] },
     });
 
-    // Headline metric card label (reused from the legacy dashboard).
-    expect(screen.getByText("Total Runners")).toBeInTheDocument();
-    // Pending approvals panel still belongs on the overview (empty-state
-    // renders the title in both CardTitle + EmptyState, so match all).
-    expect(screen.getAllByText("Pending Approvals").length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("heading", { name: "No runners registered in this workspace" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open runners" })).toHaveAttribute("href", "/acme/runner/runners");
+    expect(screen.queryByRole("link", { name: /in progress/ })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pending approvals" })).toBeInTheDocument();
+  });
+
+  it("does not deny work that is running when no runner is registered here", () => {
+    inflightRows = [{ agent_id: "elsewhere-1" }, { agent_id: "elsewhere-2" }];
+    renderWithProviders(<RunnerConsoleOverview slug="acme" />, {
+      routerProps: { initialEntries: ["/acme/runner/overview"] },
+    });
+
+    expect(
+      screen.getByRole("heading", { name: "No runners registered in this workspace" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "2 executions in progress" })).toHaveAttribute(
+      "href",
+      "/acme/runner/activity?status=inflight",
+    );
   });
 
   it("does NOT own the full execution feed (that moved to the Activity tab)", () => {

@@ -13,7 +13,8 @@ import {
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, Info, Plus, X } from "lucide-react";
+import { GripVertical, Plus, X } from "lucide-react";
+import { HelpIcon } from "./HelpIcon";
 import { Button } from "@/components/ui/button";
 import { RichTooltip } from "@/components/ui/rich-tooltip";
 import {
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { FieldError } from "./FieldError";
+import { FieldLabel } from "./kinds/FieldLabel";
 import type {
   PipelineValidationError,
   SchedulingDef,
@@ -77,12 +79,12 @@ export function SchedulingEditor({
   const addable = knownRoles.filter((r) => !value.priority_order.includes(r));
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-[16px]">
       <div>
-        <h4 className="mb-2 flex items-center gap-1 text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
+        <h4 className="mb-[8px] flex items-center gap-[6px] text-body font-semibold text-foreground">
           <span>{t("pipelineBuilder.scheduling.priorityOrder")}</span>
           <RichTooltip i18nKey="pipelineBuilder.schedulingPriorityOrder" side="top">
-            <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
+            <HelpIcon topic={t("pipelineBuilder.scheduling.priorityOrder")} />
           </RichTooltip>
         </h4>
         <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
@@ -90,25 +92,25 @@ export function SchedulingEditor({
             items={value.priority_order}
             strategy={verticalListSortingStrategy}
           >
-            <ul className="space-y-1.5">
+            <ol className="border-t border-border">
               {value.priority_order.map((role) => (
                 <PriorityRow key={role} role={role} onRemove={() => removeRole(role)} />
               ))}
-            </ul>
+            </ol>
           </SortableContext>
         </DndContext>
         <FieldError errors={errorsByPath.get("scheduling.priority_order")} />
 
         {addable.length > 0 && (
-          <div className="mt-2">
+          <div className="mt-[8px] max-w-[16rem]">
             <label htmlFor={fieldId("addRole")} className="sr-only">
               {t("pipelineBuilder.scheduling.addRole")}
             </label>
             <Select value="" onValueChange={addRole}>
-              <SelectTrigger id={fieldId("addRole")} className="h-8 text-xs">
+              <SelectTrigger id={fieldId("addRole")}>
                 <SelectValue placeholder={t("pipelineBuilder.scheduling.addRole")}>
-                  <span className="text-muted-foreground">
-                    <Plus className="mr-1 inline h-3 w-3" />
+                  <span className="inline-flex items-center gap-[6px] text-ink-2">
+                    <Plus className="size-[14px]" aria-hidden />
                     {t("pipelineBuilder.scheduling.addRole")}
                   </span>
                 </SelectValue>
@@ -125,23 +127,17 @@ export function SchedulingEditor({
         )}
       </div>
 
-      <div>
-        <label
-          htmlFor={fieldId("mode")}
-          className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground"
-        >
-          <span>{t("pipelineBuilder.scheduling.mode.label")}</span>
-          <RichTooltip i18nKey="pipelineBuilder.schedulingMode" side="top">
-            <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-          </RichTooltip>
-        </label>
+      <div className="max-w-[24rem]">
+        <FieldLabel htmlFor={fieldId("mode")} tooltipKey="pipelineBuilder.schedulingMode">
+          {t("pipelineBuilder.scheduling.mode.label")}
+        </FieldLabel>
         <Select
           value={value.mode}
           onValueChange={(next) =>
             onChange({ ...value, mode: next as "priority" | "round_robin" })
           }
         >
-          <SelectTrigger id={fieldId("mode")} className="h-9 text-sm">
+          <SelectTrigger id={fieldId("mode")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -153,7 +149,7 @@ export function SchedulingEditor({
             </SelectItem>
           </SelectContent>
         </Select>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-[4px] text-small text-muted-foreground">
           {value.mode === "round_robin"
             ? t("pipelineBuilder.scheduling.mode.roundRobinHelp")
             : t("pipelineBuilder.scheduling.mode.priorityHelp")}
@@ -164,6 +160,7 @@ export function SchedulingEditor({
 }
 
 function PriorityRow({ role, onRemove }: { role: string; onRemove: () => void }) {
+  const { t } = useTranslation();
   const {
     attributes,
     listeners,
@@ -181,7 +178,7 @@ function PriorityRow({ role, onRemove }: { role: string; onRemove: () => void })
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-2 rounded-md border border-border/60 bg-[color:var(--color-surface-1)] px-2 py-1.5",
+        "flex min-h-[44px] items-center gap-[8px] border-b border-border bg-background",
         isDragging && "opacity-60",
       )}
     >
@@ -189,19 +186,21 @@ function PriorityRow({ role, onRemove }: { role: string; onRemove: () => void })
         type="button"
         {...attributes}
         {...listeners}
-        className="cursor-grab rounded p-0.5 text-muted-foreground hover:bg-muted"
+        aria-label={t("pipelineBuilder.scheduling.dragRole", { role })}
+        className="inline-flex size-[30px] shrink-0 cursor-grab items-center justify-center rounded-[var(--radius-cap)] text-muted-foreground transition-colors duration-150 ease-out hover:bg-surface-1 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing pointer-coarse:size-[44px]"
       >
-        <GripVertical className="h-3.5 w-3.5" />
+        <GripVertical className="size-[16px]" />
       </button>
-      <span className="flex-1 text-sm">{role}</span>
+      <span className="min-w-0 flex-1 font-mono text-body [overflow-wrap:anywhere]">{role}</span>
       <Button
         type="button"
         variant="ghost"
-        size="sm"
+        size="icon"
         onClick={onRemove}
-        className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+        aria-label={t("pipelineBuilder.scheduling.removeRole", { role })}
+        className="text-muted-foreground hover:text-failure"
       >
-        <X className="h-3.5 w-3.5" />
+        <X />
       </Button>
     </li>
   );

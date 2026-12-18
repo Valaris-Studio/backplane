@@ -92,7 +92,7 @@ function statusTriggerText() {
 describe("CardDetailSheet — Status select label", () => {
   it("translates the enum statuses that ship with a catalog entry", () => {
     renderSheet("in_progress");
-    expect(statusTriggerText()).toBe("In Progress");
+    expect(statusTriggerText()).toBe("In progress");
   });
 
   it("shows a free-form status verbatim instead of the raw i18n key", () => {

@@ -40,7 +40,8 @@ const SLUG = "test-workspace";
 const CONFIG_URL = `/api/workspaces/${SLUG}/config`;
 
 // English copy, pinned against en.json by skillsPolicy.locales.test.ts.
-const POLICY_SELECT_NAME = /^who can manage skills$/i;
+// The select is named by the title followed by the level it shows.
+const POLICY_SELECT_NAME = /^who can manage skills\b/i;
 const REVIEWED_LABEL = "Admins and owners only";
 const TRUSTED_TEAM_LABEL = "Members, admins and owners";
 const READ_ONLY_HINT = "Only admins and owners can change this setting.";

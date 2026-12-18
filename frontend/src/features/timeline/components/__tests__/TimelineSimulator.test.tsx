@@ -155,7 +155,7 @@ describe("TimelineSimulator — async states", () => {
     // EmptyState's entrance cascade (GSAP autoAlpha) keeps the action invisible
     // for a few hundred ms — wait until the retry control becomes accessible.
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: /retry/i })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /try again/i })).toBeInTheDocument();
     });
   });
 });

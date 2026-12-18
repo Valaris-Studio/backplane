@@ -80,8 +80,9 @@ function renderSection() {
   return renderWithProviders(<SkillsPolicySection slug={SLUG} />);
 }
 
+// The select is named by the title followed by the level it shows.
 async function findPolicySelect() {
-  return screen.findByRole("button", { name: TITLE });
+  return screen.findByRole("button", { name: new RegExp("^" + TITLE + "\\b") });
 }
 
 // Hovers every tooltip trigger in the card (plain Tooltip wrappers, as used by
@@ -136,6 +137,16 @@ describe("SkillsPolicySection: copy", () => {
 
     expect(await findPolicySelect()).toHaveTextContent(TRUSTED_TEAM_LABEL);
     expect(screen.getByText(TRUSTED_TEAM_HINT)).toBeInTheDocument();
+  });
+
+  // Ruling 29.3: the words on the trigger are part of its name, once.
+  it("names the select by the title followed by the level it shows", async () => {
+    stubConfig("reviewed");
+    renderSection();
+
+    expect(await findPolicySelect()).toHaveAccessibleName(
+      TITLE + " " + REVIEWED_LABEL,
+    );
   });
 
   it("shows the hint of the level being chosen as soon as an admin picks it", async () => {

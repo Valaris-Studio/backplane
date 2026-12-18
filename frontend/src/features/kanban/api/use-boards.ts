@@ -37,11 +37,20 @@ function actionOf(event: WebSocketEvent): string | null {
   return parts[parts.length - 1] ?? null;
 }
 
-export function useBoards(slug: string, options?: { enabled?: boolean }) {
+export function useBoards(slug: string, options?: { enabled?: boolean; refreshInterval?: number }) {
   useDomainSync("activity.board", boardKeys.byWorkspace(slug));
 
   return useQuery({
     queryKey: boardKeys.byWorkspace(slug),
+    // Home has no workspace socket. Reauthorize the list before displaying it
+    // and while the selected preview remains visible.
+    ...(options?.refreshInterval ? {
+      refetchOnMount: "always" as const,
+      refetchOnWindowFocus: "always" as const,
+      refetchOnReconnect: "always" as const,
+      refetchInterval: options.refreshInterval,
+      retry: false,
+    } : {}),
     enabled: options?.enabled ?? true,
     queryFn: async () => {
       const { data } = await api.get<Board[]>(

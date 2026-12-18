@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useState } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PreviewLoading } from "./PreviewLoading";
 
 interface ImagePreviewProps {
   url: string;
@@ -15,7 +15,7 @@ export function ImagePreview({ url, alt, onError }: ImagePreviewProps) {
 
   return (
     <div className="flex items-center justify-center">
-      {!loaded && <Skeleton className="h-[50vh] w-full" />}
+      {!loaded && <PreviewLoading heightClassName="h-[50vh]" />}
       <img
         onError={onError}
         src={url}

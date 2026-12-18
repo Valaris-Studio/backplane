@@ -27,9 +27,7 @@ export function EnqueueForMergeEditor({
         placeholder={t(
           "pipelineBuilder.lifecycle.kinds.enqueue_for_merge.params.strategy.placeholder",
         )}
-        onChange={(e) => onChange({ ...params, strategy: e.target.value })}
-        className="h-9 text-xs"
-      />
+        onChange={(e) => onChange({ ...params, strategy: e.target.value })}      />
     </div>
   );
 }

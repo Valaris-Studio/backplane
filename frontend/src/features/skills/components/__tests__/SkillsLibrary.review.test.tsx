@@ -138,7 +138,7 @@ describe("SkillsLibrary review: the guide's prompts and the URL", () => {
     const user = userEvent.setup();
     renderLibrary({ search });
     await findSection("workspace");
-    await user.click(screen.getByRole("button", GUIDE_BUTTON));
+    await user.click(screen.getByRole("button", { name: "Collapse or expand the guide" }));
     const guide = screen.getByRole("region", GUIDE_BUTTON);
     const writeText = stubClipboard();
 

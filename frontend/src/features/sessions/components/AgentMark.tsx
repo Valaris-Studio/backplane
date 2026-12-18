@@ -20,13 +20,6 @@ const FAMILY_BY_HARNESS: Record<string, AgentFamily> = {
   pi_cli: "pi",
 };
 
-const HUE_BY_FAMILY: Record<AgentFamily, string> = {
-  claude: "var(--color-agent-claude)",
-  codex: "var(--color-agent-codex)",
-  pi: "var(--color-agent-pi)",
-  other: "var(--color-agent-other)",
-};
-
 export function agentFamily(harness: string): AgentFamily {
   return FAMILY_BY_HARNESS[harness] ?? "other";
 }
@@ -93,10 +86,17 @@ export function agentMonogram(harness: string, displayName: string): string {
 }
 
 const SIZE_CLASSES = {
-  sm: "size-[1.6rem] text-[0.79rem]",
-  md: "size-[1.9rem] text-[0.79rem]",
-  lg: "size-11 text-base",
+  sm: "size-[1.6rem] text-xs",
+  md: "size-[1.9rem] text-xs",
+  lg: "size-[44px] text-body",
 } as const;
+
+const IDENTITY_TOKEN: Record<AgentFamily, string> = {
+  claude: "--color-agent-claude",
+  codex: "--color-agent-codex",
+  pi: "--color-agent-pi",
+  other: "--color-agent-other",
+};
 
 interface AgentMarkProps {
   harness: string;
@@ -106,8 +106,9 @@ interface AgentMarkProps {
   decorative?: boolean;
 }
 
+// The agent's identity hue, as the Companion desktop app draws it, lives on the mark's boundary
+// (tokens hold 3:1, enough for a boundary but not for text): the monogram stays ink.
 export function AgentMark({ harness, displayName, size = "md", className, decorative = false }: AgentMarkProps) {
-  const hue = HUE_BY_FAMILY[agentFamily(harness)];
   return (
     <span
       role={decorative ? undefined : "img"}
@@ -115,15 +116,11 @@ export function AgentMark({ harness, displayName, size = "md", className, decora
       aria-hidden={decorative || undefined}
       title={decorative ? undefined : displayName}
       className={cn(
-        "inline-grid shrink-0 place-items-center rounded-[var(--radius-cap)] border font-bold tracking-[0.02em]",
+        "inline-grid shrink-0 place-items-center rounded-[var(--radius-cap)] border-[1.5px] bg-card font-data font-bold text-foreground",
         SIZE_CLASSES[size],
         className,
       )}
-      style={{
-        borderColor: `color-mix(in oklab, ${hue} 45%, transparent)`,
-        backgroundColor: `color-mix(in oklab, ${hue} 18%, var(--color-card))`,
-        color: `color-mix(in oklab, ${hue} 42%, var(--color-foreground))`,
-      }}
+      style={{ borderColor: `var(${IDENTITY_TOKEN[agentFamily(harness)]})` }}
     >
       {agentMonogram(harness, displayName)}
     </span>

@@ -1,16 +1,15 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { ChevronDown, ExternalLink, Info } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { ChevronDown, ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
+import { Notice } from "@/features/auth/components/Notice";
 import { useSkillCatalog } from "@/features/skills/api/use-skills";
 import { getServerSurface } from "@/pages/documentation/mcp-reference/data";
-import { fadeInUp } from "@/lib/animations";
 import { cn } from "@/lib/utils";
 import type { SkillCatalogEntry } from "@/types/skill";
 import {
@@ -43,25 +42,15 @@ export function StepConnect({
 }) {
   const { t } = useTranslation();
   const { slug } = useParams();
+  // The advanced panel stays conditionally MOUNTED (not hidden) because its
+  // JSON block can hold the raw API key: out of the DOM until asked for.
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const advancedRef = useRef<HTMLDivElement>(null);
-
-  // Entrance only. The panel stays conditionally MOUNTED (not hidden) because
-  // its JSON block can hold the raw API key — out of the DOM until asked for.
-  // Collapse is instant by the same token, which also matches the
-  // exit-faster-than-enter rule.
-  useEffect(() => {
-    if (!advancedOpen || !advancedRef.current) return;
-    fadeInUp(advancedRef.current, { offset: 6, duration: 0.2 });
-  }, [advancedOpen]);
 
   const agentMessage = composeAgentMessage({ origin, apiKey, intent, recommendedVersion });
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-connect">
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        {t("mcpOnboarding.connectIntro")}
-      </p>
+    <div className="space-y-5" data-testid="wizard-step-connect">
+      <p className="text-body text-ink-2">{t("mcpOnboarding.connectIntro")}</p>
 
       <IntentPicker intent={intent} onChange={onIntentChange} />
 
@@ -73,27 +62,23 @@ export function StepConnect({
       />
 
       {apiKey === null ? (
-        <p
-          data-testid="wizard-key-substitute-hint"
-          className="flex items-start gap-2 text-sm leading-relaxed text-[color:var(--color-warning)]"
-        >
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+        <Notice kind="waiting" testId="wizard-key-substitute-hint" className="text-body">
           {t("mcpOnboarding.connectSubstituteHint")}
-        </p>
+        </Notice>
       ) : null}
 
-      <div className="rounded-[var(--radius-md)] border border-border/60">
+      <div className="border-y border-border">
         <button
           type="button"
           onClick={() => setAdvancedOpen((open) => !open)}
           aria-expanded={advancedOpen}
           data-testid="wizard-advanced-toggle"
-          className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-foreground"
+          className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-sm text-body font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {t("mcpOnboarding.connectAdvanced")}
           <ChevronDown
             className={cn(
-              "h-4 w-4 text-muted-foreground transition-transform duration-200 ease-out",
+              "size-4 text-muted-foreground transition-transform duration-200 ease-out-expo",
               advancedOpen && "rotate-180",
             )}
             aria-hidden
@@ -101,10 +86,8 @@ export function StepConnect({
         </button>
 
         {advancedOpen ? (
-          <div ref={advancedRef} className="space-y-4 border-t border-border/60 px-3 py-3.5">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t("mcpOnboarding.connectAdvancedIntro")}
-            </p>
+          <div className="space-y-5 border-t border-border pt-3.5 pb-4">
+            <p className="text-body text-ink-2">{t("mcpOnboarding.connectAdvancedIntro")}</p>
 
             {slug ? <SkillsThatFit slug={slug} intent={intent} /> : null}
 
@@ -116,10 +99,10 @@ export function StepConnect({
             />
 
             <div>
-              <h4 className="mb-2 text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+              <h4 className="border-b border-border pb-1 text-small font-semibold text-ink-2">
                 {t("mcpOnboarding.connectEnvHeading")}
               </h4>
-              <dl className="space-y-2.5" data-testid="wizard-env-vars">
+              <dl data-testid="wizard-env-vars">
                 <EnvVar
                   name="VALARIS_API_URL"
                   required
@@ -148,12 +131,12 @@ export function StepConnect({
                 copyLabel={t("a11y.mcpOnboarding.copyGitInstall")}
                 testid="wizard-git-install"
               />
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2 text-small text-muted-foreground">
                 {t("mcpOnboarding.connectGitInstallHint")}
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-4">
+            <div className="flex flex-wrap gap-x-5 gap-y-2">
               <PackageLink
                 href={PYPI_URL}
                 testid="wizard-pypi-link"
@@ -181,6 +164,9 @@ export function StepConnect({
   );
 }
 
+const TEXT_LINK =
+  "rounded-sm text-body font-medium text-foreground underline decoration-control decoration-1 underline-offset-4 transition-colors duration-150 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 const INTENT_TILES: ReadonlyArray<{
   intent: ConnectionPreset;
   titleKey: string;
@@ -203,8 +189,9 @@ const INTENT_TILES: ReadonlyArray<{
   },
 ];
 
-// Native radios (same shape as TemplateBindStep's variant picker) so the tiles
-// are keyboard-navigable without a custom roving-tabindex implementation.
+// Native radios (same shape as TemplateBindStep's variant picker) so the rows
+// are keyboard-navigable without a custom roving-tabindex implementation. The
+// choice shows by fill, control boundary and weight, not by hue.
 function IntentPicker({
   intent,
   onChange,
@@ -219,12 +206,10 @@ function IntentPicker({
       role="radiogroup"
       aria-label={heading}
       data-testid="wizard-intent-picker"
-      className="space-y-2"
+      className="min-w-0"
     >
-      <legend className="mb-2 text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-        {heading}
-      </legend>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <legend className="mb-1.5 text-small font-semibold text-foreground">{heading}</legend>
+      <div className="border-t border-border">
         {INTENT_TILES.map((tile) => {
           const selected = tile.intent === intent;
           const titleId = `wizard-intent-${tile.intent}-title`;
@@ -234,10 +219,8 @@ function IntentPicker({
               key={tile.intent}
               data-testid={`wizard-intent-${tile.intent}`}
               className={cn(
-                "flex cursor-pointer gap-2 rounded-[var(--radius-md)] border px-3 py-2.5 transition-colors",
-                selected
-                  ? "border-primary bg-primary/5"
-                  : "border-border/60 hover:border-border",
+                "flex min-h-[44px] cursor-pointer gap-2.5 border-b border-border px-2.5 py-2.5 transition-colors duration-150 ease-out",
+                selected ? "bg-surface-2 shadow-[inset_0_0_0_1px_var(--color-control)]" : "hover:bg-surface-1",
               )}
             >
               <input
@@ -248,16 +231,16 @@ function IntentPicker({
                 onChange={() => onChange(tile.intent)}
                 aria-labelledby={titleId}
                 aria-describedby={bodyId}
-                className="mt-1 shrink-0"
+                className="mt-[3px] size-4 shrink-0 accent-primary"
               />
               <span className="min-w-0">
-                <span id={titleId} className="block text-sm font-medium text-foreground">
+                <span
+                  id={titleId}
+                  className={cn("block text-body text-foreground", selected ? "font-bold" : "font-medium")}
+                >
                   {t(tile.titleKey)}
                 </span>
-                <span
-                  id={bodyId}
-                  className="block text-xs leading-relaxed text-muted-foreground"
-                >
+                <span id={bodyId} className="block text-small text-ink-2">
                   {t(tile.bodyKey)}
                 </span>
               </span>
@@ -321,18 +304,16 @@ function SkillsThatFit({
   if (fitting.length === 0) return null;
   return (
     <div className="space-y-2" data-testid="wizard-skills-fit">
-      <h4 className="text-[0.65rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+      <h4 className="border-b border-border pb-1 text-small font-semibold text-ink-2">
         {t("mcpOnboarding.connectSkillsHeading")}
       </h4>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        {t("mcpOnboarding.connectSkillsBody")}
-      </p>
-      <ul className="flex flex-wrap gap-2">
+      <p className="text-small text-muted-foreground">{t("mcpOnboarding.connectSkillsBody")}</p>
+      <ul role="list" className="flex flex-wrap gap-x-4 gap-y-1.5">
         {fitting.map((entry) => (
           <li key={entry.catalog_id}>
             <Link
               to={`/${slug}/skills`}
-              className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              className={TEXT_LINK}
             >
               {entry.name}
             </Link>
@@ -354,16 +335,12 @@ function EnvVar({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-      <dt className="font-mono text-xs font-medium text-foreground">{name}</dt>
-      <Badge variant="outline" className="text-[0.65rem]">
-        {required
-          ? t("mcpOnboarding.connectRequired")
-          : t("mcpOnboarding.connectOptional")}
-      </Badge>
-      <dd className="w-full text-xs leading-relaxed text-muted-foreground">
-        {description}
+    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 border-b border-border py-2">
+      <dt className="font-mono text-figure font-semibold text-foreground">{name}</dt>
+      <dd className="text-small text-muted-foreground">
+        {required ? t("mcpOnboarding.connectRequired") : t("mcpOnboarding.connectOptional")}
       </dd>
+      <dd className="w-full text-small text-ink-2">{description}</dd>
     </div>
   );
 }
@@ -383,10 +360,10 @@ function PackageLink({
       target="_blank"
       rel="noreferrer"
       data-testid={testid}
-      className="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
+      className={cn("inline-flex items-center gap-1.5", TEXT_LINK)}
     >
       {label}
-      <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+      <ExternalLink className="size-3.5" aria-hidden />
     </a>
   );
 }

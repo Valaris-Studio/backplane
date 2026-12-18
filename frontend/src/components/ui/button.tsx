@@ -5,30 +5,33 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+// "Not available" is a quiet neutral (comp `.btn.apagado`), never a dimmed
+// version of the action's colour, which reads as a weaker "go". Disabled
+// buttons keep pointer events so the not-allowed cursor shows; Tailwind emits
+// the disabled variants after hover, so they also win over every hover fill.
+const QUIET_WHEN_UNAVAILABLE =
+  "disabled:border-transparent disabled:bg-surface-3 disabled:text-muted-foreground aria-disabled:border-transparent aria-disabled:bg-surface-3 aria-disabled:text-muted-foreground";
+const MUTED_INK_WHEN_UNAVAILABLE = "disabled:text-muted-foreground aria-disabled:text-muted-foreground";
+
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.05rem))] text-sm font-semibold tracking-[-0.01em] transition-[transform,background-color,border-color,color,box-shadow,opacity] duration-200 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-45 active:translate-y-px [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-cap)] text-[13.5px] font-bold tracking-[-0.005em] transition-[background-color,border-color,color,box-shadow,opacity] duration-150 ease-out-expo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed aria-disabled:cursor-not-allowed [&_svg]:pointer-events-none [&_svg]:size-[16px] [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default:
-          "bg-primary text-primary-foreground shadow-glow hover:bg-primary/92",
-        destructive:
-          "bg-destructive-fill text-white shadow-soft hover:bg-destructive-fill/92",
-        outline:
-          "border border-border/75 bg-card/85 text-foreground shadow-soft hover:border-primary/30 hover:bg-accent hover:text-accent-foreground",
-        secondary:
-          "bg-secondary text-secondary-foreground shadow-soft hover:bg-secondary/82",
-        ghost:
-          "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
-        surface:
-          "border border-border/60 bg-[color:var(--color-surface-1)] text-foreground shadow-soft hover:border-primary/30 hover:bg-[color:var(--color-surface-2)]",
+        default: `bg-primary text-primary-foreground hover:bg-primary/90 ${QUIET_WHEN_UNAVAILABLE}`,
+        destructive: `bg-destructive-fill text-failure-fill-foreground hover:bg-destructive-fill/90 ${QUIET_WHEN_UNAVAILABLE}`,
+        // Quiet actions are bounded at control contrast (3:1), never filled.
+        outline: `border border-control bg-transparent text-foreground hover:bg-accent hover:text-accent-foreground ${QUIET_WHEN_UNAVAILABLE}`,
+        secondary: `bg-secondary text-secondary-foreground hover:bg-accent hover:text-accent-foreground ${QUIET_WHEN_UNAVAILABLE}`,
+        ghost: `text-ink-2 enabled:hover:bg-accent enabled:hover:text-accent-foreground ${MUTED_INK_WHEN_UNAVAILABLE}`,
+        link: `text-foreground underline decoration-control decoration-1 underline-offset-4 enabled:hover:decoration-current ${MUTED_INK_WHEN_UNAVAILABLE}`,
+        surface: `border border-control bg-surface-1 text-foreground hover:bg-surface-2 ${QUIET_WHEN_UNAVAILABLE}`,
       },
       size: {
-        default: "h-9 px-3.5 py-2",
-        sm: "h-8 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.1rem))] px-3 text-xs",
-        lg: "h-10 rounded-[min(var(--radius-cap),calc(var(--radius-md)+0.1rem))] px-5 text-base",
-        icon: "h-9 w-9",
+        default: "h-[var(--control-height-md)] px-3.5 pointer-coarse:min-h-[44px]",
+        sm: "h-[var(--control-height-sm)] px-2.5 text-[12.5px] pointer-coarse:min-h-[44px]",
+        lg: "h-[var(--control-height-lg)] px-5 text-body pointer-coarse:min-h-[44px]",
+        icon: "h-[var(--control-height-md)] w-[var(--control-height-md)] pointer-coarse:min-h-[44px] pointer-coarse:min-w-[44px]",
       },
     },
     defaultVariants: {

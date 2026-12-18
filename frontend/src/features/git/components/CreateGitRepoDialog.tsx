@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GitBranch, Github, HelpCircle } from "lucide-react";
 import { useCreateGitRepo } from "../api/use-git-repos";
@@ -55,6 +55,7 @@ export function CreateGitRepoDialog({
   const [defaultBranch, setDefaultBranch] = useState("main");
   const [description, setDescription] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const pickFromConnectionTitleId = useId();
   const [pickerConnectionId, setPickerConnectionId] = useState<string | null>(
     null,
   );
@@ -121,18 +122,18 @@ export function CreateGitRepoDialog({
           </DialogHeader>
 
           {matchingConnections.length > 0 ? (
-            <div className="flex flex-col gap-3 rounded-[var(--radius-md)] border border-primary/30 bg-primary/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-3 rounded-sm bg-surface-1 px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--color-control)] sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-start gap-3">
                 {provider === "github" ? (
-                  <Github className="mt-0.5 h-5 w-5 text-primary" />
+                  <Github aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-2" />
                 ) : (
-                  <GitBranch className="mt-0.5 h-5 w-5 text-primary" />
+                  <GitBranch aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-ink-2" />
                 )}
                 <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-foreground">
+                  <p id={pickFromConnectionTitleId} className="text-body font-semibold text-foreground">
                     {t("gitRepos.pickFromConnectionTitle")}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-small text-ink-2">
                     {t("gitRepos.pickFromConnectionSubtitle")}
                   </p>
                 </div>
@@ -148,9 +149,11 @@ export function CreateGitRepoDialog({
                 </Button>
               ) : (
                 <Select value="" onValueChange={(v) => openPicker(v)}>
+                  {/* Named by the question it answers: its own words are the
+                      placeholder it shows, and would be read twice. */}
                   <SelectTrigger
                     className="sm:w-64"
-                    aria-label={t("gitRepos.pickConnectionPlaceholder")}
+                    aria-labelledby={pickFromConnectionTitleId}
                   >
                     <SelectValue
                       placeholder={t("gitRepos.pickConnectionPlaceholder")}
@@ -170,7 +173,7 @@ export function CreateGitRepoDialog({
 
           <div className="space-y-5">
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("gitRepos.namePlaceholder")}</label>
+              <label className="text-body font-medium">{t("gitRepos.namePlaceholder")}</label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -179,7 +182,7 @@ export function CreateGitRepoDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("gitRepos.urlPlaceholder")}</label>
+              <label className="text-body font-medium">{t("gitRepos.urlPlaceholder")}</label>
               <Input
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -187,11 +190,11 @@ export function CreateGitRepoDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="flex items-center gap-1.5 text-sm font-medium">
+              <label className="flex items-center gap-1.5 text-body font-medium">
                 {t("gitRepos.providerPlaceholder")}
                 <RichTooltip i18nKey="workspace.git.provider" side="right">
                   <HelpCircle
-                    aria-label={t("gitRepos.providerPlaceholder")}
+                    aria-label={t("gitRepos.providerHelp")}
                     className="h-3.5 w-3.5 text-muted-foreground"
                   />
                 </RichTooltip>
@@ -210,7 +213,7 @@ export function CreateGitRepoDialog({
               </Select>
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("gitRepos.branchPlaceholder")}</label>
+              <label className="text-body font-medium">{t("gitRepos.branchPlaceholder")}</label>
               <Input
                 value={defaultBranch}
                 onChange={(e) => setDefaultBranch(e.target.value)}
@@ -218,7 +221,7 @@ export function CreateGitRepoDialog({
               />
             </div>
             <div className="space-y-2">
-              <label className="text-sm font-medium">{t("common.descriptionOptional")}</label>
+              <label className="text-body font-medium">{t("common.descriptionOptional")}</label>
               <Textarea
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -228,7 +231,7 @@ export function CreateGitRepoDialog({
             </div>
           </div>
 
-          <div className="flex justify-end border-t border-border/70 pt-5">
+          <div className="flex justify-end border-t border-border pt-5">
             <Button type="submit" disabled={!name.trim() || !url.trim()}>
               {t("gitRepos.addRepo")}
             </Button>

@@ -59,6 +59,15 @@ describe("RunnerBindingEditor", () => {
     expect(body!.roles.sort()).toEqual(["implementer", "planner"]);
   });
 
+  it("names the roles field with its visible label", async () => {
+    server.use(teamsHandler(["implementer"]));
+    renderWithProviders(
+      <RunnerBindingEditor slug={SLUG} agentId="a1" configuredRoles={["implementer"]} />,
+    );
+    await waitFor(() => expect(screen.getByText("frogger")).toBeInTheDocument());
+    expect(screen.getByRole("combobox", { name: /roles this runner claims/i })).toBeInTheDocument();
+  });
+
   it("surfaces a not-in-pipeline role warning", async () => {
     server.use(teamsHandler(["ghost"], [{ role: "ghost", reason: "not_in_pipeline" }]));
     renderWithProviders(

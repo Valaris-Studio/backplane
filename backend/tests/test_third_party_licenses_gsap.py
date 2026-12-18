@@ -127,7 +127,7 @@ def test_gsap_section_keeps_exception_and_non_osi_pins():
 def test_direct_importer_scan_finds_the_known_consumers():
     importers = {p.relative_to(REPO_ROOT).as_posix() for p in _direct_gsap_importers()}
     assert "frontend/src/lib/animations.ts" in importers
-    assert "frontend/src/pages/Dashboard.tsx" in importers
+    assert "frontend/src/components/ui/dialog.tsx" in importers
     assert not any("__tests__" in path or ".test." in path for path in importers), (
         f"scanner leaked test files: {sorted(p for p in importers if '__tests__' in p or '.test.' in p)}"
     )

@@ -1,10 +1,9 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { Rocket, Stethoscope, Terminal } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -16,7 +15,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { WizardSteps } from "@/components/ui/wizard-steps";
-import { fadeInUp } from "@/lib/animations";
+import { Lamp, StatusLabel } from "@/components/signal";
 import { useCreateAgent } from "../../hooks/useAgentMetrics";
 import { useWorkspaceConfig } from "../../hooks/useWorkspaceConfig";
 import { useTeams, useCreateTeam, useAddTeamMember } from "../../hooks/useTeams";
@@ -28,7 +27,9 @@ import type { AgentCreated } from "../../api/agents";
 import { RoleCombobox } from "../teams/RoleCombobox";
 import { RunnerConfigFiles } from "./RunnerConfigFiles";
 import { CopyableField } from "./CopyableField";
+import { CommandBlock } from "./CommandBlock";
 import { GetRunnerBlock } from "./GetRunnerBlock";
+import { BOARD_PICKER } from "./board-picker";
 
 interface LaunchRunnerWizardProps {
   slug: string;
@@ -50,7 +51,6 @@ export function LaunchRunnerWizard({ slug, open, onOpenChange }: LaunchRunnerWiz
   const [keySaved, setKeySaved] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
   const [busy, setBusy] = useState(false);
-  const paneRef = useRef<HTMLDivElement>(null);
 
   // Deferred past the dialog's exit tween (~180ms): a synchronous reset used
   // to flip the content back to step 1 while the dialog was still fading out.
@@ -64,13 +64,6 @@ export function LaunchRunnerWizard({ slug, open, onOpenChange }: LaunchRunnerWiz
     }, 250);
     return () => clearTimeout(timer);
   }, [open]);
-
-  // Same step-change entrance as McpConnectionWizard, so the two wizards move
-  // with one voice.
-  useEffect(() => {
-    if (!open || !paneRef.current) return;
-    fadeInUp(paneRef.current, { offset: 8, duration: 0.22 });
-  }, [open, step]);
 
   const unsavedKey = !!created?.raw_api_key && !keySaved;
   useEffect(() => {
@@ -103,16 +96,13 @@ export function LaunchRunnerWizard({ slug, open, onOpenChange }: LaunchRunnerWiz
           here so assistive tech sees a dialog (McpConnectionWizard precedent). */}
       <DialogContent role="dialog" aria-modal="true" className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Rocket className="h-4 w-4 text-primary" />
-            {t("runner.launchWizard.title")}
-          </DialogTitle>
+          <DialogTitle>{t("runner.launchWizard.title")}</DialogTitle>
           <DialogDescription>{t("runner.launchWizard.subtitle")}</DialogDescription>
         </DialogHeader>
 
         <StepIndicator step={step} />
 
-        <div ref={paneRef} data-testid="wizard-pane">
+        <div data-testid="wizard-pane">
           {step === "identity" ? (
             <IdentityStep
               slug={slug}
@@ -141,9 +131,11 @@ export function LaunchRunnerWizard({ slug, open, onOpenChange }: LaunchRunnerWiz
           )}
         </div>
         {confirmClose && (
-          <div role="alert" className="space-y-3 rounded-md border border-border p-3">
-            <p className="text-sm">{t("runner.launchWizard.unsavedKey")}</p>
-            <div className="flex flex-wrap gap-2">
+          <div role="alert" className="grid gap-[10px] border-y border-border py-[12px]">
+            <p className="text-body">
+              <StatusLabel kind="waiting">{t("runner.launchWizard.unsavedKey")}</StatusLabel>
+            </p>
+            <div className="flex flex-wrap gap-[8px]">
               <Button variant="outline" onClick={() => setConfirmClose(false)}>
                 {t("runner.launchWizard.keepKey")}
               </Button>
@@ -175,23 +167,6 @@ function StepIndicator({ step }: { step: Step }) {
   );
 }
 
-// The one-time key ceremony swaps in place of the create form — a high-stakes
-// reveal that deserves a bridge, not a teleport.
-function KeyReveal({ children }: { children: ReactNode }) {
-  const revealRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!revealRef.current) return;
-    fadeInUp(revealRef.current, { offset: 6, duration: 0.2 });
-  }, []);
-
-  return (
-    <div ref={revealRef} className="space-y-4">
-      {children}
-    </div>
-  );
-}
-
 function IdentityStep({
   slug,
   created,
@@ -216,22 +191,23 @@ function IdentityStep({
 
   // Key already revealed (created with a raw key) → show the save-your-key panel.
   if (created && created.raw_api_key) {
+    // The one-time key ceremony swaps in place of the create form.
     return (
-      <KeyReveal>
+      <div className="grid gap-[14px]">
         <CopyableField
           label={t("agents.apiKey")}
           value={created.raw_api_key}
           testid="wizard-api-key"
         />
-        <p className="text-xs text-[color:var(--color-warning)]">
-          {t("agents.apiKeyWarning")}
+        <p className="text-small">
+          <StatusLabel kind="waiting">{t("agents.apiKeyWarning")}</StatusLabel>
         </p>
         <DialogFooter>
           <Button onClick={onContinue} data-testid="wizard-next">
             {t("runner.launchWizard.keySaved")}
           </Button>
         </DialogFooter>
-      </KeyReveal>
+      </div>
     );
   }
 
@@ -244,12 +220,12 @@ function IdentityStep({
           { onSuccess: onCreated },
         );
       }}
-      className="space-y-4"
+      className="grid gap-[14px]"
     >
-      <div>
+      <div className="grid gap-[6px]">
         <label
           htmlFor="wizard-runner-name"
-          className="mb-1.5 block text-sm font-medium text-foreground"
+          className="text-small font-semibold text-foreground"
         >
           {t("agents.agentName")}
         </label>
@@ -261,10 +237,10 @@ function IdentityStep({
           data-testid="wizard-runner-name"
         />
       </div>
-      <div>
+      <div className="grid gap-[6px]">
         <label
           htmlFor="wizard-runner-description"
-          className="mb-1.5 block text-sm font-medium text-foreground"
+          className="text-small font-semibold text-foreground"
         >
           {t("agents.description")}
         </label>
@@ -362,20 +338,26 @@ function BindStep({
   };
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-bind">
-      <p className="text-sm text-muted-foreground">{t("runner.launchWizard.bindHint")}</p>
-      {teamsPending && <p role="status">{t("common.loading")}</p>}
+    <div className="grid gap-[12px]" data-testid="wizard-step-bind">
+      <p className="text-body text-ink-2">{t("runner.launchWizard.bindHint")}</p>
+      {teamsPending && <p role="status" className="text-body text-ink-2">{t("common.loading")}</p>}
       {teamsError && (
-        <div role="alert" className="space-y-2">
-          <p className="text-sm text-destructive">{t("runner.launchWizard.teamsError")}</p>
+        <div role="alert" className="grid justify-items-start gap-[8px]">
+          <p className="flex items-start gap-[8px] text-body text-failure">
+            <Lamp kind="failure" className="mt-[5px]" />
+            {t("runner.launchWizard.teamsError")}
+          </p>
           <Button variant="outline" onClick={() => void retryTeams()}>{t("runners.retry")}</Button>
         </div>
       )}
       {bindError && (
-        <p role="alert" className="text-sm text-destructive">{t("runner.launchWizard.bindError")}</p>
+        <p role="alert" className="flex items-start gap-[8px] text-body text-failure">
+          <Lamp kind="failure" className="mt-[5px]" />
+          {t("runner.launchWizard.bindError")}
+        </p>
       )}
       {scopeLine ? (
-        <p className="text-xs text-muted-foreground" data-testid="wizard-bind-scope">
+        <p className="text-small text-foreground" data-testid="wizard-bind-scope">
           {scopeLine}
         </p>
       ) : null}
@@ -387,14 +369,14 @@ function BindStep({
       />
       {roles.length === 0 ? (
         <p
-          className="text-xs text-muted-foreground"
+          className="text-small text-ink-2"
           data-testid="wizard-bind-all-roles-hint"
         >
           {t("runner.launchWizard.noRolesBindHint")}
         </p>
       ) : null}
       <p
-        className="text-xs text-muted-foreground"
+        className="text-small text-ink-2"
         data-testid="wizard-skip-warning"
       >
         {t("runner.launchWizard.skipWarning")}
@@ -438,18 +420,18 @@ function ConfigStep({
   );
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-config">
+    <div className="grid gap-[14px]" data-testid="wizard-step-config">
       {boards && boards.length > 1 ? (
-        <div>
+        <div className="grid gap-[6px]">
           <label
             htmlFor="wizard-board-picker"
-            className="mb-1.5 block text-xs font-medium text-muted-foreground"
+            className="text-small font-semibold text-foreground"
           >
             {t("runner.launchWizard.boardPicker")}
           </label>
           <select
             id="wizard-board-picker"
-            className="w-full rounded-md border border-border/70 bg-card px-2 py-1.5 text-sm"
+            className={BOARD_PICKER}
             value={effectiveBoard}
             onChange={(e) => setBoardId(e.target.value)}
           >
@@ -462,14 +444,17 @@ function ConfigStep({
         </div>
       ) : null}
       {boardsPending ? (
-        <p role="status" data-testid="wizard-boards-pending">{t("common.loading")}</p>
+        <p role="status" className="text-body text-ink-2" data-testid="wizard-boards-pending">{t("common.loading")}</p>
       ) : boardsError ? (
-        <div role="alert" className="space-y-2" data-testid="wizard-boards-error">
-          <p className="text-sm text-destructive">{t("runner.launchWizard.boardsError")}</p>
+        <div role="alert" className="grid justify-items-start gap-[8px]" data-testid="wizard-boards-error">
+          <p className="flex items-start gap-[8px] text-body text-failure">
+            <Lamp kind="failure" className="mt-[5px]" />
+            {t("runner.launchWizard.boardsError")}
+          </p>
           <Button variant="outline" onClick={() => void retryBoards()}>{t("runners.retry")}</Button>
         </div>
       ) : !boards?.length ? (
-        <p className="text-sm text-muted-foreground" data-testid="wizard-boards-empty">
+        <p className="text-body text-ink-2" data-testid="wizard-boards-empty">
           {t("runner.launchWizard.boardsEmpty")}
         </p>
       ) : (
@@ -483,7 +468,7 @@ function ConfigStep({
           }
         />
       )}
-      <p className="text-xs text-muted-foreground">{t("runner.launchWizard.configAlternative")}</p>
+      <p className="text-small text-ink-2">{t("runner.launchWizard.configAlternative")}</p>
       <DialogFooter>
         <Button onClick={onNext} data-testid="wizard-next">
           {t("runner.launchWizard.next")}
@@ -504,63 +489,37 @@ function LaunchStep({ agent, onDone, onBack }: { agent: AgentCreated | null; onD
   const interactiveCommand = "./backplane-runner";
 
   return (
-    <div className="space-y-4" data-testid="wizard-step-launch">
+    <div className="grid gap-[14px]" data-testid="wizard-step-launch">
       <GetRunnerBlock />
-      <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.secureLoad")}
-        </p>
-        <CopyableField
-          value="read -s VALARIS_API_KEY && export VALARIS_API_KEY"
-          testid="wizard-secure-load"
-          mono
-        />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.secureLoadHint")}
-        </p>
-      </div>
-      <div
-        className="rounded-lg border border-border/60 bg-muted/20 p-4"
-        data-testid="wizard-launch-interactive-block"
-      >
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.launchInteractive")}
-        </p>
-        <CopyableField
-          value={interactiveCommand}
-          testid="wizard-launch-command-interactive"
-          mono
-        />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.launchInteractiveHint")}
-        </p>
-      </div>
-      <div className="rounded-lg border border-border/60 bg-muted/20 p-4">
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Terminal className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.launchCommand")}
-        </p>
-        <CopyableField value={command} testid="wizard-launch-command" mono />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.launchCommandHint")}
-        </p>
-      </div>
-      <p className="text-xs text-muted-foreground">{t("runner.launchWizard.waitingHint")}</p>
-      <div
-        className="rounded-lg border border-border/60 bg-muted/20 p-4"
-        data-testid="wizard-doctor-hint"
-      >
-        <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          <Stethoscope className="h-3.5 w-3.5" />
-          {t("runner.launchWizard.doctorLabel")}
-        </p>
-        <CopyableField value={`./backplane-runner -doctor -config ${configPath}`} testid="wizard-doctor-command" mono />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t("runner.launchWizard.doctorHint")}
-        </p>
-      </div>
+      <CommandBlock
+        title={t("runner.launchWizard.secureLoad")}
+        command="read -s VALARIS_API_KEY && export VALARIS_API_KEY"
+        commandTestId="wizard-secure-load"
+        hint={t("runner.launchWizard.secureLoadHint")}
+      />
+      <CommandBlock
+        testid="wizard-launch-interactive-block"
+        title={t("runner.launchWizard.launchInteractive")}
+        command={interactiveCommand}
+        commandTestId="wizard-launch-command-interactive"
+        hint={t("runner.launchWizard.launchInteractiveHint")}
+      />
+      <CommandBlock
+        title={t("runner.launchWizard.launchCommand")}
+        command={command}
+        commandTestId="wizard-launch-command"
+        hint={t("runner.launchWizard.launchCommandHint")}
+      />
+      <p className="border-t border-border pt-[12px] text-small text-ink-2">
+        {t("runner.launchWizard.waitingHint")}
+      </p>
+      <CommandBlock
+        testid="wizard-doctor-hint"
+        title={t("runner.launchWizard.doctorLabel")}
+        command={`./backplane-runner -doctor -config ${configPath}`}
+        commandTestId="wizard-doctor-command"
+        hint={t("runner.launchWizard.doctorHint")}
+      />
       <DialogFooter>
         <Button variant="outline" onClick={onBack} data-testid="wizard-back-config">
           {t("runner.launchWizard.stepConfig")}

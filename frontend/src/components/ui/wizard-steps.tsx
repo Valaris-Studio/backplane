@@ -24,7 +24,7 @@ export function WizardSteps({
   return (
     <ol
       aria-label={ariaLabel}
-      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
+      className="flex flex-wrap items-center gap-x-2 gap-y-1 text-fine"
     >
       {steps.map((step, index) => (
         <li
@@ -34,28 +34,27 @@ export function WizardSteps({
         >
           <span
             className={cn(
-              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[0.65rem] font-semibold transition-[background-color,border-color,color] duration-200 ease-out",
+              "flex size-[20px] shrink-0 items-center justify-center rounded-full font-data text-fine font-bold transition-[background-color,border-color,color] duration-150 ease-out-expo",
               index < currentIndex
                 ? "bg-primary text-primary-foreground"
                 : index === currentIndex
-                  ? "border border-primary text-primary"
-                  : "border border-border/70 text-muted-foreground",
+                  ? "border-2 border-primary text-foreground"
+                  : "border border-control text-muted-foreground",
             )}
           >
-            {index < currentIndex ? <Check className="h-3 w-3" /> : index + 1}
+            {index < currentIndex ? <Check className="size-[12px]" /> : index + 1}
           </span>
           <span
             className={cn(
-              "transition-colors duration-200",
               index === currentIndex
-                ? "font-medium text-foreground"
-                : "text-muted-foreground",
+                ? "font-bold text-foreground"
+                : "text-ink-2",
             )}
           >
             {step.label}
           </span>
           {index < steps.length - 1 ? (
-            <span className="text-muted-foreground/50" aria-hidden>
+            <span className="text-muted-foreground" aria-hidden>
               →
             </span>
           ) : null}

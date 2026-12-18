@@ -5,13 +5,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, CircleHelp, Download, GraduationCap } from "lucide-react";
+import { ArrowLeft, CircleHelp, Download, GraduationCap, Plus, Search } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EmptyState } from "@/components/layout/EmptyState";
-import { badgeVariants } from "@/components/ui/badge";
+import { Figure, Lamp } from "@/components/signal";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
 import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { skillKeys } from "@/lib/query-keys";
 import { cn } from "@/lib/utils";
@@ -66,6 +65,9 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
   const queryClient = useQueryClient();
   const browseRegionRef = useRef<HTMLDivElement>(null);
   const guideButtonRef = useRef<HTMLButtonElement>(null);
+  // Hiding the guide removes the control that hid it; focus goes to the button that brings it
+  // back, which only exists once the hidden state has rendered.
+  const focusGuideButtonOnceShown = useRef(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
   // Where focus goes once the next selection has rendered: on a phone the
@@ -155,20 +157,29 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
   // A link naming something that is gone falls back to the list.
   const hasSelection = Boolean(selectedSkill || selectedEntry || selectedSource);
 
-  const libraryIsEmpty = !skillsQuery.isLoading && skills.length === 0;
+  const libraryIsEmpty = skillsQuery.isSuccess && skills.length === 0;
   // The guide opens itself only where there is nothing else to read. Collapsed
   // while the list loads, so a workspace with skills never flashes it open.
   // The header button and the panel must agree on this default, or the
   // button's first click appears to do nothing.
   const guideDefaultState = libraryIsEmpty ? "expanded" : "collapsed";
   const guide = useSkillsGuideState(slug, guideDefaultState);
+  useEffect(() => {
+    if (guide.state !== "dismissed" || !focusGuideButtonOnceShown.current) return;
+    focusGuideButtonOnceShown.current = false;
+    guideButtonRef.current?.focus();
+  }, [guide.state]);
   // What the empty state says and offers depends on the person's rights, so
   // it waits for them rather than flashing the reader's version at an admin.
   const rightsLoading = writeRightsLoading || importRightsLoading;
   const hasRowsToBrowse =
     catalogEntries.length > 0 || sources.length > 0 || catalogQuery.isError;
 
+  const canBrowse = skills.length > 0 || hasRowsToBrowse;
+
   function scrollToBrowseRegion() {
+    if (hasSelection && showsListOrDetail()) backToList();
+    else searchInputRef.current?.focus({ preventScroll: true });
     browseRegionRef.current?.scrollIntoView?.({
       behavior: reducedMotion ? "auto" : "smooth",
       block: "start",
@@ -179,35 +190,55 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
     <div className="space-y-4">
       <PageHeader
         title={t("skills.title")}
-        // A node, not a string: PageHeader turns a string that does not fit
-        // into a marquee, and this sentence has to be readable at rest.
-        description={<>{t("skills.subtitle")}</>}
-        actions={
-          <>
-            {/* In the action row, which a pill fits without growing: under
-                the subtitle it would push the page down once the list loads. */}
-            {skillsAwaitingReview > 0 && (
+        // The approvals list mixes every category and takes no filter from a link, so the figure
+        // stays plain text beside the way there: it never promises a list with a different count.
+        status={
+          skillsAwaitingReview > 0 ? (
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-lead font-medium text-ink-2">
+              <span data-testid="skills-review-cue" className="inline-flex items-center gap-2">
+                <Lamp kind="waiting" />
+                <Figure className="font-bold text-foreground">{skillsAwaitingReview}</Figure>{" "}
+                <span>
+                  {t("skills.list.waitingForReviewClause", {
+                    count: skillsAwaitingReview,
+                  })}
+                </span>
+              </span>
               <Link
                 to={`/${slug}/approvals`}
-                className={cn(
-                  badgeVariants({ variant: "warning" }),
-                  "hover:bg-warning/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                )}
+                className="rounded-sm underline decoration-control decoration-1 underline-offset-[5px] transition-colors duration-150 ease-out hover:text-foreground hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                {t("skills.list.waitingForReview", {
-                  count: skillsAwaitingReview,
-                })}
+                {t("skills.list.openApprovals")}
               </Link>
+            </p>
+          ) : null
+        }
+        actions={
+          <>
+            {guide.state === "expanded" && canBrowse && (
+              <Button
+                type="button"
+                variant="ghost"
+                title={t("settingsReview.searchLibrary")}
+                className="max-sm:size-[44px] max-sm:px-0"
+                onClick={scrollToBrowseRegion}
+              >
+                <Search aria-hidden />
+                <span className="max-sm:sr-only">{t("settingsReview.searchLibrary")}</span>
+              </Button>
             )}
-            <Button
-              ref={guideButtonRef}
-              type="button"
-              variant="ghost"
-              onClick={guide.toggle}
-            >
-              <CircleHelp aria-hidden />
-              {t("skills.guide.open")}
-            </Button>
+            {/* While the guide shows, its own row names it; this only brings back a hidden guide. */}
+            {guide.state === "dismissed" && (
+              <Button
+                ref={guideButtonRef}
+                type="button"
+                variant="ghost"
+                onClick={guide.toggle}
+              >
+                <CircleHelp aria-hidden />
+                {t("skills.guide.open")}
+              </Button>
+            )}
             {startImport && (
               <Button
                 type="button"
@@ -220,6 +251,7 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
             )}
             {canWriteSkills && (
               <Button type="button" onClick={() => setCreateSkillOpen(true)}>
+                <Plus aria-hidden />
                 {t("skills.authoring.newSkill")}
               </Button>
             )}
@@ -231,12 +263,27 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
         workspaceSlug={slug}
         defaultState={guideDefaultState}
         selectedSkillSlug={selectedSkill?.slug ?? null}
-        onDismissed={() => guideButtonRef.current?.focus()}
+        onDismissed={() => {
+          focusGuideButtonOnceShown.current = true;
+        }}
       />
+
+      {skillsQuery.isError && (
+        <EmptyState
+          variant="error"
+          title={t("settingsReview.skillsLoadError")}
+          description={t("skills.sections.catalogLoadErrorHint")}
+          onRetry={() => void skillsQuery.refetch()}
+          retrying={skillsQuery.isFetching}
+        />
+      )}
 
       {libraryIsEmpty &&
         (rightsLoading ? (
-          <Skeleton className="h-72 w-full" />
+          <SkeletonRegion label={t("skills.sections.loading")} className="space-y-3 py-6">
+            <Skeleton className="h-5 w-56" />
+            <Skeleton className="h-4 w-96 max-w-full" />
+          </SkeletonRegion>
         ) : (
           <EmptyState
             icon={GraduationCap}
@@ -251,7 +298,7 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
             action={
               (canWriteSkills || startImport) && (
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     {canWriteSkills && catalogEntries.length > 0 && (
                       <Button type="button" onClick={scrollToBrowseRegion}>
                         {t("skills.empty.browseCatalog")}
@@ -268,7 +315,7 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
                     )}
                   </div>
                   {!canWriteSkills && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-body text-ink-2">
                       {t("skills.empty.needsPublisher")}
                     </p>
                   )}
@@ -278,10 +325,11 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
           />
         ))}
 
-      {(!libraryIsEmpty || hasRowsToBrowse) && (
+      {(skillsQuery.isLoading || canBrowse) && (
+        // Keep the search field still when filtering a long list down to one row.
         <div
           ref={browseRegionRef}
-          className="grid scroll-mt-4 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
+          className="grid min-h-[calc(100svh-var(--topbar-height)-72px)] min-w-0 scroll-mt-[calc(var(--topbar-height)+16px)] grid-cols-[minmax(0,1fr)] gap-x-[24px] gap-y-[16px] pt-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
         >
           {/* Hidden with CSS, never unmounted: a wide screen shows both panes,
               and the search and its expanded sections survive a selection. */}
@@ -308,14 +356,20 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
             onImportFrom={startImport}
           />
 
-          <Card className={cn(!hasSelection && "hidden lg:block")}>
-            <CardContent ref={detailRef} className="space-y-4 p-4">
+          {/* A rule between the panes, not a box: the detail is a reading column. */}
+          <div
+            className={cn(
+              "min-w-0 lg:border-l lg:border-border lg:pl-10",
+              !hasSelection && "hidden lg:block",
+            )}
+          >
+            <div ref={detailRef} className="@container space-y-5">
               {hasSelection && (
                 <Button
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="-ml-2 lg:hidden"
+                  className="sticky top-[var(--topbar-height)] z-10 -ml-2 min-h-[44px] bg-background lg:hidden"
                   onClick={backToList}
                 >
                   <ArrowLeft aria-hidden />
@@ -356,12 +410,18 @@ export function SkillsLibrary({ onImportFrom }: SkillsLibraryProps) {
                   }
                 />
               ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  {t("skills.detail.selectPrompt")}
-                </p>
+                <div className="max-w-[48ch] space-y-[8px] py-[8px]">
+                  <p className="text-lead text-ink-2">{t("skills.detail.selectPrompt")}</p>
+                  <Link
+                    to={`/${encodeURIComponent(slug)}/settings#skills-policy`}
+                    className="inline-flex min-h-[36px] items-center rounded-sm text-small font-semibold text-foreground underline decoration-control underline-offset-4 hover:decoration-foreground focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-[44px]"
+                  >
+                    {t("skills.policy.title")}
+                  </Link>
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
 

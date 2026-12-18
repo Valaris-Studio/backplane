@@ -9,7 +9,14 @@
 @import "@fontsource/manrope/700.css";
 @import "@fontsource/manrope/800.css";
 @import "@fontsource/space-grotesk/500.css";
+@import "@fontsource/space-grotesk/600.css";
 @import "@fontsource/space-grotesk/700.css";
+/* The opsz files carry the optical-size axis, which font-optical-sizing:auto
+   (the default) follows from the font size, so reading text gets the text cut. */
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource-variable/newsreader/opsz-italic.css";
+@import "@fontsource/b612-mono/400.css";
+@import "@fontsource/b612-mono/700.css";
 
 /* Tailwind v4's default `dark:` variant only fires on `prefers-color-scheme: dark`.
    The app's theme toggle (see `useTheme`) sets `data-theme="dark"` on <html>, so
@@ -36,107 +43,196 @@ html { font-size: 87.5%; }
 @theme {
   --spacing: 0.22rem;
 
-  --font-sans: "Manrope", sans-serif;
-  --font-display: "Space Grotesk", sans-serif;
-  /* No mono webfont is loaded — system stack keeps code crisp without a fetch. */
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-display: "Space Grotesk", "Manrope", sans-serif;
+  /* Prose written by people. This token is the single switch for that voice:
+     nothing else may name the face (the theme contract test enforces it). */
+  --font-prose: "Newsreader Variable", Georgia, serif;
+  /* Figures, counts, ids and machine values. Never prose, never a costume. */
+  --font-data: "B612 Mono", ui-monospace, monospace;
+  /* No mono webfont for code: the system stack keeps it crisp without a fetch. */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-  --color-brand-50: oklch(0.98 0.02 145);
-  --color-brand-100: oklch(0.95 0.04 145);
-  --color-brand-200: oklch(0.88 0.08 145);
-  --color-brand-300: oklch(0.80 0.13 144);
-  --color-brand-400: oklch(0.72 0.17 143);
-  --color-brand-500: oklch(0.85 0.29 142);
-  --color-brand-600: oklch(0.52 0.16 145);
-  --color-brand-700: oklch(0.35 0.09 147);
-  --color-brand-800: oklch(0.28 0.06 148);
-  --color-brand-900: oklch(0.22 0.01 145);
-  --color-brand-950: oklch(0.15 0.005 145);
+  /* Type floor: 12px at the 14px root, so the smallest step stays readable. */
+  --text-xs: 0.8572rem;
+  --text-xs--line-height: 1.3333;
+  /* The type scale by role, in the pixels the design calls for at this 14px
+     root. The default steps compute smaller here (text-sm is 12.25px, text-lg
+     15.75px), so a surface names the role instead of reaching for a step. */
+  --text-fine: 0.8572rem; /* 12px: labels, column headers, hints */
+  --text-fine--line-height: 1.3333;
+  --text-figure: 0.8929rem; /* 12.5px: figures in the data face */
+  --text-figure--line-height: 1.44;
+  --text-small: 0.9286rem; /* 13px: secondary text, relative times */
+  --text-small--line-height: 1.3846;
+  --text-body: 1rem; /* 14px */
+  --text-body--line-height: 1.4286;
+  --text-row: 1.0357rem; /* 14.5px: the name that leads a row */
+  --text-row--line-height: 1.3103;
+  --text-lead: 1.0714rem; /* 15px: the status sentence */
+  --text-lead--line-height: 1.6;
+  --text-section: 1.2857rem; /* 18px: section headings */
+  --text-section--line-height: 1.3333;
+  --text-title: 2rem; /* 28px: page titles */
+  --text-title--line-height: 1.2143;
+  --text-prose: 1.25rem; /* 17.5px: prose written by people */
+  --text-prose--line-height: 1.5429;
 
-  --color-success: oklch(0.7 0.149 154.9);
-  --color-success-foreground: oklch(0.19 0.03 157.4);
-  --color-warning: oklch(0.812 0.149 82.6);
-  --color-warning-foreground: oklch(0.288 0.041 68.2);
-  --color-error: oklch(0.638 0.218 27.7);
-  --color-error-foreground: oklch(0.982 0.01 28.4);
-  /* Error as TEXT on a page surface. error-foreground is ink ON an error fill
-     (near-white in light mode), so it vanishes on the canvas. */
-  --color-error-ink: oklch(0.5 0.19 27.7);
-  --color-info: oklch(0.707 0.136 232.1);
-  --color-info-foreground: oklch(0.214 0.032 232.5);
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --color-data-1: oklch(0.686 0.148 145);
-  --color-data-2: oklch(0.748 0.156 161.2);
-  --color-data-3: oklch(0.79 0.17 86.8);
-  --color-data-4: oklch(0.652 0.19 19.8);
-  --color-data-5: oklch(0.694 0.173 300.4);
-  --color-data-6: oklch(0.726 0.153 255.6);
-  --color-data-7: oklch(0.77 0.128 38.8);
-  --color-data-8: oklch(0.62 0.124 134.6);
+  /* Forest and sage from the light palette: tints and hover fills sit on
+     cream paper without neon. The dark blocks restore the luminous ramp. */
+  --color-brand-50: #f1eee0;
+  --color-brand-100: #e5e6cc;
+  --color-brand-200: #d9e1bb;
+  --color-brand-300: #bccaa0;
+  --color-brand-400: #8fa57a;
+  --color-brand-500: #5e774f;
+  --color-brand-600: #274b2f;
+  --color-brand-700: #1f4028;
+  --color-brand-800: #173428;
+  --color-brand-900: #1e2d1a;
+  --color-brand-950: #121c10;
 
-  /* Stacked chart series, bottom to top. Every series, the neutral catch-all
-     included, holds at least 3:1 against the card in both themes (WCAG 1.4.11).
-     The hues alternate warm and cool so neighbours in the stack stay at least
-     0.2 apart in OKLab; lightness alternates too, deeper and paler, so they
-     stay apart for deuteranopia and protanopia as well, where hue alone
-     fails. The catch-all is muted ink mixed into the card, so it recedes in
-     each theme; the dark blocks below mix in more ink, keeping it clear of
-     the dark red beneath it, and hold the other dark values.
-     stacked-bars.series-contrast.contract.test.ts checks all of this. */
-  --color-series-1: oklch(0.52 0.13 145);
-  --color-series-2: oklch(0.62 0.15 255.6);
-  --color-series-3: oklch(0.56 0.17 38.8);
-  --color-series-4: oklch(0.46 0.15 300.4);
-  --color-series-5: oklch(0.64 0.13 86.8);
-  --color-series-6: oklch(0.44 0.17 19.8);
-  --color-series-other: color-mix(in oklab, var(--color-muted-foreground) 75%, var(--color-card));
+  /* Cabina: only three states get colour. Each has an ink that reads at
+     4.5:1 on the canvas and fills paired with their own ink. */
+  --color-live: #2c6a37;
+  --color-live-soft: #d9e1bb;
+  --color-live-soft-foreground: #2f4a2a;
+  --color-waiting: #6b5215;
+  --color-waiting-fill: #e4cd86;
+  --color-waiting-fill-foreground: #5c4510;
+  --color-failure: #9b3521;
+  --color-failure-fill: #a03a24;
+  --color-failure-fill-foreground: #fdf6ea;
+  --color-failure-soft: #efd2c4;
+  --color-failure-soft-foreground: #7d2a18;
 
-  /* Coding agents keep the hue the Companion desktop app gives them. */
-  --color-agent-claude: var(--color-data-7);
-  --color-agent-codex: var(--color-data-6);
-  --color-agent-pi: var(--color-data-5);
-  --color-agent-other: var(--color-data-8);
-  /* Session timeline kinds: ink for the agent's own work, brand green only
-     where a session touched Backplane work, red only for failures. */
+  /* Legacy status names, mapped onto the three states so existing utilities
+     keep their meaning: the base is an ink that reads on the canvas, and
+     `bg-x/16` tints sit under the matching -foreground. */
+  --color-success: var(--color-live);
+  --color-success-foreground: var(--color-live-soft-foreground);
+  --color-warning: var(--color-waiting);
+  --color-warning-foreground: var(--color-waiting-fill-foreground);
+  --color-error: var(--color-failure);
+  /* Ink ON a solid error fill (near-white in light mode), so it vanishes on
+     the canvas; error-ink is error as TEXT on a page surface. */
+  --color-error-foreground: var(--color-failure-fill-foreground);
+  --color-error-ink: var(--color-failure);
+  --color-info: #2d5a68;
+  --color-info-foreground: #244b57;
+
+  /* Category colours (timeline actors, owners, channel types, file kinds):
+     they sit next to state lamps, so none borrows the green, mustard or red
+     that mean state. On the cream canvas they are muted (chroma at most 0.07)
+     and told apart mainly by lightness; the dark blocks keep the brighter set.
+     Each holds 3:1 on the canvas and the eight stay at least 0.06 apart. */
+  --color-data-1: oklch(0.557 0.049 195);
+  --color-data-2: oklch(0.374 0.06 220);
+  --color-data-3: oklch(0.308 0.065 275);
+  --color-data-4: oklch(0.449 0.065 330);
+  --color-data-5: oklch(0.566 0.065 300);
+  --color-data-6: oklch(0.49 0.065 255);
+  --color-data-7: oklch(0.349 0.065 350);
+  --color-data-8: oklch(0.25 0 230);
+
+  /* Chart series, bottom to top. Colour means state, so no series takes the
+     green of live and primary, the mustard of waiting or the red of failure:
+     the comps' categorical family instead, a cool arc (blue, teal, indigo,
+     violet) with ink ramps between them and the catch-all as one more ink.
+     On the cream canvas the colours are muted (chroma at most 0.07), so the
+     chart is told apart mainly by lightness; the dark blocks keep them bright.
+     Neighbours alternate deeper and paler, which keeps them at least 0.2 apart
+     in OKLab and apart under deuteranopia and protanopia, where hue alone
+     fails. Every series holds at least 3:1 against the card and the canvas in
+     both themes (WCAG 1.4.11). stacked-bars.series-contrast.contract.test.ts
+     checks all of this. */
+  --color-series-1: oklch(0.407 0.062 245);
+  --color-series-2: oklch(0.617 0.057 198);
+  --color-series-3: oklch(0.27 0.06 277);
+  --color-series-4: oklch(0.551 0.013 130);
+  --color-series-5: oklch(0.346 0.048 312);
+  --color-series-6: oklch(0.15 0.02 130);
+  --color-series-other: oklch(0.49 0.002 130);
+
+  /* Coding agents keep the hue the Companion desktop app gives them. An
+     agent's colour is its identity, always beside its name or mark and never
+     a state, so it is exempt from the rule that keeps categories off the state
+     hues. Own values per theme (decoupled from data-*), darkened in light to
+     hold 3:1 on the canvas, card and popover. */
+  --color-agent-claude: oklch(0.63 0.128 38.8);
+  --color-agent-codex: oklch(0.62 0.153 255.6);
+  --color-agent-pi: oklch(0.63 0.173 300.4);
+  --color-agent-other: oklch(0.6 0.124 134.6);
+  /* Session timeline kinds: ink for the agent's own work, a category colour
+     where a session touched Backplane work (green now means live), red only
+     for failures. */
   --color-kind-prompt: var(--color-foreground);
   --color-kind-tool: color-mix(in oklab, var(--color-muted-foreground) 70%, var(--color-background));
   --color-kind-file: var(--color-data-3);
-  --color-kind-work: var(--color-primary);
+  --color-kind-work: var(--color-data-1);
   --color-kind-error: var(--color-error);
 
-  --color-background: oklch(0.985 0.008 145);
-  --color-foreground: oklch(0.236 0.026 145);
-  --color-card: oklch(0.992 0.004 145);
-  --color-card-foreground: oklch(0.236 0.026 145);
-  --color-popover: oklch(0.995 0.004 145);
-  --color-popover-foreground: oklch(0.236 0.026 145);
-  --color-primary: oklch(0.52 0.16 145);
-  --color-primary-foreground: oklch(0.99 0.005 145);
-  --color-secondary: oklch(0.952 0.013 145);
-  --color-secondary-foreground: oklch(0.288 0.031 145);
-  --color-muted: oklch(0.955 0.008 145);
-  --color-muted-foreground: oklch(0.52 0.025 145);
-  --color-accent: oklch(0.942 0.02 145);
-  --color-accent-foreground: oklch(0.29 0.03 145);
+  /* Light theme: measured from the owner's palette image. Ratios in the
+     comments are against the canvas unless stated. */
+  --color-background: #f4eee0;
+  --color-foreground: #1e2d1a; /* 12.6:1 */
+  --color-ink-2: #3f4a37; /* 8.1:1 */
+  --color-muted-foreground: #566049; /* 5.7:1; never lighter */
+  --color-card: #f8f3e7;
+  --color-card-foreground: #1e2d1a;
+  --color-popover: #fbf7ee;
+  --color-popover-foreground: #1e2d1a;
+  /* Cuaderno: the reading page for text a person wrote. */
+  --color-paper: #fbf7ed;
+  --color-paper-rule: #ddd6c4;
+  --color-primary: #274b2f; /* 8.5:1 under on-primary */
+  --color-primary-foreground: #f4eee0;
+  --color-secondary: #e9e4d3;
+  --color-secondary-foreground: #1e2d1a;
+  --color-muted: #ece6d6;
+  --color-accent: #e6e2cd;
+  --color-accent-foreground: #1e2d1a;
   --color-destructive: var(--color-error);
-  --color-destructive-fill: oklch(0.53 0.19 27.7);
+  --color-destructive-fill: var(--color-failure-fill);
   --color-destructive-foreground: var(--color-error-foreground);
-  --color-border: oklch(0.89 0.01 145);
-  --color-input: oklch(0.93 0.009 145);
-  --color-ring: oklch(0.52 0.16 145);
+  /* Fine rule: decorative separation only, so it carries no contrast duty. */
+  --color-border: #ccc6b8;
+  --color-rule-strong: #283e27;
+  /* Control boundary at 3:1 or more: inputs, selects, outlined buttons,
+     selected chips. `input` is the same boundary under its legacy name. */
+  --color-control: #7f836b;
+  --color-input: var(--color-control);
+  --color-ring: var(--color-primary);
 
-  --color-surface-1: oklch(0.978 0.007 145);
-  --color-surface-2: oklch(0.965 0.009 145);
-  --color-surface-3: oklch(0.943 0.013 145);
+  --color-surface-1: #f1ebdc;
+  --color-surface-2: #ebe7d4;
+  --color-surface-3: #e6e3cf;
 
-  --color-sidebar-background: oklch(0.23 0.028 148);
-  --color-sidebar-foreground: oklch(0.9 0.011 145);
-  --color-sidebar-primary: oklch(0.85 0.29 142);
-  --color-sidebar-primary-foreground: oklch(0.2 0.028 145);
-  --color-sidebar-accent: oklch(0.298 0.031 148);
-  --color-sidebar-accent-foreground: oklch(0.99 0.006 145);
-  --color-sidebar-border: oklch(0.33 0.023 148);
-  --color-sidebar-ring: oklch(0.85 0.29 142);
+  /* Column-type distribution bar: an ink ramp with no hue, so colour stays
+     reserved for live (active) and failure (blocked). */
+  --color-share-done: #c9c4ae;
+  --color-share-backlog: #9b9c86;
+  --color-share-review: #66705a;
+
+  /* The rail ("la placa"): light sage in light, the dark plate in dark.
+     sidebar-primary is the rail's signal ink; sidebar-active is the current
+     destination, marked by fill plus weight; sidebar-accent is hover. */
+  --color-sidebar-background: #dfdeca;
+  --color-sidebar-foreground: #33402b;
+  --color-sidebar-muted-foreground: #566049;
+  --color-sidebar-primary: #274b2f;
+  --color-sidebar-primary-foreground: #f4eee0;
+  --color-sidebar-accent: #d3d3bb;
+  --color-sidebar-accent-foreground: #1e2d1a;
+  --color-sidebar-active: #274b2f;
+  --color-sidebar-active-foreground: #f4eee0;
+  /* A field on the rail (the go-to trigger) carries its own fill: the control
+     boundary holds 3:1 on this fill, not on the bare rail. */
+  --color-sidebar-field: #f4eee0;
+  --color-sidebar-border: #c1c0ac;
+  --color-sidebar-ring: #274b2f;
 
   /*
    * Density principles (apply when authoring new components):
@@ -157,53 +253,63 @@ html { font-size: 87.5%; }
   --radius-lg: 0.18rem;
   --radius-xl: 0.2rem;
 
+  /* Tailwind inlines shadow values into its utilities, so a theme override of
+     these tokens never reaches `shadow-*` classes: the shadow colour comes
+     from --elevation-ink instead, which the dark blocks redefine.
+     Only things that genuinely float (dialogs, sheets, menus, popovers,
+     tooltips, a dragged card) are lifted: an offset plus a soft blur.
+     Everything else is flat, so the soft and glow names resolve to nothing. */
+  --shadow-float:
+    0 18px 36px -20px color-mix(in oklab, var(--elevation-ink) 42%, transparent),
+    0 3px 8px -3px color-mix(in oklab, var(--elevation-ink) 20%, transparent);
   --shadow-panel:
-    0 22px 40px -28px color-mix(in oklab, var(--color-brand-900) 50%, transparent),
-    0 10px 24px -18px color-mix(in oklab, var(--color-brand-950) 30%, transparent);
-  --shadow-soft:
-    0 18px 36px -26px color-mix(in oklab, var(--color-brand-900) 44%, transparent),
-    0 6px 18px -14px color-mix(in oklab, var(--color-brand-950) 20%, transparent);
-  --shadow-glow:
-    0 24px 44px -30px color-mix(in oklab, var(--color-brand-500) 48%, transparent),
-    inset 0 1px 0 color-mix(in oklab, white 78%, transparent);
+    0 18px 36px -20px color-mix(in oklab, var(--elevation-ink) 42%, transparent),
+    0 3px 8px -3px color-mix(in oklab, var(--elevation-ink) 20%, transparent);
+  --shadow-soft: 0 0 #0000;
+  --shadow-glow: 0 0 #0000;
 
-  --animate-shimmer: shimmer 1.8s linear infinite;
-  --animate-float: float 14s ease-in-out infinite;
-  /* Card hover marquee: the track holds the text twice; translating it -50%
-     loops seamlessly. Duration is set per-instance via --marquee-duration so
-     longer descriptions scroll at a steady, readable pace (see KanbanCard). */
-  --animate-marquee: marquee var(--marquee-duration, 12s) linear infinite;
+  /* Nothing moves on its own: the loops that once signalled liveness, drifted
+     a sheen or scrolled text now resolve to no animation, and state is told
+     by lamp shape and word instead. Spinners stay (animate-spin is the
+     progress cue for an action the person started). */
+  --animate-pulse: none;
+  --animate-ping: none;
+  --animate-shimmer: none;
+  --animate-float: none;
+  --animate-marquee: none;
+  --animate-connector-travel: none;
+  --animate-loop-turn: none;
+  --animate-rainbow-drift: none;
+  /* Loading placeholder: invisible for the first 300ms (a fast load never
+     flashes it), then it breathes four times and settles. visibility and
+     opacity are separate properties, so the two animations never fight. */
+  --animate-skeleton:
+    skeleton-reveal 0s 300ms both,
+    skeleton-breathe 1.4s ease-in-out 300ms 4 alternate;
   /* Copy-button feedback: the Check swaps in for the Copy icon on a keyframe
      (not a transition) because the element is remounted on state change. */
   --animate-pop-in: pop-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
-  /* MCP flow illustration: dot travels one connector run (w-10 minus its own
-     width), fading at the ends so the loop reads as traffic, not a metronome. */
-  --animate-connector-travel: connector-travel 1.8s ease-in-out infinite;
-  /* Board loop chip, running state: the Repeat glyph turns once every 2.4s.
-     Slow on purpose — this is an ambient "the loop is alive" signal in a page
-     header, not a spinner asking to be watched. Motion is reserved for the
-     running state alone, so its presence always means an iteration is in
-     flight. */
-  --animate-loop-turn: loop-turn 2.4s linear infinite;
   /* Pipeline tree disclosure: a collapsed subtree is unmounted, so the reveal
      is an entry keyframe rather than a height transition (the content has no
      measurable prior height). Short and translate-only — the tree is meant to
      be scanned and clicked through quickly, not admired. */
   --animate-tree-reveal: tree-reveal 140ms cubic-bezier(0.23, 1, 0.32, 1);
-  /* Board-activity pill: a translucent sheen drifts across the rainbow. It runs
-     on a SEPARATE layer from the distribution gradient on purpose — gradient
-     stop percentages resolve against the background image, so drifting the
-     rainbow itself would slide its boundaries off the proportions they encode.
-     The sheen carries no data, so it is free to move. Duration is set inline
-     per-instance (hover halves it), so the token only names the shape. */
-  --animate-rainbow-drift: rainbow-drift 18s linear infinite;
 
-  @keyframes rainbow-drift {
+  @keyframes skeleton-reveal {
     from {
-      background-position: 0% 0;
+      visibility: hidden;
     }
     to {
-      background-position: 200% 0;
+      visibility: visible;
+    }
+  }
+
+  @keyframes skeleton-breathe {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.55;
     }
   }
 
@@ -218,15 +324,6 @@ html { font-size: 87.5%; }
     }
   }
 
-  @keyframes loop-turn {
-    from {
-      transform: rotate(0deg);
-    }
-    to {
-      transform: rotate(360deg);
-    }
-  }
-
   @keyframes pop-in {
     from {
       transform: scale(0.5);
@@ -238,68 +335,29 @@ html { font-size: 87.5%; }
     }
   }
 
-  @keyframes connector-travel {
-    0% {
-      transform: translateX(0);
-      opacity: 0;
-    }
-    20% {
-      opacity: 1;
-    }
-    80% {
-      opacity: 1;
-    }
-    100% {
-      transform: translateX(2.125rem);
-      opacity: 0;
-    }
-  }
-
-  @keyframes shimmer {
-    0% {
-      transform: translateX(-100%);
-    }
-    100% {
-      transform: translateX(100%);
-    }
-  }
-
-  @keyframes marquee {
-    from {
-      transform: translateX(0);
-    }
-    to {
-      transform: translateX(-50%);
-    }
-  }
-
-  @keyframes float {
-    0%,
-    100% {
-      transform: translate3d(0, 0, 0);
-    }
-    50% {
-      transform: translate3d(0, -12px, 0);
-    }
-  }
 }
 
 @layer theme {
   :root {
-    --page-gutter: clamp(0.75rem, 0.6vw + 0.5rem, 1.5rem);
+    /* The shell is flush (rail and bar touch the viewport edges); the gutter
+       is the content's own inset: 16px at phone width, 40px on desktop, and
+       sections sit 26 to 40px apart, as in the comps. Sizes are converted at
+       the 14px root: 244px rail, 56px bar, 56px icon-only rail. */
+    --page-gutter: clamp(1.1429rem, 3vw, 2.8571rem);
     --page-shell-max: 96rem;
-    --page-section-gap: clamp(1rem, 0.8vw + 0.75rem, 1.75rem);
+    --page-section-gap: clamp(1.8571rem, 1.5vw + 1rem, 2.8571rem);
     --card-padding: clamp(0.75rem, 0.5vw + 0.5rem, 1.15rem);
-    --sidebar-width: 13.5rem;
-    --sidebar-collapsed-width: 3.5rem;
-    --topbar-height: 3.5rem;
+    --sidebar-width: 17.4286rem;
+    --sidebar-collapsed-width: 4rem;
+    --topbar-height: 4rem;
 
-    /* Dense-surface tokens — use for tables, toolbars, list rows, chips. */
+    /* Dense-surface tokens — use for tables, toolbars, list rows, chips.
+       Control heights are 30, 36 and 40px at the 14px root. */
     --row-padding-x: 0.75rem;
     --row-padding-y: 0.4rem;
-    --control-height-sm: 1.875rem;
-    --control-height-md: 2.25rem;
-    --control-height-lg: 2.5rem;
+    --control-height-sm: 2.1429rem;
+    --control-height-md: 2.5714rem;
+    --control-height-lg: 2.8571rem;
 
     /* Riding-dot lightness for the GradientWaves visual. The dot is authored
        near-white for a dark ground; on light surfaces that reads as a harsh
@@ -310,6 +368,10 @@ html { font-size: 87.5%; }
     --wave-dot-halo: 0.7;
     --wave-dot-web: 0.72;
     --wave-dot-halo-opacity: 0.3;
+    /* Shadow colour for the float elevation (see --shadow-float), and the
+       veil a modal lays over the page: dimmed, never blurred, still legible. */
+    --elevation-ink: #1e2d1a;
+    --veil: color-mix(in oklab, #1e2d1a 30%, transparent);
     color-scheme: light;
   }
 
@@ -319,128 +381,207 @@ html { font-size: 87.5%; }
 
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --color-background: oklch(0.166 0.018 148);
-    --color-foreground: oklch(0.94 0.011 145);
-    --color-card: oklch(0.205 0.02 148);
-    --color-card-foreground: oklch(0.94 0.011 145);
-    --color-popover: oklch(0.195 0.022 148);
-    --color-popover-foreground: oklch(0.94 0.011 145);
-    --color-primary: oklch(0.75 0.22 142);
-    --color-primary-foreground: oklch(0.188 0.026 145);
-    --color-secondary: oklch(0.254 0.021 148);
-    --color-secondary-foreground: oklch(0.924 0.011 145);
-    --color-muted: oklch(0.234 0.016 148);
-    --color-muted-foreground: oklch(0.722 0.019 145);
-    --color-accent: oklch(0.262 0.028 145);
-    --color-accent-foreground: oklch(0.953 0.012 145);
-    --color-border: oklch(0.308 0.019 148);
-    --color-input: oklch(0.286 0.017 148);
-    --color-ring: oklch(0.75 0.22 142);
-    --color-surface-1: oklch(0.192 0.019 148);
-    --color-surface-2: oklch(0.216 0.019 148);
-    --color-surface-3: oklch(0.252 0.023 148);
-    --color-sidebar-background: oklch(0.142 0.016 148);
-    --color-sidebar-foreground: oklch(0.88 0.011 145);
-    --color-sidebar-primary: oklch(0.85 0.29 142);
-    --color-sidebar-primary-foreground: oklch(0.188 0.026 145);
-    --color-sidebar-accent: oklch(0.224 0.023 148);
-    --color-sidebar-accent-foreground: oklch(0.958 0.012 145);
-    --color-sidebar-border: oklch(0.262 0.018 148);
-    --color-sidebar-ring: oklch(0.85 0.29 142);
-    /* Chart series lifted for the dark card; see the series comment in @theme. */
-    --color-series-1: oklch(0.79 0.12 145);
-    --color-series-2: oklch(0.64 0.15 255.6);
-    --color-series-3: oklch(0.70 0.15 38.8);
-    --color-series-4: oklch(0.78 0.13 300.4);
-    --color-series-5: oklch(0.89 0.12 86.8);
-    --color-series-6: oklch(0.58 0.20 23);
-    --color-series-other: color-mix(in oklab, var(--color-muted-foreground) 90%, var(--color-card));
+    /* Aligned to the approved comps (ui.css). */
+    --color-background: oklch(0.17 0.012 150);
+    --color-foreground: oklch(0.95 0.008 140);
+    --color-ink-2: oklch(0.8 0.012 145);
+    --color-muted-foreground: oklch(0.67 0.014 145);
+    --color-card: oklch(0.205 0.013 150);
+    --color-card-foreground: oklch(0.95 0.008 140);
+    --color-popover: oklch(0.215 0.013 150);
+    --color-popover-foreground: oklch(0.95 0.008 140);
+    --color-paper: oklch(0.222 0.007 95);
+    --color-paper-rule: oklch(0.32 0.008 95);
+    --color-primary: oklch(0.85 0.27 142);
+    --color-primary-foreground: oklch(0.2 0.06 145);
+    --color-secondary: oklch(0.25 0.014 150);
+    --color-secondary-foreground: oklch(0.95 0.008 140);
+    --color-muted: oklch(0.23 0.013 150);
+    --color-accent: oklch(0.25 0.014 150);
+    --color-accent-foreground: oklch(0.95 0.008 140);
+    --color-border: oklch(0.31 0.012 148);
+    --color-rule-strong: oklch(0.46 0.014 148);
+    --color-control: oklch(0.54 0.016 148);
+    --color-surface-1: oklch(0.19 0.012 150);
+    --color-surface-2: oklch(0.215 0.013 150);
+    --color-surface-3: oklch(0.25 0.014 150);
+    --color-share-done: oklch(0.37 0.012 150);
+    --color-share-backlog: oklch(0.5 0.012 150);
+    --color-share-review: oklch(0.67 0.014 145);
+    --color-live: oklch(0.85 0.27 142);
+    --color-live-soft: oklch(0.29 0.06 145);
+    --color-live-soft-foreground: oklch(0.88 0.19 143);
+    --color-waiting: oklch(0.84 0.15 85);
+    --color-waiting-fill: oklch(0.84 0.15 85);
+    --color-waiting-fill-foreground: oklch(0.24 0.05 80);
+    --color-failure: oklch(0.74 0.17 27);
+    --color-failure-fill: oklch(0.74 0.17 27);
+    --color-failure-fill-foreground: oklch(0.2 0.04 27);
+    --color-failure-soft: oklch(0.3 0.07 27);
+    --color-failure-soft-foreground: oklch(0.86 0.09 27);
+    --color-info: oklch(0.8 0.09 232);
+    --color-info-foreground: oklch(0.86 0.08 232);
     /* Status text in dark mode reads against the dark *tinted* surfaces
-       produced by `bg-success/14` etc. The light-mode values are dark
-       (designed to read on light tinted bg) and vanish here, so we lift
-       them to bright luminous values close to each base hue. */
-    --color-success-foreground: oklch(0.86 0.18 154.9);
-    --color-warning-foreground: oklch(0.9 0.16 82.6);
-    --color-error-foreground: oklch(0.85 0.18 27.7);
-    --color-error-ink: var(--color-error-foreground);
-    --color-info-foreground: oklch(0.85 0.16 232.1);
-    --color-destructive-foreground: var(--color-error-foreground);
+       produced by `bg-warning/18` etc., so these foregrounds are the luminous
+       inks rather than the ink that sits on a solid fill. */
+    --color-warning-foreground: var(--color-waiting);
+    --color-error-foreground: var(--color-failure);
+    --color-sidebar-background: oklch(0.115 0.012 150);
+    --color-sidebar-foreground: oklch(0.8 0.012 145);
+    --color-sidebar-muted-foreground: oklch(0.67 0.014 145);
+    --color-sidebar-primary: oklch(0.85 0.27 142);
+    --color-sidebar-primary-foreground: oklch(0.2 0.06 145);
+    --color-sidebar-accent: oklch(0.195 0.013 150);
+    --color-sidebar-accent-foreground: oklch(0.95 0.008 140);
+    --color-sidebar-active: oklch(0.25 0.014 150);
+    --color-sidebar-active-foreground: oklch(0.95 0.008 140);
+    --color-sidebar-field: oklch(0.195 0.013 150);
+    --color-sidebar-border: oklch(0.3 0.012 148);
+    --color-sidebar-ring: oklch(0.85 0.27 142);
+    /* The luminous ramp the light theme trades for forest and sage. */
+    --color-brand-50: oklch(0.98 0.02 145);
+    --color-brand-100: oklch(0.95 0.04 145);
+    --color-brand-200: oklch(0.88 0.08 145);
+    --color-brand-300: oklch(0.80 0.13 144);
+    --color-brand-400: oklch(0.72 0.17 143);
+    --color-brand-500: oklch(0.85 0.29 142);
+    --color-brand-600: oklch(0.52 0.16 145);
+    --color-brand-700: oklch(0.35 0.09 147);
+    --color-brand-800: oklch(0.28 0.06 148);
+    --color-brand-900: oklch(0.22 0.01 145);
+    --color-brand-950: oklch(0.15 0.005 145);
+    /* Chart series for the dark canvas; see the series comment in @theme. */
+    --color-series-1: oklch(0.8 0.11 245);
+    --color-series-2: oklch(0.61 0.11 198);
+    --color-series-3: oklch(0.89 0.08 277);
+    --color-series-4: oklch(0.57 0.02 130);
+    --color-series-5: oklch(0.74 0.1 312);
+    --color-series-6: oklch(0.93 0.01 130);
+    --color-series-other: oklch(0.7 0.02 130);
+    --color-agent-claude: oklch(0.77 0.128 38.8);
+    --color-agent-codex: oklch(0.726 0.153 255.6);
+    --color-agent-pi: oklch(0.694 0.173 300.4);
+    --color-agent-other: oklch(0.62 0.124 134.6);
+    --color-data-1: oklch(0.51 0.13 195);
+    --color-data-2: oklch(0.58 0.12 220);
+    --color-data-3: oklch(0.53 0.08 275);
+    --color-data-4: oklch(0.61 0.16 330);
+    --color-data-5: oklch(0.55 0.155 300);
+    --color-data-6: oklch(0.57 0.16 255);
+    --color-data-7: oklch(0.55 0.115 350);
+    --color-data-8: oklch(0.59 0.02 230);
+    --elevation-ink: oklch(0.08 0.01 150);
+    --veil: oklch(0.08 0.01 150 / 0.55);
     /* Riding dot reads luminous on the dark ground. */
     --wave-dot-core-in: 0.99;
     --wave-dot-core-out: 0.9;
     --wave-dot-halo: 0.88;
     --wave-dot-web: 0.95;
     --wave-dot-halo-opacity: 0.45;
-    --shadow-panel:
-      0 26px 48px -30px color-mix(in oklab, black 70%, transparent),
-      0 12px 30px -20px color-mix(in oklab, black 40%, transparent);
-    --shadow-soft:
-      0 18px 30px -24px color-mix(in oklab, black 66%, transparent),
-      0 8px 16px -14px color-mix(in oklab, black 44%, transparent);
-    --shadow-glow:
-      0 24px 44px -30px color-mix(in oklab, var(--color-brand-500) 56%, transparent),
-      inset 0 1px 0 color-mix(in oklab, white 18%, transparent);
   }
 
+  /* Mirror of the explicit [data-theme="dark"] block, token for token (the
+     theme contract test compares them). */
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --color-background: oklch(0.166 0.018 148);
-      --color-foreground: oklch(0.94 0.011 145);
-      --color-card: oklch(0.205 0.02 148);
-      --color-card-foreground: oklch(0.94 0.011 145);
-      --color-popover: oklch(0.195 0.022 148);
-      --color-popover-foreground: oklch(0.94 0.011 145);
-      --color-primary: oklch(0.75 0.22 142);
-      --color-primary-foreground: oklch(0.188 0.026 145);
-      --color-secondary: oklch(0.254 0.021 148);
-      --color-secondary-foreground: oklch(0.924 0.011 145);
-      --color-muted: oklch(0.234 0.016 148);
-      --color-muted-foreground: oklch(0.722 0.019 145);
-      --color-accent: oklch(0.262 0.028 145);
-      --color-accent-foreground: oklch(0.953 0.012 145);
-      --color-border: oklch(0.308 0.019 148);
-      --color-input: oklch(0.286 0.017 148);
-      --color-ring: oklch(0.75 0.22 142);
-      --color-surface-1: oklch(0.192 0.019 148);
-      --color-surface-2: oklch(0.216 0.019 148);
-      --color-surface-3: oklch(0.252 0.023 148);
-      --color-sidebar-background: oklch(0.142 0.016 148);
-      --color-sidebar-foreground: oklch(0.88 0.011 145);
-      --color-sidebar-primary: oklch(0.85 0.29 142);
-      --color-sidebar-primary-foreground: oklch(0.188 0.026 145);
-      --color-sidebar-accent: oklch(0.224 0.023 148);
-      --color-sidebar-accent-foreground: oklch(0.958 0.012 145);
-      --color-sidebar-border: oklch(0.262 0.018 148);
-      --color-sidebar-ring: oklch(0.85 0.29 142);
-      /* Mirror of the explicit [data-theme="dark"] block — see comment there. */
-      --color-series-1: oklch(0.79 0.12 145);
-      --color-series-2: oklch(0.64 0.15 255.6);
-      --color-series-3: oklch(0.70 0.15 38.8);
-      --color-series-4: oklch(0.78 0.13 300.4);
-      --color-series-5: oklch(0.89 0.12 86.8);
-      --color-series-6: oklch(0.58 0.20 23);
-      --color-series-other: color-mix(in oklab, var(--color-muted-foreground) 90%, var(--color-card));
-      --color-success-foreground: oklch(0.86 0.18 154.9);
-      --color-warning-foreground: oklch(0.9 0.16 82.6);
-      --color-error-foreground: oklch(0.85 0.18 27.7);
-      --color-error-ink: var(--color-error-foreground);
-      --color-info-foreground: oklch(0.85 0.16 232.1);
-      --color-destructive-foreground: var(--color-error-foreground);
+      /* Aligned to the approved comps (ui.css). */
+      --color-background: oklch(0.17 0.012 150);
+      --color-foreground: oklch(0.95 0.008 140);
+      --color-ink-2: oklch(0.8 0.012 145);
+      --color-muted-foreground: oklch(0.67 0.014 145);
+      --color-card: oklch(0.205 0.013 150);
+      --color-card-foreground: oklch(0.95 0.008 140);
+      --color-popover: oklch(0.215 0.013 150);
+      --color-popover-foreground: oklch(0.95 0.008 140);
+      --color-paper: oklch(0.222 0.007 95);
+      --color-paper-rule: oklch(0.32 0.008 95);
+      --color-primary: oklch(0.85 0.27 142);
+      --color-primary-foreground: oklch(0.2 0.06 145);
+      --color-secondary: oklch(0.25 0.014 150);
+      --color-secondary-foreground: oklch(0.95 0.008 140);
+      --color-muted: oklch(0.23 0.013 150);
+      --color-accent: oklch(0.25 0.014 150);
+      --color-accent-foreground: oklch(0.95 0.008 140);
+      --color-border: oklch(0.31 0.012 148);
+      --color-rule-strong: oklch(0.46 0.014 148);
+      --color-control: oklch(0.54 0.016 148);
+      --color-surface-1: oklch(0.19 0.012 150);
+      --color-surface-2: oklch(0.215 0.013 150);
+      --color-surface-3: oklch(0.25 0.014 150);
+      --color-share-done: oklch(0.37 0.012 150);
+      --color-share-backlog: oklch(0.5 0.012 150);
+      --color-share-review: oklch(0.67 0.014 145);
+      --color-live: oklch(0.85 0.27 142);
+      --color-live-soft: oklch(0.29 0.06 145);
+      --color-live-soft-foreground: oklch(0.88 0.19 143);
+      --color-waiting: oklch(0.84 0.15 85);
+      --color-waiting-fill: oklch(0.84 0.15 85);
+      --color-waiting-fill-foreground: oklch(0.24 0.05 80);
+      --color-failure: oklch(0.74 0.17 27);
+      --color-failure-fill: oklch(0.74 0.17 27);
+      --color-failure-fill-foreground: oklch(0.2 0.04 27);
+      --color-failure-soft: oklch(0.3 0.07 27);
+      --color-failure-soft-foreground: oklch(0.86 0.09 27);
+      --color-info: oklch(0.8 0.09 232);
+      --color-info-foreground: oklch(0.86 0.08 232);
+      /* Status text in dark mode reads against the dark *tinted* surfaces
+         produced by `bg-warning/18` etc., so these foregrounds are the luminous
+         inks rather than the ink that sits on a solid fill. */
+      --color-warning-foreground: var(--color-waiting);
+      --color-error-foreground: var(--color-failure);
+      --color-sidebar-background: oklch(0.115 0.012 150);
+      --color-sidebar-foreground: oklch(0.8 0.012 145);
+      --color-sidebar-muted-foreground: oklch(0.67 0.014 145);
+      --color-sidebar-primary: oklch(0.85 0.27 142);
+      --color-sidebar-primary-foreground: oklch(0.2 0.06 145);
+      --color-sidebar-accent: oklch(0.195 0.013 150);
+      --color-sidebar-accent-foreground: oklch(0.95 0.008 140);
+      --color-sidebar-active: oklch(0.25 0.014 150);
+      --color-sidebar-active-foreground: oklch(0.95 0.008 140);
+      --color-sidebar-field: oklch(0.195 0.013 150);
+      --color-sidebar-border: oklch(0.3 0.012 148);
+      --color-sidebar-ring: oklch(0.85 0.27 142);
+      /* The luminous ramp the light theme trades for forest and sage. */
+      --color-brand-50: oklch(0.98 0.02 145);
+      --color-brand-100: oklch(0.95 0.04 145);
+      --color-brand-200: oklch(0.88 0.08 145);
+      --color-brand-300: oklch(0.80 0.13 144);
+      --color-brand-400: oklch(0.72 0.17 143);
+      --color-brand-500: oklch(0.85 0.29 142);
+      --color-brand-600: oklch(0.52 0.16 145);
+      --color-brand-700: oklch(0.35 0.09 147);
+      --color-brand-800: oklch(0.28 0.06 148);
+      --color-brand-900: oklch(0.22 0.01 145);
+      --color-brand-950: oklch(0.15 0.005 145);
+      /* Chart series for the dark canvas; see the series comment in @theme. */
+      --color-series-1: oklch(0.8 0.11 245);
+      --color-series-2: oklch(0.61 0.11 198);
+      --color-series-3: oklch(0.89 0.08 277);
+      --color-series-4: oklch(0.57 0.02 130);
+      --color-series-5: oklch(0.74 0.1 312);
+      --color-series-6: oklch(0.93 0.01 130);
+      --color-series-other: oklch(0.7 0.02 130);
+      --color-agent-claude: oklch(0.77 0.128 38.8);
+      --color-agent-codex: oklch(0.726 0.153 255.6);
+      --color-agent-pi: oklch(0.694 0.173 300.4);
+      --color-agent-other: oklch(0.62 0.124 134.6);
+      --color-data-1: oklch(0.51 0.13 195);
+      --color-data-2: oklch(0.58 0.12 220);
+      --color-data-3: oklch(0.53 0.08 275);
+      --color-data-4: oklch(0.61 0.16 330);
+      --color-data-5: oklch(0.55 0.155 300);
+      --color-data-6: oklch(0.57 0.16 255);
+      --color-data-7: oklch(0.55 0.115 350);
+      --color-data-8: oklch(0.59 0.02 230);
+      --elevation-ink: oklch(0.08 0.01 150);
+      --veil: oklch(0.08 0.01 150 / 0.55);
+      /* Riding dot reads luminous on the dark ground. */
       --wave-dot-core-in: 0.99;
       --wave-dot-core-out: 0.9;
       --wave-dot-halo: 0.88;
       --wave-dot-web: 0.95;
       --wave-dot-halo-opacity: 0.45;
-      --shadow-panel:
-        0 26px 48px -30px color-mix(in oklab, black 70%, transparent),
-        0 12px 30px -20px color-mix(in oklab, black 40%, transparent);
-      --shadow-soft:
-        0 18px 30px -24px color-mix(in oklab, black 66%, transparent),
-        0 8px 16px -14px color-mix(in oklab, black 44%, transparent);
-      --shadow-glow:
-        0 24px 44px -30px color-mix(in oklab, var(--color-brand-500) 56%, transparent),
-        inset 0 1px 0 color-mix(in oklab, white 18%, transparent);
     }
   }
 }
@@ -457,6 +598,10 @@ html { font-size: 87.5%; }
   html {
     min-height: 100%;
     scroll-behavior: smooth;
+    /* Standard scrollbar styling (Chromium, Firefox); WebKit reads the
+       pseudo-elements below. */
+    scrollbar-color: color-mix(in oklab, var(--color-control) 70%, transparent) transparent;
+    scrollbar-width: thin;
   }
 
   body {
@@ -464,47 +609,10 @@ html { font-size: 87.5%; }
     background-color: var(--color-background);
     color: var(--color-foreground);
     font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    caret-color: var(--color-primary);
     text-rendering: optimizeLegibility;
     -webkit-font-smoothing: antialiased;
-  }
-
-  /* Ambient glow + top fade. MUST live on a `position: fixed; inset: 0`
-     pseudo-element (viewport-sized), NOT on `body`'s own background-image: the
-     radial-gradient `transparent 36%` / linear `58%` stops are PERCENTAGES of
-     the painting box, and `body` grows with content — so on a tall board the
-     glow radius ballooned and the whole page read as "lighter". Anchoring to the
-     fixed viewport keeps the effect a constant size regardless of page height. */
-  body::after {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -2;
-    pointer-events: none;
-    background-image:
-      radial-gradient(circle at top left, color-mix(in oklab, var(--color-brand-100) 80%, transparent), transparent 36%),
-      radial-gradient(circle at top right, color-mix(in oklab, var(--color-data-5) 14%, transparent), transparent 28%),
-      linear-gradient(180deg, color-mix(in oklab, var(--color-surface-1) 40%, var(--color-background)) 0%, var(--color-background) 58%);
-  }
-
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background-image:
-      linear-gradient(
-        color-mix(in oklab, var(--color-foreground) 5%, transparent) 1px,
-        transparent 1px
-      ),
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--color-foreground) 5%, transparent) 1px,
-        transparent 1px
-      );
-    background-size: 36px 36px;
-    mask-image: linear-gradient(180deg, white, transparent 72%);
-    opacity: 0.38;
   }
 
   #root {
@@ -520,12 +628,29 @@ html { font-size: 87.5%; }
     font: inherit;
   }
 
+  a {
+    text-underline-offset: 0.25em;
+    text-decoration-thickness: 1px;
+  }
+
   button {
     cursor: pointer;
   }
 
+  /* A visible ring on everything focusable that does not draw its own. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
   ::selection {
-    background-color: color-mix(in oklab, var(--color-primary) 32%, transparent);
+    background-color: color-mix(in oklab, var(--color-primary) 30%, transparent);
+    color: var(--color-foreground);
+  }
+
+  ::placeholder {
+    color: var(--color-muted-foreground);
+    opacity: 1;
   }
 
   h1,
@@ -535,11 +660,13 @@ html { font-size: 87.5%; }
   h5,
   h6 {
     font-family: var(--font-display);
-    letter-spacing: -0.035em;
+    letter-spacing: -0.01em;
   }
 
-  h1 {
-    letter-spacing: -0.05em;
+  h1,
+  h2 {
+    letter-spacing: -0.015em;
+    text-wrap: balance;
   }
 
   ::-webkit-scrollbar {
@@ -555,11 +682,11 @@ html { font-size: 87.5%; }
     border: 2px solid transparent;
     border-radius: 999px;
     background-clip: padding-box;
-    background-color: color-mix(in oklab, var(--color-muted-foreground) 44%, transparent);
+    background-color: color-mix(in oklab, var(--color-control) 60%, transparent);
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    background-color: color-mix(in oklab, var(--color-primary) 34%, var(--color-muted-foreground));
+    background-color: var(--color-control);
   }
 }
 
@@ -589,60 +716,32 @@ html { font-size: 87.5%; }
     );
   }
 
-  .glass-surface {
-    background-color: color-mix(in oklab, var(--color-card) 82%, transparent);
-    backdrop-filter: blur(18px);
-  }
-
-  .surface-outline {
-    border-color: color-mix(in oklab, var(--color-border) 78%, white 22%);
-  }
-
   .text-balance {
     text-wrap: balance;
   }
 }
 
-/* Reduced-motion contract. The looping animations stopped here are
-   decorative — they signal liveness (loop turning, runner working, skeleton
-   shimmer) but never convey state that isn't also carried by color, glyph, or
-   text. So for users who ask for reduced motion we stop them outright rather
-   than slowing them: the information survives, the movement doesn't.
+/* Reduced-motion contract. The self-running loops already resolve to no
+   animation in @theme, so what is left to calm here is the spinner and
+   smooth scrolling.
 
-   .animate-spin is deliberately NOT in the list: spinners are the app's only
-   progress cue in many places (route fallback, running executions, export
-   buttons), so stopping them would freeze the sole indicator that anything is
-   happening. It is slowed instead — calm, still informative.
-
-   `animation: none` on the infinite loops, not `animation-duration: 0.01ms`:
-   these run forever, so the usual near-zero-duration trick would leave them
-   restarting endlessly at the keyframe origin. One-shot entrances are left
-   alone here — GSAP presets already branch on prefersReducedMotion()
-   (src/lib/animations.ts) and motion@12 respects the query natively. */
+   .animate-spin is slowed, not stopped: spinners are the progress cue for an
+   action the person started (route fallback, export buttons), so stopping
+   them would freeze the sole sign that anything is happening. One-shot
+   entrances are left alone — GSAP presets already branch on
+   prefersReducedMotion() (src/lib/animations.ts) and motion@12 respects the
+   query natively. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
-  }
-
-  .animate-pulse,
-  .animate-ping,
-  .animate-loop-turn,
-  .animate-shimmer,
-  .animate-float,
-  .animate-marquee,
-  .animate-connector-travel,
-  .animate-rainbow-drift {
-    animation: none !important;
   }
 
   .animate-spin {
     animation-duration: 2s !important;
   }
 
-  /* Elements whose only cue was the pulse keep a static reduced opacity so
-     they still read as "attention here" without moving. */
-  .animate-pulse {
-    opacity: 0.85;
+  .animate-skeleton {
+    animation: skeleton-reveal 0s 300ms both;
   }
 }
 
@@ -922,13 +1021,18 @@ html { font-size: 87.5%; }
     text-decoration: line-through;
   }
 
-  /* Placeholder */
+  /* Contain the floated prompt even when it wraps. The negative margin
+     leaves the caret at the start of the first line. */
+  p.is-editor-empty:first-child {
+    display: flow-root;
+  }
+
   p.is-editor-empty:first-child::before {
     content: attr(data-placeholder);
     float: left;
     color: var(--color-muted-foreground);
     pointer-events: none;
-    height: 0;
-    opacity: 0.5;
+    width: 100%;
+    margin-right: -100%;
   }
 }

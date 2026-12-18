@@ -191,11 +191,13 @@ describe("PipelineTreeView", () => {
 
     // Assert the cascade's INPUT (class list). jsdom applies no stylesheet, so
     // computed colour/geometry here would be vacuous.
+    // The accent paints the category mark beside the label, not the whole row.
+    const markOf = (nodeId: string) => pill(nodeId)!.querySelector("[data-accent]")!;
     const llmAccent = stepAccentFor("llm").className.split(" ")[0]!;
-    expect(pill("lcstep-work")!.className).toContain(llmAccent);
+    expect(markOf("lcstep-work").className).toContain(llmAccent);
 
     const prAccent = stepAccentFor("create_pr").className.split(" ")[0]!;
-    expect(pill("lcstep-land")!.className).toContain(prAccent);
+    expect(markOf("lcstep-land").className).toContain(prAccent);
     // Different families must not collapse to the same accent.
     expect(llmAccent).not.toEqual(prAccent);
   });

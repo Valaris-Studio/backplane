@@ -24,7 +24,7 @@ export function ChangePasswordLink({ collapsed = false }: { collapsed?: boolean 
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground/70 transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground",
+          "flex h-[34px] w-full items-center gap-[11px] rounded-sm px-2 text-body font-medium text-sidebar-foreground transition-colors duration-150 ease-out hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
           collapsed && "justify-center gap-0 px-0",
         )}
       >

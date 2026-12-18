@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
-import { GitPullRequestArrow, RefreshCw } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { StatusLabel } from "@/components/signal";
 import type { DraftConflict } from "../../hooks/useLifecycleDraft";
 
 interface ConflictBannerProps {
@@ -27,25 +28,22 @@ export function ConflictBanner({
 
   return (
     <div
-      className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[var(--radius-md)] border border-[color:var(--color-warning)]/50 bg-[color:var(--color-warning)]/10 px-3 py-2 text-sm"
+      className="flex flex-wrap items-center gap-x-[14px] gap-y-[8px] rounded-[var(--radius-cap)] border border-control bg-surface-1 px-[14px] py-[10px] text-body"
       role="alert"
       data-testid="conflict-banner"
     >
-      <GitPullRequestArrow className="h-4 w-4 shrink-0 text-[color:var(--color-warning)]" />
-      <span className="font-medium text-foreground">
-        {t("pipelineGraph.canvas.conflict.title")}
-      </span>
-      {conflict.currentVersion != null ? (
-        <span className="text-muted-foreground">
+      <StatusLabel kind="waiting">{t("pipelineGraph.canvas.conflict.title")}</StatusLabel>
+      {conflict.currentVersion != null && conflict.expectedVersion != null ? (
+        <span className="text-small text-ink-2">
           {t("pipelineGraph.canvas.conflict.versions", {
             current: conflict.currentVersion,
-            expected: conflict.expectedVersion ?? "—",
+            expected: conflict.expectedVersion,
           })}
         </span>
       ) : null}
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-[8px]">
         <Button size="sm" variant="outline" onClick={onReload} data-testid="conflict-reload">
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+          <RefreshCw aria-hidden />
           {t("pipelineGraph.canvas.conflict.reload")}
         </Button>
         <Button
@@ -56,14 +54,14 @@ export function ConflictBanner({
         >
           {t("pipelineGraph.canvas.conflict.overwrite")}
         </Button>
-        <button
-          type="button"
+        <Button
+          size="icon"
+          variant="ghost"
           onClick={onDismiss}
-          className="text-xs text-muted-foreground hover:text-foreground"
           aria-label={t("pipelineGraph.canvas.conflict.dismiss")}
         >
-          ✕
-        </button>
+          <X aria-hidden />
+        </Button>
       </div>
     </div>
   );

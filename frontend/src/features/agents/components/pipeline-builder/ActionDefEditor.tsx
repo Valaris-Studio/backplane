@@ -3,10 +3,9 @@
 
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Info, Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { RichTooltip } from "@/components/ui/rich-tooltip";
 import {
   Select,
   SelectContent,
@@ -17,6 +16,7 @@ import {
 import { TagInput } from "@/components/shared/TagInput";
 import { FieldCheckbox } from "./FieldCheckbox";
 import { FieldError } from "./FieldError";
+import { FieldLabel } from "./kinds/FieldLabel";
 import type { ActionDef, PipelineValidationError } from "../../api/pipelineConfig";
 
 const COLUMN_TYPES = ["", "backlog", "active", "review", "done"] as const;
@@ -50,20 +50,17 @@ export function ActionDefEditor({
   const conditional = Boolean(value.conditional);
 
   return (
-    <div className="space-y-3 rounded-md border border-border/60 bg-[color:var(--color-surface-1)]/40 p-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-[12px]">
+      <div className="grid gap-[12px] sm:grid-cols-2">
         <div>
-          <label
-            htmlFor={fieldId("moveToColumnType")}
-            className="mb-1 block text-xs font-medium text-muted-foreground"
-          >
+          <FieldLabel htmlFor={fieldId("moveToColumnType")}>
             {t("pipelineBuilder.action.moveToColumnType")}
-          </label>
+          </FieldLabel>
           <Select
             value={value.move_to_column_type ?? ""}
             onValueChange={(v) => patch({ move_to_column_type: v })}
           >
-            <SelectTrigger id={fieldId("moveToColumnType")} className="h-9 text-xs">
+            <SelectTrigger id={fieldId("moveToColumnType")}>
               <SelectValue placeholder={t("pipelineBuilder.action.stay")}>
                 {value.move_to_column_type || t("pipelineBuilder.action.stay")}
               </SelectValue>
@@ -82,15 +79,9 @@ export function ActionDefEditor({
         </div>
 
         <div>
-          <label
-            htmlFor={fieldId("wakeRoles")}
-            className="mb-1 flex items-center gap-1 text-xs font-medium text-muted-foreground"
-          >
-            <span>{t("pipelineBuilder.action.wakeRoles")}</span>
-            <RichTooltip i18nKey="pipelineBuilder.wakeRoles" side="top">
-              <Info className="h-3 w-3 text-muted-foreground/70" aria-hidden />
-            </RichTooltip>
-          </label>
+          <FieldLabel htmlFor={fieldId("wakeRoles")} tooltipKey="pipelineBuilder.wakeRoles">
+            {t("pipelineBuilder.action.wakeRoles")}
+          </FieldLabel>
           <TagInput
             id={fieldId("wakeRoles")}
             tags={value.wake_roles ?? []}
@@ -101,36 +92,28 @@ export function ActionDefEditor({
         </div>
 
         <div>
-          <label
-            htmlFor={fieldId("addLabel")}
-            className="mb-1 block text-xs font-medium text-muted-foreground"
-          >
+          <FieldLabel htmlFor={fieldId("addLabel")}>
             {t("pipelineBuilder.action.addLabel")}
-          </label>
+          </FieldLabel>
           <Input
             id={fieldId("addLabel")}
             value={value.add_label ?? ""}
             onChange={(e) => patch({ add_label: e.target.value })}
-            className="h-9 text-xs"
           />
         </div>
         <div>
-          <label
-            htmlFor={fieldId("removeLabel")}
-            className="mb-1 block text-xs font-medium text-muted-foreground"
-          >
+          <FieldLabel htmlFor={fieldId("removeLabel")}>
             {t("pipelineBuilder.action.removeLabel")}
-          </label>
+          </FieldLabel>
           <Input
             id={fieldId("removeLabel")}
             value={value.remove_label ?? ""}
             onChange={(e) => patch({ remove_label: e.target.value })}
-            className="h-9 text-xs"
           />
         </div>
       </div>
 
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid gap-[8px] sm:grid-cols-2">
         <FieldCheckbox
           label={t("pipelineBuilder.action.stayInColumn")}
           checked={Boolean(value.stay_in_column)}
@@ -231,32 +214,35 @@ function BranchesEditor({
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-dashed border-border/60 p-2">
-      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+    <div className="space-y-[10px] border-t border-border pt-[12px]">
+      <p className="text-body font-semibold text-foreground">
         {t("pipelineBuilder.action.branches")}
       </p>
       {entries.length === 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-small text-muted-foreground">
           {t("pipelineBuilder.action.branchesEmpty")}
         </p>
       )}
       {entries.map(([key, branchAction]) => (
-        <div key={key} className="space-y-2 rounded border border-border/50 p-2">
-          <div className="flex items-center gap-2">
+        // A nested branch is indented on a rule rather than boxed inside its parent.
+        <div key={key} className="space-y-[10px] border-l border-control pl-[12px]">
+          <div className="flex items-center gap-[8px]">
             <Input
               value={key}
               onChange={(e) => updateKey(key, e.target.value)}
               placeholder={t("pipelineBuilder.action.decisionKey")}
-              className="h-8 flex-1 text-xs"
+              aria-label={t("pipelineBuilder.action.decisionKey")}
+              className="flex-1 font-mono"
             />
             <Button
               type="button"
               variant="ghost"
-              size="sm"
+              size="icon"
               onClick={() => removeKey(key)}
-              className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+              aria-label={t("pipelineBuilder.action.removeBranch", { key })}
+              className="text-muted-foreground hover:text-failure"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <Trash2 />
             </Button>
           </div>
           <ActionDefEditor
@@ -270,7 +256,7 @@ function BranchesEditor({
         </div>
       ))}
       <Button type="button" variant="outline" size="sm" onClick={addBranch}>
-        <Plus className="mr-1 h-3.5 w-3.5" />
+        <Plus />
         {t("pipelineBuilder.action.addBranch")}
       </Button>
     </div>

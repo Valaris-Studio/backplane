@@ -517,3 +517,47 @@ describe("useFocusTrap — a menu inside the trap", () => {
     expect(trigger).toHaveFocus();
   });
 });
+
+// A reading surface (the card sheet) opens with focus on itself, so no control
+// lights up and a screen reader announces the surface's name first.
+function ContainerFirstTrap({ deferred = false }: { deferred?: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const armInitialFocus = useFocusTrap(ref, true, { deferInitialFocus: deferred, initialFocus: "container" });
+  return (
+    <>
+      <div data-testid="container" ref={ref} tabIndex={-1}>
+        <button data-testid="first">first</button>
+        <button data-testid="last">last</button>
+      </div>
+      <button data-testid="arm" onClick={() => armInitialFocus()}>
+        arm
+      </button>
+      <Outside />
+    </>
+  );
+}
+
+describe("useFocusTrap — initial focus on the container", () => {
+  it("focuses the container itself, not its first control, on activation", () => {
+    render(<ContainerFirstTrap />);
+
+    expect(activeTestId()).toBe("container");
+  });
+
+  it("focuses the container itself once a deferred trap is armed", () => {
+    render(<ContainerFirstTrap deferred />);
+    expect(activeTestId()).not.toBe("container");
+
+    document.querySelector<HTMLElement>('[data-testid="arm"]')!.click();
+
+    expect(activeTestId()).toBe("container");
+  });
+
+  it("still keeps Tab inside: from the container, Shift+Tab wraps to the last control", () => {
+    render(<ContainerFirstTrap />);
+
+    pressTab({ shiftKey: true });
+
+    expect(activeTestId()).toBe("last");
+  });
+});

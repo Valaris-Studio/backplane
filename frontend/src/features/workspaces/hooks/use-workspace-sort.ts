@@ -5,6 +5,7 @@ import { useCallback, useState } from "react";
 import type { Workspace } from "@/types/workspace";
 
 export type WorkspaceSortMode =
+  | "pending"
   | "activity"
   | "created"
   | "cards"
@@ -28,6 +29,7 @@ export const WORKSPACE_SORT_MODES: readonly WorkspaceSortMode[] = [
 // name reads A–Z (asc). Switching mode resets to its natural direction; the
 // toggle button flips away from it.
 const NATURAL_DIRECTION: Record<WorkspaceSortMode, SortDirection> = {
+  pending: "desc",
   activity: "desc",
   created: "desc",
   cards: "desc",
@@ -41,6 +43,7 @@ const DIRECTION_KEY = "valaris.workspaceSortDir";
 
 function isValidMode(value: unknown): value is WorkspaceSortMode {
   return (
+    value === "pending" ||
     value === "activity" ||
     value === "created" ||
     value === "cards" ||
@@ -49,15 +52,15 @@ function isValidMode(value: unknown): value is WorkspaceSortMode {
   );
 }
 
-function readModeFromStorage(): WorkspaceSortMode {
-  if (typeof window === "undefined") return DEFAULT_MODE;
+function readModeFromStorage(): WorkspaceSortMode | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return isValidMode(raw) ? raw : DEFAULT_MODE;
+    return isValidMode(raw) ? raw : null;
   } catch {
     // localStorage can throw in privacy modes / disabled storage — degrade to
     // the default so the welcome screen still renders.
-    return DEFAULT_MODE;
+    return null;
   }
 }
 
@@ -80,17 +83,17 @@ function writeToStorage(key: string, value: string): void {
   }
 }
 
-export function useWorkspaceSort(): [
+export function useWorkspaceSort(hasCounts = false): [
   WorkspaceSortMode,
   (next: WorkspaceSortMode) => void,
   SortDirection,
   () => void,
 ] {
-  const [mode, setModeState] = useState<WorkspaceSortMode>(() =>
-    readModeFromStorage(),
-  );
+  const [savedMode, setModeState] = useState(readModeFromStorage);
+  const preferred = savedMode ?? "pending";
+  const mode = preferred === "pending" && !hasCounts ? DEFAULT_MODE : preferred;
   const [direction, setDirection] = useState<SortDirection>(() =>
-    readDirectionFromStorage(NATURAL_DIRECTION[readModeFromStorage()]),
+    readDirectionFromStorage(NATURAL_DIRECTION[mode]),
   );
 
   const setMode = useCallback((next: WorkspaceSortMode) => {
@@ -104,12 +107,14 @@ export function useWorkspaceSort(): [
   }, []);
 
   const toggleDirection = useCallback(() => {
+    setModeState(mode);
+    writeToStorage(STORAGE_KEY, mode);
     setDirection((prev) => {
       const next = prev === "asc" ? "desc" : "asc";
       writeToStorage(DIRECTION_KEY, next);
       return next;
     });
-  }, []);
+  }, [mode]);
 
   return [mode, setMode, direction, toggleDirection];
 }
@@ -178,7 +183,15 @@ export function sortWorkspaces(
   workspaces: Workspace[],
   mode: WorkspaceSortMode,
   direction: SortDirection = NATURAL_DIRECTION[mode],
+  pending?: Record<string, number>,
 ): Workspace[] {
+  if (mode === "pending" && pending) {
+    const sign = direction === "desc" ? 1 : -1;
+    return [...workspaces].sort((a, b) =>
+      sign * ((pending[b.slug] ?? -1) - (pending[a.slug] ?? -1)) ||
+      activityKey(b).localeCompare(activityKey(a)) || a.id.localeCompare(b.id),
+    );
+  }
   const base = baseComparator(mode);
   // The base comparator is in each mode's natural direction. "asc" for name and
   // "desc" for the signals leave it as-is; the opposite flips the sign. Ties

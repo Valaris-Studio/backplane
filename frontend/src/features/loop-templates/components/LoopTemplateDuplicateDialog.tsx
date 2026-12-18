@@ -81,9 +81,9 @@ export function LoopTemplateDuplicateDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor={nameId}>
+        <div className="grid gap-[14px]">
+          <div className="grid gap-[6px]">
+            <label className="text-small font-semibold text-foreground" htmlFor={nameId}>
               {t("loopTemplates.library.duplicateDialog.nameLabel")}
             </label>
             <Input
@@ -97,17 +97,19 @@ export function LoopTemplateDuplicateDialog({
               data-testid="loop-template-duplicate-name"
             />
           </div>
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium" htmlFor={slugId}>
+          <div className="grid gap-[6px]">
+            <label className="text-small font-semibold text-foreground" htmlFor={slugId}>
               {t("loopTemplates.library.duplicateDialog.slugLabel")}
             </label>
             <Input
               id={slugId}
               value={slug}
               onChange={(event) => setSlug(event.target.value)}
+              aria-describedby={`${slugId}-help`}
+              className="font-data"
               data-testid="loop-template-duplicate-slug"
             />
-            <p className="text-xs text-muted-foreground">
+            <p id={`${slugId}-help`} className="text-small text-ink-2">
               {t("loopTemplates.library.duplicateDialog.slugHelp")}
             </p>
           </div>

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { useTranslation } from "react-i18next";
+import { EmptyState } from "@/components/layout/EmptyState";
+import { RowList } from "@/components/signal";
 import { ConnectionRow } from "./ConnectionRow";
 import { ConnectGitHubButton } from "./ConnectGitHubButton";
 import { AddTokenButton } from "./AddTokenButton";
@@ -34,26 +36,23 @@ export function ConnectionList({
   // being asked for one.
   if (connections.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 rounded-[var(--radius-md)] border border-dashed border-border/60 bg-[color:var(--color-surface-1)] px-6 py-8 text-center">
-        <p className="text-sm font-semibold text-foreground">
-          {t("integrations.connectionsEmptyTitle")}
-        </p>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          {t("integrations.connectionsEmptyBody")}
-        </p>
-        <p className="text-xs text-muted-foreground">
-          {t("integrations.connectionsEmptyHint")}
-        </p>
-        <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
-          <ConnectGitHubButton slug={slug} disabled={!isAdmin} />
-          <AddTokenButton onClick={onAddToken} disabled={!isAdmin} />
-        </div>
-      </div>
+      <EmptyState
+        headingLevel={3}
+        title={t("integrations.connectionsEmptyTitle")}
+        description={
+          <>
+            {t("integrations.connectionsEmptyBody")} {t("integrations.connectionsEmptyHint")}
+          </>
+        }
+        action={<ConnectGitHubButton slug={slug} disabled={!isAdmin} />}
+        secondaryAction={<AddTokenButton onClick={onAddToken} disabled={!isAdmin} />}
+        className="py-4"
+      />
     );
   }
 
   return (
-    <div className="space-y-2">
+    <RowList role="list" className="border-t border-border">
       {connections.map((connection) => (
         <ConnectionRow
           key={connection.id}
@@ -63,6 +62,6 @@ export function ConnectionList({
           isAdmin={isAdmin}
         />
       ))}
-    </div>
+    </RowList>
   );
 }

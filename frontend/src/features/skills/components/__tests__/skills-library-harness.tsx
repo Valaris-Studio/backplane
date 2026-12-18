@@ -300,7 +300,7 @@ export function locationSearch() {
 }
 
 export function searchBox() {
-  return screen.getByRole("combobox");
+  return screen.getByRole("searchbox");
 }
 
 function escapeRegExp(text: string) {
@@ -335,10 +335,16 @@ export function querySection(section: SectionName) {
   return screen.queryByRole("group", { name: sectionNamePattern(section) });
 }
 
+/** A row's main target: the button that opens it (its other actions sit beside it). */
+export function rowButtons(sectionGroup: HTMLElement) {
+  return within(sectionGroup)
+    .getAllByRole("listitem")
+    .map((item) => within(item).getAllByRole("button")[0]!);
+}
+
 /** Names of the rows a section shows, in order. Each row leads with its name. */
 export function rowNames(sectionGroup: HTMLElement, knownNames: string[]) {
-  return within(sectionGroup)
-    .getAllByRole("option")
+  return rowButtons(sectionGroup)
     .map((option) => {
       const text = option.textContent ?? "";
       return (
@@ -351,14 +357,13 @@ export function rowNames(sectionGroup: HTMLElement, knownNames: string[]) {
 
 export async function findRow(section: SectionName, name: string) {
   const group = await findSection(section);
-  return within(group).findByRole("option", {
+  return within(group).findByRole("button", {
     name: new RegExp(escapeRegExp(name)),
   });
 }
 
 /**
- * The list item around a row: the option plus its chips and inline action.
- * Every row lives in an <li>, whether the <li> is the option or wraps it.
+ * The list item around a row: the row's button plus its chips and inline action.
  */
 export async function findRowItem(section: SectionName, name: string) {
   const option = await findRow(section, name);

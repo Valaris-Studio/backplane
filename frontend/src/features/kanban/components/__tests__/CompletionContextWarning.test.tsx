@@ -16,4 +16,14 @@ describe("completion edit context warning", () => {
     expect(screen.getByText(/saving.*invalidate/i)).toBeInTheDocument();
     expect(screen.getByText(/retry/i)).toBeInTheDocument();
   });
+
+  it("raises the warning as a lamp plus words, not a boxed aside landmark", async () => {
+    server.use(http.get("/api/workspaces/acme/config/completion-context-impact", () => HttpResponse.json({
+      attempts: [{ attempt_id: "attempt-1", execution_id: "execution-1", board_id: "board-1", kind: "review", role: "independent-arbiter", binding_known: true }],
+    })));
+    renderWithProviders(<CompletionContextWarning slug="acme" sourceKind="note" sourceId="note-1" />);
+    const warning = await screen.findByText(/saving.*invalidate/i);
+    expect(warning.closest("[data-status]")).toHaveAttribute("data-status", "waiting");
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
 });

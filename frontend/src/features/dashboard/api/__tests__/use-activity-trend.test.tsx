@@ -6,13 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { http, HttpResponse, server } from "@/test/msw-server";
-import { dashboardKeys } from "@/lib/query-keys";
+import { dashboardKeys, personalActivityTrendKeys } from "@/lib/query-keys";
 import type { WebSocketEvent } from "@/lib/websocket";
 import {
   panelResponse,
   stubBrowserTimeZone,
 } from "../../__tests__/activity-trend-fixtures";
-import { useActivityTrend } from "../use-activity-trend";
+import {
+  useActivityTrend,
+  usePersonalActivityTrend,
+} from "../use-activity-trend";
 
 type Subscriber = (event: WebSocketEvent) => void;
 const subscriptions: { pattern: string; handler: Subscriber }[] = [];
@@ -289,5 +292,81 @@ describe("useActivityTrend", () => {
       vi.advanceTimersByTime(MAX_WAIT_MS * 2);
       expect(invalidateSpy).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("personalActivityTrendKeys", () => {
+  it("gives every range its own entry, apart from any workspace's trend", () => {
+    const base = personalActivityTrendKeys.range(30);
+
+    expect(personalActivityTrendKeys.range(7)).not.toEqual(base);
+    expect(personalActivityTrendKeys.range(30)).toEqual(base);
+    expect(base.slice(0, personalActivityTrendKeys.all.length)).toEqual([
+      ...personalActivityTrendKeys.all,
+    ]);
+    expect(base[0]).not.toEqual(dashboardKeys.activityTrendAll("acme")[0]);
+  });
+});
+
+describe("usePersonalActivityTrend", () => {
+  let personalRequests: URL[];
+
+  beforeEach(() => {
+    personalRequests = [];
+    server.use(
+      http.get("/api/me/activity-trend", ({ request }) => {
+        const url = new URL(request.url);
+        personalRequests.push(url);
+        return HttpResponse.json(
+          panelResponse(Number(url.searchParams.get("days") ?? 30)),
+        );
+      }),
+    );
+  });
+
+  it("asks for the caller's own trend with the range and the browser's time zone", async () => {
+    const { result } = renderHook(() => usePersonalActivityTrend({ days: 91 }), {
+      wrapper: withClient(createClient()),
+    });
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(personalRequests).toHaveLength(1);
+    expect(personalRequests[0]!.pathname).toBe("/api/me/activity-trend");
+    expect(personalRequests[0]!.searchParams.get("days")).toBe("91");
+    expect(personalRequests[0]!.searchParams.get("tz")).toBe("America/Santiago");
+    expect(personalRequests[0]!.searchParams.has("board_id")).toBe(false);
+    expect(result.current.data).toEqual(panelResponse(91));
+    expect(requests).toHaveLength(0);
+  });
+
+  it("keeps the previous range on screen while the next one loads", async () => {
+    const { result, rerender } = renderHook(
+      ({ days }: { days: number }) => usePersonalActivityTrend({ days }),
+      { wrapper: withClient(createClient()), initialProps: { days: 30 } },
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    rerender({ days: 7 });
+
+    expect(result.current.data?.days).toHaveLength(30);
+    expect(result.current.isPlaceholderData).toBe(true);
+    await waitFor(() => expect(result.current.data?.days).toHaveLength(7));
+  });
+
+  it("does not ask until it is enabled", async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) =>
+        usePersonalActivityTrend({ days: 30, enabled }),
+      { wrapper: withClient(createClient()), initialProps: { enabled: false } },
+    );
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(personalRequests).toHaveLength(0);
+    expect(result.current.fetchStatus).toBe("idle");
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(personalRequests).toHaveLength(1);
   });
 });

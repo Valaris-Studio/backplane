@@ -1,10 +1,10 @@
 // Copyright (c) 2026 Valaris Studio
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
-import { KeyRound, Plus, Trash2, Users } from "lucide-react";
+import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { AddMemberDialog } from "./AddMemberDialog";
 import { TemporaryPasswordDialog } from "./TemporaryPasswordDialog";
 import {
@@ -34,23 +34,12 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/layout/EmptyState";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { Card } from "@/components/ui/card";
-import { Pill } from "@/components/ui/pill";
-import { Skeleton } from "@/components/ui/skeleton";
-import { fadeInUpVisible, staggerChildren } from "@/lib/animations";
-import { formatDate } from "@/lib/format";
+import { Skeleton, SkeletonRegion } from "@/components/ui/skeleton";
+import { formatExactDateTime, formatShortDate } from "@/lib/format";
 import { getInitials } from "@/lib/initials";
-import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { useWorkspaceAdmin } from "@/hooks/useWorkspaceAdmin";
 import { resolveApiErrorMessage } from "@/lib/localized-errors";
 import type { WorkspaceMember, WorkspaceRole } from "@/types/member";
-
-const roleClasses: Record<WorkspaceRole, string> = {
-  owner: "bg-[color:color-mix(in_oklab,var(--color-data-5)_18%,transparent)] text-[color:var(--color-data-5)]",
-  admin: "bg-info/16 text-[color:var(--color-info-foreground)]",
-  member: "bg-secondary text-secondary-foreground",
-  viewer: "bg-muted text-muted-foreground",
-};
 
 // Rank backs the self-demotion check: any move DOWN this ladder on your own
 // row can strip your ability to undo it, so it asks for confirmation first.
@@ -62,13 +51,6 @@ const roleRank: Record<WorkspaceRole, number> = {
 };
 const allRoles: WorkspaceRole[] = ["owner", "admin", "member", "viewer"];
 
-function formatMemberDate(joinedAt: string): string {
-  return formatDate(joinedAt, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
-}
 
 interface MemberListProps {
   slug: string;
@@ -76,7 +58,7 @@ interface MemberListProps {
 
 export function MemberList({ slug }: MemberListProps) {
   const { t, i18n } = useTranslation();
-  const { data: members, isLoading } = useMembers(slug);
+  const { data: members, isLoading, isError: membersFailed, isFetching: membersFetching, refetch: refetchMembers } = useMembers(slug);
   const { data: modes } = useAuthModes();
   const {
     role: viewerRole,
@@ -92,21 +74,6 @@ export function MemberList({ slug }: MemberListProps) {
     role: WorkspaceRole;
   } | null>(null);
   const [tempPasswordFor, setTempPasswordFor] = useState<WorkspaceMember | null>(null);
-  const reducedMotion = useReducedMotion();
-  const listRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (isLoading || reducedMotion) return;
-    const tween = staggerChildren(
-      listRef.current,
-      "[data-stagger-item]",
-      fadeInUpVisible,
-      { stagger: 0.04, duration: 0.18, offset: 12, maxStaggered: 12 },
-    );
-    // progress(1) BEFORE kill: the entrance starts rows at opacity 0, so a
-    // bare mid-flight kill strands them invisible.
-    return () => { tween?.progress(1).kill(); };
-  }, [isLoading, members?.length, reducedMotion]);
 
   // The server allows role management only for admins/owners, and any change
   // touching the owner role only for owners — mirror those gates so the UI
@@ -156,10 +123,18 @@ export function MemberList({ slug }: MemberListProps) {
 
   if (isLoading) {
     return (
-      <div className="space-y-[var(--page-section-gap)]">
-        <Skeleton className="h-32 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.3rem))]" />
-        <Skeleton className="h-72 rounded-[min(var(--radius-cap),calc(var(--radius-xl)+0.2rem))]" />
-      </div>
+      <SkeletonRegion label={t("members.loadingList")} className="space-y-[var(--page-section-gap)]">
+        <Skeleton className="h-[44px]" />
+        <div className="border-y border-border">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <div key={index} className="flex min-h-[44px] items-center gap-3 border-b border-border px-2 last:border-b-0">
+              <Skeleton className="size-[28px] rounded-full" />
+              <Skeleton className="h-4 w-[min(16rem,50%)]" />
+              <Skeleton className="ml-auto h-3.5 w-20" />
+            </div>
+          ))}
+        </div>
+      </SkeletonRegion>
     );
   }
 
@@ -167,7 +142,6 @@ export function MemberList({ slug }: MemberListProps) {
     <div className="space-y-[var(--page-section-gap)]">
       <PageHeader
         title={t("members.title")}
-        description={t("members.subtitle")}
         actions={
           <Button onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4" />
@@ -176,59 +150,63 @@ export function MemberList({ slug }: MemberListProps) {
         }
       />
 
-      {!members?.length ? (
+      {membersFailed && !members ? (
         <EmptyState
-          icon={Users}
-          title={t("members.title")}
-          description={t("members.empty")}
+          variant="error"
+          title={t("members.listLoadFailedTitle")}
+          description={t("members.listLoadFailed")}
+          onRetry={() => void refetchMembers()}
+          retrying={membersFetching}
+        />
+      ) : !members?.length ? (
+        <EmptyState
+          title={t("members.empty")}
+          description={t("members.emptyDescription")}
+          // The header's Add member is the page's one primary; this is the same action, quieter.
           action={
-            <Button size="lg" onClick={() => setCreateOpen(true)}>
+            <Button variant="outline" onClick={() => setCreateOpen(true)}>
               <Plus className="h-4 w-4" />
               {t("members.addMember")}
             </Button>
           }
         />
       ) : (
-        <Card className="overflow-hidden border-border/75">
-          <div ref={listRef} className="divide-y divide-border/70">
-            {members.map((member) => (
-              <div
+        <ul role="list" aria-label={t("members.title")} className="border-y border-border">
+          {members.map((member) => {
+            const displayName = member.name || member.email;
+            return (
+              <li
                 key={member.user_id}
-                data-stagger-item
-                className="group flex items-center gap-4 px-[var(--card-padding)] py-4 transition-colors duration-200 hover:bg-[color:var(--color-surface-1)]"
+                data-member-row
+                className="group flex min-h-[44px] flex-wrap items-center gap-x-4 gap-y-1 border-b border-border px-2 py-2 transition-colors duration-150 ease-out last:border-b-0 hover:bg-surface-1 has-[:focus-visible]:bg-surface-1"
               >
-                <Avatar className="h-11 w-11">
-                  <AvatarFallback>
+                <Avatar className="size-[28px]">
+                  <AvatarFallback className="text-xs">
                     {getInitials(member.name, member.email)}
                   </AvatarFallback>
                 </Avatar>
 
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {member.name || member.email}
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="truncate text-row font-semibold text-foreground">
+                    {displayName}
                   </p>
-                  <p className="truncate text-xs uppercase tracking-[0.14em] text-muted-foreground">
-                    {member.name
-                      ? member.email
-                      : formatMemberDate(member.joined_at)}
+                  <p className="truncate text-[13px] leading-5 text-ink-2">
+                    {member.name ? member.email : formatShortDate(member.joined_at)}
                   </p>
                 </div>
 
-                <div
-                  data-slot="member-role"
-                  className="flex w-36 items-center justify-end"
-                >
+                <div data-slot="member-role" className="flex w-[152px] items-center justify-end">
                   {canChangeRoleOf(member) ? (
                     <Select
                       className="w-full"
                       value={member.role}
-                      onValueChange={(next) =>
-                        handleRoleSelect(member, next as WorkspaceRole)
-                      }
+                      onValueChange={(next) => handleRoleSelect(member, next as WorkspaceRole)}
                     >
                       <SelectTrigger
-                        className="h-9"
-                        aria-label={t("a11y.members.changeRole")}
+                        // Quiet in the row: the role reads as text until hover, focus or open.
+                        className="h-[36px] border-transparent bg-transparent hover:border-control aria-expanded:border-control focus-visible:border-control max-sm:h-[44px]"
+                        // The select appends the role it shows to these words (ruling 29.3).
+                        aria-label={t("a11y.members.changeRoleNamed", { name: displayName })}
                       >
                         <SelectValue />
                       </SelectTrigger>
@@ -242,30 +220,31 @@ export function MemberList({ slug }: MemberListProps) {
                     </Select>
                   ) : (
                     <RichTooltip i18nKey="workspace.members.roles" side="left">
-                      <Pill className={roleClasses[member.role]}>
+                      <span className="text-[13px] font-semibold text-ink-2">
                         {t(`members.roles.${member.role}`)}
-                      </Pill>
+                      </span>
                     </RichTooltip>
                   )}
                 </div>
 
-                <span className="hidden w-28 text-right text-sm text-muted-foreground lg:inline-block">
-                  {formatMemberDate(member.joined_at)}
-                </span>
-
-                <div
-                  data-slot="member-actions"
-                  className="flex w-20 items-center justify-end gap-1"
+                <time
+                  dateTime={member.joined_at}
+                  title={formatExactDateTime(member.joined_at)}
+                  className="hidden w-28 text-right text-small text-ink-2 tabular-nums lg:inline-block"
                 >
+                  {formatShortDate(member.joined_at)}
+                </time>
+
+                <div data-slot="member-actions" className="flex w-20 items-center justify-end gap-1">
                   {modes?.password_enabled ? (
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="shrink-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                      className="shrink-0 max-sm:size-[44px] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                       onClick={() => setTempPasswordFor(member)}
-                      aria-label={t("a11y.members.setTempPassword")}
+                      aria-label={t("a11y.members.setTempPasswordNamed", { name: displayName })}
                     >
-                      <KeyRound className="h-4 w-4" />
+                      <KeyRound aria-hidden="true" className="h-4 w-4" />
                     </Button>
                   ) : null}
 
@@ -273,18 +252,18 @@ export function MemberList({ slug }: MemberListProps) {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="shrink-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+                      className="shrink-0 text-failure max-sm:size-[44px] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
                       onClick={() => setConfirmRemove(member)}
-                      aria-label={t("a11y.members.removeMember")}
+                      aria-label={t("a11y.members.removeMemberNamed", { name: displayName })}
                     >
-                      <Trash2 className="h-4 w-4 text-destructive" />
+                      <Trash2 aria-hidden="true" className="h-4 w-4" />
                     </Button>
                   ) : null}
                 </div>
-              </div>
-            ))}
-          </div>
-        </Card>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       <AddMemberDialog

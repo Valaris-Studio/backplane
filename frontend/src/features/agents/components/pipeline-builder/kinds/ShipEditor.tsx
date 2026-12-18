@@ -39,7 +39,7 @@ export function ShipEditor({
           })
         }
       >
-        <SelectTrigger id={id} className="h-9 text-xs" disabled={disabled}>
+        <SelectTrigger id={id} disabled={disabled}>
           <SelectValue>
             {params.to_column_type
               ? t(

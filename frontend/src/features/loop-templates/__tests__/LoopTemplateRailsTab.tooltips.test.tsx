@@ -67,17 +67,14 @@ function serve() {
 }
 
 /**
- * RichTooltip wraps its child in an outer span carrying the dialog affordance;
- * the rail's own label is the inner node, so hover/click must target the
- * wrapper or the panel never opens.
+ * Around plain text (the rail's label is not focusable) RichTooltip renders one
+ * focusable span, with no role, that opens the panel; hover and click must
+ * target it, or the panel never opens.
  */
 function wrapperOf(inner: HTMLElement): HTMLElement {
-  let node: HTMLElement | null = inner.parentElement;
-  while (node) {
-    if (node.getAttribute("aria-haspopup") === "dialog") return node;
-    node = node.parentElement;
-  }
-  throw new Error("no RichTooltip wrapper found around element");
+  const trigger = inner.closest<HTMLElement>('[tabindex="0"]');
+  if (!trigger) throw new Error("no RichTooltip trigger found around element");
+  return trigger;
 }
 
 async function railTrigger(rail: string): Promise<HTMLElement> {
@@ -113,7 +110,14 @@ describe("LoopTemplateRailsTab — tooltip content", () => {
 
     // max_consecutive_failures is the rail whose lesson the anatomy note
     // records verbatim, so it is the one that proves rows AND callouts render.
-    await user.click(await railTrigger("max_consecutive_failures"));
+    const trigger = await railTrigger("max_consecutive_failures");
+    // A trigger that opens a panel is a button that says whether it is open (ruling 29.2, corrected).
+    expect(trigger).toHaveAttribute("role", "button");
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveAccessibleName("More about max_consecutive_failures");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
 
     const rows = await screen.findByTestId("rt-rows");
     expect(rows).toHaveTextContent("What");

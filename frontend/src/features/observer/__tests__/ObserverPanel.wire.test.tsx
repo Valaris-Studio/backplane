@@ -106,14 +106,14 @@ describe("ObserverPanel through WebSocketService routing", () => {
     const { socket } = renderWirePanel();
     act(() => socket.publish(observerEvent("card.created", "before-pause")));
     openPanel();
-    fireEvent.click(screen.getByLabelText(/^pause$/i));
+    fireEvent.click(screen.getByRole("button", { name: /^pause$/i }));
     const listBeforeArrival = screen.getByTestId("observer-event-list").textContent;
 
     act(() => socket.publish(observerEvent("card.moved", "during-pause")));
 
     expect(screen.getByTestId("observer-event-list").textContent).toBe(listBeforeArrival);
     expect(screen.getByTestId("ordinary-consumer")).toHaveTextContent("during-pause");
-    fireEvent.click(screen.getByLabelText(/^resume$/i));
+    fireEvent.click(screen.getByRole("button", { name: /^resume$/i }));
     expect(screen.getByTestId("observer-event-list")).toHaveTextContent("during-pause");
     expect(screen.getByTestId("observer-event-list")).toHaveTextContent("before-pause");
     expect(screen.queryByTestId("observer-unread-badge")).not.toBeInTheDocument();

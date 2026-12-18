@@ -9,6 +9,7 @@ Open /e2e/fixtures/session-excerpt.html?locale=en&theme=light
 """
 
 import argparse
+import hashlib
 import json
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -54,7 +55,8 @@ def item(content_id, order, channel="reply", **changes):
         "role": "assistant", "channel": channel, "display_path": None,
         "media_type": "text/markdown", "coverage": "captured", "coverage_reason": None,
         "byte_count": len(body.encode()), "original_byte_count": len(body.encode()),
-        "sha256": None, "redaction": {"filter_version": "synthetic/1", "replacements": 0},
+        "sha256": hashlib.sha256(body.encode()).hexdigest() if content_id in BODIES else None,
+        "redaction": {"filter_version": "synthetic/1", "replacements": 0},
         "source": {"kind": "claude_transcript", "order": order}, "occurred_at": AT,
         "render": "text", "preview": {"text": body[:160], "truncated": len(body) > 160}, **changes,
     }
@@ -69,6 +71,8 @@ FIRST_PAGE = [
     item("withheld", 5, coverage="withheld_by_policy", coverage_reason="excluded_path", render="none", preview=None, byte_count=None),
     item("attachment", 6, "attachment", media_type="application/pdf", render="download", preview=None, display_path="synthetic-report.pdf", byte_count=40),
 ]
+LATER_PAGE = [item("follow-up", 7)]
+RECORDS = FIRST_PAGE + LATER_PAGE
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -83,13 +87,39 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass
 
+    def do_POST(self):
+        if urlparse(self.path).path != BASE + "/contents/metadata":
+            return self.reply({"detail": "Unknown synthetic fixture route"}, 404)
+        ids = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["content_ids"]
+        selected = [{**record, "preview": None} for record in RECORDS if record["id"] in ids]
+        available = {record["id"] for record in selected}
+        return self.reply({"items": selected, "unavailable_ids": [key for key in ids if key not in available]})
+
     def do_GET(self):
         request = urlparse(self.path)
         if request.path == BASE:
             return self.reply(SESSION)
         if request.path == BASE + "/contents":
             later = bool(parse_qs(request.query).get("cursor"))
-            return self.reply({"items": [item("follow-up", 7)] if later else FIRST_PAGE, "next_cursor": None if later else "later"})
+            return self.reply({"items": LATER_PAGE if later else FIRST_PAGE, "next_cursor": None if later else "later"})
+        if request.path == BASE + "/contents/window":
+            query = parse_qs(request.query)
+            mode = query.get("mode", ["latest"])[0]
+            cursor = query.get("cursor", [None])[0]
+            # Split the forward traversal to exercise off-window selection.
+            # The latest window fits the full transcript for long jumps.
+            windows = {"first": FIRST_PAGE, "last": LATER_PAGE, "all": RECORDS}
+            key = {("beginning", None): "first", ("later", "first"): "last",
+                   ("earlier", "last"): "first", ("latest", None): "all"}.get((mode, cursor))
+            if mode == "refresh":
+                key = cursor
+            if key not in windows:
+                return self.reply({"detail": "Unknown synthetic window"}, 422)
+            return self.reply({
+                "capability": "content-window-v1", "mode": mode, "items": windows[key],
+                "earlier_cursor": key if key == "last" else None,
+                "later_cursor": key if key == "first" else None, "window_cursor": key, "anchor_id": None,
+            })
         prefix = BASE + "/contents/"
         if request.path.startswith(prefix) and request.path.endswith("/body"):
             content_id = request.path[len(prefix):-len("/body")]

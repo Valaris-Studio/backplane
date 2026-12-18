@@ -24,7 +24,7 @@ export function ViewToggle({ viewMode, onChange }: Props) {
     <div
       role="group"
       aria-label={t("timeline.view.toggleLabel")}
-      className="inline-flex items-center gap-0.5 rounded-[calc(var(--radius-md))] border border-border/70 bg-[color:var(--color-surface-1)] p-0.5"
+      className="inline-flex items-center gap-0.5"
     >
       {OPTIONS.map(({ mode, icon: Icon, labelKey }) => {
         const pressed = viewMode === mode;
@@ -38,10 +38,11 @@ export function ViewToggle({ viewMode, onChange }: Props) {
             title={label}
             onClick={() => onChange(mode)}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-[min(var(--radius-cap),calc(var(--radius-md)-0.15rem))] px-2.5 py-1 text-xs font-semibold transition-[background-color,color] duration-150",
+              "inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-cap)] px-2.5 text-[13px] transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              // Pressed reads by weight and a 3:1 boundary, never by a tint alone.
               pressed
-                ? "bg-[color:var(--color-surface-3)] text-foreground shadow-soft"
-                : "text-muted-foreground hover:text-foreground",
+                ? "bg-surface-1 font-bold text-foreground shadow-[inset_0_0_0_1px_var(--color-control)]"
+                : "font-medium text-ink-2 hover:bg-accent hover:text-foreground",
             )}
           >
             <Icon className="h-3.5 w-3.5" />
