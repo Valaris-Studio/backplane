@@ -160,6 +160,8 @@ jobs:
       - name: Audit dependencies
         working-directory: frontend
         run: pnpm audit
+      - name: Audit Companion desktop dependencies
+        run: bash scripts/verify-all.sh companion-audit
       - name: Lint
         working-directory: frontend
         run: pnpm lint
