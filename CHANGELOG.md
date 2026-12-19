@@ -8,7 +8,7 @@ version lines:
 | **Platform** | The web app, API and database you self-host | [0.1.4-preview.8](#platform-v0.1.4-preview.8) | [Platform releases and source archives](https://github.com/Valaris-Studio/backplane/releases?q=platform-v) |
 | **Runner** | Optional CLI that drives your own coding agent through board work | [0.8.11](#v0.8.11) | [Binaries](https://github.com/Valaris-Studio/backplane/releases/tag/v0.8.11) · `ghcr.io/valaris-studio/backplane-runner:0.8.11` |
 | **MCP server** | Connects any MCP client to your boards | [0.10.4](#mcp-server-v0.10.4) | [`backplane-mcp` on PyPI](https://pypi.org/project/backplane-mcp/) |
-| **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 source candidate | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
+| **Companion desktop** | Local session capture and desktop controls | 0.1.1-preview.4 beta | [Signed macOS beta and setup](companion/README.md#macos-desktop-preview) |
 
 A platform release never republishes the runner or MCP server; each entry
 says which versions it was qualified with. Upgrade the platform before the
@@ -77,9 +77,11 @@ Merged changes that are not yet part of a published release.
 - Update the development server to Vite 6.4.6 and the development tools'
   semver dependencies to 6.3.2 and 7.8.6.
 
-### Companion desktop 0.1.1-preview.4
+---
 
-`companion` `planned beta`
+## Companion desktop 0.1.1-preview.4
+
+`companion` `beta` · [macOS download and setup](companion/README.md#macos-desktop-preview)
 
 #### Fixed
 
@@ -97,11 +99,10 @@ Merged changes that are not yet part of a published release.
 
 #### Known limitations
 
-- Signed macOS artifacts, clean installation, upgrade and native CPU checks are
-  pending. Source benchmarks do not establish installed application CPU usage.
-  Linux and Windows desktop packages remain source builds.
+- The universal installer requires macOS 13 or later. Linux and Windows
+  users can build the desktop client from source.
 - Capture remains optional. Scope, pause, revocation and policy-expiry checks
-  still apply; installing an update does not enable capture.
+  still apply. Installing an update does not enable capture.
 
 ---
 

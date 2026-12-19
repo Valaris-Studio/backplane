@@ -16,6 +16,7 @@ describe("Companion release pin", () => {
   it("offers the same macOS download the Companion README publishes", () => {
     expect(companionReadme).toContain(COMPANION_RELEASE.macDownloadUrl);
     expect(COMPANION_RELEASE.macDownloadUrl).toContain(`/v${COMPANION_RELEASE.version}/`);
+    expect(companionReadme).toContain(new URL("latest.json", COMPANION_RELEASE.macDownloadUrl).href);
   });
 
   it("points Linux and Windows people at the public source", () => {
