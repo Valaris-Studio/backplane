@@ -6,9 +6,9 @@ sessions linked to Backplane work. Claude Code, Pi and Codex (CLI and
 Desktop) are supported; the agent interface (`internal/agent`) is where
 further adapters plug in.
 
-**macOS desktop beta 0.1.1-preview.4 is the next release candidate; preview.3
-remains the published installer below.** Linux and Windows
-desktop packages remain source builds. The backend's `COMPANION_ENABLED` and
+[**Download the macOS desktop beta 0.1.1-preview.4**](#macos-desktop-preview)
+for Apple silicon or Intel. Linux and Windows desktop packages remain source
+builds. The backend's `COMPANION_ENABLED` and
 `RICH_CAPTURE_ENABLED` flags default to `false`. Enable the services deliberately
 and choose the device scope, capture level and retention before collecting data.
 Captured sessions are private to their owner. Sharing a selected excerpt with a
@@ -28,16 +28,15 @@ decides, before retaining anything, whether it is in scope.
 
 ## macOS desktop preview
 
-The **0.1.1-preview.4 beta candidate** reduces redundant scope/session reads
-and transcript scans, including while paused, and supports capture histories
-up to 16 MiB. Scope, pause, revocation and policy-expiry checks remain in place.
-The signed installer currently available on the beta channel is preview.3.
-Companion has its own updater and capture settings.
+The **0.1.1-preview.4 beta** reduces redundant reads of scope and session
+data and scans transcripts less often, including while paused. It supports
+capture histories up to 16 MiB. Scope, pause, revocation and policy-expiry
+checks remain in place. Companion has its own updater and capture settings.
 
-[Download Backplane Companion 0.1.1-preview.3](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.3/Backplane-Companion-0.1.1-preview.3-universal.dmg)
+[Download Backplane Companion 0.1.1-preview.4](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.4/Backplane-Companion-0.1.1-preview.4-universal.dmg)
 for macOS 13 or later, on Apple silicon or Intel. The universal app and DMG are
-Developer ID signed and notarized. This preview includes the latest capture
-compatibility fixes and retains the existing updater verification key.
+signed with Developer ID and notarized. This preview retains the existing
+updater verification key.
 
 For a new installation, open the DMG, move **Backplane Companion** into
 **Applications**, then open it and follow the connection and capture setup.
@@ -100,7 +99,7 @@ When upgrading from an older ad hoc or source-built app, install the signed
 preview manually to establish the current updater key. It is published on the
 **beta** channel; installation does not change your chosen channel. Select beta
 in update settings if you want future beta updates.
-The stable channel is separate. The [versioned update manifest](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.3/latest.json)
+The stable channel is separate. The [versioned update manifest](https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.4/latest.json)
 identifies the signed universal update archive for both Mac architectures.
 
 ## How it works

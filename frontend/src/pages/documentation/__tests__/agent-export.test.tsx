@@ -4,6 +4,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { exportDocumentation, htmlToMarkdown } from '../agent-export';
 import { SUPPORTED_LANGUAGES } from '@/i18n/supported-languages';
+import { COMPANION_RELEASE } from '@/lib/companion-release';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { resolveDocumentationSection, LOCALIZED_SECTION_TRANSLATIONS } from '../section-registry';
@@ -49,6 +50,9 @@ describe('agent documentation export', () => {
       const sections = corpus.locales[locale]!;
       expect(sections).toHaveLength(DOC_SECTIONS.length);
       expect(sections.every(s => s.markdown.length > 50 && s.status !== 'missing')).toBe(true);
+      const companion = sections.find(s => s.slug === COMPANION_RELEASE.docsSlug)!;
+      expect(companion.markdown, locale).toContain(COMPANION_RELEASE.macDownloadUrl);
+      expect(companion.markdown.replace(COMPANION_RELEASE.macDownloadUrl, ''), locale).toContain(COMPANION_RELEASE.version);
       const mcp = sections.find(s => s.slug === 'mcp-tool-catalog')!;
       expect(mcp.markdown).toContain('update_card');
       expect(mcp.markdown).toContain('due_date');
