@@ -187,8 +187,8 @@ export const PT_BR_GETTING_STARTED = {
       "O item Minhas sessões aparece na barra lateral apenas quando o servidor aceita sessões do Companion. Quem opera uma instalação própria ativa isso com COMPANION_ENABLED, e o nível de conteúdo Rich também precisa de RICH_CAPTURE_ENABLED. Ambas são false por padrão; veja Variáveis de ambiente.",
     "Install Companion":
       "Instale o Companion",
-    "The packaged desktop app is available for macOS 13 or later, as one universal build for Apple silicon and Intel, Developer ID signed and notarized. The current preview is 0.1.1-preview.4. Download it from My sessions or use the link below.":
-      "O app de desktop empacotado está disponível para macOS 13 ou posterior, como um único build universal para Apple silicon e Intel, assinado com Developer ID e notarizado. A prévia atual é a 0.1.1-preview.4. Baixe-a em Minhas sessões ou use o link abaixo.",
+    "The packaged desktop app is available for macOS 13 or later, as one universal build for Apple silicon and Intel, Developer ID signed and notarized. The current preview is 0.1.1-preview.5. Download it from My sessions or use the link below.":
+      "O app de desktop empacotado está disponível para macOS 13 ou posterior, como um único build universal para Apple silicon e Intel, assinado com Developer ID e notarizado. A prévia atual é a 0.1.1-preview.5. Baixe-a em Minhas sessões ou use o link abaixo.",
     "macOS download":
       "Download para macOS",
     "Open the DMG, move Backplane Companion into Applications, then open it. On Linux and Windows the desktop app is a source build for now: the companion directory of the public repository documents the toolchain and the package builders.":
@@ -217,6 +217,8 @@ export const PT_BR_GETTING_STARTED = {
       "Privacidade e controle",
     "Sessions are private to their owner. Sharing a selected excerpt with a card is an explicit action and does not share the raw session. From the Devices tab you can pause capture, change a folder's level, rename or sign out a device, and delete everything a device sent.":
       "As sessões são privadas para quem as criou. Compartilhar um trecho selecionado com um cartão é uma ação explícita e não compartilha a sessão completa. Na aba Dispositivos você pode pausar a captura, mudar o nível de uma pasta, renomear ou desconectar um dispositivo e excluir tudo o que um dispositivo enviou.",
+    "Pause in Companion to stop new capture immediately. If you pause from the Devices tab, capture stops when Companion receives the change. Companion can still upload records captured before the pause.":
+      "Pause a captura no Companion para interrompê-la imediatamente. Se você pausar pela aba Dispositivos, a captura será interrompida quando o Companion receber a alteração. O Companion ainda pode enviar os registros capturados antes da pausa.",
     "Companion is not a runner":
       "O Companion não é um runner",
     "A runner claims and executes cards on its own. Companion only records the sessions you run yourself; it never starts an agent, claims a card or changes a repository.":
