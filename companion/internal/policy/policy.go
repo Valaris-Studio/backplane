@@ -5,9 +5,11 @@
 package policy
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -179,6 +181,8 @@ func (p Policy) AgentEnabled(agentID string) bool {
 }
 
 type Cached struct {
+	// ResumedAt is a local lower bound for delayed telemetry after a server pause.
+	ResumedAt   time.Time `json:"resumed_at,omitzero"`
 	Policy      Policy    `json:"policy"`
 	RefreshedAt time.Time `json:"refreshed_at"`
 }
@@ -209,6 +213,37 @@ func Load(path string) (Cached, error) {
 		return Cached{}, err
 	}
 	return cached, nil
+}
+
+// ErrChanged means a device setting changed while the server was replying.
+var ErrChanged = errors.New("policy_changed")
+
+// SaveIfCurrent serializes with settings writes, without holding the state
+// lock during network requests. Load returns the zero value for a missing
+// or invalid cache, which a fresh server response may repair.
+func SaveIfCurrent(ctx context.Context, layout store.Layout, previous, next Cached) error {
+	lock, err := store.Lock(ctx, layout.StateLock())
+	if err != nil {
+		return err
+	}
+	defer lock.Unlock()
+	current, _ := Load(layout.Policy())
+	if !reflect.DeepEqual(previous, current) {
+		return ErrChanged
+	}
+	return Save(layout.Policy(), next)
+}
+
+// SaveRefresh carries the last observed server resume across policy refreshes.
+func SaveRefresh(ctx context.Context, layout store.Layout, previous Cached, fresh Policy, now time.Time) error {
+	next := Cached{Policy: fresh, RefreshedAt: now.UTC()}
+	if previous.Policy.Installation.ID == fresh.Installation.ID {
+		next.ResumedAt = previous.ResumedAt
+		if previous.Policy.Installation.Paused && !fresh.Installation.Paused {
+			next.ResumedAt = now.UTC()
+		}
+	}
+	return SaveIfCurrent(ctx, layout, previous, next)
 }
 
 func Save(path string, cached Cached) error {

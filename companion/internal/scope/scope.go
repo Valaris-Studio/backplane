@@ -53,6 +53,7 @@ func (r Reason) Transient() bool {
 type Input struct {
 	Policy       *policy.Cached // nil when the device was never connected
 	LocalPaused  bool
+	ResumedAt    time.Time
 	Unauthorized bool
 	// IgnoredPaths are local "never capture" roots; UnmatchedRoots are repos
 	// the server already refused to auto-map.

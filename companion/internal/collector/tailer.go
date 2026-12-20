@@ -99,8 +99,14 @@ func (t *Tailer) Next(consume func(line []byte, position Position) error) error 
 	for ; index < len(files); index++ {
 		current := Position{Signature: files[index].signature, Offset: offset}
 		current, finished, err := readFrom(files[index], current, consume, &budget)
-		if saveErr := t.save(current); err != nil || saveErr != nil {
-			return errors.Join(err, saveErr)
+		if current != position {
+			if saveErr := t.save(current); saveErr != nil {
+				return errors.Join(err, saveErr)
+			}
+			position = current
+		}
+		if err != nil {
+			return err
 		}
 		if !finished || index == len(files)-1 {
 			return nil

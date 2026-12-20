@@ -70,7 +70,7 @@ func newSink(agents ...string) *recordingSink {
 
 func (s *recordingSink) Serves(agent string) bool { return s.served[agent] }
 
-func (s *recordingSink) Deliver(agent string, payload []byte) {
+func (s *recordingSink) Deliver(agent string, payload []byte, _ time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.delivered = append(s.delivered, delivery{agent, bytes.Clone(payload)})

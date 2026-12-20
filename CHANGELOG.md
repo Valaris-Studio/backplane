@@ -77,6 +77,27 @@ Merged changes that are not yet part of a published release.
 - Update the development server to Vite 6.4.6 and the development tools'
   semver dependencies to 6.3.2 and 7.8.6.
 
+### Companion desktop 0.1.1-preview.5
+
+#### Security
+
+- Local and observed server pauses discard incoming Codex telemetry and
+  separate capture periods across restarts. Resuming excludes delayed
+  events, hooks in transit and transcript entries from the paused period.
+
+#### Changed
+
+- Idle pauses scan history less often. Resuming triggers a fresh pass.
+  Records already in the upload queue get a turn before new inputs and
+  history scans, with the same batch limits and retry delays.
+- The local `status` report groups recent hook failures by agent, Companion
+  version, stage and cause. It keeps the historical total.
+
+#### Fixed
+
+- Large transcript lists can reload after a restart even when the saved
+  paths exceed 1 MiB.
+
 ---
 
 ## Companion desktop 0.1.1-preview.4

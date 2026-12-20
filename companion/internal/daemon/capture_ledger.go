@@ -137,10 +137,14 @@ func (d *Daemon) observeCaptureWindows() bool {
 	if d.windows == nil {
 		d.windows = d.loadCaptureWindows()
 	}
-	allowed, settings := d.allowedCapture()
+	allowed, settings, resumedAt := d.allowedCapture()
 	changed := false
 	for key, windows := range d.windows.Windows {
 		last := &windows[len(windows)-1]
+		// A complete pause and resume can fit between two observations.
+		if last.LastSeen.Before(resumedAt) && (last.Open || last.Resumable) {
+			last.Open, last.Resumable, changed = false, false, true
+		}
 		if last.Open && (!allowed[key] || !last.sameSettings(settings[mappingOfKey(key)])) {
 			last.Open, changed = false, true
 		}
@@ -220,11 +224,11 @@ func (d *Daemon) persistWindows() error {
 
 // allowedCapture names the agent and mapping pairs capture is allowed for,
 // with each mapping's settings in force. An unreadable state allows nothing.
-func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings) {
+func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings, time.Time) {
 	allowed := map[string]bool{}
 	input, err := d.scopeInput()
 	if err != nil || input.Policy == nil {
-		return allowed, nil
+		return allowed, nil, input.ResumedAt
 	}
 	for _, adapter := range d.config.Registry.All() {
 		_, reads := adapter.(agent.UsageSource)
@@ -245,6 +249,9 @@ func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings) 
 				}
 			}
 		}
+	}
+	if len(allowed) == 0 {
+		return allowed, nil, input.ResumedAt
 	}
 	ignored := nilIfEmpty(slices.Sorted(slices.Values(input.IgnoredPaths)))
 	excludes := nilIfEmpty(slices.Sorted(slices.Values(input.Policy.Policy.Installation.ExcludeGlobs)))
@@ -267,7 +274,7 @@ func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings) 
 		slices.SortFunc(related, func(a, b mappingSnapshot) int { return strings.Compare(a.ID, b.ID) })
 		settings[mapping.ID] = captureSettings{IgnoredPaths: ignored, ExcludeGlobs: excludes, Mappings: append([]mappingSnapshot{mapping}, related...)}
 	}
-	return allowed, settings
+	return allowed, settings, input.ResumedAt
 }
 
 // resolvesAlike reports whether other can change how a directory resolves
@@ -347,7 +354,21 @@ func (d *Daemon) captureWindowAt(agentID, mappingID, cwd string) func(time.Time)
 		resolved[index] = decision.InScope && decision.MappingID == mappingID
 		return resolved[index]
 	}
-	return func(at time.Time) (captureWindow, bool) { return d.windows.windowAt(key, at, admitted) }
+	return func(at time.Time) (captureWindow, bool) {
+		window, ok := d.windows.windowAt(key, at, admitted)
+		if !ok || !at.After(window.LastSeen) {
+			return window, ok
+		}
+		// A long tick can outlive its open window. Only the portion after
+		// the last observation needs a fresh check. A resume starts a new
+		// generation and cannot extend the previous one.
+		input, err := d.scopeInput()
+		input.AgentID = agentID
+		if err != nil || d.revoked.Load() || !scope.Admits(input) || input.ResumedAt.After(window.LastSeen) {
+			return captureWindow{}, false
+		}
+		return window, true
+	}
 }
 
 // captureAllowedAt is captureWindowAt's verdict alone, for usage.

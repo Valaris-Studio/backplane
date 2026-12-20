@@ -113,6 +113,7 @@ type heldItem struct {
 
 type Gate struct {
 	config       Config
+	period       capturePeriod
 	mu           sync.Mutex
 	held         []heldItem
 	heldBytes    int
@@ -154,11 +155,26 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusMethodNotAllowed)
 		return
 	}
+	protobuf := strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-protobuf")
+	period := g.currentPeriod()
 	select {
 	case g.inFlight <- struct{}{}:
 		defer func() { <-g.inFlight }()
 	default:
-		g.refuse(w)
+		if period.paused {
+			writeEmptyResponse(w, signal, protobuf)
+		} else {
+			g.refuse(w)
+		}
+		return
+	}
+	if period.paused {
+		// A retryable refusal could replay paused data after resume.
+		if _, err := io.Copy(io.Discard, http.MaxBytesReader(w, r.Body, maxRequestBytes)); err != nil {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return
+		}
+		writeEmptyResponse(w, signal, protobuf)
 		return
 	}
 	if g.config.Backpressure != nil && g.config.Backpressure() {
@@ -170,18 +186,25 @@ func (g *Gate) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		return
 	}
-	protobuf := strings.HasPrefix(r.Header.Get("Content-Type"), "application/x-protobuf")
-	batch, err := g.split(r.Context(), signal, body, protobuf)
+	batch, err := g.split(r.Context(), signal, body, protobuf, period)
 	if errors.Is(err, errMalformed) {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	if g.currentPeriod() != period {
+		writeEmptyResponse(w, signal, protobuf)
+		return
+	}
 	if err := g.forward(r.Context(), signal, batch.forwarded); err != nil {
+		if g.currentPeriod() != period {
+			writeEmptyResponse(w, signal, protobuf)
+			return
+		}
 		// Codex retries a 503; nothing from this request is held or counted.
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
-	g.commit(batch)
+	g.commit(batch, period)
 	writeEmptyResponse(w, signal, protobuf)
 }
 
@@ -224,13 +247,26 @@ type splitBatch struct {
 
 // split decides every record in a request. Resolution is cached per thread
 // for the request so one batch costs one decision per thread.
-func (g *Gate) split(ctx context.Context, signal Signal, body []byte, protobuf bool) (splitBatch, error) {
+func (g *Gate) split(ctx context.Context, signal Signal, body []byte, protobuf bool, period capturePeriod) (splitBatch, error) {
 	items, err := decode(signal, body, protobuf)
 	if err != nil {
 		return splitBatch{}, errMalformed
 	}
-	g.learnTraceThreads(items)
 	batch := splitBatch{}
+	if !period.resumedAt.IsZero() {
+		eligible := items[:0]
+		for _, item := range items {
+			if item.since(period.resumedAt) {
+				eligible = append(eligible, item)
+			} else {
+				batch.dropped++
+			}
+		}
+		items = eligible
+	}
+	if !g.learnTraceThreads(items, period) {
+		return splitBatch{}, nil
+	}
 	decided := map[string]Decision{}
 	deadline := g.config.Now().Add(HoldTTL)
 	for _, item := range items {
@@ -272,9 +308,12 @@ func (g *Gate) decide(ctx context.Context, item *heldItem, cache map[string]Deci
 	return decision
 }
 
-func (g *Gate) learnTraceThreads(items []heldItem) {
+func (g *Gate) learnTraceThreads(items []heldItem, period capturePeriod) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.periodLocked() != period {
+		return false
+	}
 	for _, item := range items {
 		if item.thread == "" || item.traceID == "" {
 			continue
@@ -288,19 +327,29 @@ func (g *Gate) learnTraceThreads(items []heldItem) {
 			g.traceOrder = g.traceOrder[1:]
 		}
 	}
+	return true
 }
 
-func (g *Gate) commit(batch splitBatch) {
+func (g *Gate) commit(batch splitBatch, period capturePeriod) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.stats.Forwarded += uint64(len(batch.forwarded))
+	if g.periodLocked() != period {
+		g.stats.Dropped += uint64(len(batch.held) + batch.dropped)
+		return
+	}
 	g.stats.Dropped += uint64(batch.dropped)
 	for _, item := range batch.held {
 		g.held = append(g.held, item)
 		g.heldBytes += item.size
 	}
+	g.enforceLimitsLocked()
+}
+
+func (g *Gate) enforceLimitsLocked() {
 	for len(g.held) > g.maxHeldItems || g.heldBytes > maxHeldBytes {
 		g.heldBytes -= g.held[0].size
+		g.held[0] = heldItem{}
 		g.held = g.held[1:]
 		g.stats.Evicted++
 	}
@@ -311,6 +360,11 @@ func (g *Gate) commit(batch splitBatch) {
 // if a decision has since arrived. The daemon calls it periodically.
 func (g *Gate) Release(ctx context.Context) {
 	g.mu.Lock()
+	period := g.periodLocked()
+	if period.paused || len(g.held) == 0 {
+		g.mu.Unlock()
+		return
+	}
 	held := g.held
 	g.held, g.heldBytes = nil, 0
 	g.mu.Unlock()
@@ -339,6 +393,9 @@ func (g *Gate) Release(ctx context.Context) {
 		if len(batch) == 0 {
 			continue
 		}
+		if g.currentPeriod() != period {
+			return
+		}
 		if err := g.forward(ctx, signal, batch); err != nil {
 			// The collector is unavailable; keep what is still within its TTL.
 			kept = append(kept, batch...)
@@ -351,10 +408,15 @@ func (g *Gate) Release(ctx context.Context) {
 	g.stats.Dropped += dropped
 	g.stats.Expired += expired
 	g.stats.Forwarded += sent
-	g.held = append(kept, g.held...)
-	for _, item := range g.held {
+	if g.periodLocked() != period {
+		g.stats.Dropped += uint64(len(kept))
+		return
+	}
+	for _, item := range kept {
 		g.heldBytes += item.size
 	}
+	g.held = append(kept, g.held...)
+	g.enforceLimitsLocked()
 }
 
 func itemsOf(items []heldItem, signal Signal) []heldItem {

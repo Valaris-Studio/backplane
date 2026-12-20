@@ -64,7 +64,7 @@ type Sink interface {
 	// delivers for.
 	Serves(agent string) bool
 	// Deliver handles one record; the sink counts its own refusals.
-	Deliver(agent string, payload []byte)
+	Deliver(agent string, payload []byte, accepted time.Time)
 	// Refuse counts a frame the socket itself refused.
 	Refuse(err error)
 }
@@ -134,15 +134,15 @@ func (s *Server) accept() {
 		}
 		s.group.Add(1)
 		s.active.Add(1)
-		go s.handle(conn)
+		go s.handle(conn, time.Now())
 	}
 }
 
-func (s *Server) handle(conn net.Conn) {
+func (s *Server) handle(conn net.Conn, accepted time.Time) {
 	defer s.group.Done()
 	defer s.active.Add(-1)
 	defer conn.Close()
-	conn.SetDeadline(time.Now().Add(s.deadline))
+	conn.SetDeadline(accepted.Add(s.deadline))
 	reader := bufio.NewReaderSize(conn, 4096)
 	agent, probe, err := readAgentLine(reader)
 	if probe {
@@ -165,7 +165,7 @@ func (s *Server) handle(conn net.Conn) {
 		s.sink.Refuse(ErrPayloadTooLarge)
 		return
 	}
-	s.sink.Deliver(agent, payload)
+	s.sink.Deliver(agent, payload, accepted)
 	conn.Write([]byte("{}\n"))
 }
 

@@ -37,48 +37,47 @@ var (
 type Shim struct {
 	Layout   store.Layout
 	Registry *agent.Registry
+	Version  string
 	Home     string
 	TempDirs []string
 	Now      func() time.Time
 }
 
-// HandleAndRecord runs Handle and counts any failure in the health file. The
-// caller always answers the agent with "{}": observation never becomes a
-// decision.
-func (s Shim) HandleAndRecord(agentName string, input io.Reader) {
-	if err := s.Handle(agentName, input); err != nil {
-		s.RecordFailure(errorCode(err))
-	}
-}
-
-// RecordFailure counts a content-free failure code in the health file of a
-// root that exists; the hook socket counts its own refusals through it.
-func (s Shim) RecordFailure(code string) {
-	if _, err := os.Stat(s.Layout.Root); err == nil {
-		state.RecordHookError(s.Layout, code, s.Now())
-	}
+// Queued plugins timestamp a hook before forwarding it. A zero time
+// cannot establish that the event belongs to a resumed capture period.
+type timedHook interface {
+	HookObservedAt(payload map[string]any) time.Time
 }
 
 func (s Shim) Handle(agentName string, input io.Reader) error {
+	return s.handle(agentName, input, s.Now())
+}
+
+func (s Shim) handle(agentName string, input io.Reader, started time.Time) error {
 	adapter, err := s.Registry.Lookup(agentName)
 	if err != nil {
-		return err
+		return atStage("lookup", err)
 	}
 	raw, err := io.ReadAll(io.LimitReader(input, maxHookBytes+1))
 	if err != nil {
-		return err
+		return atStage("read", err)
 	}
 	if len(raw) > maxHookBytes {
-		return ErrHookTooLarge
+		return atStage("read", ErrHookTooLarge)
 	}
 	observation, payload, err := adapter.ParseHook(raw)
 	if errors.Is(err, agent.ErrIgnoredEvent) {
 		return nil
 	}
 	if err != nil {
-		return err
+		return atStage("parse", err)
 	}
-	decision, err := s.decide(adapter.ID(), observation.Cwd)
+	if source, ok := adapter.(timedHook); ok {
+		if observed := source.HookObservedAt(payload); observed.Before(started) {
+			started = observed
+		}
+	}
+	decision, err := s.decide(adapter.ID(), observation.Cwd, started)
 	if err != nil {
 		return err
 	}
@@ -91,32 +90,40 @@ func (s Shim) Handle(agentName string, input io.Reader) error {
 	return s.retain(adapter, observation, payload, decision)
 }
 
-func (s Shim) decide(agentID, cwd string) (scope.Decision, error) {
+func (s Shim) decide(agentID, cwd string, started time.Time) (scope.Decision, error) {
 	input := scope.Input{AgentID: agentID, Cwd: cwd, Home: s.Home, TempDirs: s.TempDirs, Now: s.Now()}
+	preferences, err := state.Load[state.Preferences](s.Layout.Preferences())
+	if err != nil {
+		return scope.Decision{}, atStage("preferences", err)
+	}
+	// A resume can race a slow hook read. Never promote its payload to
+	// the next capture period, even if the pause has already ended.
+	if preferences.Paused || started.Before(preferences.ResumedAt) {
+		return scope.Decision{Reason: scope.ReasonLocalPaused}, nil
+	}
 	cached, err := policy.Load(s.Layout.Policy())
 	if errors.Is(err, os.ErrNotExist) {
 		return scope.Decide(input), nil
 	}
 	if err != nil {
-		return scope.Decision{}, err
+		return scope.Decision{}, atStage("policy", err)
 	}
 	input.Policy = &cached
-	preferences, err := state.Load[state.Preferences](s.Layout.Preferences())
-	if err != nil {
-		return scope.Decision{}, err
+	if cached.Policy.Installation.Paused || started.Before(cached.ResumedAt) {
+		return scope.Decision{Reason: scope.ReasonServerPaused}, nil
 	}
 	admission, err := state.Load[state.Admission](s.Layout.Admission())
 	if err != nil {
-		return scope.Decision{}, err
+		return scope.Decision{}, atStage("admission", err)
 	}
 	discovered, err := state.Load[state.Discovered](s.Layout.Discovered())
 	if err != nil {
-		return scope.Decision{}, err
+		return scope.Decision{}, atStage("discovered", err)
 	}
 	input.LocalPaused, input.IgnoredPaths = preferences.Paused, preferences.IgnoredPaths
 	installation, err := state.Load[state.Installation](s.Layout.Installation())
 	if err != nil {
-		return scope.Decision{}, err
+		return scope.Decision{}, atStage("installation", err)
 	}
 	input.Unauthorized = admission.RevokedFor(installation.ID)
 	input.UnmatchedRoots = discovered.UnmatchedRoots()
@@ -133,7 +140,7 @@ func (s Shim) recordDiscovered(decision scope.Decision) error {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), discoveryLockWait)
 	defer cancel()
-	return state.RecordDiscovered(ctx, s.Layout, *decision.Discovered, s.Now())
+	return atStage("discovery", state.RecordDiscovered(ctx, s.Layout, *decision.Discovered, s.Now()))
 }
 
 // recordThread notes where an OTLP agent's thread runs, and its transcript.
@@ -155,11 +162,17 @@ func (s Shim) recordThread(adapter agent.Agent, observation agent.Observation, p
 	if threadID == "" {
 		threadID = observation.NativeSessionID
 	}
+	if decision.Reason == scope.ReasonLocalPaused || decision.Reason == scope.ReasonServerPaused {
+		// Its old directory may no longer be in scope. Wait for the next
+		// active hook to establish it again.
+		return atStage("thread", state.ForgetThread(s.Layout, threadID))
+	}
 	var transcript string
 	if source, ok := adapter.(agent.UsageSource); ok {
 		transcript, _ = source.UsageTranscript(observation.Event, payload)
 	}
-	return state.RecordThread(s.Layout, threadID, state.Thread{Agent: adapter.ID(), Cwd: cwd, SessionID: observation.NativeSessionID, Transcript: transcript}, s.Now())
+	err := state.RecordThread(s.Layout, threadID, state.Thread{Agent: adapter.ID(), Cwd: cwd, SessionID: observation.NativeSessionID, Transcript: transcript}, s.Now())
+	return atStage("thread", err)
 }
 
 func (s Shim) retain(adapter agent.Agent, observation agent.Observation, payload map[string]any, decision scope.Decision) error {
@@ -180,10 +193,10 @@ func (s Shim) retain(adapter agent.Agent, observation agent.Observation, payload
 	payload = privacy.ReduceToolOutput(privacy.ReduceEditContent(payload, adapter.ID(), decision.ContentLevel), toolOutput, decision.ContentLevel)
 	clean, coverage := privacy.SanitizeFor(payload, toolOutput, decision.ContentLevel)
 	if !adapter.IdentityPreserved(observation, clean) {
-		return ErrIdentityRedacted
+		return atStage("sanitize", ErrIdentityRedacted)
 	}
 	observation.Cwd = decision.Cwd
-	return inbox.Write(s.Layout.InboxDir(), inbox.Item{
+	err := inbox.Write(s.Layout.InboxDir(), inbox.Item{
 		Agent:            adapter.ID(),
 		Observation:      observation,
 		MappingID:        decision.MappingID,
@@ -195,6 +208,7 @@ func (s Shim) retain(adapter agent.Agent, observation agent.Observation, payload
 		UsageTranscript:  usageTranscript,
 		ContentFile:      contentFile,
 	})
+	return atStage("inbox", err)
 }
 
 // knownErrors map failures to stable, content-free health codes.

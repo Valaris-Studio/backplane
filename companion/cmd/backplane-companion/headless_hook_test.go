@@ -16,6 +16,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Valaris-Studio/backplane/companion/internal/agent"
+	"github.com/Valaris-Studio/backplane/companion/internal/agent/hermes"
 	"github.com/Valaris-Studio/backplane/companion/internal/hook"
 	"github.com/Valaris-Studio/backplane/companion/internal/inbox"
 	"github.com/Valaris-Studio/backplane/companion/internal/state"
@@ -61,9 +63,13 @@ func (hh *headlessHarness) configWithHook(socket string, peerUID int) map[string
 // hermesHookPayload is the plugin's projection of on_session_start, with a
 // fixed observed_at so two routes of the same record compare byte for byte.
 func hermesHookPayload(cwd string) string {
+	return hermesHookPayloadAt(cwd, "2026-10-25T10:15:00.000000Z")
+}
+
+func hermesHookPayloadAt(cwd, observedAt string) string {
 	return `{"hook_event_name":"on_session_start","session_id":"20261025_101500_a1b2c3","cwd":` + quoted(cwd) +
 		`,"tool_name":null,"tool_input":null,"extra":{"model":"synthetic-model-1","platform":"cli",` +
-		`"observed_at":"2026-10-25T10:15:00.000000Z","plugin_schema":"backplane.hermes.v1"}}`
+		`"observed_at":` + quoted(observedAt) + `,"plugin_schema":"backplane.hermes.v1"}}`
 }
 
 // sendHookFrame plays the plugin: one frame, half-close, read the reply.
@@ -386,5 +392,58 @@ func TestHeadlessRun_RefusesAHookConfigItCannotTrust(t *testing.T) {
 				t.Fatal("a refused start bound the data root")
 			}
 		})
+	}
+}
+
+// Resume after accepting the socket and reading the agent name but before
+// delivering the payload to the shim.
+type resumingSink struct {
+	hookSink
+	resume func()
+}
+
+func (s resumingSink) Serves(agent string) bool {
+	s.resume()
+	return s.hookSink.Serves(agent)
+}
+
+func TestHookSocketRejectsFrameSpanningResume(t *testing.T) {
+	h := newHarness(t)
+	h.app.registry = agent.NewRegistry(hermes.New())
+	h.server.Policy.Installation.EnabledAgents = []string{"hermes_agent"}
+	h.connect(t)
+	layout := store.Layout{Root: h.data}
+	if err := h.app.writePaused(t.Context(), true); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(hookSocketDir(t), "hook.sock")
+	listener, err := hook.Listen(path, hook.Options{PeerUID: hookCodingUID(), ReadPeerUID: asHookCodingUID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sink := resumingSink{hookSink{h.app.hookShim(layout)}, func() {
+		if err := h.app.writePaused(t.Context(), false); err != nil {
+			t.Error(err)
+		}
+	}}
+	server := hook.Serve(listener, sink)
+	defer server.Close()
+	queued := h.app.now().UTC().Format(time.RFC3339Nano)
+	for i, want := range []int{0, 0, 1} {
+		// A fast plugin clock cannot override the first frame's accept
+		// time, nor can a later connection rescue an old queued event.
+		stamp := h.app.now().UTC().Format(time.RFC3339Nano)
+		if i == 0 {
+			stamp = h.app.now().Add(time.Minute).UTC().Format(time.RFC3339Nano)
+		} else if i == 1 {
+			stamp = queued
+		}
+		reply, err := sendHookFrame(t, path, "hermes", hermesHookPayloadAt(h.repo, stamp))
+		if err != nil || reply != "{}\n" {
+			t.Fatalf("reply %q: %v", reply, err)
+		}
+		if names, err := inbox.List(layout.InboxDir()); err != nil || len(names) != want {
+			t.Fatalf("got %d retained frames, want %d: %v", len(names), want, err)
+		}
 	}
 }

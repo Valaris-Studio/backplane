@@ -412,3 +412,36 @@ func waitUntil(condition func() bool) bool {
 	}
 	return condition()
 }
+
+func TestIdleTailerKeepsItsCursorWhenNoCompleteLineArrives(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "runtime.jsonl")
+	save := filepath.Join(dir, "tail.json")
+	if err := os.WriteFile(path, []byte("{}\npartial"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	first := NewTailer(path, save)
+	if len(tailAll(t, first)) != 1 {
+		t.Fatal("first")
+	}
+	a, err := os.Stat(save)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restart := NewTailer(path, save)
+	if len(tailAll(t, restart)) != 0 {
+		t.Fatal("replayed")
+	}
+	b, err := os.Stat(save)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !os.SameFile(a, b) || a.ModTime() != b.ModTime() {
+		t.Error("idle pass wrote unchanged cursor")
+	}
+	appendFile(t, path, " value\n")
+	lines := tailAll(t, restart)
+	if len(lines) != 1 || lines[0].text != "partial value" {
+		t.Fatal("skipped new data")
+	}
+}

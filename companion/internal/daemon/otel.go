@@ -20,13 +20,12 @@ import (
 	"github.com/Valaris-Studio/backplane/companion/internal/collector"
 	"github.com/Valaris-Studio/backplane/companion/internal/otlpgate"
 	"github.com/Valaris-Studio/backplane/companion/internal/privacy"
+	"github.com/Valaris-Studio/backplane/companion/internal/scope"
 	"github.com/Valaris-Studio/backplane/companion/internal/state"
 )
 
 const (
-	// resolveCacheTTL bounds how long a thread decision is reused, so a
-	// policy change or pause applies to that thread's telemetry within
-	// seconds.
+	// Scope and thread changes invalidate a decision before its TTL.
 	resolveCacheTTL    = 2 * time.Second
 	gateRetryInterval  = 30 * time.Second
 	releaseInterval    = time.Second
@@ -43,8 +42,16 @@ type OTelConfig struct {
 }
 
 type resolvedThread struct {
+	cwd      string
 	decision otlpgate.Decision
 	until    time.Time
+}
+
+// TelemetryBoundary runs before the gate parses a request and before delivery.
+// Unreadable local settings cannot authorize retention of unscoped events.
+func (d *Daemon) TelemetryBoundary() (bool, time.Time) {
+	input, err := d.scopeInput()
+	return err != nil || input.LocalPaused || input.Policy != nil && input.Policy.Policy.Installation.Paused, input.ResumedAt
 }
 
 // Resolve decides whether a thread's telemetry is in scope, from the working
@@ -53,15 +60,30 @@ type resolvedThread struct {
 func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate.Decision {
 	d.resolveMu.Lock()
 	defer d.resolveMu.Unlock()
+	input, err := d.scopeInput()
+	if err != nil || input.LocalPaused || input.Policy != nil && input.Policy.Policy.Installation.Paused {
+		d.resolved = nil
+		return otlpgate.Decision{Verdict: otlpgate.Drop}
+	}
+	input.AgentID = harness
+	if input.Policy == nil || input.Unauthorized || input.Policy.Stale(input.Now) || d.revoked.Load() {
+		return otlpgate.Decision{Verdict: otlpgate.Undecided}
+	}
+	if !scope.Admits(input) {
+		return otlpgate.Decision{Verdict: otlpgate.Drop}
+	}
 	key := threadID + "\x00" + harness
 	now := d.config.Now()
-	if cached, ok := d.resolved[key]; ok && now.Before(cached.until) {
-		return cached.decision
-	}
 	threads, err := d.threadCache.load(d.config.Layout.Threads(), now)
 	thread, known := threads.Threads[threadID]
 	if err != nil || !known {
 		return otlpgate.Decision{Verdict: otlpgate.Undecided}
+	}
+	if d.resolvedPolicy != input.Policy {
+		d.resolvedPolicy, d.resolved = input.Policy, nil
+	}
+	if cached, ok := d.resolved[key]; ok && now.Before(cached.until) && cached.cwd == thread.Cwd {
+		return cached.decision
 	}
 	decision, err := d.decide(ctx, harness, thread.Cwd)
 	result := otlpgate.Decision{Verdict: otlpgate.Undecided}
@@ -73,10 +95,10 @@ func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate
 	case !decision.Reason.Transient():
 		result = otlpgate.Decision{Verdict: otlpgate.Drop}
 	}
-	if d.resolved == nil {
+	if d.resolved == nil || len(d.resolved) >= maxTrackedSessions {
 		d.resolved = map[string]resolvedThread{}
 	}
-	d.resolved[key] = resolvedThread{decision: result, until: now.Add(resolveCacheTTL)}
+	d.resolved[key] = resolvedThread{cwd: thread.Cwd, decision: result, until: now.Add(resolveCacheTTL)}
 	return result
 }
 
@@ -86,7 +108,15 @@ func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate
 func (d *Daemon) drainOTel(ctx context.Context) error {
 	dir := d.config.Layout.OTelDir()
 	tailer := collector.NewTailer(collector.RuntimePath(dir), filepath.Join(dir, "tail.json"))
+	deadline := d.config.Now().Add(PollInterval)
+	started := false
 	err := tailer.Next(func(line []byte, position collector.Position) error {
+		// Leave this line unread. The tailer commits only earlier lines,
+		// and the next tick rechecks policy before resuming at this cursor.
+		if ctx.Err() != nil || started && !d.config.Now().Before(deadline) {
+			return errStopDrain
+		}
+		started = true
 		return d.processOTelEvent(ctx, line, position)
 	})
 	if errors.Is(err, errStopDrain) {
@@ -113,7 +143,12 @@ func (d *Daemon) processOTelEvent(ctx context.Context, line []byte, position col
 	if err != nil {
 		return nil
 	}
-	threads, err := state.Load[state.Threads](d.config.Layout.Threads())
+	if paused, resumed := d.TelemetryBoundary(); paused || event.Timestamp.Before(resumed) {
+		return nil
+	}
+	d.resolveMu.Lock()
+	threads, err := d.threadCache.load(d.config.Layout.Threads(), d.config.Now())
+	d.resolveMu.Unlock()
 	if err != nil {
 		return errStopDrain
 	}
@@ -164,6 +199,9 @@ func (d *Daemon) processOTelEvent(ctx context.Context, line []byte, position col
 	}
 	if known, err := d.queue.Has(item.captureID); err != nil || known {
 		return err
+	}
+	if paused, resumed := d.TelemetryBoundary(); paused || event.Timestamp.Before(resumed) {
+		return nil
 	}
 	return d.enqueue(item, decision.MappingID, decision.Place, decision.ContentLevel, beacon.Result{Events: []json.RawMessage{stripped}, SchemaVersion: event.SchemaVersion})
 }

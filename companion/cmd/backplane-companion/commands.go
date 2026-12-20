@@ -324,6 +324,7 @@ func (a *app) persistGrant(layout store.Layout, revokedTokenID string, pairingSt
 
 // cachePolicy fetches the device's policy and caches it for capture.
 func (a *app) cachePolicy(ctx context.Context, layout store.Layout, device *uplink.Client) error {
+	previous, _ := policy.Load(layout.Policy())
 	fetched, err := device.Policy(ctx)
 	if err != nil {
 		return err
@@ -337,7 +338,7 @@ func (a *app) cachePolicy(ctx context.Context, layout store.Layout, device *upli
 	if fetched.Installation.ID != current.ID {
 		return fmt.Errorf("%w: policy for installation %q, connected as %q", uplink.ErrInvalidResponse, fetched.Installation.ID, current.ID)
 	}
-	return policy.Save(layout.Policy(), policy.Cached{Policy: fetched, RefreshedAt: a.now().UTC()})
+	return policy.SaveRefresh(ctx, layout, previous, fetched, a.now())
 }
 
 // refreshPolicyCache re-reads the policy after a change made from this
@@ -1434,6 +1435,7 @@ func (a *app) mapProject(ctx context.Context, layout store.Layout, path string) 
 	if !found || repo.RemoteURL == "" {
 		return errNotARepository
 	}
+	cached, cachedErr := policy.Load(layout.Policy())
 	mapping, err := client.ResolveMapping(ctx, repo.RemoteURL)
 	switch {
 	case errors.Is(err, uplink.ErrConflict):
@@ -1446,8 +1448,8 @@ func (a *app) mapProject(ctx context.Context, layout store.Layout, path string) 
 	if err != nil {
 		return err
 	}
-	if cached, err := policy.Load(layout.Policy()); err == nil {
-		if err := policy.Save(layout.Policy(), cached.WithMapping(mapping)); err != nil {
+	if cachedErr == nil {
+		if err := policy.SaveIfCurrent(ctx, layout, cached, cached.WithMapping(mapping)); err != nil {
 			return err
 		}
 	}
@@ -1605,6 +1607,9 @@ func (a *app) writePaused(ctx context.Context, paused bool) error {
 	}
 	return state.Update(ctx, layout, layout.Preferences(), func(preferences *state.Preferences) bool {
 		changed := preferences.Paused != paused
+		if changed && !paused {
+			preferences.ResumedAt = a.now().UTC()
+		}
 		preferences.Paused = paused
 		return changed
 	})

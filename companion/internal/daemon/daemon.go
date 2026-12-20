@@ -39,9 +39,10 @@ const (
 	// hook/upload wake. Live hooks, telemetry and privacy gates keep their
 	// one-second cadence; polled-only sessions arrive within five seconds.
 	transcriptPollInterval = 5 * time.Second
-	// During a local pause only old admitted history needs draining. Keep
-	// that bounded work moving without repeatedly scanning new excluded data.
+	// A paused reader drains admitted history in bounded passes, then
+	// checks infrequently for late records until capture resumes.
 	pausedTranscriptPollInterval = 30 * time.Second
+	idleTranscriptPollInterval   = 5 * time.Minute
 	// ReconcileInterval re-checks owned agent integrations, e.g. after an
 	// agent update rewrote its settings.
 	ReconcileInterval = 30 * time.Minute
@@ -105,6 +106,7 @@ type Daemon struct {
 	nextReconcile     time.Time
 	resolveMu         sync.Mutex
 	resolved          map[string]resolvedThread
+	resolvedPolicy    *policy.Cached
 	otelBackpressure  atomic.Bool
 	// observed collects each agent's newest drained observation per pass.
 	observed  map[string]time.Time
@@ -183,17 +185,20 @@ func (d *Daemon) RunLocked(ctx context.Context) error {
 	for {
 		now := d.config.Now()
 		input, inputErr := d.scopeInput()
-		paused := inputErr == nil && input.LocalPaused
-		readTranscripts := !now.Before(nextTranscriptPoll) || wasPaused && !paused
+		paused := inputErr == nil && (input.LocalPaused || input.Policy != nil && input.Policy.Policy.Installation.Paused)
+		readTranscripts := !now.Before(nextTranscriptPoll) || wasPaused != paused
+		err := d.runTick(ctx, readTranscripts)
 		if readTranscripts {
 			interval := transcriptPollInterval
 			if paused {
 				interval = pausedTranscriptPollInterval
+				if wasPaused && err == nil && !d.historyDrainPending() {
+					interval = idleTranscriptPollInterval
+				}
 			}
 			nextTranscriptPoll = now.Add(interval)
 		}
 		wasPaused = paused
-		err := d.runTick(ctx, readTranscripts)
 		if errors.Is(err, ErrRevoked) {
 			return err
 		}
@@ -237,6 +242,12 @@ func (d *Daemon) tick(ctx context.Context, readTranscripts bool) error {
 		// never acts on a stale flag.
 		defer d.updateOTelBackpressure()
 	}
+	// After the policy check, let durable records leave before fresh inputs
+	// can block them. Spend a flush even if the device has been revoked.
+	budget := uploadBudget{remaining: maxBatchesPerTick, skipBackoff: d.config.Flush.take()}
+	if err := d.upload(ctx, &budget); err != nil || d.revoked.Load() {
+		return err
+	}
 	if err := d.drainInbox(ctx); err != nil {
 		return err
 	}
@@ -247,6 +258,10 @@ func (d *Daemon) tick(ctx context.Context, readTranscripts bool) error {
 	}
 	// After the telemetry, so a trace already delivered claims its session.
 	if readTranscripts {
+		// Deliver live input before potentially expensive history scans.
+		if err := d.upload(ctx, &budget); err != nil || d.revoked.Load() {
+			return err
+		}
 		if err := d.pollTranscripts(ctx); err != nil {
 			return err
 		}
@@ -257,7 +272,12 @@ func (d *Daemon) tick(ctx context.Context, readTranscripts bool) error {
 			return err
 		}
 	}
-	if err := d.upload(ctx); err != nil {
+	if err := d.upload(ctx, &budget); err != nil || d.revoked.Load() {
+		return err
+	}
+	// A body can still be waiting for a retry after its declaration
+	// left the queue. Apply the same admission check to that path.
+	if allowed, err := d.uploadAllowed(); err != nil || !allowed {
 		return err
 	}
 	if _, err := d.uploadContent(ctx, false); err != nil {
@@ -269,6 +289,7 @@ func (d *Daemon) tick(ctx context.Context, readTranscripts bool) error {
 
 func (d *Daemon) refreshPolicy(ctx context.Context) {
 	now := d.config.Now()
+	previous, _ := policy.Load(d.config.Layout.Policy())
 	fresh, err := d.config.Client.Policy(ctx)
 	if err != nil {
 		d.nextPolicyRefresh = now.Add(policyRetryInterval)
@@ -286,7 +307,8 @@ func (d *Daemon) refreshPolicy(ctx context.Context) {
 	}
 	d.nextPolicyRefresh = now.Add(PolicyInterval)
 	revert := d.negotiateRichCapture(&fresh, now)
-	if err := policy.Save(d.config.Layout.Policy(), policy.Cached{Policy: fresh, RefreshedAt: now.UTC()}); err != nil {
+	if err := policy.SaveRefresh(ctx, d.config.Layout, previous, fresh, d.config.Now()); err != nil {
+		d.nextPolicyRefresh = d.config.Now().Add(policyRetryInterval)
 		d.recordPolicyError(err)
 		return
 	}
@@ -402,6 +424,7 @@ func ScopeInput(layout store.Layout, installationID, home string, tempDirs []str
 		return input, err
 	}
 	input.LocalPaused, input.IgnoredPaths = preferences.Paused, preferences.IgnoredPaths
+	input.ResumedAt = latest(preferences.ResumedAt, cached.ResumedAt)
 	input.Unauthorized = admission.RevokedFor(installationID)
 	input.UnmatchedRoots = discovered.UnmatchedRoots()
 	return input, nil
@@ -421,8 +444,11 @@ func (d *Daemon) drainInbox(ctx context.Context) error {
 	}
 	d.observed = map[string]time.Time{}
 	defer d.flushObserved(ctx)
-	for _, name := range names {
-		if ctx.Err() != nil {
+	// A single normalization can be slow. Yield between whole items so
+	// the other sources, uploads and the next policy check get a turn.
+	deadline := d.config.Now().Add(PollInterval)
+	for i, name := range names {
+		if ctx.Err() != nil || i > 0 && !d.config.Now().Before(deadline) {
 			return nil
 		}
 		err := d.drainItem(ctx, name)
@@ -636,11 +662,19 @@ func (d *Daemon) decide(ctx context.Context, agentID, cwd string) (scope.Decisio
 		return scope.Decision{}, errStopDrain
 	}
 	cached := input.Policy.WithMapping(mapping)
-	if err := policy.Save(d.config.Layout.Policy(), cached); err != nil {
+	if err := policy.SaveIfCurrent(ctx, d.config.Layout, *input.Policy, cached); err != nil {
+		if errors.Is(err, policy.ErrChanged) {
+			return scope.Decision{}, errStopDrain
+		}
 		return scope.Decision{}, err
 	}
 	state.ForgetDiscovered(ctx, d.config.Layout, pending.Root)
-	input.Policy = &cached
+	// A local pause can also land during the request.
+	input, err = d.scopeInput()
+	if err != nil {
+		return scope.Decision{}, err
+	}
+	input.AgentID, input.Cwd = agentID, cwd
 	return scope.Decide(input), nil
 }
 
@@ -767,14 +801,32 @@ func uploadedHarnesses(batch queue.Batch, ack uplink.Ack) map[string]bool {
 	return harnesses
 }
 
-func (d *Daemon) upload(ctx context.Context) error {
-	admission, err := state.Load[state.Admission](d.config.Layout.Admission())
-	// Taken even when revoked, so a flush never outlives the state it met.
-	skipBackoff := d.config.Flush.take()
-	if err != nil || admission.RevokedFor(d.config.InstallationID) {
-		return err
+// All upload opportunities in a tick share one limit and one flush. A
+// failure ends the pass even if later work outlasts the new backoff.
+type uploadBudget struct {
+	remaining   int
+	skipBackoff bool
+}
+
+// A slow input or network call can move us past the next policy check.
+// In that case leave pending uploads to the next tick, after the refresh.
+func (d *Daemon) uploadAllowed() (bool, error) {
+	if d.revoked.Load() || !d.config.Now().Before(d.nextPolicyRefresh) {
+		return false, nil
 	}
-	for range maxBatchesPerTick {
+	admission, err := state.Load[state.Admission](d.config.Layout.Admission())
+	return err == nil && !admission.RevokedFor(d.config.InstallationID), err
+}
+
+func (d *Daemon) upload(ctx context.Context, budget *uploadBudget) error {
+	for budget.remaining > 0 && ctx.Err() == nil {
+		if allowed, err := d.uploadAllowed(); err != nil || !allowed {
+			budget.remaining = 0
+			return err
+		}
+		if pending, err := d.queue.HasWork(); err != nil || !pending {
+			return err
+		}
 		ready, err := d.queue.Ready()
 		if err != nil || ctx.Err() != nil {
 			return err
@@ -783,17 +835,20 @@ func (d *Daemon) upload(ctx context.Context) error {
 		// any other, so the next wait still escalates.
 		if !ready {
 			now := d.config.Now()
-			if !skipBackoff || now.Sub(d.lastFlushSkip) < FlushFloor {
+			if !budget.skipBackoff || now.Sub(d.lastFlushSkip) < FlushFloor {
+				budget.remaining = 0
 				return nil
 			}
 			d.lastFlushSkip = now
 		}
-		skipBackoff = false
+		budget.skipBackoff = false
 		batch, err := d.queue.Next(maxBatchRecords, maxBatchBytes)
 		if err != nil || len(batch.IDs) == 0 {
 			return err
 		}
+		budget.remaining--
 		if !d.send(ctx, batch) {
+			budget.remaining = 0
 			return nil
 		}
 	}
