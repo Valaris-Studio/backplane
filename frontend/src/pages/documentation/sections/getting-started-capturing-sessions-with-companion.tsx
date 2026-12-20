@@ -28,11 +28,11 @@ export function GettingStartedCapturingSessionsWithCompanion() {
       <p>
         The packaged desktop app is available for macOS 13 or later, as one
         universal build for Apple silicon and Intel, Developer ID signed and
-        notarized. The current preview is 0.1.1-preview.4. Download it from
+        notarized. The current preview is 0.1.1-preview.5. Download it from
         My sessions or use the link below.
       </p>
       <CodeExample language="text" title="macOS download">
-        {`https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.4/Backplane-Companion-0.1.1-preview.4-universal.dmg`}
+        {`https://storage.googleapis.com/backplane-artifacts/companion-desktop/v0.1.1-preview.5/Backplane-Companion-0.1.1-preview.5-universal.dmg`}
       </CodeExample>
       <p>
         Open the DMG, move Backplane Companion into Applications, then open it.
@@ -90,6 +90,11 @@ export function GettingStartedCapturingSessionsWithCompanion() {
         card is an explicit action and does not share the raw session. From
         the Devices tab you can pause capture, change a folder&apos;s level,
         rename or sign out a device, and delete everything a device sent.
+      </p>
+      <p>
+        Pause in Companion to stop new capture immediately. If you pause from
+        the Devices tab, capture stops when Companion receives the change.
+        Companion can still upload records captured before the pause.
       </p>
       <WhatThisIsNot title="Companion is not a runner">
         A runner claims and executes cards on its own. Companion only records
