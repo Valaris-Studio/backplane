@@ -141,6 +141,15 @@ func isRFC3339(text string) bool {
 	return err == nil
 }
 
+// HookObservedAt is when the plugin queued the observation, before its
+// worker opened the socket or launched the hook process.
+func (Hermes) HookObservedAt(payload map[string]any) time.Time {
+	extra, _ := payload["extra"].(map[string]any)
+	stamp, _ := extra["observed_at"].(string)
+	observed, _ := time.Parse(time.RFC3339Nano, stamp)
+	return observed
+}
+
 // CaptureKey names an observation by its identity alone (its call id, else
 // its turn and when Hermes observed it), never by its content: a re-delivery
 // is the same capture, and the same identity re-sent with other content is

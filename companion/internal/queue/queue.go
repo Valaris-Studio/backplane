@@ -82,6 +82,7 @@ type Queue struct {
 	maxRecords int
 	maxBytes   int64
 	maxRecent  int
+	idleLedger os.FileInfo
 }
 
 func Open(layout store.Layout) *Queue {
@@ -136,6 +137,39 @@ func (q *Queue) entries() ([]entry, int64, error) {
 	}
 	sort.Slice(entries, func(i, j int) bool { return entries[i].name < entries[j].name })
 	return entries, total, nil
+}
+
+// HasWork lets the upload loop skip parsing thousands of recently settled
+// IDs on idle ticks. Always check for records. Even when none remain, a
+// replaced ledger can hold a durable ack left between unlink and reclaim.
+func (q *Queue) HasWork() (bool, error) {
+	listing, err := os.ReadDir(q.dir)
+	if err != nil {
+		return false, err
+	}
+	for _, item := range listing {
+		if item.Type().IsRegular() && fileNamePattern.MatchString(item.Name()) {
+			return true, nil
+		}
+	}
+	info, err := os.Lstat(q.ledgerPath)
+	if errors.Is(err, os.ErrNotExist) {
+		q.idleLedger = nil
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if prev := q.idleLedger; prev != nil && os.SameFile(info, prev) && info.Mode() == prev.Mode() &&
+		info.Size() == prev.Size() && info.ModTime().Equal(prev.ModTime()) {
+		return false, nil
+	}
+	state, err := q.load()
+	if err != nil || len(state.Settled) != 0 {
+		return len(state.Settled) != 0, err
+	}
+	q.idleLedger = info
+	return false, nil
 }
 
 // Enqueue durably stores record. When the queue is full it returns

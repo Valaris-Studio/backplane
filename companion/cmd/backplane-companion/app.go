@@ -24,6 +24,7 @@ import (
 	"github.com/Valaris-Studio/backplane/companion/internal/agent/hermes"
 	"github.com/Valaris-Studio/backplane/companion/internal/agent/pi"
 	"github.com/Valaris-Studio/backplane/companion/internal/agentaccess"
+	"github.com/Valaris-Studio/backplane/companion/internal/buildinfo"
 	"github.com/Valaris-Studio/backplane/companion/internal/credentials"
 	"github.com/Valaris-Studio/backplane/companion/internal/daemon"
 	"github.com/Valaris-Studio/backplane/companion/internal/policy"
@@ -301,6 +302,12 @@ func (a *app) runHook(args []string) {
 	if err != nil {
 		return
 	}
-	hook := shim.Shim{Layout: store.Layout{Root: root}, Registry: a.registry, Home: a.home, TempDirs: a.tempDirs, Now: a.now}
-	hook.HandleAndRecord(args[0], a.stdin)
+	a.hookShim(store.Layout{Root: root}).HandleAndRecord(args[0], a.stdin)
+}
+
+func (a *app) hookShim(layout store.Layout) shim.Shim {
+	return shim.Shim{
+		Layout: layout, Registry: a.registry, Home: a.home, TempDirs: a.tempDirs,
+		Now: a.now, Version: buildinfo.Version,
+	}
 }

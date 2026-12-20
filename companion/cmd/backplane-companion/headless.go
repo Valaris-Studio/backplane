@@ -331,7 +331,7 @@ func (a *app) serveHookSocket(layout store.Layout) (hookSocket, error) {
 	if err != nil {
 		return hookSocket{}, err
 	}
-	sink := hookSink{shim.Shim{Layout: layout, Registry: a.registry, Home: a.home, TempDirs: a.tempDirs, Now: a.now}}
+	sink := hookSink{a.hookShim(layout)}
 	return hookSocket{hook.Serve(listener, sink)}, nil
 }
 
@@ -345,8 +345,8 @@ func (s hookSink) Serves(name string) bool {
 	return err == nil && adapter.Ingress() == agent.IngressPlugin
 }
 
-func (s hookSink) Deliver(name string, payload []byte) {
-	s.shim.HandleAndRecord(name, bytes.NewReader(payload))
+func (s hookSink) Deliver(name string, payload []byte, accepted time.Time) {
+	s.shim.HandleAndRecordAt(name, bytes.NewReader(payload), accepted)
 }
 
 func (s hookSink) Refuse(err error) { s.shim.RecordFailure(err.Error()) }

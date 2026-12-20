@@ -56,6 +56,9 @@ const (
 	sourceRefresh     = time.Minute
 	sourceRetention   = usageCursorRetention
 	contentCollection = "poll"
+	// Each source stores two paths. The table can exceed the generic
+	// 1 MiB state limit well before it reaches maxKnownSources.
+	maxSourceTableBytes = 16 << 20
 )
 
 func contentSpoolDir(layout store.Layout) string { return filepath.Join(layout.RichDir(), "spool") }
@@ -107,7 +110,8 @@ func (d *Daemon) loadContentSources() {
 	if d.sources != nil {
 		return
 	}
-	loaded, err := state.Load[contentSources](d.contentSourcesPath())
+	var loaded contentSources
+	err := store.ReadJSON(d.contentSourcesPath(), maxSourceTableBytes, &loaded)
 	if err != nil || loaded.Sources == nil {
 		loaded = contentSources{Sources: map[string]contentSource{}}
 	}
@@ -379,8 +383,12 @@ type discoveredSession struct {
 // first per agent, looked for once per tick.
 func (d *Daemon) discoverSessions() []discoveredSession {
 	if d.discovered != nil {
+		if paused, _ := d.TelemetryBoundary(); paused {
+			return nil
+		}
 		return *d.discovered
 	}
+	started := d.config.Now()
 	found := []discoveredSession{}
 	for _, adapter := range d.config.Registry.All() {
 		discoverer, discovers := adapter.(agent.ContentDiscoverer)
@@ -392,6 +400,12 @@ func (d *Daemon) discoverSessions() []discoveredSession {
 				found = append(found, discoveredSession{adapter: adapter, ref: ref})
 			}
 		}
+	}
+	// A pass can straddle a pause. Keep draining previously admitted
+	// sources, but never persist a newly discovered path or usage cursor
+	// from a paused pass. Resume requests a fresh discovery pass.
+	if paused, resumed := d.TelemetryBoundary(); paused || started.Before(resumed) {
+		found = nil
 	}
 	d.discovered = &found
 	return found

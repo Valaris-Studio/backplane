@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/Valaris-Studio/backplane/companion/internal/control"
 	"github.com/Valaris-Studio/backplane/companion/internal/policy"
@@ -53,6 +54,9 @@ func applyPolicyWrite(ctx context.Context, layout store.Layout, write control.Po
 		}
 		if !applied || next.Validate() != nil {
 			return false
+		}
+		if cached.Policy.Installation.Paused && !next.Installation.Paused {
+			cached.ResumedAt = time.Now().UTC()
 		}
 		cached.Policy = next
 		return true

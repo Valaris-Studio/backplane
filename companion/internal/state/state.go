@@ -19,9 +19,8 @@ import (
 )
 
 const (
-	maxStateBytes     = 1 << 20
-	maxDiscovered     = 256
-	maxErrorCodeBytes = 64
+	maxStateBytes = 1 << 20
+	maxDiscovered = 256
 	// hotPathLockWait bounds how long a hook shim waits to record a counter;
 	// losing one count is preferable to slowing the agent.
 	hotPathLockWait = 250 * time.Millisecond
@@ -38,8 +37,10 @@ type Installation struct {
 
 // Preferences are local user choices that apply immediately.
 type Preferences struct {
-	Paused       bool     `json:"paused"`
-	IgnoredPaths []string `json:"ignored_paths,omitempty"`
+	// ResumedAt separates capture periods even if the daemon missed both writes.
+	ResumedAt    time.Time `json:"resumed_at,omitzero"`
+	Paused       bool      `json:"paused"`
+	IgnoredPaths []string  `json:"ignored_paths,omitempty"`
 }
 
 // Admission is daemon-maintained state the shim honors.
@@ -60,11 +61,14 @@ func (a Admission) RevokedFor(installationID string) bool {
 }
 
 type Health struct {
-	HookErrors        uint64    `json:"hook_errors"`
-	HookLastError     string    `json:"hook_last_error,omitempty"`
-	HookLastErrorAt   time.Time `json:"hook_last_error_at,omitempty"`
-	InboxDropped      uint64    `json:"inbox_dropped"`
-	NormalizeFailures uint64    `json:"normalize_failures"`
+	HookErrors      uint64    `json:"hook_errors"`
+	HookLastError   string    `json:"hook_last_error,omitempty"`
+	HookLastErrorAt time.Time `json:"hook_last_error_at,omitempty"`
+	// Most recent group first. Older builds and evictions leave the lifetime
+	// HookErrors total larger than the sum of these counts.
+	HookErrorGroups   []HookErrorGroup `json:"hook_error_groups,omitempty"`
+	InboxDropped      uint64           `json:"inbox_dropped"`
+	NormalizeFailures uint64           `json:"normalize_failures"`
 	// BeaconEmpty counts events Beacon ran cleanly but mapped to nothing;
 	// expected for some events, so a jump signals a Beacon regression.
 	BeaconEmpty  uint64 `json:"beacon_empty"`
@@ -311,20 +315,6 @@ func Update[T any](ctx context.Context, layout store.Layout, path string, change
 	return store.WriteJSON(path, value)
 }
 
-func RecordHookError(layout store.Layout, code string, now time.Time) error {
-	ctx, cancel := context.WithTimeout(context.Background(), hotPathLockWait)
-	defer cancel()
-	if len(code) > maxErrorCodeBytes {
-		code = code[:maxErrorCodeBytes]
-	}
-	return Update(ctx, layout, layout.Health(), func(health *Health) bool {
-		health.HookErrors++
-		health.HookLastError = code
-		health.HookLastErrorAt = now.UTC()
-		return true
-	})
-}
-
 // RecordDiscovered remembers an unmapped repository and keeps its remote
 // current; it never records content, only its root and normalized remote.
 func RecordDiscovered(ctx context.Context, layout store.Layout, project scope.Project, now time.Time) error {
@@ -417,6 +407,27 @@ type Thread struct {
 
 type Threads struct {
 	Threads map[string]Thread `json:"threads"`
+}
+
+// ForgetThread removes an obsolete binding without persisting a paused
+// hook's ID or directory. Unknown threads need no disk write.
+func ForgetThread(layout store.Layout, threadID string) error {
+	known, err := Load[Threads](layout.Threads())
+	if err != nil {
+		return err
+	}
+	if _, ok := known.Threads[threadID]; !ok {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), hotPathLockWait)
+	defer cancel()
+	return Update(ctx, layout, layout.Threads(), func(table *Threads) bool {
+		if _, ok := table.Threads[threadID]; !ok {
+			return false
+		}
+		delete(table.Threads, threadID)
+		return true
+	})
 }
 
 // RecordThread stores thread under threadID, writing only when something

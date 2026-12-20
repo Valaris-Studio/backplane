@@ -120,6 +120,36 @@ The shim never runs Beacon or uses the network and always answers `{}` with
 exit 0; failures are counted in `health.json`. Nothing is captured until the
 device is connected and holds a cached policy.
 
+### Pausing and resuming capture
+
+`pause` stops new local capture. A server pause takes effect when the device
+receives it. While paused, Companion discards incoming Codex telemetry
+before decoding it. It clears events awaiting a thread decision and forgets
+the previous directory of a thread that reports a hook during the pause.
+The next active hook can establish that directory again.
+
+The service stays available. It still checks policy and agent health and
+can upload records admitted before the pause. It finishes draining eligible
+history, then checks idle transcripts every five minutes. Resuming requests
+a fresh scan on the next service cycle. A saved resume time keeps delayed
+telemetry from crossing a pause, including after a restart. Events from
+before the cutoff that were still in transit and telemetry without a
+usable source timestamp can be lost.
+
+### Diagnosing hook failures
+
+The JSON output of `backplane-companion status` includes
+`health.hook_error_groups` when detailed failures are available. Up to 16
+recent groups show the agent, Companion version, stage, cause, count and
+first and last observation in UTC. For example, `thread` with
+`lock_timeout` means the hook could not acquire the local state lock in
+time. The diagnostic contains no hook body, working directory or raw error
+message. The device keeps these details locally.
+
+`health.hook_errors` includes older failures and groups that have since
+expired. Existing failures have no inferred cause. Counting is best effort
+because diagnostics use a bounded lock wait to avoid delaying the agent.
+
 ### Capture scope
 
 Decided per session from the canonical working directory, in this order:

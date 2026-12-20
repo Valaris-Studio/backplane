@@ -94,8 +94,9 @@ func (d *Daemon) revertToEventsOnly(ctx context.Context) error {
 		return err
 	}
 	if cached, err := policy.Load(d.config.Layout.Policy()); err == nil && cached.Policy.RichCapture.Present {
-		cached.Policy.RichCapture = policy.RichCapture{}
-		if err := policy.Save(d.config.Layout.Policy(), cached); err != nil {
+		next := cached
+		next.Policy.RichCapture = policy.RichCapture{}
+		if err := policy.SaveIfCurrent(ctx, d.config.Layout, cached, next); err != nil {
 			return err
 		}
 	}

@@ -350,3 +350,44 @@ func TestStatsReportTheOldestPendingRecord(t *testing.T) {
 		t.Fatalf("oldest pending: %v", stats.OldestPendingAt)
 	}
 }
+
+func TestHasWorkRechecksRecordsAndReplacedLedger(t *testing.T) {
+	q, layout := openQueue(t)
+	check := func(want bool) {
+		t.Helper()
+		if got, err := q.HasWork(); err != nil || got != want {
+			t.Fatalf("HasWork()=%t, %v, want %t", got, err, want)
+		}
+	}
+	check(false)
+	if err := q.save(ledger{RecentSettled: []string{id(1)}}); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	check(false)
+	// A crash after unlink can leave the queue empty but reclaim incomplete.
+	if err := q.save(ledger{Settled: map[string]string{id(1): settledAcknowledged}}); err != nil {
+		t.Fatal(err)
+	}
+	check(true)
+	if batch, err := q.Next(32, 8<<20); err != nil || len(batch.IDs) != 0 {
+		t.Fatalf("reclaim: got %d records, err=%v", len(batch.IDs), err)
+	}
+	check(false)
+	enqueue(t, q, 2)
+	check(true)
+	batch, err := q.Next(32, 8<<20)
+	if err != nil || len(batch.IDs) != 1 || batch.IDs[0] != id(2) {
+		t.Fatalf("new record not visible: %v, %v", batch.IDs, err)
+	}
+	if _, err := q.Settle(batch, uplink.Ack{Acknowledged: batch.IDs}); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+	if err := store.WriteFileAtomic(layout.Ledger(), []byte("broken")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := q.HasWork(); err == nil {
+		t.Fatal("an invalid replacement must never be treated as the idle ledger")
+	}
+}
