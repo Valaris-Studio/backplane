@@ -21,7 +21,7 @@ type scheduledDiscovery struct {
 }
 
 func (p *scheduledDiscovery) Status(agent.Env) agent.IntegrationStatus {
-	p.checked <- p.calls.Load()
+	p.checked <- p.knownPolls.Load()
 	return agent.IntegrationStatus{State: agent.NotInstalled}
 }
 
@@ -46,6 +46,7 @@ func TestPausedHistoryGoesIdleUntilFallbackOrResume(t *testing.T) {
 			}
 			setPaused(true)
 			probe := &scheduledDiscovery{checked: make(chan int32, 8)}
+			probe.addKnownThread(t, f)
 			d := f.daemon
 			if origin == "unfinished source" {
 				d.sources = &contentSources{Sources: map[string]contentSource{"pending": {Behind: true}}}
@@ -76,7 +77,7 @@ func TestPausedHistoryGoesIdleUntilFallbackOrResume(t *testing.T) {
 				select {
 				case got := <-probe.checked:
 					if got != want {
-						t.Fatalf("at %s: got %d discovery passes, want %d", at, got, want)
+						t.Fatalf("at %s: got %d known transcript polls, want %d", at, got, want)
 					}
 				case <-time.After(3 * time.Second):
 					t.Fatalf("at %s: missing heartbeat check", at)
@@ -84,6 +85,9 @@ func TestPausedHistoryGoesIdleUntilFallbackOrResume(t *testing.T) {
 			}
 			check(0, 1)
 			check(30*time.Second, 2)
+			if probe.calls.Load() != 0 {
+				t.Fatal("discovered new paths during pause")
+			}
 			if origin == "unfinished source" {
 				check(time.Minute, 3)
 				return
@@ -92,6 +96,9 @@ func TestPausedHistoryGoesIdleUntilFallbackOrResume(t *testing.T) {
 			check(5*time.Minute+30*time.Second, 3)
 			setPaused(false)
 			check(6*time.Minute, 4)
+			if probe.calls.Load() != 1 {
+				t.Fatal("resume did not discover new paths")
+			}
 		})
 	}
 }

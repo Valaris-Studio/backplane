@@ -275,6 +275,10 @@ type InitialPromptResult struct {
 	ObservedAt time.Time
 	// Done also covers a complete startup that has no supported instruction.
 	Done bool
+	// EOFVersion is the open file's identity and metadata before a read
+	// that reached EOF. Set it only when more bytes are required, never
+	// for a result that could change with time, permissions or policy.
+	EOFVersion os.FileInfo
 }
 
 // CommandName is the CLI spelling of an agent id: "claude_code" → "claude-code".

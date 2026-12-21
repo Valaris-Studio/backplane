@@ -13,10 +13,12 @@
 package otlpgate
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -77,8 +79,10 @@ type Forwarder interface {
 }
 
 type Config struct {
-	Resolver  Resolver
-	Forwarder Forwarder
+	// FilterBeaconNoise enables the signal contract of our pinned collector only.
+	FilterBeaconNoise bool
+	Resolver          Resolver
+	Forwarder         Forwarder
 	// Harness maps a resource's service.name to the agent harness id.
 	Harness func(serviceName string) string
 	Now     func() time.Time
@@ -88,18 +92,23 @@ type Config struct {
 }
 
 type Stats struct {
-	Forwarded uint64 `json:"forwarded"`
-	Dropped   uint64 `json:"dropped"`
-	Expired   uint64 `json:"expired"`
-	Evicted   uint64 `json:"evicted"`
-	Refused   uint64 `json:"refused"`
-	Held      int    `json:"held"`
+	Filtered          uint64 `json:"filtered"`
+	Unattributable    uint64 `json:"unattributable"`
+	EvictedWithThread uint64 `json:"evicted_with_thread"`
+	ExpiredWithThread uint64 `json:"expired_with_thread"`
+	Forwarded         uint64 `json:"forwarded"`
+	Dropped           uint64 `json:"dropped"`
+	Expired           uint64 `json:"expired"`
+	Evicted           uint64 `json:"evicted"`
+	Refused           uint64 `json:"refused"`
+	Held              int    `json:"held"`
 }
 
 type heldItem struct {
+	order    uint64
 	signal   Signal
 	thread   string
-	traceID  string
+	traceID  pcommon.TraceID
 	harness  string
 	logs     plog.Logs
 	traces   ptrace.Traces
@@ -112,30 +121,32 @@ type heldItem struct {
 }
 
 type Gate struct {
-	config       Config
-	period       capturePeriod
-	mu           sync.Mutex
-	held         []heldItem
-	heldBytes    int
-	traceThreads map[string]string
-	traceOrder   []string
-	stats        Stats
-	maxHeldItems int
-	inFlight     chan struct{}
+	config          Config
+	period          capturePeriod
+	mu              sync.Mutex
+	held            []heldItem
+	waitingForTrace []heldItem
+	heldBytes       int
+	nextOrder       uint64
+	traceThreads    map[pcommon.TraceID]string
+	traceOrder      []pcommon.TraceID
+	stats           Stats
+	maxHeldItems    int
+	inFlight        chan struct{}
 }
 
 func New(config Config) *Gate {
 	if config.Now == nil {
 		config.Now = time.Now
 	}
-	return &Gate{config: config, traceThreads: map[string]string{}, maxHeldItems: maxHeldItems, inFlight: make(chan struct{}, maxInFlight)}
+	return &Gate{config: config, traceThreads: map[pcommon.TraceID]string{}, maxHeldItems: maxHeldItems, inFlight: make(chan struct{}, maxInFlight)}
 }
 
 func (g *Gate) Stats() Stats {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	stats := g.stats
-	stats.Held = len(g.held)
+	stats.Held = len(g.held) + len(g.waitingForTrace)
 	return stats
 }
 
@@ -240,36 +251,26 @@ func writeEmptyResponse(w http.ResponseWriter, signal Signal, protobuf bool) {
 var errMalformed = errors.New("malformed_otlp")
 
 type splitBatch struct {
-	forwarded []heldItem
-	held      []heldItem
-	dropped   int
+	filtered, unattributable int
+	forwarded                []heldItem
+	held                     []heldItem
+	dropped                  int
 }
 
 // split decides every record in a request. Resolution is cached per thread
 // for the request so one batch costs one decision per thread.
 func (g *Gate) split(ctx context.Context, signal Signal, body []byte, protobuf bool, period capturePeriod) (splitBatch, error) {
-	items, err := decode(signal, body, protobuf)
+	var batch splitBatch
+	incoming, err := decode(signal, body, protobuf, period.resumedAt, g.config.FilterBeaconNoise, &batch)
 	if err != nil {
 		return splitBatch{}, errMalformed
 	}
-	batch := splitBatch{}
-	if !period.resumedAt.IsZero() {
-		eligible := items[:0]
-		for _, item := range items {
-			if item.since(period.resumedAt) {
-				eligible = append(eligible, item)
-			} else {
-				batch.dropped++
-			}
-		}
-		items = eligible
-	}
-	if !g.learnTraceThreads(items, period) {
+	if !g.learnTraceThreads(incoming.links, period) {
 		return splitBatch{}, nil
 	}
 	decided := map[string]Decision{}
 	deadline := g.config.Now().Add(HoldTTL)
-	for _, item := range items {
+	for _, item := range incoming.items {
 		item.harness = g.config.Harness(item.harness)
 		item.deadline = deadline
 		switch decision := g.decide(ctx, &item, decided); decision.Verdict {
@@ -292,9 +293,8 @@ func (g *Gate) split(ctx context.Context, signal Signal, body []byte, protobuf b
 func (g *Gate) decide(ctx context.Context, item *heldItem, cache map[string]Decision) Decision {
 	if item.thread == "" {
 		g.mu.Lock()
-		item.thread = g.traceThreads[item.traceID]
+		g.linkThread(item)
 		g.mu.Unlock()
-		item.viaTrace = item.thread != ""
 	}
 	if item.thread == "" {
 		return Decision{Verdict: Undecided}
@@ -308,21 +308,21 @@ func (g *Gate) decide(ctx context.Context, item *heldItem, cache map[string]Deci
 	return decision
 }
 
-func (g *Gate) learnTraceThreads(items []heldItem, period capturePeriod) bool {
+func (g *Gate) learnTraceThreads(links []traceLink, period capturePeriod) bool {
+	if len(links) == 0 {
+		return true
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.periodLocked() != period {
 		return false
 	}
-	for _, item := range items {
-		if item.thread == "" || item.traceID == "" {
-			continue
+	for _, link := range links {
+		if _, known := g.traceThreads[link.id]; !known {
+			g.traceOrder = append(g.traceOrder, link.id)
 		}
-		if _, known := g.traceThreads[item.traceID]; !known {
-			g.traceOrder = append(g.traceOrder, item.traceID)
-		}
-		g.traceThreads[item.traceID] = item.thread
-		for len(g.traceOrder) > maxTraceThreads {
+		g.traceThreads[link.id] = link.thread
+		if len(g.traceOrder) > maxTraceThreads {
 			delete(g.traceThreads, g.traceOrder[0])
 			g.traceOrder = g.traceOrder[1:]
 		}
@@ -334,26 +334,91 @@ func (g *Gate) commit(batch splitBatch, period capturePeriod) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.stats.Forwarded += uint64(len(batch.forwarded))
+	g.stats.Unattributable += uint64(batch.unattributable)
+	g.stats.Filtered += uint64(batch.filtered)
 	if g.periodLocked() != period {
 		g.stats.Dropped += uint64(len(batch.held) + batch.dropped)
 		return
 	}
 	g.stats.Dropped += uint64(batch.dropped)
 	for _, item := range batch.held {
-		g.held = append(g.held, item)
+		g.nextOrder++
+		item.order = g.nextOrder
+		if item.thread == "" {
+			g.waitingForTrace = append(g.waitingForTrace, item)
+		} else {
+			g.held = append(g.held, item)
+		}
 		g.heldBytes += item.size
 	}
 	g.enforceLimitsLocked()
 }
 
+func (g *Gate) overLimit() bool {
+	return len(g.held)+len(g.waitingForTrace) > g.maxHeldItems || g.heldBytes > maxHeldBytes
+}
+
 func (g *Gate) enforceLimitsLocked() {
-	for len(g.held) > g.maxHeldItems || g.heldBytes > maxHeldBytes {
-		g.heldBytes -= g.held[0].size
-		g.held[0] = heldItem{}
-		g.held = g.held[1:]
+	if !g.overLimit() {
+		return
+	}
+	// Expiry and trace links can both change priority between release ticks.
+	g.refreshHeldLocked()
+	// Both queues share the item and byte limits. Shed unlinked traces
+	// first and preserve arrival order within each priority.
+	for g.overLimit() {
+		queue := &g.waitingForTrace
+		if len(*queue) == 0 {
+			queue = &g.held
+			g.stats.EvictedWithThread++
+		}
+		g.heldBytes -= (*queue)[0].size
+		(*queue)[0] = heldItem{}
+		*queue = (*queue)[1:]
 		g.stats.Evicted++
 	}
 }
+
+// Caller holds g.mu. A trace link supplies identity, never authorization.
+func (g *Gate) linkThread(item *heldItem) bool {
+	item.thread = g.traceThreads[item.traceID]
+	item.viaTrace = item.thread != ""
+	return item.viaTrace
+}
+
+// Unlinked traces stay in place until a thread is known. Only a hook can
+// authorize them. An expired record never competes for a slot.
+func (g *Gate) refreshHeldLocked() {
+	now := g.config.Now()
+	expire := func(item heldItem) bool {
+		if now.Before(item.deadline) {
+			return false
+		}
+		g.heldBytes -= item.size
+		g.stats.Expired++
+		if item.thread != "" {
+			g.stats.ExpiredWithThread++
+		}
+		return true
+	}
+	g.held = slices.DeleteFunc(g.held, expire)
+	g.waitingForTrace = slices.DeleteFunc(g.waitingForTrace, func(item heldItem) bool {
+		if expire(item) {
+			return true
+		}
+		if !g.linkThread(&item) {
+			return false
+		}
+		g.held = append(g.held, item)
+		return true
+	})
+	// Linking an old trace or retrying a failed delivery can reorder items.
+	if !slices.IsSortedFunc(g.held, byArrival) {
+		slices.SortFunc(g.held, byArrival)
+	}
+}
+
+func byArrival(a, b heldItem) int { return cmp.Compare(a.order, b.order) }
 
 // Release re-decides held records: newly in-scope ones are forwarded,
 // out-of-scope ones dropped, and any past their TTL dropped as expired even
@@ -361,22 +426,24 @@ func (g *Gate) enforceLimitsLocked() {
 func (g *Gate) Release(ctx context.Context) {
 	g.mu.Lock()
 	period := g.periodLocked()
-	if period.paused || len(g.held) == 0 {
+	if period.paused || len(g.held)+len(g.waitingForTrace) == 0 {
 		g.mu.Unlock()
 		return
 	}
+	g.refreshHeldLocked()
 	held := g.held
-	g.held, g.heldBytes = nil, 0
+	g.held = nil
+	for _, item := range held {
+		g.heldBytes -= item.size
+	}
 	g.mu.Unlock()
-	now := g.config.Now()
+	if len(held) == 0 {
+		return
+	}
 	decided := map[string]Decision{}
 	var forwarded, kept []heldItem
-	var dropped, expired, sent uint64
+	var dropped, sent uint64
 	for _, item := range held {
-		if !now.Before(item.deadline) {
-			expired++
-			continue
-		}
 		switch decision := g.decide(ctx, &item, decided); decision.Verdict {
 		case Forward:
 			stampThread(item)
@@ -406,7 +473,6 @@ func (g *Gate) Release(ctx context.Context) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.stats.Dropped += dropped
-	g.stats.Expired += expired
 	g.stats.Forwarded += sent
 	if g.periodLocked() != period {
 		g.stats.Dropped += uint64(len(kept))
@@ -469,21 +535,51 @@ func (g *Gate) forward(ctx context.Context, signal Signal, items []heldItem) err
 	return g.config.Forwarder.Forward(ctx, signal, body)
 }
 
-// decode splits a request into one item per log record or span, each
-// carrying a copy of its resource and scope.
-func decode(signal Signal, body []byte, protobuf bool) ([]heldItem, error) {
+type traceLink struct {
+	id     pcommon.TraceID
+	thread string
+}
+type incomingBatch struct {
+	items  []heldItem
+	links  []traceLink
+	cutoff time.Time
+	filter bool
+	counts *splitBatch
+}
+
+// Preserve trace links even from internal spans ignored by the collector.
+// Only eligible records may teach a link, and only a hook can grant scope.
+func (b *incomingBatch) keep(thread string, trace pcommon.TraceID, filtered bool) bool {
+	if thread != "" && !trace.IsEmpty() {
+		b.links = append(b.links, traceLink{trace, thread})
+	}
+	if filtered {
+		b.counts.filtered++
+		return false
+	}
+	if thread == "" && trace.IsEmpty() {
+		b.counts.unattributable++
+		return false
+	}
+	return true
+}
+
+func decode(signal Signal, body []byte, protobuf bool, cutoff time.Time, filter bool, counts *splitBatch) (incomingBatch, error) {
+	b := incomingBatch{cutoff: cutoff, filter: filter, counts: counts}
 	if signal == Logs {
 		request := plogotlp.NewExportRequest()
 		if err := unmarshal(request.UnmarshalProto, request.UnmarshalJSON, body, protobuf); err != nil {
-			return nil, err
+			return b, err
 		}
-		return splitLogs(request.Logs()), nil
+		b.splitLogs(request.Logs())
+	} else {
+		request := ptraceotlp.NewExportRequest()
+		if err := unmarshal(request.UnmarshalProto, request.UnmarshalJSON, body, protobuf); err != nil {
+			return b, err
+		}
+		b.splitTraces(request.Traces())
 	}
-	request := ptraceotlp.NewExportRequest()
-	if err := unmarshal(request.UnmarshalProto, request.UnmarshalJSON, body, protobuf); err != nil {
-		return nil, err
-	}
-	return splitTraces(request.Traces()), nil
+	return b, nil
 }
 
 func unmarshal(proto, json func([]byte) error, body []byte, protobuf bool) error {
@@ -493,8 +589,7 @@ func unmarshal(proto, json func([]byte) error, body []byte, protobuf bool) error
 	return json(body)
 }
 
-func splitLogs(logs plog.Logs) []heldItem {
-	var items []heldItem
+func (b *incomingBatch) splitLogs(logs plog.Logs) {
 	resources := logs.ResourceLogs()
 	for r := 0; r < resources.Len(); r++ {
 		resource := resources.At(r)
@@ -504,28 +599,34 @@ func splitLogs(logs plog.Logs) []heldItem {
 			records := scopes.At(s).LogRecords()
 			for l := 0; l < records.Len(); l++ {
 				record := records.At(l)
+				if !logSince(record, b.cutoff) {
+					b.counts.dropped++
+					continue
+				}
+				thread := threadOf(record.Attributes())
+				if !b.keep(thread, record.TraceID(), b.filter && ignoredCodexLog(resource.Resource().Attributes(), record.Attributes())) {
+					continue
+				}
 				single := plog.NewLogs()
 				target := single.ResourceLogs().AppendEmpty()
 				resource.Resource().CopyTo(target.Resource())
 				targetScope := target.ScopeLogs().AppendEmpty()
 				scopes.At(s).Scope().CopyTo(targetScope.Scope())
 				record.CopyTo(targetScope.LogRecords().AppendEmpty())
-				items = append(items, heldItem{
+				b.items = append(b.items, heldItem{
 					signal:  Logs,
 					logs:    single,
 					harness: service,
-					thread:  threadOf(record.Attributes()),
-					traceID: traceKey(record.TraceID()),
+					thread:  thread,
+					traceID: record.TraceID(),
 					size:    approximateSize(record.Attributes()) + len(record.Body().AsString()),
 				})
 			}
 		}
 	}
-	return items
 }
 
-func splitTraces(traces ptrace.Traces) []heldItem {
-	var items []heldItem
+func (b *incomingBatch) splitTraces(traces ptrace.Traces) {
 	resources := traces.ResourceSpans()
 	for r := 0; r < resources.Len(); r++ {
 		resource := resources.At(r)
@@ -535,26 +636,31 @@ func splitTraces(traces ptrace.Traces) []heldItem {
 			spans := scopes.At(s).Spans()
 			for i := 0; i < spans.Len(); i++ {
 				span := spans.At(i)
+				if !spanSince(span, b.cutoff) {
+					b.counts.dropped++
+					continue
+				}
+				thread := threadOf(span.Attributes())
+				for e := 0; thread == "" && e < span.Events().Len(); e++ {
+					thread = threadOf(span.Events().At(e).Attributes())
+				}
+				if !b.keep(thread, span.TraceID(), b.filter && ignoredCodexSpan(resource.Resource().Attributes(), span.Attributes())) {
+					continue
+				}
 				single := ptrace.NewTraces()
 				target := single.ResourceSpans().AppendEmpty()
 				resource.Resource().CopyTo(target.Resource())
 				targetScope := target.ScopeSpans().AppendEmpty()
 				scopes.At(s).Scope().CopyTo(targetScope.Scope())
 				span.CopyTo(targetScope.Spans().AppendEmpty())
-				thread := threadOf(span.Attributes())
 				size := approximateSize(span.Attributes())
 				for e := 0; e < span.Events().Len(); e++ {
-					attributes := span.Events().At(e).Attributes()
-					if thread == "" {
-						thread = threadOf(attributes)
-					}
-					size += approximateSize(attributes)
+					size += approximateSize(span.Events().At(e).Attributes())
 				}
-				items = append(items, heldItem{signal: Traces, traces: single, harness: service, thread: thread, traceID: traceKey(span.TraceID()), size: size})
+				b.items = append(b.items, heldItem{signal: Traces, traces: single, harness: service, thread: thread, traceID: span.TraceID(), size: size})
 			}
 		}
 	}
-	return items
 }
 
 // threadOf reads the agent thread a record belongs to: log events carry
@@ -566,13 +672,6 @@ func threadOf(attributes pcommon.Map) string {
 		}
 	}
 	return ""
-}
-
-func traceKey(id pcommon.TraceID) string {
-	if id.IsEmpty() {
-		return ""
-	}
-	return id.String()
 }
 
 func stringAttr(attributes pcommon.Map, key string) string {

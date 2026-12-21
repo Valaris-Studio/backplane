@@ -117,16 +117,19 @@ type Daemon struct {
 	// windows are the capture windows, owned by the tick loop.
 	windows            *captureWindows
 	windowsPersistedAt time.Time
+	mappingGroups      mappingGroups
 	// lastFlushSkip is when a flush last skipped the backoff (tick loop only).
 	lastFlushSkip time.Time
 	sessionsSeen  map[string]bool
 	sessions      sessionTracker
-	// rolloutMarks and telemetryHarness are owned by the tick loop.
+	// Transcript and prompt marks are owned by the tick loop.
 	rolloutMarks     map[string]rolloutMark
+	initialPromptEOF map[string]os.FileInfo
 	telemetryHarness map[string]string
 	// discovered is what the agents' discovery found this tick, nil until
 	// asked, so the usage and content passes walk the directories once.
-	discovered *[]discoveredSession
+	discovered       *[]discoveredSession
+	discoveryStarted time.Time
 	// spool holds rich capture's bodies until the server settles them.
 	spool *richcapture.Spool
 	// sources are the session files rich capture reads, owned by the tick
@@ -518,7 +521,7 @@ func (d *Daemon) drainItem(ctx context.Context, name string) error {
 	}
 	d.noteSessionSeen(adapter, item)
 	if _, reads := adapter.(agent.ContentSource); reads && item.ContentFile != "" {
-		d.noteContentSource(item.ContentFile, contentSource{Agent: adapter.ID(), SessionID: item.Observation.NativeSessionID, Cwd: item.Observation.Cwd, FirstSeen: item.ReceivedAt, SeenAt: item.ReceivedAt})
+		d.noteContentSource(item.ContentFile, nil, contentSource{Agent: adapter.ID(), SessionID: item.Observation.NativeSessionID, Cwd: item.Observation.Cwd, FirstSeen: item.ReceivedAt, SeenAt: item.ReceivedAt})
 	}
 	if err := d.drainUsage(ctx, adapter, item); err != nil {
 		return err

@@ -38,7 +38,7 @@ type bootstrapLine struct {
 
 func (Codex) ReadInitialPrompt(read agent.InitialPromptRead) (agent.InitialPromptResult, error) {
 	done := agent.InitialPromptResult{Done: true}
-	file, _, ok := openRollout(read.Env, read.Transcript)
+	file, info, ok := openRollout(read.Env, read.Transcript)
 	if !ok {
 		return done, nil
 	}
@@ -53,7 +53,7 @@ func (Codex) ReadInitialPrompt(read agent.InitialPromptRead) (agent.InitialPromp
 			return done, nil
 		}
 		if err == io.EOF {
-			return agent.InitialPromptResult{}, nil
+			return agent.InitialPromptResult{EOFVersion: info}, nil
 		}
 		if err != nil {
 			return agent.InitialPromptResult{}, err

@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"go.opentelemetry.io/collector/pdata/pcommon"
+	"go.opentelemetry.io/collector/pdata/plog"
+	"go.opentelemetry.io/collector/pdata/ptrace"
 )
 
 // A resolver with a global capture switch can reject a whole batch before
@@ -29,7 +31,8 @@ func (g *Gate) periodLocked() capturePeriod {
 	paused, resumed := source.TelemetryBoundary()
 	if paused != g.period.paused || !resumed.Equal(g.period.resumedAt) {
 		g.period = capturePeriod{paused: paused, resumedAt: resumed, generation: g.period.generation + 1}
-		g.stats.Dropped += uint64(len(g.held))
+		g.stats.Dropped += uint64(len(g.held) + len(g.waitingForTrace))
+		g.waitingForTrace = nil
 		g.held, g.heldBytes = nil, 0
 		clear(g.traceThreads)
 		g.traceOrder = nil
@@ -45,24 +48,27 @@ func (g *Gate) currentPeriod() capturePeriod {
 
 // An exporter can flush a batch after capture resumes. Require a source
 // timestamp at or after the cutoff. A span can also straddle the pause.
-func (item heldItem) since(cutoff time.Time) bool {
+func logSince(record plog.LogRecord, cutoff time.Time) bool {
 	if cutoff.IsZero() {
 		return true
 	}
 	timely := func(at pcommon.Timestamp) bool { return at != 0 && !at.AsTime().Before(cutoff) }
-	if item.signal == Logs {
-		record := item.logs.ResourceLogs().At(0).ScopeLogs().At(0).LogRecords().At(0)
-		when := record.Timestamp()
-		if raw := stringAttr(record.Attributes(), "event.timestamp"); raw != "" {
-			stamp, err := time.Parse(time.RFC3339Nano, raw)
-			if err != nil || stamp.Before(cutoff) {
-				return false
-			}
-			return when == 0 || timely(when)
+	when := record.Timestamp()
+	if raw := stringAttr(record.Attributes(), "event.timestamp"); raw != "" {
+		stamp, err := time.Parse(time.RFC3339Nano, raw)
+		if err != nil || stamp.Before(cutoff) {
+			return false
 		}
-		return timely(when)
+		return when == 0 || timely(when)
 	}
-	span := item.traces.ResourceSpans().At(0).ScopeSpans().At(0).Spans().At(0)
+	return timely(when)
+}
+
+func spanSince(span ptrace.Span, cutoff time.Time) bool {
+	if cutoff.IsZero() {
+		return true
+	}
+	timely := func(at pcommon.Timestamp) bool { return at != 0 && !at.AsTime().Before(cutoff) }
 	if !timely(span.StartTimestamp()) {
 		return false
 	}

@@ -19,12 +19,28 @@ import (
 
 type discoveryProbe struct {
 	claudecode.ClaudeCode
-	calls atomic.Int32
+	calls      atomic.Int32
+	knownPolls atomic.Int32
 }
 
 func (p *discoveryProbe) DiscoverContent(agent.Env, int) []agent.ContentFileRef {
 	p.calls.Add(1)
 	return nil
+}
+
+// The known thread exercises the historical poll even while discovery
+// of new files is suspended. Its adapter uses the hook ingress.
+func (p *discoveryProbe) Ingress() agent.Ingress {
+	p.knownPolls.Add(1)
+	return p.ClaudeCode.Ingress()
+}
+
+func (p *discoveryProbe) addKnownThread(t *testing.T, f *fixture) {
+	t.Helper()
+	thread := state.Thread{Agent: p.ID(), SeenAt: now, FirstSeen: now, Transcript: "known"}
+	if err := store.WriteJSON(f.layout.Threads(), state.Threads{Threads: map[string]state.Thread{"known": thread}}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func TestRunningLoopDoesNotRescanTranscriptsForEachUploadWake(t *testing.T) {
@@ -92,6 +108,7 @@ func TestCaptureHistoryLargerThanGenericStateLimitSurvivesRestart(t *testing.T) 
 func TestPausedLoopSpacesHistoricalReadsAndResumesImmediately(t *testing.T) {
 	f := newFixture(t)
 	probe := &discoveryProbe{}
+	probe.addKnownThread(t, f)
 	f.daemon.config.Registry = agent.NewRegistry(probe)
 	f.daemon.config.AgentEnv = agent.Env{Home: f.home}
 	f.daemon.nextReconcile = now.Add(time.Hour)
@@ -110,26 +127,32 @@ func TestPausedLoopSpacesHistoricalReadsAndResumesImmediately(t *testing.T) {
 	wait := func(count int32) {
 		t.Helper()
 		deadline := time.Now().Add(3 * time.Second)
-		for probe.calls.Load() < count && time.Now().Before(deadline) {
+		for probe.knownPolls.Load() < count && time.Now().Before(deadline) {
 			time.Sleep(5 * time.Millisecond)
 		}
-		if got := probe.calls.Load(); got != count {
-			t.Fatalf("want %d discovery passes, got %d", count, got)
+		if got := probe.knownPolls.Load(); got != count {
+			t.Fatalf("want %d known transcript polls, got %d", count, got)
 		}
 	}
 	wait(1)
 	clock.Store(now.Add(6 * time.Second).UnixNano())
 	signal.Request()
 	time.Sleep(150 * time.Millisecond)
-	if got := probe.calls.Load(); got != 1 {
+	if got := probe.knownPolls.Load(); got != 1 {
 		t.Fatalf("paused history scanned again after six seconds: %d passes", got)
 	}
 	clock.Store(now.Add(30 * time.Second).UnixNano())
 	signal.Request()
 	wait(2)
+	if probe.calls.Load() != 0 {
+		t.Fatal("searched for new paths during pause")
+	}
 	if err := store.WriteJSON(f.layout.Preferences(), state.Preferences{}); err != nil {
 		t.Fatal(err)
 	}
 	signal.Request()
 	wait(3)
+	if probe.calls.Load() != 1 {
+		t.Fatal("resume must discover new paths immediately")
+	}
 }

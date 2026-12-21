@@ -151,13 +151,18 @@ type DaemonVersion struct {
 
 // OTelHealth reports the OTLP gate and its collector.
 type OTelHealth struct {
-	CollectorRunning bool   `json:"collector_running"`
-	Forwarded        uint64 `json:"forwarded"`
-	Dropped          uint64 `json:"dropped"`
-	Expired          uint64 `json:"expired"`
-	Evicted          uint64 `json:"evicted"`
-	Held             int    `json:"held"`
-	LastError        string `json:"last_error,omitempty"`
+	Filtered          uint64 `json:"filtered"`
+	Unattributable    uint64 `json:"unattributable"`
+	EvictedWithThread uint64 `json:"evicted_with_thread"`
+	ExpiredWithThread uint64 `json:"expired_with_thread"`
+	Refused           uint64 `json:"refused"`
+	CollectorRunning  bool   `json:"collector_running"`
+	Forwarded         uint64 `json:"forwarded"`
+	Dropped           uint64 `json:"dropped"`
+	Expired           uint64 `json:"expired"`
+	Evicted           uint64 `json:"evicted"`
+	Held              int    `json:"held"`
+	LastError         string `json:"last_error,omitempty"`
 }
 
 type AgentActivity struct {

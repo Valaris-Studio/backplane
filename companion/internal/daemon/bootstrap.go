@@ -6,6 +6,7 @@ package daemon
 import (
 	"context"
 	"encoding/json"
+	"os"
 
 	"github.com/Valaris-Studio/backplane/companion/internal/agent"
 	"github.com/Valaris-Studio/backplane/companion/internal/beacon"
@@ -23,6 +24,13 @@ func (d *Daemon) pollInitialPrompt(ctx context.Context, threadID string, thread 
 		return nil
 	}
 	path := d.usageCursorPath(adapter.ID(), threadID)
+	if previous := d.initialPromptEOF[path]; previous != nil {
+		current, err := os.Lstat(thread.Transcript)
+		if err == nil && sameFileVersion(current, previous) {
+			return nil
+		}
+		delete(d.initialPromptEOF, path)
+	}
 	session := loadUsageState(path)
 	if session.InitialPromptDone {
 		return nil
@@ -38,6 +46,13 @@ func (d *Daemon) pollInitialPrompt(ctx context.Context, threadID string, thread 
 	})
 	if err != nil {
 		return err
+	}
+	if !result.Done && len(result.Event) == 0 && result.EOFVersion != nil {
+		if d.initialPromptEOF == nil || len(d.initialPromptEOF) >= maxTrackedSessions {
+			d.initialPromptEOF = make(map[string]os.FileInfo)
+		}
+		d.initialPromptEOF[path] = result.EOFVersion
+		return nil
 	}
 	if result.Done {
 		session.InitialPromptDone = true

@@ -77,6 +77,23 @@ Merged changes that are not yet part of a published release.
 - Update the development server to Vite 6.4.6 and the development tools'
   semver dependencies to 6.3.2 and 7.8.6.
 
+### Companion desktop 0.1.1-preview.6
+
+#### Changed
+
+- Companion skips repeated reads of unchanged Desktop transcripts and
+  stops searching for new sessions while paused. Resuming starts a fresh
+  scan. Previously known files still advance past excluded data.
+- The local OTLP receiver skips internal Codex signals the bundled
+  collector would ignore. A thread waiting for its hook takes priority
+  over telemetry still waiting for a trace link. Local `status` counters
+  distinguish those cases when the buffer fills or an event expires.
+
+#### Fixed
+
+- A collector file that starts with a full 64 KiB event is readable,
+  including the events that follow it.
+
 ---
 
 ## Companion desktop 0.1.1-preview.5

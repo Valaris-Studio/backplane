@@ -127,7 +127,24 @@ func (d *Daemon) loadContentSources() {
 // verbatim, through a directory link): its directory canonical, else
 // cleaned, and its own name.
 func sourceKey(path string) string {
-	return filepath.Join(scope.CanonicalOrClean(filepath.Dir(path)), filepath.Base(path))
+	return sourceDirectories(nil).key(path)
+}
+
+// One discovery pass can name thousands of files in the same directory.
+// Share spelling lookups only within that pass. Opening a file still checks
+// its ownership and confinement independently.
+type sourceDirectories map[string]string
+
+func (dirs sourceDirectories) key(path string) string {
+	dir := filepath.Dir(path)
+	canonical, known := dirs[dir]
+	if !known {
+		canonical = scope.CanonicalOrClean(dir)
+		if dirs != nil {
+			dirs[dir] = canonical
+		}
+	}
+	return filepath.Join(canonical, filepath.Base(path))
 }
 
 // respell moves a source stored under another spelling to its key. Where
@@ -177,12 +194,12 @@ func (d *Daemon) readsFurther(path, agentID string, cursor, other richcapture.Cu
 
 // noteContentSource records a session file, writing only when it is new or
 // its sighting is stale.
-func (d *Daemon) noteContentSource(path string, source contentSource) {
+func (d *Daemon) noteContentSource(path string, dirs sourceDirectories, source contentSource) {
 	if !filepath.IsAbs(path) {
 		return
 	}
 	d.loadContentSources()
-	path = sourceKey(path)
+	path = dirs.key(path)
 	existing, known := d.sources.Sources[path]
 	if !known {
 		// Named before its directory existed, it was keyed by a spelling
@@ -359,6 +376,7 @@ func (d *Daemon) pollContent(ctx context.Context) error {
 // discoverContent registers the sessions found without a hook: the threads
 // the transcript poll knows and what agents discover themselves.
 func (d *Daemon) discoverContent(now time.Time) {
+	dirs := sourceDirectories{}
 	threads, _ := state.Load[state.Threads](d.config.Layout.Threads())
 	for id, thread := range threads.Threads {
 		adapter, err := d.config.Registry.Lookup(thread.Agent)
@@ -366,11 +384,11 @@ func (d *Daemon) discoverContent(now time.Time) {
 			continue
 		}
 		if _, reads := adapter.(agent.ContentSource); reads {
-			d.noteContentSource(thread.Transcript, contentSource{Agent: adapter.ID(), SessionID: id, Cwd: thread.Cwd, FirstSeen: thread.FirstSeen, SeenAt: thread.SeenAt})
+			d.noteContentSource(thread.Transcript, dirs, contentSource{Agent: adapter.ID(), SessionID: id, Cwd: thread.Cwd, FirstSeen: thread.FirstSeen, SeenAt: thread.SeenAt})
 		}
 	}
 	for _, found := range d.discoverSessions() {
-		d.noteContentSource(found.ref.Path, contentSource{Agent: found.adapter.ID(), Harness: found.ref.Harness, SessionID: found.ref.NativeSessionID, Cwd: found.ref.Cwd, FirstSeen: now, SeenAt: now})
+		d.noteContentSource(found.ref.Path, dirs, contentSource{Agent: found.adapter.ID(), Harness: found.ref.Harness, SessionID: found.ref.NativeSessionID, Cwd: found.ref.Cwd, FirstSeen: now, SeenAt: now})
 	}
 }
 
@@ -382,10 +400,12 @@ type discoveredSession struct {
 // discoverSessions are the sessions the agents found without a hook, newest
 // first per agent, looked for once per tick.
 func (d *Daemon) discoverSessions() []discoveredSession {
+	// Known sources drain independently. A pause also invalidates results
+	// shared by the usage and content passes in the same tick.
+	if paused, resumed := d.TelemetryBoundary(); paused || d.discovered != nil && d.discoveryStarted.Before(resumed) {
+		return nil
+	}
 	if d.discovered != nil {
-		if paused, _ := d.TelemetryBoundary(); paused {
-			return nil
-		}
 		return *d.discovered
 	}
 	started := d.config.Now()
@@ -408,6 +428,7 @@ func (d *Daemon) discoverSessions() []discoveredSession {
 		found = nil
 	}
 	d.discovered = &found
+	d.discoveryStarted = started
 	return found
 }
 
