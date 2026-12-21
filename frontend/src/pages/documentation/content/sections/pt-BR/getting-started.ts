@@ -187,8 +187,8 @@ export const PT_BR_GETTING_STARTED = {
       "O item Minhas sessões aparece na barra lateral apenas quando o servidor aceita sessões do Companion. Quem opera uma instalação própria ativa isso com COMPANION_ENABLED, e o nível de conteúdo Rich também precisa de RICH_CAPTURE_ENABLED. Ambas são false por padrão; veja Variáveis de ambiente.",
     "Install Companion":
       "Instale o Companion",
-    "The packaged desktop app is available for macOS 13 or later, as one universal build for Apple silicon and Intel, Developer ID signed and notarized. The current preview is 0.1.1-preview.5. Download it from My sessions or use the link below.":
-      "O app de desktop empacotado está disponível para macOS 13 ou posterior, como um único build universal para Apple silicon e Intel, assinado com Developer ID e notarizado. A prévia atual é a 0.1.1-preview.5. Baixe-a em Minhas sessões ou use o link abaixo.",
+    "The packaged desktop app is available for macOS 13 or later, as one universal build for Apple silicon and Intel, Developer ID signed and notarized. The current preview is 0.1.1-preview.6. Download it from My sessions or use the link below.":
+      "O app de desktop empacotado está disponível para macOS 13 ou posterior, como um único build universal para Apple silicon e Intel, assinado com Developer ID e notarizado. A prévia atual é a 0.1.1-preview.6. Baixe-a em Minhas sessões ou use o link abaixo.",
     "macOS download":
       "Download para macOS",
     "Open the DMG, move Backplane Companion into Applications, then open it. On Linux and Windows the desktop app is a source build for now: the companion directory of the public repository documents the toolchain and the package builders.":
