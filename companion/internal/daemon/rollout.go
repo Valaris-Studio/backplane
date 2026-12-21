@@ -35,11 +35,9 @@ const (
 	maxTelemetryHarnesses = 4096
 )
 
-// rolloutMark is a transcript's size and time at its last complete read.
+// A rolloutMark identifies a fully settled version of one transcript.
 type rolloutMark struct {
-	size    int64
-	modTime time.Time
-	readAt  time.Time
+	file os.FileInfo
 	// telemetry: the session's telemetry counts its usage, so its transcript
 	// is never read again.
 	telemetry bool
@@ -128,10 +126,10 @@ func (d *Daemon) pollTranscript(ctx context.Context, threadID string, thread sta
 	}
 	markKey := threadID + "\x00" + thread.Transcript
 	mark, known := d.rolloutMarks[markKey]
-	// Unchanged since a read that came after all of it had settled.
-	if known && (mark.telemetry || mark.size == info.Size() && mark.modTime.Equal(info.ModTime()) && mark.readAt.Sub(mark.modTime) > rolloutSettle) {
+	if known && (mark.telemetry || sameFileVersion(info, mark.file)) {
 		return nil
 	}
+	delete(d.rolloutMarks, markKey)
 	statePath := d.usageCursorPath(adapter.ID(), threadID)
 	session := loadUsageState(statePath)
 	if session.Source == usageFromTelemetry {
@@ -209,8 +207,11 @@ func (d *Daemon) pollTranscript(ctx context.Context, threadID string, thread sta
 	if err := saveUsageState(d.config.Layout, statePath, session); err != nil {
 		return err
 	}
-	if result.DeferredFiles == 0 && result.CapacityLimitedFiles == 0 {
-		d.markTranscript(markKey, rolloutMark{size: info.Size(), modTime: info.ModTime(), readAt: now})
+	// A reader that identified the harness and read without a trace
+	// cutoff has no pending usage to revisit on an unchanged file.
+	settled := read.Until.IsZero() && result.Harness != "" || now.Sub(info.ModTime()) > rolloutSettle
+	if settled && result.DeferredFiles == 0 && result.CapacityLimitedFiles == 0 {
+		d.markTranscript(markKey, rolloutMark{file: info})
 	}
 	return nil
 }

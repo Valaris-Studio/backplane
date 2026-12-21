@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -199,9 +200,16 @@ func (d *Daemon) observeCaptureWindows() bool {
 			d.windows.Windows[key] = kept
 		}
 	}
-	if changed || now.Sub(d.windowsPersistedAt) >= windowPersistInterval {
+	// A changed window must be saved even if the clock did not advance.
+	// Leave it pending after a failed write. Closed windows need no periodic
+	// checkpoint since their last observation never advances.
+	if changed {
+		d.windowsPersistedAt = time.Time{}
+	}
+	pending := d.windowsPersistedAt.IsZero()
+	if pending || len(allowed) > 0 && now.Sub(d.windowsPersistedAt) >= windowPersistInterval {
 		if err := d.persistWindows(); err != nil {
-			return !changed
+			return !pending
 		}
 	}
 	return true
@@ -263,7 +271,25 @@ func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings, 
 		}
 		snapshots[mapping.ID] = snapshot
 	}
-	settings := map[string]captureSettings{}
+	if !maps.Equal(d.mappingGroups.snapshots, snapshots) {
+		d.mappingGroups = groupMappings(snapshots)
+	}
+	settings := make(map[string]captureSettings, len(snapshots))
+	for id, group := range d.mappingGroups.groups {
+		settings[id] = captureSettings{IgnoredPaths: ignored, ExcludeGlobs: excludes, Mappings: group}
+	}
+	return allowed, settings, input.ResumedAt
+}
+
+// Only the relationship between identical mapping snapshots is reusable.
+// Admission, exclusions and rich grants are evaluated on every pass.
+type mappingGroups struct {
+	snapshots map[string]mappingSnapshot
+	groups    map[string][]mappingSnapshot
+}
+
+func groupMappings(snapshots map[string]mappingSnapshot) mappingGroups {
+	groups := make(map[string][]mappingSnapshot, len(snapshots))
 	for _, mapping := range snapshots {
 		related := []mappingSnapshot{}
 		for _, other := range snapshots {
@@ -272,9 +298,9 @@ func (d *Daemon) allowedCapture() (map[string]bool, map[string]captureSettings, 
 			}
 		}
 		slices.SortFunc(related, func(a, b mappingSnapshot) int { return strings.Compare(a.ID, b.ID) })
-		settings[mapping.ID] = captureSettings{IgnoredPaths: ignored, ExcludeGlobs: excludes, Mappings: append([]mappingSnapshot{mapping}, related...)}
+		groups[mapping.ID] = append([]mappingSnapshot{mapping}, related...)
 	}
-	return allowed, settings, input.ResumedAt
+	return mappingGroups{snapshots: snapshots, groups: groups}
 }
 
 // resolvesAlike reports whether other can change how a directory resolves

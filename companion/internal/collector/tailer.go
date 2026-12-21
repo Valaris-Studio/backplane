@@ -95,6 +95,10 @@ func (t *Tailer) Next(consume func(line []byte, position Position) error) error 
 		return err
 	}
 	index, offset := start(files, position)
+	// An append after files() will be picked up on the next pass.
+	if index == len(files)-1 && position.Signature == files[index].signature && offset == files[index].size {
+		return nil
+	}
 	budget := maxLinesPerNext
 	for ; index < len(files); index++ {
 		current := Position{Signature: files[index].signature, Offset: offset}
@@ -194,14 +198,24 @@ func signature(path string) (string, error) {
 }
 
 func signatureOf(file *os.File) (string, error) {
-	reader := bufio.NewReaderSize(io.NewSectionReader(file, 0, 1<<62), 64<<10)
-	first, err := reader.ReadSlice('\n')
-	if err != nil {
-		// No complete line yet: the file has no identity to track.
-		return "", os.ErrNotExist
+	// Hash the first line including its newline, as in existing cursors.
+	// Beacon can append a newline to a full 64 KiB event.
+	reader := bufio.NewReader(io.NewSectionReader(file, 0, maxLineBytes))
+	hash := sha256.New()
+	for {
+		part, err := reader.ReadSlice('\n')
+		hash.Write(part)
+		switch err {
+		case bufio.ErrBufferFull:
+			continue
+		case io.EOF:
+			return "", os.ErrNotExist // No complete line yet.
+		case nil:
+			return hex.EncodeToString(hash.Sum(nil)[:16]), nil
+		default:
+			return "", err
+		}
 	}
-	sum := sha256.Sum256(first)
-	return hex.EncodeToString(sum[:16]), nil
 }
 
 func (t *Tailer) load() (Position, error) {

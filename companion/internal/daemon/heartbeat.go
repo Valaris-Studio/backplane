@@ -50,14 +50,14 @@ func (d *Daemon) sendHeartbeat(ctx context.Context) {
 	if admission, err := state.Load[state.Admission](d.config.Layout.Admission()); err != nil || admission.RevokedFor(d.config.InstallationID) {
 		return
 	}
-	report := d.statusReport()
-	agents, _ := json.Marshal(report.Agents)
+	states := d.agentStates()
+	agents, _ := json.Marshal(states)
 	due := beat.sentAt.IsZero() || now.Sub(beat.sentAt) >= HeartbeatInterval
 	changed := string(agents) != beat.agents && now.Sub(beat.sentAt) >= heartbeatMinInterval
 	if !due && !changed {
 		return
 	}
-	if _, err := d.config.Client.ReportStatus(ctx, report); err != nil {
+	if _, err := d.config.Client.ReportStatus(ctx, d.statusReport(states)); err != nil {
 		if errors.Is(err, uplink.ErrDeviceRevoked) {
 			d.markRevoked(ctx)
 		}
@@ -66,8 +66,8 @@ func (d *Daemon) sendHeartbeat(ctx context.Context) {
 	beat.sentAt, beat.agents = now, string(agents)
 }
 
-func (d *Daemon) statusReport() uplink.StatusReport {
-	report := uplink.StatusReport{CompanionVersion: buildinfo.Version, BeaconCommit: beacon.Commit, Agents: d.agentStates(), RichCapture: d.richCaptureStatus()}
+func (d *Daemon) statusReport(states []uplink.AgentStatus) uplink.StatusReport {
+	report := uplink.StatusReport{CompanionVersion: buildinfo.Version, BeaconCommit: beacon.Commit, Agents: states, RichCapture: d.richCaptureStatus()}
 	stats, _ := d.queue.Stats()
 	health, _ := state.Load[state.Health](d.config.Layout.Health())
 	items, _ := inbox.List(d.config.Layout.InboxDir())

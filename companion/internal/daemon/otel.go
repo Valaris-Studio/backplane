@@ -50,8 +50,7 @@ type resolvedThread struct {
 // TelemetryBoundary runs before the gate parses a request and before delivery.
 // Unreadable local settings cannot authorize retention of unscoped events.
 func (d *Daemon) TelemetryBoundary() (bool, time.Time) {
-	input, err := d.scopeInput()
-	return err != nil || input.LocalPaused || input.Policy != nil && input.Policy.Policy.Installation.Paused, input.ResumedAt
+	return d.scopeCache.telemetryBoundary(d.config)
 }
 
 // Resolve decides whether a thread's telemetry is in scope, from the working
@@ -60,8 +59,29 @@ func (d *Daemon) TelemetryBoundary() (bool, time.Time) {
 func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate.Decision {
 	d.resolveMu.Lock()
 	defer d.resolveMu.Unlock()
+	return d.resolveLocked(ctx, threadID, harness, nil)
+}
+
+// Return the same thread used for scope so collector events cannot take
+// their parent from one hook and their capture decision from another.
+func (d *Daemon) resolveCollectorEvent(ctx context.Context, threadID, harness string) (state.Thread, otlpgate.Decision) {
+	d.resolveMu.Lock()
+	defer d.resolveMu.Unlock()
+	thread, known, err := d.threadCache.lookup(d.config.Layout, threadID, d.config.Now())
+	if err != nil {
+		return state.Thread{}, otlpgate.Decision{Verdict: otlpgate.Undecided}
+	}
+	if !known {
+		// The gate only forwards decided threads. An evicted thread
+		// cannot be scoped again, even if policy is temporarily stale.
+		return state.Thread{}, otlpgate.Decision{Verdict: otlpgate.Drop}
+	}
+	return thread, d.resolveLocked(ctx, threadID, harness, &thread)
+}
+
+func (d *Daemon) resolveLocked(ctx context.Context, threadID, harness string, thread *state.Thread) otlpgate.Decision {
 	input, err := d.scopeInput()
-	if err != nil || input.LocalPaused || input.Policy != nil && input.Policy.Policy.Installation.Paused {
+	if err != nil || capturePaused(input) {
 		d.resolved = nil
 		return otlpgate.Decision{Verdict: otlpgate.Drop}
 	}
@@ -72,13 +92,15 @@ func (d *Daemon) Resolve(ctx context.Context, threadID, harness string) otlpgate
 	if !scope.Admits(input) {
 		return otlpgate.Decision{Verdict: otlpgate.Drop}
 	}
-	key := threadID + "\x00" + harness
 	now := d.config.Now()
-	threads, err := d.threadCache.load(d.config.Layout.Threads(), now)
-	thread, known := threads.Threads[threadID]
-	if err != nil || !known {
-		return otlpgate.Decision{Verdict: otlpgate.Undecided}
+	if thread == nil {
+		observed, known, err := d.threadCache.lookup(d.config.Layout, threadID, now)
+		if err != nil || !known {
+			return otlpgate.Decision{Verdict: otlpgate.Undecided}
+		}
+		thread = &observed
 	}
+	key := threadID + "\x00" + harness
 	if d.resolvedPolicy != input.Policy {
 		d.resolvedPolicy, d.resolved = input.Policy, nil
 	}
@@ -146,19 +168,7 @@ func (d *Daemon) processOTelEvent(ctx context.Context, line []byte, position col
 	if paused, resumed := d.TelemetryBoundary(); paused || event.Timestamp.Before(resumed) {
 		return nil
 	}
-	d.resolveMu.Lock()
-	threads, err := d.threadCache.load(d.config.Layout.Threads(), d.config.Now())
-	d.resolveMu.Unlock()
-	if err != nil {
-		return errStopDrain
-	}
-	thread, known := threads.Threads[event.Session.ID]
-	if !known {
-		// The gate forwards only decided threads, so this one was evicted
-		// from the table since; its scope can no longer be established.
-		return nil
-	}
-	decision := d.Resolve(ctx, event.Session.ID, event.Harness.Name)
+	thread, decision := d.resolveCollectorEvent(ctx, event.Session.ID, event.Harness.Name)
 	switch decision.Verdict {
 	case otlpgate.Drop:
 		return nil
@@ -257,7 +267,11 @@ var loopbackClient = &http.Client{Timeout: 10 * time.Second, Transport: &http.Tr
 func (d *Daemon) startOTel(ctx context.Context) func() {
 	ctx, cancel := context.WithCancel(ctx)
 	supervisor := &collector.Supervisor{Executable: d.config.OTel.Collector, Dir: d.config.Layout.OTelDir(), ReportError: d.recordOTelError}
-	gate := otlpgate.New(otlpgate.Config{Resolver: d, Forwarder: collectorForwarder{supervisor}, Harness: d.config.OTel.Harness, Now: d.config.Now, Backpressure: d.otelBackpressure.Load})
+	gate := otlpgate.New(otlpgate.Config{
+		Resolver: d, Forwarder: collectorForwarder{supervisor},
+		Harness: d.config.OTel.Harness, Now: d.config.Now,
+		Backpressure: d.otelBackpressure.Load, FilterBeaconNoise: true,
+	})
 	var group sync.WaitGroup
 	group.Add(3)
 	go func() { defer group.Done(); supervisor.Run(ctx) }()
@@ -312,7 +326,13 @@ func (d *Daemon) releaseLoop(ctx context.Context, gate *otlpgate.Gate, superviso
 
 func (d *Daemon) recordOTelHealth(stats otlpgate.Stats, collectorRunning bool) {
 	state.Update(context.Background(), d.config.Layout, d.config.Layout.Health(), func(health *state.Health) bool {
-		next := state.OTelHealth{CollectorRunning: collectorRunning, Forwarded: stats.Forwarded, Dropped: stats.Dropped, Expired: stats.Expired, Evicted: stats.Evicted, Held: stats.Held}
+		next := state.OTelHealth{
+			CollectorRunning: collectorRunning, Forwarded: stats.Forwarded,
+			Dropped: stats.Dropped, Filtered: stats.Filtered, Unattributable: stats.Unattributable,
+			Refused: stats.Refused, Held: stats.Held,
+			Expired: stats.Expired, ExpiredWithThread: stats.ExpiredWithThread,
+			Evicted: stats.Evicted, EvictedWithThread: stats.EvictedWithThread,
+		}
 		if health.OTel != nil {
 			next.LastError = health.OTel.LastError
 			if *health.OTel == next {

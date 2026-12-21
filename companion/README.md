@@ -150,6 +150,31 @@ message. The device keeps these details locally.
 expired. Existing failures have no inferred cause. Counting is best effort
 because diagnostics use a bounded lock wait to avoid delaying the agent.
 
+### Checking local OTLP pressure
+
+With the Codex collector enabled, `backplane-companion status` reports
+`health.otel`. The daemon periodically refreshes these local counters.
+They cover the current run and contain no prompts, identifiers or paths.
+
+- `filtered` counts known internal Codex signals the bundled collector
+  would ignore. A signal can still link its trace to a thread.
+  `unattributable` counts remaining signals with neither a thread nor
+  a trace to link.
+- `held` counts records waiting in memory. Both queues share a limit of
+  2,048 records and an estimated 16 MiB of payload. Records with a thread
+  waiting for its hook take priority over unlinked traces.
+- `evicted` counts removals under pressure. `expired` counts records
+  that reached the 30-second deadline. The `evicted_with_thread` and
+  `expired_with_thread` subsets help spot possible lost events. A trace
+  that never got a link could also have carried useful data.
+- `refused` counts requests rejected at the concurrency or backlog limit.
+  `forwarded` counts records sent to the local collector. It does not
+  confirm upload to Backplane.
+
+Pausing clears pending records and trace links. The receiver discards new
+requests during the pause without decoding their events. Resuming still
+requires a fresh scope check.
+
 ### Capture scope
 
 Decided per session from the canonical working directory, in this order:
@@ -616,7 +641,8 @@ tests that run the real `beacon-hooks` are skipped.
   the companion's loopback OTLP gate (`otel.json` in the data directory holds
   its port). The gate forwards a thread's records only once its scope is
   decided, drops out-of-scope threads, and holds undecided ones in memory for
-  at most 30 s. In-scope records are normalized by the pinned
+  at most 30 s. See [local buffer diagnostics](#checking-local-otlp-pressure).
+  In-scope records are normalized by the pinned
   `beacon-otelcol` (built by `build_beacon_otelcol.py`, found through
   `--otelcol-artifact`, `BACKPLANE_OTELCOL_ARTIFACT` or `beacon/otelcol.json`
   next to the executable). Codex runs hooks only after the user trusts them
