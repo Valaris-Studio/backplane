@@ -107,7 +107,7 @@ func TestPrefilterMatchesReviewedBeaconVersion(t *testing.T) {
 	}
 }
 
-func beaconFixture(t *testing.T) *fixture {
+func beaconFixture(t testing.TB) *fixture {
 	f := newFixture(t)
 	f.gate.config.FilterBeaconNoise = true
 	return f

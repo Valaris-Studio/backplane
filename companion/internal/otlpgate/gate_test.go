@@ -71,7 +71,7 @@ type fixture struct {
 	now       time.Time
 }
 
-func newFixture(t *testing.T) *fixture {
+func newFixture(t testing.TB) *fixture {
 	t.Helper()
 	f := &fixture{resolver: &fakeResolver{decisions: map[string]Decision{}}, forwarder: &recordingForwarder{bodies: map[Signal][]string{}}, now: time.Date(2026, 9, 24, 12, 0, 0, 0, time.UTC)}
 	f.gate = New(Config{

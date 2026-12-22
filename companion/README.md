@@ -578,6 +578,44 @@ names the certificate's holder, which anyone can read with `codesign -dv`.
 
 ## Test
 
+### Native performance check on Linux and Windows
+
+From the repository root, use a native Go 1.26.9 toolchain and Python 3.11 or
+newer. Run on a disposable QA machine with a writable temporary directory
+outside Git. No installed Companion, signing credentials, accounts or capture
+files are needed. The first run needs Go module downloads or a populated cache.
+
+```sh
+python -B -m unittest discover -s companion/scripts/tests -p test_native_check.py
+python -B companion/scripts/native_check.py
+```
+
+The second command copies the Go inputs and rich-capture corpus to a temporary
+directory and uses a disposable home. It checks the native control transport,
+capture boundaries, OTLP delivery under pressure and a full-sized collector
+record. A missing or skipped required test fails the check. Preserve the
+resulting JSON with the commit and machine description. The optional
+`Companion native checks` workflow runs on the public repository via manual
+dispatch or a push to `codex/companion-native-*` and retains only aggregate JSON
+for 14 days. Manual dispatch requires the workflow on the default branch.
+
+- **Daemon** runs with 512 synthetic unchanged Codex Desktop sessions, a
+  loopback test backend and no external collector or GUI. After 10 seconds of
+  warmup it measures 30 seconds of active capture. It pauses, waits 35 seconds,
+  measures another 30 seconds and verifies capture resumes. CPU is a percentage
+  of one core, including the test backend. Resident bytes are a snapshot at the
+  end of each window. Read and write counters include the probe itself and
+  measure process I/O, including non-disk I/O. Linux uses rchar/wchar and
+  Windows uses transfer counts. They have different semantics.
+- **Microbenchmarks** report three samples of time and allocations per
+  operation. Compare medians for the same OS, architecture, Go version and
+  machine class. The OTLP handler receives 128 synthetic records per request.
+  The collector check polls an unchanged file, and the daemon scope check
+  uses 128 mappings. Timing is observational. A hosted CI run alone cannot
+  establish a performance threshold or qualify an installer.
+
+### Additional source checks
+
 Run the Go tests from a copy outside the repository, never from this
 checkout: the tests build throwaway repositories, and the companion walks up
 from a folder to the nearest `.git`, which inside a checkout is the real one.

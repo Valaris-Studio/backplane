@@ -1,0 +1,77 @@
+# Copyright (c) 2026 Valaris Studio
+# SPDX-License-Identifier: MIT
+
+import json
+import os
+import tempfile
+from unittest import mock
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import native_check as check  # noqa: E402
+
+
+class NativeCheckTests(unittest.TestCase):
+    def test_go_environment_does_not_inherit_a_target_or_real_capture_settings(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {
+                "GOWORK": "work", "GOTOOLCHAIN": "auto", "GOENV": "custom", "GOOS": "windows",
+                "BACKPLANE_COMPANION_HOME": "owner", "RICH_SEAM_API_KEY": "dummy", "GOFLAGS": "-race"}):
+            env = check.go_environment(folder)
+            for key in ("GOOS", "GOFLAGS", "RICH_SEAM_API_KEY", "BACKPLANE_COMPANION_HOME"):
+                self.assertNotIn(key, env)
+            self.assertEqual(env["GOTELEMETRY"], "off")
+            self.assertEqual(env["GOTOOLCHAIN"], "local")
+            self.assertEqual(env["GOENV"], "off")
+            self.assertEqual(env["GOWORK"], "off")
+            self.assertEqual(env["HOME"], folder)
+            self.assertEqual(env["USERPROFILE"], folder)
+
+    def test_wrong_os_or_cross_compile_cannot_claim_native_evidence(self):
+        check.require_native("windows", "amd64", "Windows", "AMD64")
+        check.require_native("linux", "arm64", "Linux", "aarch64")
+        for os_name, arch in [("windows", "amd64"), ("linux", "arm64")]:
+            with self.assertRaises(ValueError):
+                check.require_native(os_name, arch, "Linux", "x86_64")
+
+    def test_missing_skipped_or_wrong_package_is_not_a_pass(self):
+        event = {"Action": "pass", "Package": "project/internal/control", "Test": "TestPipe"}
+        required = {"control": ["TestPipe"]}
+        self.assertEqual(check.validate_tests([event], required), ["control/TestPipe"])
+        for events in ([], [dict(event, Action="skip")], [dict(event, Package="project/internal/daemon")],
+                       [event, dict(event, Test="TestPipe/nested", Action="skip")]):
+            with self.assertRaises(ValueError):
+                check.validate_tests(events, required)
+
+    def test_benchmark_repeats_can_omit_the_test_name_in_go_json(self):
+        line = "BenchmarkNativeOTLPActive-2  20  3200 ns/op 128.0 signals/op 420 B/op 6 allocs/op\n"
+        event = {"Action": "output", "Package": "project/internal/otlpgate", "Output": line}
+        result = check.benchmarks([dict(event, Test="BenchmarkNativeOTLPActive"), event],
+                                  {"otlpgate": ["BenchmarkNativeOTLPActive"]}, 2)
+        self.assertEqual(result["BenchmarkNativeOTLPActive"][1]["ns/op"], 3200)
+        for invalid in [line.replace("ns/op", "ms/op"), line.replace("3200", "NaN"), line.replace("128.0", "127")]:
+            with self.assertRaises(ValueError):
+                check.benchmarks([dict(event, Output=invalid)], {"otlpgate": ["BenchmarkNativeOTLPActive"]}, 1)
+        with self.assertRaises(ValueError):
+            check.benchmarks([event], {"otlpgate": ["BenchmarkNativeOTLPActive"]}, 2)
+
+    def test_profile_requires_two_complete_finite_windows_without_extra_fields(self):
+        def sample(phase, **overrides):
+            data = dict(phase=phase, seconds=30.2, cpu_core_percent=0.24, read_bytes=34,
+                        written_bytes=0, resident_bytes=2048)
+            data.update(overrides)
+            return {"Test": "TestNativeDaemonProfile", "Action": "output", "Package": "project/internal/daemon",
+                    "Output": "    native_profile_test.go:22: native-profile " + json.dumps(data)}
+        active, paused = sample("active"), sample("paused")
+        self.assertEqual(check.profiles([active, paused])[1]["written_bytes"], 0)
+        for events in ([active], [paused, paused], [active, sample("paused", seconds=1)],
+                       [active, sample("paused", path="sensitive")],
+                       [active, sample("paused", cpu_core_percent=float("nan"))]):
+            with self.assertRaises(ValueError):
+                check.profiles(events)
+
+
+if __name__ == "__main__":
+    unittest.main()

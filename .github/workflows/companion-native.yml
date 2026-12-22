@@ -1,0 +1,46 @@
+name: Companion native checks
+
+# Explicit opt-in before adopting stable budgets on dedicated machines.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['codex/companion-native-*']
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    if: github.repository == 'Valaris-Studio/backplane'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.9'
+          cache: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Validate the evidence parser
+        run: python -B -m unittest discover -s companion/scripts/tests -p test_native_check.py
+      - name: Check native control, capture and resource use
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python -B companion/scripts/native_check.py > native.json
+          cat native.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: companion-native-${{ matrix.runner }}-${{ github.sha }}
+          path: native.json
+          if-no-files-found: error
+          retention-days: 14
