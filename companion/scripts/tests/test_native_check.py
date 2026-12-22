@@ -15,6 +15,32 @@ import native_check as check  # noqa: E402
 
 
 class NativeCheckTests(unittest.TestCase):
+    def test_windows_uses_profile_storage_instead_of_shared_temp(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {"LOCALAPPDATA": folder}):
+            with mock.patch.object(check.tempfile, "TemporaryDirectory", side_effect=AssertionError):
+                with self.assertRaisesRegex(RuntimeError, "stop"):
+                    with check.scratch_directory("Windows") as root:
+                        self.assertEqual(Path(root).parent, Path(folder))
+                        self.assertTrue(Path(root).is_dir())
+                        raise RuntimeError("stop")
+                self.assertFalse(Path(root).exists())
+        for invalid in ("", "relative"):
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": invalid}), self.assertRaises(ValueError):
+                with check.scratch_directory("Windows"):
+                    self.fail("expected a private Windows profile")
+
+    def test_diagnostics_never_echo_go_output_or_user_paths(self):
+        events = [
+            {"Test": "TestOne", "Action": "output",
+             "Output": "    foo_test.go:59: unsafe_storage_path: directory grants secret access (inherited)\n"},
+            {"Test": "TestOne", "Action": "fail"},
+            {"Test": "TestTwo", "Action": "output", "Output": "    fixture_test.go:7: private/path\n"},
+            {"Test": "TestTwo", "Action": "fail"},
+        ]
+        self.assertEqual(check.failure_summary(events), [
+            "TestOne [foo_test.go:59 unsafe_storage_path]", "TestTwo [fixture_test.go:7]",
+        ])
+
     def test_go_environment_does_not_inherit_a_target_or_real_capture_settings(self):
         with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {
                 "GOWORK": "work", "GOTOOLCHAIN": "auto", "GOENV": "custom", "GOOS": "windows",

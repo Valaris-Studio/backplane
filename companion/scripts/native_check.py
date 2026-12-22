@@ -4,12 +4,14 @@
 
 """Run native Companion probes in isolation and emit only validated aggregate data."""
 
+import contextlib
 import hashlib
 import json
 import math
 import os
 import platform
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -134,13 +136,50 @@ def stage(dest):
     return digest.hexdigest()
 
 
+@contextlib.contextmanager
+def scratch_directory(system):
+    if system != "Windows":
+        with tempfile.TemporaryDirectory(prefix="cp-") as folder:
+            yield folder
+        return
+    # CPython 3.13's mkdtemp uses a protected OWNER RIGHTS ACL. Companion
+    # expects the actual user's SID. Create a fresh profile child with the
+    # normal inherited ACL, just like Companion, without changing permissions.
+    parent = os.environ.get("LOCALAPPDATA", "")
+    if not os.path.isabs(parent):
+        raise ValueError("Windows requires an absolute LOCALAPPDATA")
+    root = Path(parent) / ("cp-" + secrets.token_hex(6))
+    root.mkdir()
+    try:
+        yield str(root)
+    finally:
+        shutil.rmtree(root)
+
+
+def failure_summary(events):
+    # Keep a source location and known error class, never the logged values.
+    locations = {}
+    failures = []
+    for event in events:
+        key = event.get("Package"), event.get("Test")
+        if event["Action"] == "output":
+            line = event.get("Output", "")
+            location = re.match(r"\s*([a-z0-9_]+_test\.go:[0-9]+):", line)
+            if location:
+                kind = " unsafe_storage_path" if "unsafe_storage_path" in line else ""
+                locations[key] = f" [{location[1]}{kind}]"
+        if event["Action"] == "fail":
+            failures.append((key[1] or key[0]) + locations.get(key, ""))
+    return failures
+
+
 def execute(dest, env, selected, *flags):
     args = [shutil.which("go"), "test", "-json", "-mod=readonly", "-p=1", "-timeout=4m", *flags,
             *("./internal/" + pkg for pkg in selected)]
     run = subprocess.run(args, cwd=dest / "companion", env=env, stdout=subprocess.PIPE, timeout=600)
     events = [json.loads(line) for line in run.stdout.splitlines()]
     if run.returncode:
-        failures = [e.get("Test") or e.get("Package") for e in events if e["Action"] == "fail"]
+        failures = failure_summary(events)
         raise RuntimeError(f"native Go command failed ({run.returncode}): {failures}")
     return events
 
@@ -158,7 +197,7 @@ def go_environment(folder):
 
 
 def main():
-    with tempfile.TemporaryDirectory(prefix="cp-") as folder:
+    with scratch_directory(platform.system()) as folder:
         dest = Path(folder).resolve()
         if any((d / ".git").exists() for d in (dest, *dest.parents)):
             raise ValueError("temporary copy must be outside a Git checkout")
@@ -177,6 +216,9 @@ def main():
             require_native(info[prefix + "OS"], info[prefix + "ARCH"], platform.system(), platform.machine())
         env.update(GOCACHE=info["GOCACHE"], GOMODCACHE=info["GOMODCACHE"])
         tests = {**TESTS, "control": CONTROL[goos]}
+        if goos == "windows":
+            tests["store"] = ["TestEnsurePrivateDir_WindowsAcceptsTheProfileDefault",
+                              "TestEnsurePrivateDir_WindowsRejectsAnInheritedEveryoneGrant"]
         events = execute(dest, env, tests, "-count=1", "-run", selector(tests))
         passed = validate_tests(events, tests)
         windows = profiles(events)
