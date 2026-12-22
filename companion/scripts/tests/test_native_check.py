@@ -71,6 +71,18 @@ class NativeCheckTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 check.validate_tests(events, required)
 
+    def test_benchmark_output_fragments_are_joined_only_within_their_package(self):
+        name = "BenchmarkNativeOTLPPaused"
+        required = {"otlpgate": [name]}
+        prefix = {"Package": "project/internal/otlpgate", "Test": name, "Output": name + "-2  \t"}
+        tail = {"Package": prefix["Package"], "Output": " 20  3200 ns/op 128.0 signals/op 420 B/op 6 allocs/op\n"}
+        other = dict(tail, Package="project/internal/daemon")
+        rows = check.benchmarks([prefix, other, tail], required, 1)
+        self.assertEqual(rows[name][0]["ns/op"], 3200)
+        for events in ([prefix, other], [tail], [prefix], [prefix, dict(tail, Output=tail["Output"][:-1])]):
+            with self.assertRaises(ValueError):
+                check.benchmarks(events, required, 1)
+
     def test_benchmark_repeats_can_omit_the_test_name_in_go_json(self):
         line = "BenchmarkNativeOTLPActive-2  20  3200 ns/op 128.0 signals/op 420 B/op 6 allocs/op\n"
         event = {"Action": "output", "Package": "project/internal/otlpgate", "Output": line}

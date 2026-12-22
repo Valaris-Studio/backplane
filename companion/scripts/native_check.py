@@ -73,14 +73,28 @@ def validate_tests(events, required):
     return sorted(passed)
 
 
+def benchmark_lines(events, required):
+    # Go's test2json can emit the name and tab before the measured values.
+    # Output events are stream fragments. Reassemble each package separately.
+    streams = {package: [] for package in required}
+    for event in events:
+        package = event.get("Package", "").split("/")[-1]
+        if package in streams:
+            streams[package].append(event.get("Output", ""))
+    for package, chunks in streams.items():
+        *lines, tail = "".join(chunks).split("\n")
+        if tail:
+            raise ValueError(f"truncated benchmark output for {package}")
+        for line in lines:
+            yield package, line.split()
+
+
 def benchmarks(events, required, repeats):
     results = {name: [] for names in required.values() for name in names}
-    for event in events:
-        parts = event.get("Output", "").split()
-        if not parts or len(parts) < 8:
+    for package, parts in benchmark_lines(events, required):
+        if len(parts) < 8:
             continue
         name = re.sub(r"-[0-9]+$", "", parts[0])
-        package = event.get("Package", "").split("/")[-1]
         if name not in required.get(package, []):
             continue
         metrics = {unit: float(value) for value, unit in zip(parts[2::2], parts[3::2], strict=True)}
