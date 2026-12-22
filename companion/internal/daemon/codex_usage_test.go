@@ -4,6 +4,7 @@
 package daemon
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -78,11 +79,23 @@ func (f *fixture) startCodexSession(t *testing.T, thread, cwd, originator string
 	if err := os.WriteFile(path, []byte(header), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	input := `{"session_id":"` + thread + `","transcript_path":"` + path + `","cwd":"` + cwd + `","hook_event_name":"SessionStart","model":"gpt-5.4","permission_mode":"default","source":"startup"}`
-	if err := f.shim.Handle("codex", strings.NewReader(input)); err != nil {
+	f.codexSessionStart(t, thread, path, cwd)
+	return path
+}
+
+func (f *fixture) codexSessionStart(t *testing.T, thread, path, cwd string) {
+	t.Helper()
+	input, err := json.Marshal(map[string]string{
+		"session_id": thread, "transcript_path": path, "cwd": cwd,
+		"hook_event_name": "SessionStart", "model": "gpt-5.4",
+		"permission_mode": "default", "source": "startup",
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	return path
+	if err := f.shim.Handle("codex", bytes.NewReader(input)); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func appendTo(t *testing.T, path, text string) {
@@ -229,10 +242,7 @@ func TestCodexRolloutOutsideTheSessionsDirectoryIsNeverRead(t *testing.T) {
 	elsewhere := filepath.Join(f.home, "elsewhere", "rollout-2026-09-24T12-00-00-"+desktopThread+".jsonl")
 	os.MkdirAll(filepath.Dir(elsewhere), 0o700)
 	os.WriteFile(elsewhere, []byte(rolloutRecord(t, f.since(t, 10*time.Second), desktopThread, "resp_01", 800)), 0o600)
-	input := `{"session_id":"` + desktopThread + `","transcript_path":"` + elsewhere + `","cwd":"` + f.repo + `","hook_event_name":"SessionStart","model":"gpt-5.4","permission_mode":"default","source":"startup"}`
-	if err := f.shim.Handle("codex", strings.NewReader(input)); err != nil {
-		t.Fatal(err)
-	}
+	f.codexSessionStart(t, desktopThread, elsewhere, f.repo)
 	f.since(t, 10*time.Second+rolloutSettle+time.Second)
 	f.tick(t)
 	if found := usageBy(f.server.Records()); len(found) != 0 {

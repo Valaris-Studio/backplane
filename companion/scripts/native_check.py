@@ -26,6 +26,7 @@ TESTS = {
         "TestPausedLoopSpacesHistoricalReadsAndResumesImmediately",
         "TestPausedHistoryGoesIdleUntilFallbackOrResume",
         "TestRecentDesktopUsageWaitsForAFileChangeAfterACompleteRead",
+        "TestCodexRolloutOutsideTheSessionsDirectoryIsNeverRead",
         "TestTelemetryChecksOnlyPauseSourcesWhileAlreadyPaused",
         "TestGatePressureIsVisibleInLocalHealth", "TestNativePiForkContentKeepsItsHeaderParent",
     ],
